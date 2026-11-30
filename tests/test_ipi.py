@@ -4,6 +4,23 @@ import tests  # noqa: F401  (aponta PSD_DB para o banco temporário antes de imp
 import ipi
 
 
+class TestRegraUpdate10(unittest.TestCase):
+    def test_pendente_precificacao(self):
+        """Negociação finalizada e ainda não passou (ITEM RECEBIDO / PENDENTE INFORMAÇÃO DO ITEM); Inmetro e validação não contam."""
+        self.assertTrue(ipi.pendente({"negociacao": "NEGOCIAÇÃO FINALIZADA", "status": "FINALIZANDO CIT"}))
+        self.assertTrue(ipi.pendente({"negociacao": "negociação finalizada", "status": "finalizando cit"}))
+        self.assertFalse(ipi.pendente({"negociacao": "NEGOCIAÇÃO FINALIZADA", "status": "ITEM RECEBIDO"}))
+        self.assertFalse(ipi.pendente({"negociacao": "NEGOCIAÇÃO FINALIZADA", "status": "PENDENTE INFORMAÇÃO DO ITEM"}))
+        self.assertFalse(ipi.pendente({"negociacao": "", "status": "EM COTAÇÃO"}))
+        self.assertFalse(ipi.pendente({"negociacao": None, "status": "FINALIZANDO CIT"}))
+
+    def test_quem_assina(self):
+        self.assertEqual(ipi.aprovador_de({"username": "mariana.agostinho"}), "mariana")
+        self.assertEqual(ipi.aprovador_de({"username": "MarianaAgostinho"}), "mariana")
+        self.assertEqual(ipi.aprovador_de({"username": "gabrielsantos@perfectbrasil.com.br"}), "gabriel")
+        self.assertIsNone(ipi.aprovador_de({"username": "italoc"})); self.assertIsNone(ipi.aprovador_de(None))
+
+
 class TestDetecta(unittest.TestCase):
     def test_aprovacao_no_corpo(self):
         d = ipi.detecta("Boa tarde Italo,\n\nAprovei na sexta, esqueci de retornar o email.\nA análise está de acordo com a nossa.")

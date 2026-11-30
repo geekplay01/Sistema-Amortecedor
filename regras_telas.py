@@ -148,19 +148,27 @@ def lista():
             "(ou botão direito › «Tirar o número») para tirar só a posição; Ctrl+Z devolve."]),
         ("monitoramento-ipi", "Monitoramento de IPI", [
             "Itens de DESENVOLVIMENTO em andamento das famílias Amortecedor e Linha pesada, de todas as marcas; um item = uma linha do servidor (ID). Tudo vem do servidor (DESENVOLVIMENTO_PRODUTOS).",
-            "<b>Pendente controladoria</b> = status FINALIZANDO CIT (saiu de compras). Dentro dele: <b>pendente precificação</b> (a sugestão ainda não foi enviada), "
-            "<b>enviados para aprovação</b> (e-mail confirmado no app) e <b>IPI aprovado</b>. O IPI do servidor é a sugestão cadastrada; a aprovação vem só do e-mail.",
+            "<b>Pendente precificação</b> = negociação finalizada e o item ainda não passou para ITEM RECEBIDO nem PENDENTE INFORMAÇÃO DO ITEM; Inmetro e validação não contam. "
+            "O IPI do servidor é a sugestão cadastrada.",
+            "<b>Assinaturas</b>: a Mariana e o Gabriel Santos assinam cada item pela tela deles (Aprovação de IPI). <b>Aguardando aprovação</b> = nenhuma ou uma assinatura "
+            "(«1 de 2»); <b>IPI aprovado</b> = as duas. A assinatura vale para o IPI assinado: se o IPI do servidor mudar, ela perde a validade e o item volta a aguardar. "
+            "«Outro IPI» pedido por um deles deixa o item com ressalva até você retirar o pedido ou o IPI do servidor mudar.",
+            "<b>Prexx</b>: com o IPI aprovado, a Mariana marca os itens como <b>Pendente aprovação Prexx</b> e, quando a Prexx aprova, como <b>Aprovado Prexx</b>. "
+            "Se alguém retira a assinatura, o item sai da etapa da Prexx.",
             "<b>Enviar para aprovação</b>: baixa a planilha no modelo IPI.xlsx (aba «AprovacaoIPI», as 16 colunas, IPI do servidor ou, sem ele, o sugerido) e abre o Gmail com Para "
-            "(Mariana Agostinho), Cópia (Gabriel Santos), assunto «Sugestão de IPI - Amortecedores - data» e o texto; o anexo é arrastado à mão. «Confirmar envio» passa os itens para «Enviado».",
-            "<b>Resposta</b>: só vira «IPI aprovado» quando o corpo do e-mail diz que aprovou («aprovei», «aprovado», «de acordo»…, sem «não» antes); o texto citado de e-mails anteriores é ignorado. "
-            "Código do envio citado na resposta fica «Com ressalva». A resposta é registrada pelo Claude, a pedido, ou colada na tela.",
+            "(Mariana Agostinho), Cópia (Gabriel Santos), assunto «Sugestão de IPI - Amortecedores - data» e o texto; o anexo é arrastado à mão. «Confirmar envio» marca os itens como enviados. "
+            "O e-mail é um aviso: as assinaturas continuam pela tela deles.",
+            "<b>Resposta</b>: quando o corpo do e-mail diz que aprovou («aprovei», «aprovado», «de acordo»…, sem «não» antes), vale como a assinatura da Mariana no IPI enviado; "
+            "o texto citado de e-mails anteriores é ignorado. Código do envio citado na resposta fica com ressalva. A resposta é registrada pelo Claude, a pedido, ou colada na tela.",
             "<b>Sugestão de IPI</b> (10,4 = leve e passeio; 2,6 = utilitário e pesado), nesta ordem: família Linha pesada; linha do catálogo (Leve; Pick-up e utilitários ou Pesada); "
             "Fraga (caminhões e ônibus); palavras da aplicação (pick-up, furgão, cargo, van, caminhão, cabine, ônibus; «exceto …» não conta); o IPI que o mesmo veículo já teve no servidor "
             "(sem o próprio código; «misto» quando teve os dois); senão 10,4 para conferir.",
             "<b>Anomalias</b>: IPI do servidor diferente da sugestão; IPI do Protheus (BI03) diferente do servidor; veículo com os dois IPIs; Pedido confirmado ou Finalizando CIT sem IPI; "
             "IPI diferente de 10,4 e 2,6; e-mail confirmado há mais de 7 dias sem aprovação.",
-            "<b>Próximos cadastros</b>: Em cotação e Pedido confirmado, com a sugestão. Os aprovadores (perfil «Aprovador IPI») veem só uma tela com os itens do envio aberto e os próximos, "
-            "sem poder mudar nada; com o acesso pela rede ligado, o sistema não fecha sozinho ao fechar a aba."]),
+            "<b>Próximos cadastros</b>: os itens em andamento ainda sem negociação finalizada (Em cotação e Pedido confirmado), com a sugestão; só aqui, não na tela dos aprovadores.",
+            "<b>Aprovadores</b> (perfil «Aprovador IPI»): veem só a tela deles, com os itens pendentes de precificação. O login identifica quem assina: o e-mail, a parte antes do @ "
+            "ou um nome que comece por «mariana» ou «gabriel». A sessão deles dura 7 dias (celular); a dos demais, 12 horas. Com o acesso pela rede ligado, o sistema não fecha "
+            "sozinho ao fechar a aba."]),
         ("amostras", "Compra de amostras", [
             "<b>Sugestões</b>: itens PERFECT em DESENVOLVIMENTO marcados PENDENTE COMPRAS, sem amostra comprada, fora do catálogo e com status diferente de ITEM RECEBIDO (só Amortecedor). "
             "Redesenvolvimento não tem sugestão: para comprar amostra de um item já desenvolvido, use «+ Nova amostra». Cada referência abre a consulta do menor preço.",

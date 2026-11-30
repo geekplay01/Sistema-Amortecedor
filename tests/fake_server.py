@@ -3,7 +3,7 @@ Os dados de desenvolvimento vêm do próprio banco do app (rd_projects), com ró
 import os, sys, json, random, sqlite3, datetime
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-DEV_COLS = ["CÓDIGO", "SUGESTÃO", "STATUS", "SUB STATUS DESENHO", "SUB STATUS VALIDAÇÃO", "SUB STATUS PROJETO / INVOICE", "SUB STATUS INMETRO", "CURTIU", "NÃO CURTIU", "FORNECEDOR", "MARCA", "MONTADORA", "VEICULO", "APLICAÇÃO", "DESCRIÇÃO",
+DEV_COLS = ["CÓDIGO", "SUGESTÃO", "STATUS", "SUB STATUS DESENHO", "SUB STATUS VALIDAÇÃO", "SUB STATUS PROJETO / INVOICE", "SUB STATUS INMETRO", "SUB STATUS NEGOCIAÇÃO", "CURTIU", "NÃO CURTIU", "FORNECEDOR", "MARCA", "MONTADORA", "VEICULO", "APLICAÇÃO", "DESCRIÇÃO",
             "ANO INICIAL", "ANO FINAL", "AMOSTRA COMPRADA", "AMOSTRA ENVIADA", "OEM", "COFAP", "MONROE", "NAKATA", "KAYABA", "IPI", "USER APROV", "PEDIDO CONFIRMADO"]
 
 def _dirty(kind, rnd):
@@ -18,7 +18,7 @@ def build(path, app_db, seed=7):
     rows = []
     for r in a.execute("SELECT * FROM rd_projects ORDER BY id"):
         ex = json.loads(r["extra"]) if r["extra"] else {}
-        rows.append((r["code"], _dirty(r["suggestion"], rnd), (r["status"] or "").lower() if rnd.random() < .1 else r["status"], r["drawing_substatus"], r["validation_substatus"], r["project_substatus"], r["inmetro_substatus"], r["curtiu"] if r["curtiu"] is not None else rnd.choice([0, 0, 1, 2]), r["nao_curtiu"] if r["nao_curtiu"] is not None else rnd.choice([0, 0, 0, 1]),
+        rows.append((r["code"], _dirty(r["suggestion"], rnd), (r["status"] or "").lower() if rnd.random() < .1 else r["status"], r["drawing_substatus"], r["validation_substatus"], r["project_substatus"], r["inmetro_substatus"], r["negotiation_substatus"], r["curtiu"] if r["curtiu"] is not None else rnd.choice([0, 0, 1, 2]), r["nao_curtiu"] if r["nao_curtiu"] is not None else rnd.choice([0, 0, 0, 1]),
                      r["supplier"], r["brand"], r["make"], r["vehicle"], r["application_text"], r["description"], r["year_from"], r["year_to"], r["sample_bought"], r["sample_sent"], ex.get("OEM"), ex.get("COFAP"), ex.get("MONROE"), ex.get("NAKATA"), ex.get("KAYABA"), ex.get("IPI"), ex.get("USER APROV"), ex.get("PEDIDO CONFIRMADO")))
     c.executemany(f'INSERT INTO "DESENVOLVIMENTO_PRODUTOS" VALUES ({",".join("?" * len(DEV_COLS))})', rows)
     codes = [x[0] for x in a.execute("SELECT perfect_code FROM products ORDER BY catalog_position LIMIT 400")]; desc = {x[0]: x[1] for x in a.execute("SELECT perfect_code,description FROM products")}

@@ -277,6 +277,15 @@ ETAPA 24 — 25/11/2026 (decisões em DECISOES_ETAPA24.md, regras em REGRAS_DE_N
    - Resposta da Mariana: peça ao Claude «verifique a resposta do IPI» ou cole o texto em «Colar resposta». Só aprova se o e-mail disser que aprovou.
    - Aprovadores: em Configurações › Usuários, crie a conta com o perfil «Aprovador IPI»; com «Abrir o app pelo celular» ligado, eles entram pelo
      endereço da rede e veem só a tela de aprovação (o sistema não fecha sozinho enquanto o acesso pela rede estiver ligado).
+ - Atualização de 30/11/2026 (update 10): aprovação de IPI pelo próprio sistema.
+   - Pendente precificação = negociação finalizada e ainda não chegou a ITEM RECEBIDO (nem PENDENTE INFORMAÇÃO DO ITEM).
+   - Mariana e Gabriel assinam cada item na tela deles (uma chave por item, «Aprovar todos» por alíquota, «Outro IPI»); IPI aprovado = as duas
+     assinaturas. Depois a Mariana marca «Pendente aprovação Prexx» e «Aprovado Prexx». O Monitoramento de IPI mostra tudo.
+   - Logins: crie uma conta para cada um com o perfil «Aprovador IPI». O nome do login diz quem assina: use o e-mail, a parte antes do @
+     (ex.: marianaagostinho) ou um nome que comece por mariana / gabriel. A senha é você quem define e passa a eles. No celular o login dura 7 dias.
+   - Fora da empresa: o PC continua sendo o servidor e precisa ficar ligado, sem suspender (Configurações do Windows › Energia).
+     Caminho recomendado: a VPN da empresa (pergunte à TI); sem ela, o Tailscale (instale no PC e nos celulares, mesma conta; o app abre pelo
+     endereço 100.x.x.x do PC, porta 5000). Não abra porta no roteador.
  OPCIONAL: leitura das medidas pelo Claude (API da Anthropic; as imagens dos desenhos saem do PC)
  1. .venv\Scripts\python.exe -m pip install anthropic
  2. No arquivo %USERPROFILE%\.perfect_shock_data\.env, acrescente  ANTHROPIC_API_KEY=<chave da API da Anthropic>

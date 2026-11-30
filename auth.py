@@ -66,9 +66,16 @@ def _row(uid):
     try: return c.execute("SELECT id,username,role,avatar,created_at,last_login FROM users WHERE id=?", (uid,)).fetchone()
     finally: c.close()
 
+SESSAO = {"aprovador_ipi": 7 * 24 * 3600}          # update 10: aprovador entra pelo celular e fica 7 dias; os demais 12 h
+SESSAO_PADRAO = 12 * 3600
+
+def _entrar(u):
+    session.clear(); session["user"] = u; session.permanent = True; session["ate"] = time.time() + SESSAO.get(u.get("role"), SESSAO_PADRAO)
+
 def current_user():
     u = session.get("user")
     if not u: return None
+    if session.get("ate") and time.time() > session["ate"]: session.clear(); return None
     r = _row(u["id"])          # sempre o estado atual (usuário renomeado, perfil alterado, conta removida)
     if not r: session.clear(); return None
     return {"id": r["id"], "username": r["username"], "role": r["role"], "avatar": bool(r["avatar"])}
@@ -152,7 +159,7 @@ def _blocked(ip):
     t = time.time(); _FAILS[ip] = [x for x in _FAILS.get(ip, []) if t - x < 600]; return len(_FAILS[ip]) >= 5
 
 def init_app(app):
-    app.secret_key = secret_key(); app.config.update(SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE="Lax", PERMANENT_SESSION_LIFETIME=60 * 60 * 12)
+    app.secret_key = secret_key(); app.config.update(SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE="Lax", PERMANENT_SESSION_LIFETIME=max(SESSAO.values()))          # o prazo de cada perfil é conferido em current_user()
 
     @app.before_request
     def gate():
@@ -174,7 +181,7 @@ def init_app(app):
             f = request.form
             try:
                 if f.get("password") != f.get("password2"): raise ValueError("As senhas não conferem.")
-                create_user(f.get("username"), f.get("password"), "admin"); u = check(f.get("username"), f.get("password")); session.clear(); session["user"] = u; session.permanent = True; return redirect("/")
+                create_user(f.get("username"), f.get("password"), "admin"); u = check(f.get("username"), f.get("password")); _entrar(u); return redirect("/")
             except ValueError as e: err = str(e)
         return render_template("login.html", mode="setup", error=err, next="/")
 
@@ -187,7 +194,7 @@ def init_app(app):
             if _blocked(ip): err = "Muitas tentativas. Aguarde alguns minutos."
             else:
                 u = check(request.form.get("username"), request.form.get("password"))
-                if u: _FAILS.pop(ip, None); session.clear(); session["user"] = u; session.permanent = True; return redirect(nxt)
+                if u: _FAILS.pop(ip, None); _entrar(u); return redirect(nxt)
                 _FAILS.setdefault(ip, []).append(time.time()); err = "Usuário ou senha incorretos."
         return render_template("login.html", mode="login", error=err, next=nxt)
 

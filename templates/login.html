@@ -11,7 +11,7 @@
 <main class="login-card">
   <div class="login-logo"><img src="{{ url_for('static', filename='img/logo-perfect.png') }}" alt="PERFECT Automotive"></div>
   <h1>{{ 'Primeiro acesso' if mode == 'setup' else 'Central de Dados de Amortecedores' }}</h1>
-  <p class="muted">{% if mode == 'setup' %}Crie o <b>administrador</b> do sistema. Esta é a única conta por enquanto e não existe senha padrão.{% else %}Entre com seu usuário de administrador.{% endif %}</p>
+  <p class="muted">{% if mode == 'setup' %}Crie o <b>administrador</b> do sistema. Esta é a única conta por enquanto e não existe senha padrão.{% else %}Entre com seu usuário.{% endif %}</p>
   {% if error %}<div class="login-err" role="alert">{{ error }}</div>{% endif %}
   <form method="post" autocomplete="on">
     <input type="hidden" name="next" value="{{ next }}">

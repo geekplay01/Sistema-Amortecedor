@@ -330,8 +330,8 @@ class Fluxo(unittest.TestCase):
     def test_12c_update9_monitoramento_ipi(self):
         self.assertIn("monitoramento-ipi", C.get("/dashboard").get_data(as_text=True)); self.assertEqual(C.get("/monitoramento-ipi").status_code, 200)
         d = C.get("/api/ipi").json; K = d["kpi"]
-        self.assertEqual(K["controladoria"], K["prec"] + K["enviado"] + K["aprovado"]); self.assertEqual(K["leve"] + K["pesado"], K["controladoria"])
-        self.assertTrue(all(l["status"] == "FINALIZANDO CIT" for l in d["itens"])); self.assertTrue(all(l["status"] in ("EM COTAÇÃO", "PEDIDO CONFIRMADO") for l in d["proximos"]))
+        self.assertEqual(K["controladoria"], K["aguardando"] + K["ressalva"] + K["ipi_aprovado"]); self.assertEqual(K["leve"] + K["pesado"], K["controladoria"])
+        self.assertTrue(all("FINALIZAD" in (l["negociacao"] or "").upper() for l in d["itens"])); self.assertTrue(all(l["status"] in ("EM COTAÇÃO", "PEDIDO CONFIRMADO") for l in d["proximos"]))
         self.assertGreater(K["prec"], 0, "o banco sintético deveria ter DES em FINALIZANDO CIT")
         e = C.post("/api/ipi/envio").json; self.assertEqual(e["itens"], K["prec"]); self.assertIn("mail.google.com/mail/?view=cm", e["gmail"]); self.assertIn("marianaagostinho%40", e["gmail"])
         x = C.get(e["xlsx"]); self.assertEqual(x.status_code, 200); self.assertIn("APROVACAOIPI.xlsx", x.headers["Content-Disposition"])
@@ -339,29 +339,59 @@ class Fluxo(unittest.TestCase):
         self.assertTrue(ws.title.startswith("AprovacaoIPI - ")); self.assertEqual([c.value for c in ws[1]][:3], ["ID", "CÓDIGO", "IPI"]); self.assertEqual(ws.max_row, K["prec"] + 1)
         self.assertEqual(C.get("/api/ipi").json["kpi"]["prec"], K["prec"])                                   # preparar não muda nada até confirmar
         self.assertTrue(C.post(f"/api/ipi/envio/{e['id']}/confirmar").json["ok"]); d = C.get("/api/ipi").json
-        self.assertEqual((d["kpi"]["prec"], d["kpi"]["enviado"]), (0, K["prec"])); self.assertEqual([a["estado"] for a in d["aprovadores"]], ["aguardando", "aguardando"])
+        self.assertEqual((d["kpi"]["prec"], d["kpi"]["enviado"]), (0, K["prec"])); self.assertEqual([a["estado"] for a in d["aprovadores"]], ["aguardando", "aguardando"])          # ninguém assinou ainda
         r = C.post("/api/ipi/resposta", json={"envio_id": d["ultimo_envio"], "autor": "Mariana", "texto": "Ainda não aprovei, vejo amanhã."}).json; self.assertFalse(r["aprovou"])
-        self.assertEqual(C.get("/api/ipi").json["kpi"]["aprovado"], 0)                                    # sem aprovação no corpo, nada muda
+        self.assertEqual(C.get("/api/ipi").json["kpi"]["um"], 0)                                    # sem aprovação no corpo, nada muda
         cod = d["itens"][0]["code"]
         r = C.post("/api/ipi/resposta", json={"envio_id": d["ultimo_envio"], "autor": "Mariana Fanganiello", "texto": f"Boa tarde,\nAprovei os itens, exceto o {cod}.\n\nEm qui. escreveu:\n> não aprovado"}).json
         self.assertTrue(r["aprovou"]); self.assertEqual(r["ressalvas"], [cod])
         d = C.get("/api/ipi").json; n_cod = sum(1 for l in d["itens"] if l["code"] == cod)
-        self.assertEqual((d["kpi"]["aprovado"], d["kpi"]["ressalva"]), (K["prec"] - n_cod, n_cod)); self.assertEqual(d["aprovadores"][0]["estado"], "aprovou")
+        # update 10: a resposta do e-mail vale como a assinatura da Mariana; «IPI aprovado» só com a do Gabriel também
+        self.assertEqual((d["kpi"]["um"], d["kpi"]["ressalva"], d["kpi"]["aprovado"]), (K["prec"] - n_cod, n_cod, 0)); self.assertEqual([a["estado"] for a in d["aprovadores"]], ["aprovou", "aguardando"])
+        self.assertTrue(all(l["ass"]["mariana"]["via"] == "e-mail" for l in d["itens"] if l["sit"] == "um"))
         self.assertEqual(C.get("/api/export/ipi.xlsx").status_code, 200)
         # perfil «Aprovador IPI»: só a tela dele (o login é ligado só neste trecho)
         kpi_app = C.get("/api/ipi").json["kpi"]          # antes de ligar o login: a tela deles mostra os mesmos números
-        import auth as AU
-        os.environ["PSD_AUTH"] = "on"
+        import auth as AU, json as JS
+        os.environ["PSD_AUTH"] = "on"; extra_antes = None
         try:
-            AU.create_user("adm_teste_ipi", "senha-do-teste-1", "admin"); AU.create_user("aprov_teste_ipi", "senha-do-teste-2", "aprovador_ipi")
-            c2 = A.app.test_client(); c2.post("/login", data={"username": "aprov_teste_ipi", "password": "senha-do-teste-2", "next": "/"})
+            AU.create_user("adm_teste_ipi", "senha-do-teste-1", "admin"); AU.create_user("gabriel_teste_ipi", "senha-do-teste-2", "aprovador_ipi"); AU.create_user("mariana_teste_ipi", "senha-do-teste-3", "aprovador_ipi")
+            c2 = A.app.test_client(); c2.post("/login", data={"username": "gabriel_teste_ipi", "password": "senha-do-teste-2", "next": "/"})
+            with c2.session_transaction() as s: self.assertGreater(s["ate"] - time.time(), 6 * 24 * 3600)          # aprovador: sessão de 7 dias (celular)
             self.assertTrue(c2.get("/dashboard").headers["Location"].endswith("/aprovacao-ipi")); self.assertEqual(c2.get("/api/ipi").status_code, 403)
             self.assertEqual(c2.get("/api/rd/des").status_code, 403); self.assertEqual(c2.get("/aprovacao-ipi").status_code, 200)
             ap = c2.get("/api/ipi/aprovador").json; self.assertEqual(ap["kpi"], kpi_app); self.assertEqual(sum(1 for l in ap["itens"] if l["sit"] == "ressalva"), n_cod); self.assertEqual(c2.post("/api/ipi/envio").status_code, 403)
+            self.assertEqual((ap["voce"]["chave"], ap["prexx"]), ("gabriel", False)); self.assertNotIn("proximos", ap)
             x2 = c2.get("/api/ipi/aprovador/planilha.xlsx"); self.assertEqual(x2.status_code, 200); self.assertIn("APROVACAOIPI.xlsx", x2.headers["Content-Disposition"])          # «Baixar planilha» da tela deles
+            acao = lambda cl, **b: cl.post("/api/ipi/aprovador/acao", json=b)
+            um = [l["id"] for l in ap["itens"] if l["sit"] == "um"]
+            self.assertEqual(acao(c2, acao="assinar", ids=um).json["n"], len(um))                                # «Aprovar todos» do Gabriel
+            ap = c2.get("/api/ipi/aprovador").json; self.assertEqual(ap["kpi"]["aprovado"], len(um)); self.assertEqual(acao(c2, acao="assinar", ids=um).json["n"], 0)          # assinar de novo não duplica
+            self.assertEqual(acao(c2, acao="prexx", ids=um, estado="pend").status_code, 403)                    # só a Mariana marca a Prexx
+            x = um[0]; self.assertEqual(acao(c2, acao="outro", ids=[x], ipi=2.6, obs="é furgão").json["n"], 1)
+            it = next(l for l in c2.get("/api/ipi/aprovador").json["itens"] if l["id"] == x)
+            self.assertEqual((it["sit"], it["pedido"]["ipi"], it["pedido"]["por"], it["ass"]["mariana"]), ("ressalva", 2.6, "gabriel", None))
+            acao(c2, acao="retirar", ids=[x]); it = next(l for l in c2.get("/api/ipi/aprovador").json["itens"] if l["id"] == x)
+            self.assertEqual(it["sit"], "enviado")                                                              # as assinaturas caíram com o pedido (inclusive a do e-mail)
+            c3 = A.app.test_client(); c3.post("/login", data={"username": "mariana_teste_ipi", "password": "senha-do-teste-3", "next": "/"})
+            ap3 = c3.get("/api/ipi/aprovador").json; self.assertEqual((ap3["voce"]["chave"], ap3["prexx"]), ("mariana", True))
+            apr = [l["id"] for l in ap3["itens"] if l["sit"] == "aprovado"]; self.assertEqual(len(apr), len(um) - 1)
+            self.assertEqual(acao(c3, acao="prexx", ids=apr, estado="pend").json["n"], len(apr)); self.assertEqual(c3.get("/api/ipi/aprovador").json["kpi"]["pxp"], len(apr))
+            self.assertEqual(acao(c3, acao="prexx", ids=apr[:1], estado="ok").json["n"], 1)
+            acao(c2, acao="desfazer", ids=[apr[1]]); K3 = c3.get("/api/ipi/aprovador").json["kpi"]               # o Gabriel retira a assinatura: sai da Prexx
+            self.assertEqual((K3["pxok"], K3["pxp"], K3["aprovado"]), (1, len(apr) - 2, 0))
+            # o IPI do servidor mudou: a assinatura (e a do e-mail) perde a validade
+            y = apr[2]; con = sqlite3.connect(DB); rid, extra_antes = next((r, e) for r, e in con.execute("SELECT id, extra FROM rd_projects") if str(JS.loads(e or "{}").get("ID") or f"L{r}") == y)
+            ex = JS.loads(extra_antes or "{}"); it = next(l for l in ap3["itens"] if l["id"] == y); ex["IPI"] = 2.6 if (it["ipi"] or it["sug"]) == 10.4 else 10.4
+            con.execute("UPDATE rd_projects SET extra=? WHERE id=?", (JS.dumps(ex), rid)); con.commit(); con.close()
+            it = next(l for l in c3.get("/api/ipi/aprovador").json["itens"] if l["id"] == y)
+            self.assertEqual((it["sit"], it["ass"]["gabriel"], it["ass_vencida"]), ("enviado", None, ["gabriel"]))
+            self.assertEqual(c3.get("/api/ipi/aprovador/planilha.xlsx").status_code, 200)
         finally:
             os.environ["PSD_AUTH"] = "off"
-            c = sqlite3.connect(DB); c.execute("DELETE FROM users WHERE username IN ('adm_teste_ipi','aprov_teste_ipi')"); c.commit(); c.close()
+            c = sqlite3.connect(DB); c.execute("DELETE FROM users WHERE username IN ('adm_teste_ipi','gabriel_teste_ipi','mariana_teste_ipi')")
+            if extra_antes is not None: c.execute("UPDATE rd_projects SET extra=? WHERE id=?", (extra_antes, rid))
+            c.commit(); c.close()
 
     def test_13_brands_mostra_codigo_perfect(self):
         d = C.get("/api/brands/MOTORCRAFT/items?all=1").json; self.assertTrue(d["rows"]); self.assertTrue(all("perfect_codes" in r for r in d["rows"]))

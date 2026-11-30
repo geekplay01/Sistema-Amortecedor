@@ -277,3 +277,32 @@ e o Gabriel Santos, tela para os aprovadores, regra 10,4 leve e passeio × 2,6 u
   preparar → planilha → confirmar → resposta «Aprovei…, exceto o X» → 46 aprovados e 1 com ressalva, bolinha da Mariana verde.
 - [x] Testes: `test_ipi` e `test_12c` (integração, com o login ligado só no trecho do aprovador); 9/9 verdes.
 - [ ] Commit, à espera do usuário. O primeiro envio real: o usuário clica «Enviar para aprovação», arrasta a planilha no Gmail e confirma.
+
+## Update 10 (30/11/2026) — aprovação pelo próprio sistema e Prexx
+Pedido: reimaginar a Aprovação de IPI (skill `frontend-design`, sem textos de instrução), mostrar melhor IPI e itens, cada aprovador aprova pelo
+sistema, só itens em pendente precificação (double check no servidor), vínculo com a Prexx, preparar mais logins, celular e acesso fora da empresa.
+- Fatos do servidor (só leitura, 30/11): DES Amortecedor + Linha pesada = ITEM RECEBIDO 805, EM COTAÇÃO 288, PEDIDO CONFIRMADO 90, FINALIZANDO CIT 47.
+  Negociação finalizada só nos 47 (validação: PENDENTE COMPRAS 39, vazio 8; Inmetro: vazio 25, PENDENTE INMETRO 22; validador preenchido em 28).
+  Não há campo de quem assina o IPI, nem «validação finalizada», nem o status «PENDENTE INFORMAÇÃO DO ITEM».
+- Decisões (rodadas 1 e 2, «Restante sim»):
+  - Pendente precificação = negociação finalizada e status ainda não ITEM RECEBIDO nem PENDENTE INFORMAÇÃO DO ITEM; Inmetro e validação não
+    contam (hoje 47). EM COTAÇÃO / PEDIDO CONFIRMADO ficam como «Próximos» só no Monitoramento; a tela dos aprovadores mostra só os pendentes.
+  - Cada aprovador (Mariana e Gabriel Santos) tem uma chave por item; «IPI aprovado» só com as duas, senão «1 de 2». «Aprovar todos» com
+    confirmação; pode desfazer a própria chave; «Pedir outro IPI» → com ressalva, volta para o Italo. O e-mail continua como aviso e a resposta
+    ainda conta. A assinatura guarda ID, IPI assinado, quem e quando; se o IPI mudar no servidor, perde a validade.
+  - Prexx: sem e-mail. Com o IPI aprovado, a Mariana seleciona os itens e marca «Pendente aprovação Prexx»; quando a Prexx aprova, ela volta e
+    marca «Aprovado Prexx». Indicador «Pendente aprovação Prexx» nos dois lados.
+  - Logins: cada aprovador com o próprio login (papel Aprovador IPI), criado pelo usuário; no celular sessão de 7 dias e botão Sair. Acesso fora
+    da empresa: VPN da empresa, senão Tailscale; nunca abrir porta no roteador; o PC fica ligado e sem suspender (configuração do usuário).
+  - Cancelar pelo app o envio não confirmado de 27/11 (id 1) depois de aplicar.
+- [x] 30/11 · Maquete `maquetes/aprovacao_ipi_v2_maquete.html` (47 itens reais, estados de exemplo, ver como Mariana/Gabriel): etapas que filtram,
+  grupos 10,4/2,6 com «Aprovar todos», linha com as duas assinaturas (chave + nome + hora sobre a linha), «Outro IPI», seleção da Mariana para a
+  Prexx, Desfazer; claro, escuro e celular conferidos no navegador.
+- [x] 30/11 · Maquete aprovada («Aprovo, aplicar»). Aplicado: `ipi.py` (pendente, _passou, aprovador_de, _estados, acao; tabelas ipi_assinaturas,
+  ipi_pedidos, ipi_prexx, ipi_eventos; o e-mail vale como assinatura da Mariana no IPI enviado), rota `POST /api/ipi/aprovador/acao`, sessão de 7 dias
+  do aprovador (`auth.SESSAO`), tela `/aprovacao-ipi` nova (marca.css `.ap-*`), Monitoramento com 5 etapas e as assinaturas na Situação, Excel com
+  as assinaturas, seed e fake_server com SUB STATUS NEGOCIAÇÃO, testes (`test_ipi`, `test_12c`).
+- [x] Envio de 27/11 (id 1): o usuário o **confirmou** em 30/11 às 10:44, então não foi cancelado (nada gravado no banco real). No banco real a
+  regra nova dá os mesmos 47 (FINALIZANDO CIT com NEGOCIAÇÃO FINALIZADA). Conferido na cópia com login de teste: Gabriel assina pela chave → IPI
+  aprovado; Mariana seleciona e marca Pendente Prexx com Desfazer; celular; Monitoramento com 5 etapas. Testes 9/9.
+- [ ] Reiniciar o app real e commit, à espera do usuário. Logins da Mariana e do Gabriel: o usuário cria (perfil Aprovador IPI).

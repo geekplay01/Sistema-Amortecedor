@@ -72,6 +72,7 @@ def build(path, n_products=400, seed=11):
             rows.append(("COX0001", None, "DESENVOLVIMENTO", "EM COTAÇÃO", None, "PENDENTE COMPRAS", "ZS", "FIAT", "UNO", None, "COXIM DO AMORTECEDOR", 2010, 2015, "PERFECT", 0, 0, "{}", "COX"))   # fora do universo
             c.executemany("INSERT INTO rd_projects(code,product_id,suggestion,status,drawing_substatus,validation_substatus,supplier,make,vehicle,application_text,description,year_from,year_to,brand,curtiu,nao_curtiu,extra,line) "
                           "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)", rows)
+            c.execute("UPDATE rd_projects SET negotiation_substatus='NEGOCIAÇÃO FINALIZADA' WHERE status='FINALIZANDO CIT'")          # update 10: regra de pendente precificação
             c.executemany("INSERT INTO sample_orders(perfect_code,sc_number,supplier,stage,application) VALUES(?,?,?,?,?)",
                           [(f"AMD{5000 + i:04d}", f"{7600 + i}", ["EWIN", "ZS"][i % 2], ["sc_aberta", "chegou", "aprovado"][i % 3], "FIAT - UNO - DIANT. LD") for i in range(0, 30, 3)])
             c.commit()

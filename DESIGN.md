@@ -191,9 +191,10 @@ Um cartão (`.psd-banc`): cabeçalho com o código, a descrição e os dados do 
 - Abaixo de 1100 px as colunas viram uma.
 
 ### 6.4d Monitoramento de IPI (update 9, `telas/ipi.js`; maquete aprovada em 27/11/2026)
-- **Faixa do fluxo** `.psd-fluxo`: os 4 números são o caminho do item, da esquerda para a direita (Pendente controladoria → Pendente precificação →
-  Enviados para aprovação → IPI aprovado); cada um é um botão que filtra a lista (o escolhido ganha a linha azul-clara embaixo). Os aprovadores ficam dentro
-  de «Enviados» (`.psd-pes`), com a bolinha `.psd-dot`: amarela = aguardando, verde = aprovou, cinza = nada enviado.
+- **Faixa do fluxo** `.psd-fluxo`: os 5 números são o caminho do item, da esquerda para a direita (update 10: Pendente precificação → Aguardando aprovação →
+  IPI aprovado → Pendente aprovação Prexx → Aprovado Prexx); cada um é um botão que filtra a lista (o escolhido ganha a linha azul-clara embaixo). Os
+  aprovadores ficam dentro de «Aguardando» (`.psd-pes`), com «assinou n de N» e a bolinha `.psd-dot`: amarela = falta assinar, verde = assinou todos.
+  Na coluna Situação, embaixo do selo, as duas assinaturas (nome e hora, ou «–») ou o pedido de outro IPI com «Retirar pedido».
 - **Uma ação principal**: «Enviar para aprovação» (com o número de itens) no topo, à direita; «Baixar Excel» é secundário. O e-mail **não** aparece na tela:
   o botão baixa a planilha e abre o Gmail numa nova aba. Envio preparado = faixa `.psd-envio` (azul-claro) com «Confirmar envio» / «Cancelar».
 - **Resposta** `.psd-resp`: a resposta da Mariana como chegou; verde com o trecho da aprovação marcado (`mark`) quando o corpo aprova; neutra quando não.
@@ -205,11 +206,19 @@ Um cartão (`.psd-banc`): cabeçalho com o código, a descrição e os dados do 
   tokens `--ap-*` clareados); no topo também «Baixar planilha» (os itens de agora no modelo IPI.xlsx, com a situação). Título sem envio: «47 itens
   pendentes de aprovação de IPI». em azul-petróleo profundo próprio (`body.psd-aprov`: fundo `#071820`, superfície `#0C2430`; 10,4% em
   azul-céu `#64C4E9`, 2,6% em lilás `#A890F2`, aguardando em laranja, aprovado em verde), sem menu, ícone do PERFECT Shock Data no topo
-  (`static/img/shock-data-128.png`). A página conta uma coisa: **qual alíquota vai em cada item**. Ordem: a frase do momento (`.ap-frase`, muda com a
-  situação: finalizando o CIT · aguardam sua aprovação · aprovados), o caminho em 3 passos numerados (`.ap-cam`, é uma sequência: preparada → enviada →
-  aprovada; atual em laranja, feitos em verde), a resposta aprovada (`.ap-resp`), as pessoas com a bolinha, a busca e os filtros (Todos, Aguardando,
-  Aprovados) e o **elemento memorável**: as duas alíquotas como as duas colunas (`.ap-pista`), com o número grande (64 px) no cabeçalho, o total à
-  direita e a faixa de proporção acima. Os mesmos dados do Monitoramento de IPI; só leitura. Próximos cadastros recolhidos (`details`).### 6.5 Retorno e estados
+  (`static/img/shock-data-128.png`). **Update 10 (30/11/2026, maquete «livro de assinaturas» aprovada; substitui as colunas `.ap-pista`):** sem
+  textos de instrução; só os itens pendentes de precificação. Ordem: o título com o que falta para quem está logado («30 itens esperam sua
+  assinatura»), as **etapas** `.ap-etapas` (Faltam assinaturas → IPI aprovado → Pendente aprovação Prexx → Aprovado Prexx; cada uma filtra; bolinha
+  e traço embaixo na cor da etapa), a busca e os filtros (`.ap-chip`: Todos, Falta a sua, 1 de 2, Outro IPI pedido) e os **dois grupos** `.ap-grupo`
+  (10,4% e 2,6%), cada um com o número grande (58 px), a barra de progresso (verde aprovados, laranja uma assinatura, linha sem) e «Aprovar todos (n)»
+  (verde, uma ação por grupo, com confirmação `.ap-dlg`). **Elemento memorável:** cada item é uma linha do livro (`.ap-linha`): o IPI, código com ID e
+  marca, veículo com posição, aplicação e a regra da sugestão, e as **duas assinaturas** `.ap-ass` — a de quem está logado é uma chave
+  (`.ap-chave`, role switch), a do outro é um selo; nome e hora sobre a linha de assinatura, que fica verde e **se desenha** da esquerda para a
+  direita ao assinar (o único movimento da tela; some com movimento reduzido). Situação `.ap-sit` à direita e «Outro IPI» (diálogo com 10,4/2,6 e
+  observação; a linha vira o quadro laranja `.ap-ressalva`). A Mariana vê uma caixa de seleção nos itens aprovados e «Selecionar aprovados» no grupo; a
+  barra flutuante `.ap-barra` traz «Pendente aprovação Prexx» e «Aprovado Prexx». Toda ação em lote mostra o aviso `.ap-aviso` com «Desfazer».
+  No celular (≤ 900 px) a linha empilha: IPI, código e situação; veículo; as duas assinaturas lado a lado; «Outro IPI».
+### 6.5 Retorno e estados
 - Carregando: `PSDTW.esqueleto(linhas, kpis)` no lugar do conteúdo (preferir a texto «Carregando…»); `carregando()` para blocos pequenos.
 - Vazio: `PSDTW.empty(texto)` — frase curta com o que fazer.
 - Aviso de estado: `PSDTW.notice(html, "blue"|"amber"|"red")`. Não usar para explicar regra (ver §2.3).

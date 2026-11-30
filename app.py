@@ -720,10 +720,20 @@ def api_inmetro():
 @app.get("/api/ipi")
 def api_ipi(): return jsonify(ipi.publico({k: request.args.get(k, "") for k in ("sit", "ipi", "q")}))
 
-@app.get("/api/ipi/aprovador")          # tela do perfil «Aprovador IPI»: só leitura
+@app.get("/api/ipi/aprovador")          # tela do perfil «Aprovador IPI» (update 10: só os pendentes de precificação; cada um assina pelo sistema)
 def api_ipi_aprovador():
-    d = ipi.publico({})          # os mesmos dados da tela Monitoramento de IPI (pedido do usuário, 27/11/2026)
-    return jsonify(kpi=d["kpi"], aprovadores=d["aprovadores"], itens=d["itens"], proximos=d["proximos"], resposta=d["resposta"], envio=d["envio_info"], usuario=(auth.current_user() or {}).get("username"))
+    d = ipi.publico({}); u = auth.current_user(); k = ipi.aprovador_de(u)
+    voce = next(({"chave": a["chave"], "nome": a["nome"]} for a in ipi.APROVADORES if a["chave"] == k), None)
+    return jsonify(kpi=d["kpi"], aprovadores=d["aprovadores"], itens=d["itens"], voce=voce, prexx=k == ipi.PREXX, usuario=(u or {}).get("username"))
+
+@app.post("/api/ipi/aprovador/acao")          # assinar · desfazer · outro · retirar · prexx (ipi.acao)
+def api_ipi_aprovador_acao():
+    b = request.get_json(force=True) or {}; u = auth.current_user()
+    try:
+        return jsonify(ok=True, **ipi.acao(ipi.aprovador_de(u), b.get("acao"), b.get("ids") or [], ipi.LEVE if b.get("ipi") == 10.4 else ipi.PESADO if b.get("ipi") == 2.6 else None,
+                                           b.get("obs"), b.get("estado"), _quem(), admin=auth.is_admin()))
+    except PermissionError as e: return jsonify(error=str(e)), 403
+    except ValueError as e: return jsonify(error=str(e)), 400
 
 @app.get("/api/ipi/aprovador/planilha.xlsx")          # «Baixar planilha» da tela dos aprovadores: os itens de agora no modelo IPI.xlsx
 def api_ipi_aprovador_planilha():

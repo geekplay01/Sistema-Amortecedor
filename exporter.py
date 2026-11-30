@@ -291,12 +291,14 @@ def _ipi(a):
     """Update 9: Monitoramento de IPI com os filtros da tela — as 16 colunas do modelo IPI.xlsx e a situação no app; aba de próximos cadastros."""
     import ipi
     d = ipi.publico({k: a.get(k, "") for k in ("sit", "ipi", "q")})
-    SIT = {"prec": "Pendente precificação", "enviado": "Enviado", "ressalva": "Com ressalva", "aprovado": "IPI aprovado"}
     lin = lambda l, extra: [l["id"], l["code"], l["ipi"], l["family"], l["make"], l["vehicle"], l["application_text"], l["brand"], l["description"], l["year_from"], l["year_to"],
                             *[", ".join(l["refs"].get(k) or []) for k in ipi.REFS], *extra]
     cab = ipi.COLUNAS + ["IPI sugerido", "Regra da sugestão"]
-    return [("Pendente controladoria", cab + ["Situação", "Enviado em", "IPI no Protheus"], [lin(l, [l["sug"], l["regra"], SIT.get(l["sit"], l["sit"]), l["enviado_em"], l["bi03"]]) for l in d["itens"]],
-             [8, 12, 6, 22, 14, 18, 26, 12, 36, 10, 10, 26, 16, 16, 16, 16, 10, 30, 18, 18, 12]),
+    ass = lambda l, k: (l["ass"].get(k) or {}).get("em")          # update 10: quando cada aprovador assinou
+    ped = lambda l: (f"{l['pedido']['ipi']:g}".replace(".", ",") if l["pedido"]["ipi"] else "") + (f" ({l['pedido']['obs']})" if l["pedido"]["obs"] else "") if l["pedido"] else None
+    return [("Pendente precificação", cab + ["Situação", "Assinatura Mariana", "Assinatura Gabriel", "Outro IPI pedido", "Enviado em", "IPI no Protheus"],
+             [lin(l, [l["sug"], l["regra"], ipi.SITUACAO.get(l["sit"], l["sit"]), ass(l, "mariana"), ass(l, "gabriel"), ped(l), l["enviado_em"], l["bi03"]]) for l in d["itens"]],
+             [8, 12, 6, 22, 14, 18, 26, 12, 36, 10, 10, 26, 16, 16, 16, 16, 10, 30, 22, 18, 18, 24, 18, 12]),
             ("Próximos cadastros", cab + ["Status"], [lin(l, [l["sug"], l["regra"], l["status"]]) for l in d["proximos"]], [8, 12, 6, 22, 14, 18, 26, 12, 36, 10, 10, 26, 16, 16, 16, 16, 10, 30, 18])], len(d["itens"])
 BUILD["ipi"] = _ipi
 def _garantia(a):
