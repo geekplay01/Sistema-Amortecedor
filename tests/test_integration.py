@@ -386,7 +386,16 @@ class Fluxo(unittest.TestCase):
             con.execute("UPDATE rd_projects SET extra=? WHERE id=?", (JS.dumps(ex), rid)); con.commit(); con.close()
             it = next(l for l in c3.get("/api/ipi/aprovador").json["itens"] if l["id"] == y)
             self.assertEqual((it["sit"], it["ass"]["gabriel"], it["ass_vencida"]), ("enviado", None, ["gabriel"]))
-            self.assertEqual(c3.get("/api/ipi/aprovador/planilha.xlsx").status_code, 200)
+            self.assertEqual(c3.get("/api/ipi/aprovador/planilha.xlsx").status_code, 200)          # (planilha da tela deles)
+            # update 11: o administrador (master) vê a tela deles e assina como a Mariana ou o Gabriel; fica «por <login>»
+            c4 = A.app.test_client(); c4.post("/login", data={"username": "adm_teste_ipi", "password": "senha-do-teste-1", "next": "/"})
+            self.assertIn("psd-ipibtn", c4.get("/dashboard").get_data(as_text=True)); self.assertNotIn("psd-ipibtn", c2.get("/aprovacao-ipi").get_data(as_text=True))
+            a4 = c4.get("/api/ipi/aprovador").json; self.assertTrue(a4["master"] and a4["prexx"]); self.assertIsNone(a4["voce"]); self.assertIsInstance(c4.get("/api/ipi/resumo").json["falta"], int)
+            z = next(l["id"] for l in a4["itens"] if l["sit"] == "um" and not l["ass"]["gabriel"])
+            self.assertEqual(acao(c4, acao="assinar", ids=[z]).status_code, 403)                                  # sem escolher por quem age, não assina
+            self.assertEqual(acao(c4, acao="assinar", ids=[z], como="gabriel").json["n"], 1)
+            it = next(l for l in c4.get("/api/ipi/aprovador").json["itens"] if l["id"] == z); self.assertEqual((it["sit"], it["ass"]["gabriel"]["por"]), ("aprovado", "adm_teste_ipi"))
+            self.assertEqual(c2.get("/api/ipi/resumo").status_code, 403)                                         # o resumo do topo é só do administrador
         finally:
             os.environ["PSD_AUTH"] = "off"
             c = sqlite3.connect(DB); c.execute("DELETE FROM users WHERE username IN ('adm_teste_ipi','gabriel_teste_ipi','mariana_teste_ipi')")
@@ -453,10 +462,18 @@ class Fluxo(unittest.TestCase):
         import io, pandas as pd
         self.assertEqual(C.get("/api/warranty").status_code, 404)          # etapa 18: a garantia só vem do servidor (rotas antigas da planilha saíram)
         code = sqlite3.connect(DB).execute("SELECT perfect_code FROM products ORDER BY id LIMIT 1").fetchone()[0]
-        b = io.BytesIO(); pd.DataFrame({"Linha": ["AMORTECEDOR"] * 2, "Codigo": ["S1", "S2"], "Mínimo": [7.25, 9], "Melhor Preço": ["E-WIN = DES. 2026-11-03", "ZS = DES. 2026-11-03"], "PartNumber": [code, "NAOEXISTE"], "FOB EWIN": ["$ 7,25", None], "FOB ZS": [None, "$ 9"], "FOB XGM": [None, None]}).to_excel(b, index=False); b.seek(0)
+        b = io.BytesIO(); pd.DataFrame({"Linha": ["AMORTECEDOR"] * 2, "Codigo": ["S1", "S2"], "Mínimo": [7.25, 9], "Melhor Preço": ["E-WIN = DES. 2026-11-03", "ZS = DES. 2026-11-03"], "PartNumber": [code, "NAOEXISTE"], "FOB EWIN": ["$ 7,25", None], "FOB ZS": [None, "$ 9"], "FOB XGM": [None, None]}).to_excel(b, index=False); b.seek(0); xl = b.getvalue()
         r = C.post("/api/fob/import", data={"file": (b, "fob.xlsx")}, content_type="multipart/form-data").json; self.assertEqual((r["com_fob"], r["fob_sem_produto"]), (1, 1))
         self.assertEqual(sqlite3.connect(DB).execute("SELECT fob, fob_supplier FROM products WHERE perfect_code=?", (code,)).fetchone(), (7.25, "E-WIN"))
         for slug in ("pedidos-aberto", "vendas", "garantia", "metas"): self.assertEqual(C.get("/" + slug).status_code, 200, slug)
+        # update 11: FOB mudado à mão por fornecedor — vale (e refaz o mínimo) até voltar ao da planilha, inclusive depois de reenviar a planilha
+        ck = code.strip().upper(); prod = lambda: sqlite3.connect(DB).execute("SELECT fob, fob_supplier FROM products WHERE perfect_code=?", (code,)).fetchone()
+        self.assertEqual(C.put("/api/fob/" + code, json={"fornecedor": "ZS", "valor": "6,90"}).json["valor"], 6.9); self.assertEqual(prod(), (6.9, "ZS"))          # incluiu ZS mais barato
+        lin = next(x for x in C.get("/api/fob?q=" + code).json["rows"] if x["perfect_code"] == code); self.assertEqual((lin["fob_origem"], lin["manual"]["ZS"]["valor_planilha"]), ("MANUAL", None))
+        self.assertEqual(C.put("/api/fob/" + code, json={"fornecedor": "ZS", "valor": "0"}).status_code, 400); self.assertEqual(C.put("/api/fob/" + code, json={"fornecedor": "XX", "valor": 5}).status_code, 400)
+        C.post("/api/fob/import", data={"file": (io.BytesIO(xl), "fob.xlsx")}, content_type="multipart/form-data"); self.assertEqual(prod(), (6.9, "ZS"))          # reenviar não apaga o manual
+        self.assertEqual(C.put("/api/fob/" + code, json={"fornecedor": "ZS", "valor": None}).json["valor"], None); self.assertEqual(prod(), (7.25, "E-WIN"))          # voltou ao da planilha
+        self.assertEqual([r[0] for r in sqlite3.connect(DB).execute("SELECT acao FROM fob_hist WHERE codigo=? ORDER BY id", (ck,))], ["manual", "voltou à planilha"])
 
     def test_19_lados_atalhos_batem_com_a_lista(self):
         """Cada número da tela Lados é um atalho: clicar nele filtra a lista e o total tem de ser o mesmo número."""

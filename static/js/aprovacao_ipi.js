@@ -13,8 +13,11 @@
   const G = [{ v: 10.4, cor: "var(--ap-leve)", t: "Leve e passeio", d: "carros e utilitários leves" }, { v: 2.6, cor: "var(--ap-pesado)", t: "Utilitário e pesado", d: "pick-ups, vans, caminhões e linha pesada" }];
   const SIT = { prec: "0 de 2", enviado: "0 de 2", um: "1 de 2", aprovado: "IPI aprovado", pxp: "Pendente Prexx", pxok: "Aprovado Prexx", ressalva: "Outro IPI pedido" };
   let d = null, f = "", busca = "", sel = new Set(), ultimo = null, aviso = null, ocupado = false;
+  /* update 11: o administrador (master) escolhe por quem age; a escolha fica no navegador */
+  let como = "mariana"; try { como = localStorage.getItem("psd-ipi-como") || "mariana"; } catch (e) { }
   const curto = k => ((d.aprovadores.find(a => a.chave === k) || {}).nome || k).split(" ")[0];
-  const eu = () => d.voce && d.voce.chave;
+  const eu = () => d.master ? como : d.voce && d.voce.chave;
+  const nomeEu = () => (d.aprovadores.find(a => a.chave === eu()) || {}).nome || "";
   const assinou = (r, k) => !!(r.ass || {})[k];
   const faltaSua = r => !!eu() && !assinou(r, eu()) && r.sit !== "ressalva";
   const FILTROS = { ass: r => ["prec", "enviado", "um"].includes(r.sit), aprov: r => r.sit === "aprovado", pxp: r => r.sit === "pxp", pxok: r => r.sit === "pxok",
@@ -24,7 +27,7 @@
 
   const ass = (r, k) => { const a = (r.ass || {})[k], on = !!a, meu = k === eu(), venc = (r.ass_vencida || []).includes(k);
     const cls = `ap-ass a-${k}${on ? " on" : ""}${ultimo === r.id + k ? " acabou" : ""}`;
-    const qd = on ? `${quando(a.em)}${a.via === "e-mail" ? ", por e-mail" : ""}` : venc ? "o IPI mudou, assinar de novo" : meu ? "falta assinar" : "aguardando";
+    const qd = on ? `${quando(a.em)}${a.via === "e-mail" ? ", por e-mail" : a.por ? `, por ${a.por}` : ""}` : venc ? "o IPI mudou, assinar de novo" : meu ? "falta assinar" : "aguardando";
     const nome = `<span><span class="nm">${esc(curto(k))}</span><span class="qd${venc && !on ? " venc" : ""}">${qd}</span></span>`;
     return meu && r.sit !== "ressalva" ? `<div class="${cls}"><button type="button" class="ap-chave" role="switch" aria-checked="${on}" data-ass="${esc(r.id)}" ${ocupado ? "disabled" : ""} aria-label="Assinatura de ${esc(curto(k))} no ${esc(r.code)}"><i></i></button>${nome}</div>`
       : `<div class="${cls}"><span class="ap-selo">${on ? OK : ""}</span>${nome}</div>`; };
@@ -57,14 +60,17 @@
         <div class="acoes">${elig.length ? `<button type="button" class="ap-btn" data-selg="${g.v}">${tudo ? "Limpar seleção" : `Selecionar aprovados (${nf(elig.length)})`}</button>` : ""}
           ${eu() ? `<button type="button" class="ap-btn prim" data-todos="${g.v}" ${pend.length && !ocupado ? "" : "disabled"}>Aprovar todos${pend.length ? ` (${nf(pend.length)})` : ""}</button>` : ""}</div></div>
         <ul class="ap-linhas">${L.length ? L.map(r => linha(r, g)).join("") : '<li class="ap-vazio">Nenhum item neste filtro.</li>'}</ul></section>`; };
+    const sua = d.master ? `a assinatura de ${curto(eu())}` : "sua assinatura";
     const tit = !d.itens.length ? "Nenhum item pendente de precificação" : !eu() ? `${nf(d.itens.length)} ${d.itens.length === 1 ? "item pendente" : "itens pendentes"} de precificação`
-      : n ? `${nf(n)} ${n === 1 ? "item espera" : "itens esperam"} sua assinatura` : "Todos os itens têm a sua assinatura";
+      : n ? `${nf(n)} ${n === 1 ? "item espera" : "itens esperam"} ${sua}` : `Todos os itens têm ${d.master ? sua : "a sua assinatura"}`;
+    const cm = document.getElementById("ap-como");
+    if (cm && d.master) cm.innerHTML = `<span class="ap-como" role="group" aria-label="Agir como">${d.aprovadores.map(a => `<button type="button" data-como="${a.chave}" aria-pressed="${a.chave === como}">Como ${esc(a.nome.split(" ")[0])}</button>`).join("")}</span>`;
     el.classList.toggle("com-sel", !!d.prexx);
     el.innerHTML = `<h2>${tit}</h2>
       <div class="ap-etapas">${et("ass", "Faltam assinaturas", "var(--ap-fraco)")}${et("aprov", "IPI aprovado", "var(--ap-ok)")}${et("pxp", "Pendente aprovação Prexx", "var(--ap-esp)")}${et("pxok", "Aprovado Prexx", "var(--ap-ok)")}</div>
       <div class="ap-filtro"><label><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>
         <input id="busca" type="search" autocomplete="off" placeholder="Procurar código, ID ou veículo" value="${esc(busca)}" aria-label="Procurar"></label>
-        ${chip("", "Todos", d.itens.length)}${eu() ? chip("sua", "Falta a sua", n) : ""}${chip("um", "1 de 2", conta("um"))}${chip("res", "Outro IPI pedido", conta("res"))}</div>
+        ${chip("", "Todos", d.itens.length)}${eu() ? chip("sua", d.master ? `Falta ${curto(eu())}` : "Falta a sua", n) : ""}${chip("um", "1 de 2", conta("um"))}${chip("res", "Outro IPI pedido", conta("res"))}</div>
       ${G.map(grupo).join("")}`;
     flutua();
     ultimo = null;
@@ -87,12 +93,13 @@
     d = await r.json();
     const vivos = new Set(d.itens.filter(podeSel).map(x => x.id)); sel = new Set([...sel].filter(id => vivos.has(id)));
     if (d.voce) { const q = document.getElementById("ap-quem"); if (q) q.textContent = d.voce.nome; }
+    if (d.master && !d.aprovadores.some(a => a.chave === como)) como = d.aprovadores[0].chave;
     desenhar();
   }
   async function agir(corpo) {
     ocupado = true;
     try {
-      const r = await fetch("/api/ipi/aprovador/acao", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) });
+      const r = await fetch("/api/ipi/aprovador/acao", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(d.master ? { ...corpo, como } : corpo) });
       const j = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(j.error || `Não foi possível salvar (${r.status}).`);
       return j;
@@ -103,6 +110,7 @@
   document.addEventListener("click", async e => {
     const t = e.target.closest("button,input[type=checkbox]"); if (!t || !d || t.closest("#themebtn")) return;
     if (t.closest("#ap-dlg")) return;
+    if (t.dataset.como) { como = t.dataset.como; try { localStorage.setItem("psd-ipi-como", como); } catch (er) { } return desenhar(); }
     if (t.dataset.f !== undefined) { f = f === t.dataset.f ? "" : t.dataset.f; return desenhar(); }
     if (t.dataset.sel) { sel.has(t.dataset.sel) ? sel.delete(t.dataset.sel) : sel.add(t.dataset.sel); return desenhar(); }
     if (t.dataset.selg) { const v = Number(t.dataset.selg), el2 = d.itens.filter(r => val(r) === v && podeSel(r)), tudo = el2.every(r => sel.has(r.id)); el2.forEach(r => tudo ? sel.delete(r.id) : sel.add(r.id)); return desenhar(); }
@@ -117,7 +125,7 @@
         avisar(`${nf(j.n)} ${j.n === 1 ? "item marcado" : "itens marcados"} como ${est === "ok" ? "Aprovado Prexx" : "Pendente aprovação Prexx"}`,
           async () => { for (const [k, ids] of Object.entries(antes)) await agir({ acao: "prexx", ids, estado: k || null }); }); } catch (er) { falhou(er); } return; }
     if (t.dataset.todos) { const v = Number(t.dataset.todos), L = d.itens.filter(r => val(r) === v && faltaSua(r)), n = L.length, it = n === 1 ? "item" : "itens";
-      dlg.innerHTML = `<h3>Aprovar ${nf(n)} ${it} a ${nf(v, 1)}%?</h3><p>Assinatura de ${esc(d.voce.nome)}.</p>
+      dlg.innerHTML = `<h3>Aprovar ${nf(n)} ${it} a ${nf(v, 1)}%?</h3><p>Assinatura de ${esc(nomeEu())}${d.master ? `, por ${esc(d.usuario || "você")}` : ""}.</p>
         <div class="bt"><button type="button" class="ap-btn" data-volta>Voltar</button><button type="button" class="ap-btn prim" data-ok>Aprovar ${nf(n)} ${it}</button></div>`;
       dlg.onclick = async ev => { if (ev.target.closest("[data-volta]")) return dlg.close(); if (!ev.target.closest("[data-ok]")) return;
         dlg.close(); const ids = L.map(r => r.id);

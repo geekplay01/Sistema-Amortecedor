@@ -166,3 +166,9 @@ document.addEventListener("click", async e => { if (!e.target.closest("#psd-fech
   document.addEventListener("click", e => { if (!pop.contains(e.target)) pop.hidden = true; });
   refresh().then(st => { if (st && st.running) poll(); });
 })();
+
+/* ---- update 11: botão «Aprovação de IPI» do topo (só administrador): mostra quantos itens ainda faltam assinar ---- */
+(() => {
+  const b = document.getElementById("psd-ipifalta"); if (!b) return;
+  fetch("/api/ipi/resumo").then(r => r.ok ? r.json() : null).then(d => { if (d && d.falta) { b.textContent = d.falta.toLocaleString("pt-BR"); b.hidden = false; } }).catch(() => {});
+})();

@@ -286,6 +286,15 @@ ETAPA 24 — 25/11/2026 (decisões em DECISOES_ETAPA24.md, regras em REGRAS_DE_N
    - Fora da empresa: o PC continua sendo o servidor e precisa ficar ligado, sem suspender (Configurações do Windows › Energia).
      Caminho recomendado: a VPN da empresa (pergunte à TI); sem ela, o Tailscale (instale no PC e nos celulares, mesma conta; o app abre pelo
      endereço 100.x.x.x do PC, porta 5000). Não abra porta no roteador.
+ - Atualização de 01/12/2026 (update 11):
+   - Botão «Aprovação de IPI» no topo (só administrador): abre a tela dos aprovadores; lá você escolhe «Como Mariana» ou «Como Gabriel» e assina
+     por eles (fica registrado que foi você).
+   - Validação, passo 3: desenhos grandes lado a lado, uma medida por vez embaixo (‹ ›, Enter) e a tabela em «Ver todas as medidas».
+     Os números no desenho são redondos: azul falta conferir, verde conferida, vermelho reprovada.
+   - FOB: clique no preço de um fornecedor para mudar ou incluir; vale até «Voltar ao da planilha», mesmo reenviando a planilha.
+   - Celular: indicadores 2 por linha, «Filtros» num botão, tabelas com a 1ª coluna fixa e cartões nas telas de consulta; Validação, Damping,
+     Desenhos e Atualização só para consulta. Para pôr na tela inicial: no Chrome do Android, menu ⋮ › «Adicionar à tela inicial»; no iPhone,
+     Safari › Compartilhar › «Adicionar à Tela de Início». (Pelo endereço da rede, http, o Android cria um atalho; o modo app completo pede https.)
  OPCIONAL: leitura das medidas pelo Claude (API da Anthropic; as imagens dos desenhos saem do PC)
  1. .venv\Scripts\python.exe -m pip install anthropic
  2. No arquivo %USERPROFILE%\.perfect_shock_data\.env, acrescente  ANTHROPIC_API_KEY=<chave da API da Anthropic>

@@ -305,4 +305,24 @@ sistema, só itens em pendente precificação (double check no servidor), víncu
 - [x] Envio de 27/11 (id 1): o usuário o **confirmou** em 30/11 às 10:44, então não foi cancelado (nada gravado no banco real). No banco real a
   regra nova dá os mesmos 47 (FINALIZANDO CIT com NEGOCIAÇÃO FINALIZADA). Conferido na cópia com login de teste: Gabriel assina pela chave → IPI
   aprovado; Mariana seleciona e marca Pendente Prexx com Desfazer; celular; Monitoramento com 5 etapas. Testes 9/9.
-- [ ] Reiniciar o app real e commit, à espera do usuário. Logins da Mariana e do Gabriel: o usuário cria (perfil Aprovador IPI).
+- [x] App real reiniciado e commit 5fe3e16. Logins da Mariana e do Gabriel: o usuário cria (perfil Aprovador IPI).
+
+## Update 11 (01/12/2026) — Validação maior, números redondos, celular, FOB editável, acesso master aos aprovadores
+Regra do usuário para este e os próximos: usar o código atual como referência para não mudar o que não foi pedido, e consultar o graphify antes de editar.
+- Rodada 1 (respostas): Q2 (desenhos lado a lado e grandes, uma medida por vez, tabela recolhida), Q3 (números redondos com cor pela situação)
+  e Q5 (FOB por fornecedor, valor manual vale até voltar ao da planilha, histórico, só administrador, Excel com a origem) aceitas.
+  Q4 aceita com /ui-ux-pro-max, uma versão só e **sem mudar nada no app do computador** (só telas pequenas). Q1 mudou: o botão fica no sistema
+  principal para o usuário ver o que os aprovadores usam; o acesso dele é master (ver, alterar e aprovar).
+- /ui-ux-pro-max: nesta instalação só há o SKILL.md (sem a ferramenta de busca); valem as regras de prioridade dele (toque 44 px, sem rolagem
+  lateral da página, texto ≥ 12 px).
+- [x] Maquete `maquetes/update11_maquete.html` (desenhos e medidas reais do AMD2441, validação 11): Validação e números, FOB, Celular, Aprovadores (Q1).
+- [x] Rodada 2 e maquete aprovadas («Sim, aprovo»): botão «Aprovação de IPI» no topo (admin, com o número do que falta assinar); na tela deles o
+  master escolhe «Como Mariana | Como Gabriel» e a assinatura fica «por <login>».
+- [x] Aplicado: `app.py` (/api/ipi/resumo, `como`, PUT /api/fob/<código>), `ipi._estados` (por), `fob_merge` (editar, _recalc, _aplicar_manuais,
+  manuais; tabelas fob_manual e fob_hist), `page.html`/`app.js` (botão do topo, aviso do celular), `aprovacao_ipi.*` (master), `pages_exec.js` (FOB),
+  `telas/validacao.js` (passo 3 novo: desenhos lado a lado, faixa de uma medida, números redondos por situação, tabela recolhida), `tw.js` (data-l nas
+  células, botão «Filtros»), `marca.css` (tudo isso + bloco do celular até 767 px), `base.html` + `static/manifest.json` + ícones (tela inicial).
+  Conferido na cópia: computador igual (Pedidos, Desenvolvimento), celular (Desenvolvimento, Monitoramento em cartões, Validação só consulta), Validação
+  (clique pôs o número e avançou), FOB (11,75 manual, origem MANUAL). Ajustes achados no teste: `.psd-banc` overflow:clip (a faixa grudar), contorno
+  do desenho armado discreto, mudança de modo na legenda, altura fixa das células nos cartões, «+ incluir» só ao passar o mouse.
+- [ ] Testes, reiniciar e commit à espera do usuário.

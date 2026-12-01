@@ -21,7 +21,7 @@ window.PSDTW = (() => {
   /* tabela minimalista: fundo do card, bordas sutis, hover nas linhas e rolagem vertical INTERNA (cabeçalho fixo) */
   const table = (cols, rows, o = {}) => `<div class="${o.h || "max-h-[60vh]"} overflow-y-auto overflow-x-auto rounded-xl border border-line bg-card"><table class="psd-tbl w-full border-collapse text-sm">
     <thead class="sticky top-0 z-10 bg-thead"><tr class="border-b border-line">${cols.map(c => `<th class="psd-rot whitespace-nowrap px-4 py-2.5 ${c.r ? "text-right" : "text-left"}">${c.h}</th>`).join("")}</tr></thead>
-    <tbody class="divide-y divide-line">${rows.length ? rows.map(r => `<tr>${r.map((v, i) => `<td class="px-4 py-2 text-ink ${cols[i].r ? "text-right tabular-nums" : ""} ${cols[i].nw === false ? "" : "whitespace-nowrap"}">${v}</td>`).join("")}</tr>`).join("") : `<tr><td class="px-4 py-10 text-center text-mute" colspan="${cols.length}">Nada encontrado com estes filtros.</td></tr>`}</tbody></table></div>`;
+    <tbody class="divide-y divide-line">${rows.length ? rows.map(r => `<tr>${r.map((v, i) => `<td data-l="${esc(String(cols[i].h || "").replace(/<[^>]+>/g, ""))}" class="px-4 py-2 text-ink ${cols[i].r ? "text-right tabular-nums" : ""} ${cols[i].nw === false ? "" : "whitespace-nowrap"}">${v}</td>`).join("")}</tr>`).join("") : `<tr><td class="px-4 py-10 text-center text-mute" colspan="${cols.length}">Nada encontrado com estes filtros.</td></tr>`}</tbody></table></div>`;          // data-l: rótulo da coluna para os cartões do celular (update 11)
   const input = (id, ph, cls = "") => `<input id="${id}" type="search" placeholder="${ph}" class="w-full rounded-lg border border-line bg-card px-3 py-2 text-sm text-ink outline-none focus:border-blue-500 ${cls}">`;
   const select = (id, opts, cur = "", cls = "") => `<select id="${id}" class="rounded-lg border border-line bg-card px-3 py-2 text-sm text-ink outline-none focus:border-blue-500 ${cls}">${opts.map(([v, l]) => `<option value="${esc(v)}" ${String(v) === String(cur) ? "selected" : ""}>${esc(l)}</option>`).join("")}</select>`;
   const btn = (id, label, ghost = true) => `<button type="button" id="${id}" class="rounded-lg px-3.5 py-2 text-sm font-semibold ${ghost ? "border border-line bg-card text-ink hover:bg-slate-500/10" : "bg-blue-600 text-white hover:bg-blue-700"}">${label}</button>`;
@@ -386,11 +386,15 @@ window.PSDTW = (() => {
     const fv = f.multi ? (on ? lst.filter(v => v !== String(x.v)) : [...lst, String(x.v)]).join("|") : x.v;
     return `<button type="button" data-fk="${esc(f.k)}" data-fv="${esc(fv)}" ${f.multi ? "" : "data-ftg"} aria-pressed="${on}"${x.t ? ` title="${esc(x.t)}"` : ""} class="psd-chip">${esc(x.l)}${x.n != null ? `<span class="n">${nf(x.n)}</span>` : ""}</button>`;
   };
+  /* update 11 · celular: os filtros ficam atrás de um botão «Filtros» (no computador o botão não aparece e .psd-fgrupo não muda nada: display contents) */
+  let _fmob = false;
   const barra = o => {
-    const mais = o.mais || [], nm = mais.filter(f => f.atual).length;    return `<div class="psd-fbar"><div class="flex flex-wrap items-center gap-2">
+    const mais = o.mais || [], nm = mais.filter(f => f.atual).length, temF = (o.principais || []).length || mais.length || (o.atalhos || []).length, na = (o.etiquetas || []).length;
+    return `<div class="psd-fbar${_fmob ? " fmob" : ""}"><div class="flex flex-wrap items-center gap-2">
         ${o.busca ? `<label class="psd-search">${ico("search", "sm")}<input name="q" type="search" autocomplete="off" value="${esc(o.busca.valor || "")}" placeholder="${esc(o.busca.ph || "Buscar…")}"></label>` : ""}
-        ${(o.principais || []).map(_filtro).join("")}
-        ${mais.length ? `<button type="button" data-fmais aria-expanded="${!!o.aberto}" class="psd-pill${nm ? " ativo" : ""}">${ico("list-filter", "sm")}<b>Mais filtros</b>${nm ? `<span class="psd-badge">${nm}</span>` : ""}</button>` : ""}
+        ${temF ? `<button type="button" data-fmob aria-expanded="${_fmob}" class="psd-pill psd-fmobbtn${na ? " ativo" : ""}">${ico("list-filter", "sm")}<b>Filtros</b>${na ? `<span class="psd-badge">${na}</span>` : ""}</button>` : ""}
+        <span class="psd-fgrupo">${(o.principais || []).map(_filtro).join("")}
+        ${mais.length ? `<button type="button" data-fmais aria-expanded="${!!o.aberto}" class="psd-pill${nm ? " ativo" : ""}">${ico("list-filter", "sm")}<b>Mais filtros</b>${nm ? `<span class="psd-badge">${nm}</span>` : ""}</button>` : ""}</span>
         ${o.acoes ? `<div class="ml-auto flex items-center gap-2">${o.acoes}</div>` : ""}</div>
       ${mais.length ? `<div class="psd-mais"${o.aberto ? "" : " hidden"}>${mais.map(f => `<div class="psd-mais-g${f.opcoes.length > 8 ? " largo" : ""}"><div class="t">${esc(f.rotulo)}</div><div class="flex flex-wrap gap-1.5">${f.opcoes.map(x => _chipMais(f, x)).join("")}</div></div>`).join("")}</div>` : ""}
       ${(o.atalhos || []).length ? `<div class="psd-atalhos"><span class="t">Atalhos</span>${o.atalhos.map(a => `<button type="button" data-fk="${esc(a.k)}" data-fv="${esc(a.v)}" data-ftg aria-pressed="${!!a.on}" class="psd-chip${a.forte ? " forte" : ""}">${esc(a.l)}${a.n != null ? `<span class="n">${nf(a.n)}</span>` : ""}</button>`).join("")}</div>` : ""}
@@ -405,7 +409,8 @@ window.PSDTW = (() => {
     let timer;
     const fecha = (exceto) => el.querySelectorAll(".psd-dd [data-dd][aria-expanded=true]").forEach(b => { if (b !== exceto) { b.setAttribute("aria-expanded", "false"); b.nextElementSibling.hidden = true; } });
     el.addEventListener("click", e => {
-      const dd = e.target.closest("[data-dd]"), fk = e.target.closest("[data-fk]"), fx = e.target.closest("[data-fx]"), fm = e.target.closest("[data-fmais]"), lp = e.target.closest("[data-flimpar]");
+      const dd = e.target.closest("[data-dd]"), fk = e.target.closest("[data-fk]"), fx = e.target.closest("[data-fx]"), fm = e.target.closest("[data-fmais]"), lp = e.target.closest("[data-flimpar]"), fb = e.target.closest("[data-fmob]");
+      if (fb) { _fmob = !_fmob; fb.setAttribute("aria-expanded", String(_fmob)); const b = el.querySelector(".psd-fbar"); if (b) b.classList.toggle("fmob", _fmob); return; }
       if (dd) { const ab = dd.getAttribute("aria-expanded") !== "true"; fecha(dd); dd.setAttribute("aria-expanded", String(ab)); dd.nextElementSibling.hidden = !ab; return; }
       if (fk) { fecha(); const on = fk.getAttribute("aria-pressed") === "true" || fk.classList.contains("on"); h.set(fk.dataset.fk, fk.hasAttribute("data-ftg") && on ? "" : fk.dataset.fv); return; }
       if (fx) { h.set(fx.dataset.fx, ""); return; }

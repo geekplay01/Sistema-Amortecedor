@@ -1,6 +1,6 @@
 """Perfect Shock Data - rotas Flask."""
 from flask import Flask, send_file, Response, render_template, jsonify, request, abort, send_from_directory, g
-import os, re, glob, uuid, shutil, datetime, threading
+import os, re, glob, uuid, shutil, datetime, threading, time
 import database as db, importer, loaders, queries, equivalence, damping, exporter, rd, updater, drawings, purchases, brands, shipments, sides
 import kinds, statuses, data_pipeline, goals, analytics, price_search, auth, rules, metas, orders, curva_abc, fob_merge, regras_telas
 
@@ -722,15 +722,25 @@ def api_ipi(): return jsonify(ipi.publico({k: request.args.get(k, "") for k in (
 
 @app.get("/api/ipi/aprovador")          # tela do perfil «Aprovador IPI» (update 10: só os pendentes de precificação; cada um assina pelo sistema)
 def api_ipi_aprovador():
-    d = ipi.publico({}); u = auth.current_user(); k = ipi.aprovador_de(u)
+    d = ipi.publico({}); u = auth.current_user(); k = ipi.aprovador_de(u); master = auth.is_admin() and not k
     voce = next(({"chave": a["chave"], "nome": a["nome"]} for a in ipi.APROVADORES if a["chave"] == k), None)
-    return jsonify(kpi=d["kpi"], aprovadores=d["aprovadores"], itens=d["itens"], voce=voce, prexx=k == ipi.PREXX, usuario=(u or {}).get("username"))
+    return jsonify(kpi=d["kpi"], aprovadores=d["aprovadores"], itens=d["itens"], voce=voce, prexx=k == ipi.PREXX or master, master=master, usuario=(u or {}).get("username"))
+
+_IPI_RESUMO = {}
+@app.get("/api/ipi/resumo")          # update 11: número do botão «Aprovação de IPI» do topo (só administrador; guardado 60 s)
+def api_ipi_resumo():
+    admin_only()
+    if time.time() - _IPI_RESUMO.get("t", 0) > 60:
+        k = ipi.tela({})["kpi"]; _IPI_RESUMO.update(t=time.time(), d={"falta": k["aguardando"], "total": k["controladoria"]})
+    return jsonify(_IPI_RESUMO["d"])
 
 @app.post("/api/ipi/aprovador/acao")          # assinar · desfazer · outro · retirar · prexx (ipi.acao)
 def api_ipi_aprovador_acao():
-    b = request.get_json(force=True) or {}; u = auth.current_user()
+    b = request.get_json(force=True) or {}; u = auth.current_user(); quem = ipi.aprovador_de(u)
+    if not quem and auth.is_admin() and b.get("como") in ipi.CHAVES: quem = b["como"]          # update 11: o master age como a Mariana ou o Gabriel (fica «por <login>»)
+    _IPI_RESUMO.clear()
     try:
-        return jsonify(ok=True, **ipi.acao(ipi.aprovador_de(u), b.get("acao"), b.get("ids") or [], ipi.LEVE if b.get("ipi") == 10.4 else ipi.PESADO if b.get("ipi") == 2.6 else None,
+        return jsonify(ok=True, **ipi.acao(quem, b.get("acao"), b.get("ids") or [], ipi.LEVE if b.get("ipi") == 10.4 else ipi.PESADO if b.get("ipi") == 2.6 else None,
                                            b.get("obs"), b.get("estado"), _quem(), admin=auth.is_admin()))
     except PermissionError as e: return jsonify(error=str(e)), 403
     except ValueError as e: return jsonify(error=str(e)), 400
@@ -769,7 +779,7 @@ def api_ipi_resposta():
     except (ValueError, TypeError) as e: return jsonify(error=str(e)), 400
 
 @app.get("/aprovacao-ipi")
-def aprovacao_ipi(): return render_template("aprovacao_ipi.html", user=auth.current_user())
+def aprovacao_ipi(): return render_template("aprovacao_ipi.html", user=auth.current_user(), master=auth.is_admin())
 
 @app.get("/api/vendas/uf")          # update 8: mapa da tela Vendas (peças e R$ por UF + os 10 códigos mais vendidos de cada UF)
 def api_vendas_uf():
@@ -794,6 +804,12 @@ def api_garantias():            # tela Garantia: só o servidor (etapa 18 · Q1;
 @app.get("/api/fob")
 def api_fob_list():
     a = request.args; return jsonify(fob_merge.listing(a.get("q"), a.get("filtro") or "", a.get("page") or 1, a.get("size") or 100))
+
+@app.put("/api/fob/<path:code>")          # update 11: muda o FOB de um fornecedor (valor null = volta ao da planilha); só administrador
+def api_fob_editar(code):
+    admin_only(); b = request.get_json(force=True) or {}
+    try: return jsonify(ok=True, **fob_merge.editar(code, b.get("fornecedor"), b.get("valor"), _quem()))
+    except ValueError as e: return jsonify(error=str(e)), 400
 
 @app.post("/api/fob/import")
 def api_fob_import():

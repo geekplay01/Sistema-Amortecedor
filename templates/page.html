@@ -32,11 +32,13 @@
   <header class="top"><button type="button" id="psd-burger" class="psd-burger md:hidden" aria-label="Abrir menu" aria-controls="psd-side">{{ ico("menu") }}</button><h1>Central de Dados de Amortecedores</h1>
     <button type="button" class="syncchip off" id="syncchip" aria-haspopup="true" title="Sincronização com o servidor SQL"><i></i><span id="synctxt">Servidor…</span></button>
     <div class="syncpop" id="syncpop" hidden></div>
+    {% if not user or user.role == 'admin' %}<a class="psd-ipibtn" id="psd-ipibtn" href="/aprovacao-ipi" title="Tela dos aprovadores de IPI (você age como master)">{{ ico("file-spreadsheet", "sm") }}<span class="t">Aprovação de IPI</span><b id="psd-ipifalta" hidden></b></a>{% endif %}{# update 11 #}
     <button class="themebtn" id="themebtn" type="button" aria-label="Alternar tema claro/escuro" title="Alternar tema claro/escuro">{{ ico("sun", "i-sun") }}{{ ico("moon", "i-moon") }}</button>
     {% if user %}<span class="usermenu"><a class="uavatar" href="/configuracoes#perfil" title="Meu perfil">{% if user.avatar %}<img src="/avatar/{{ user.id }}" alt="">{% else %}{{ user.username[:1]|upper }}{% endif %}</a><a class="uname" href="/configuracoes#perfil" style="color:inherit;text-decoration:none">{{ user.username }}</a><a href="/logout" class="ulogout" title="Sair">Sair</a></span>{% endif %}
     <a class="gear" href="/configuracoes" aria-label="Configurações">{{ ico("settings") }}</a></header>
   <main id="psd-main" class="max-w-none flex-1 overflow-y-auto p-8">
     <div class="ptitle-row"><h2 class="ptitle">{{ cur[1] }}</h2>{% if cur[0] in regras_slugs %}<a class="ptitle-regras" href="/configuracoes#telas-{{ cur[0] }}" title="Como esta tela calcula e o que entra nela">{{ ico("info", "sm") }}Regras da tela</a>{% endif %}</div>
+    {% if cur[0] in ('validacao', 'damping', 'desenhos', 'atualizacao') %}<div class="psd-mobaviso" role="note">{{ ico("info", "sm") }}<span>No celular esta tela é só para consulta. Para trabalhar nela, use o computador.</span></div>{% endif %}{# update 11: só aparece em tela pequena #}
     {% if cur[0]=='dashboard' %}
     <div id="empty" class="notice" hidden>Nenhum dado cadastrado ainda. Importe uma base na página <a href="/importacao">Importação de Excel</a> para preencher estes indicadores.</div>
     <section class="cards compactc psd-atl" aria-label="Atalhos">

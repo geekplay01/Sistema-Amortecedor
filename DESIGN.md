@@ -59,7 +59,9 @@ menu suspenso); o azul-marinho fica só no menu lateral, que assim se separa da 
   o que está selecionado: estágio (`.psd-est`), item atual do menu (`.nav-item.is-cur`), opção do seletor de linha (`.psd-linha`) e do segmentado (`.psd-seg`)
   e o passo atual da bancada de validação (`.psd-passos`, etapa 24). Não usar como enfeite em outro lugar.
 - **Desenho técnico (etapa 24)**: `--papel` (branco nos dois temas) — desenho é preto sobre branco e não se inverte no escuro. `--cota` (= vermelho da marca)
-  só para a **marca de cota** do F-008: quadrado de borda vermelha com o número da linha (`.psd-mk` no desenho, `.psd-num` na tabela); cheio quando em foco.
+  só para a **marca de cota** do F-008 na tabela (`.psd-num`). **Update 11:** no desenho o número é **redondo e cheio** (`.psd-mk`, 24 px, anel branco e sombra
+  leve para não sumir sobre o traço) e a cor é a situação da linha: azul `--b500` = falta conferir, verde `--ok` = conferida, vermelho `--pf-red` = reprovada;
+  a medida atual fica maior (30 px) com halo (pulsa uma vez; sem movimento reduzido não pulsa).
 
 Selo/etiqueta: `PSDTW.badge(texto, tom)` com tons `blue · green · amber · red · violet · slate`. Fundo com `color-mix(... 12–15%, transparent)` do tom e texto no tom.
 
@@ -158,12 +160,16 @@ Um cartão (`.psd-banc`): cabeçalho com o código, a descrição e os dados do 
 (`.psd-passos`, sequência real: «1 · Desenhos» … «4 · Revisão e aprovação»; o atual leva a faixa inclinada, o concluído tem a linha de apoio em verde); corpo do passo.
 - **Desenhos lado a lado** em papel (`.psd-papel`); envio por área tracejada (`.psd-drop`, clique ou arrastar). Máscara: arrastar seleciona (`.psd-sel`),
   Delete apaga, Ctrl+Z desfaz.
-- **Medidas**: tabela editável (`.psd-vtab`, campos discretos que ganham borda no foco) ao lado dos dois desenhos empilhados (fixos ao rolar). O número da
-  linha liga tabela e desenhos: passar o mouse acende a linha e as duas cotas; as marcas se arrastam. Ap em selo A (verde) / R (vermelho) (`.psd-ap`).
-- **Digitação no desenho** (padrão, sem API): a linha em digitação fica marcada (faixa `.psd-vmarca` acima da tabela, linha `.armada`, desenho com borda `--cota`);
-  o clique na cota abre o campo no ponto (`.psd-vpop`, cartão pequeno com sombra de menu; abre acima quando não cabe embaixo). Enter grava e passa para a próxima.
-- **Só marcar** (padrão) | **Marcar e digitar** (`.psd-seg` na faixa de marcação): no primeiro, cada clique põe o número e passa para a próxima linha;
-  Ctrl+Z tira o último; duplo clique num número abre o campo. O nome da cota é um campo na própria tabela (maiúsculas, vai para o F-008).
+- **Medidas (update 11, /frontend-design, maquete aprovada em 01/12/2026)**: os **dois desenhos lado a lado e grandes** (`.psd-vpilha`, duas colunas,
+  largura toda) e a legenda dos números (`.psd-vleg`, com «Só marcar | Marcar e digitar» à direita). Embaixo, a **faixa de uma medida por vez**
+  (`.psd-vfaixa`, gruda no pé da tela ao rolar): ‹ › (`.psd-vnav`), o número grande e o nome («Medida n de N»), PERFECT, Tol. +, Tol. −, Fornecedor, Ap,
+  onde o número já está (PERFECT/Fornecedor) e «Conferida» (`.psd-vconf`, verde quando ligada). A medida da faixa fica sempre armada: clicar a cota põe
+  o número (ou abre o campo) e passa para a próxima; Enter grava e anda. A tabela completa (`.psd-vtab`) fica recolhida em «Ver todas as medidas (n)»
+  (`details.psd-vtodas`) e continua editável como planilha. Desenho armado tem contorno azul discreto. Ap em selo A (verde) / R (vermelho) (`.psd-ap`).
+- **Digitação no desenho** (padrão, sem API): o clique na cota abre o campo no ponto (`.psd-vpop`, cartão pequeno com sombra de menu; abre acima quando não
+  cabe embaixo). Enter grava e passa para a próxima.
+- **Só marcar** (padrão) | **Marcar e digitar**: no primeiro, cada clique põe o número e passa para a próxima linha; Ctrl+Z tira o último; duplo clique num
+  número abre o campo; clicar num número leva a faixa para aquela medida. O nome da cota é um campo na tabela (maiúsculas, vai para o F-008).
 - **Sobrepor** (`.psd-vsob`, tela inteira): PERFECT em vermelho `--sob-p`, fornecedor em azul `--sob-f`, coincidência escura `--sob-e` (cores do desenho,
   iguais nos dois temas), legenda no topo; arrastar move e a roda muda o tamanho do desenho do fornecedor.
 - **Item com mola** no passo 2: chave liga/desliga `.psd-switch` (rótulo em negrito + linha de apoio).
@@ -188,7 +194,23 @@ Um cartão (`.psd-banc`): cabeçalho com o código, a descrição e os dados do 
   Em tela cheia o bloco vai para o `<body>` (fora do recorte do cartão) e Esc volta (Esc fecha antes o campo aberto).
 - **Revisão**: tabela de damping, faixa de três números (A, R em vermelho quando houver, conferidas em laranja enquanto faltar), duas ações (Aprovar = principal;
   Reprovar = contorno vermelho, não preenchido) e os arquivos do F-008. Concluída, a bancada fica só leitura.
-- Abaixo de 1100 px as colunas viram uma.
+- Abaixo de 1100 px as colunas viram uma (no passo 3 os desenhos continuam lado a lado até 767 px).
+
+### 6.4e Acesso master e FOB editável (update 11)
+- **Botão «Aprovação de IPI»** na barra do topo (`.psd-ipibtn`, pílula como o chip de sincronização), só para administrador, com o número do que falta
+  assinar em verde; no celular só o ícone. Na tela dos aprovadores o administrador vê «Como Mariana | Como Gabriel» (`.ap-como`) e «Voltar ao sistema»;
+  a assinatura feita por ele mostra «…, por <login>».
+- **FOB**: o preço de cada fornecedor é um botão discreto (`.psd-fob-ed`, borda só ao passar o mouse; «+ incluir» aparece no vazio ao passar o mouse);
+  o clique abre a caixinha `.psd-fobpop` (valor da planilha, campo, «Voltar ao da planilha» / «Cancelar» / «Salvar»). Mudado à mão = selo `.psd-fob-man`.
+
+### 6.4f Celular (update 11, /ui-ux-pro-max; só até 767 px — o computador não muda)
+- Menu em gaveta (já existia); topo só com ícones (sincronização, IPI, tema, configurações); itens do menu com 44 px.
+- Indicadores 2 por linha; filtros atrás do botão **«Filtros»** (`.psd-fmobbtn`, com o número de filtros ativos; no computador `.psd-fgrupo` é
+  `display:contents` e o botão não aparece); pílulas, chips e botões com 40 px.
+- Tabelas: primeira coluna fixa e o resto rola de lado. Nas telas de consulta (Pedidos em Aberto, Vendas, página do item, Monitoramento de IPI e Metas)
+  cada linha vira um **cartão** (primeira coluna como título; rótulo da coluna, `data-l`, em cima de cada valor).
+- Validação, Damping, Desenhos e Atualização de dados: aviso `.psd-mobaviso` «só para consulta» e sem edição.
+- «Adicionar à tela inicial»: `static/manifest.json`, ícones `app-192/512` (e versões com fundo azul-marinho para ícone recortado) e `apple-touch-icon`.
 
 ### 6.4d Monitoramento de IPI (update 9, `telas/ipi.js`; maquete aprovada em 27/11/2026)
 - **Faixa do fluxo** `.psd-fluxo`: os 5 números são o caminho do item, da esquerda para a direita (update 10: Pendente precificação → Aguardando aprovação →

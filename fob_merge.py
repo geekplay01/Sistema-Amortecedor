@@ -118,9 +118,85 @@ def apply_to_db(path):
         c.executemany(f"INSERT INTO fob_prices({','.join(cols)}) VALUES({','.join('?' * len(cols))})", [tuple(None if (isinstance(v, float) and v != v) else v for v in r) for r in fob[cols].itertuples(index=False, name=None)])
         c.execute("UPDATE products SET fob=NULL, fob_supplier=NULL")
         c.executemany("UPDATE products SET fob=?, fob_supplier=? WHERE id=?", [(r.fob, r.fob_fornecedor if isinstance(r.fob_fornecedor, str) else None, int(r.id)) for r in merged[merged["fob"].notna()].itertuples()])
+        rep2["manuais"] = _aplicar_manuais(c)          # update 11: o valor mudado à mão continua valendo depois de reenviar a planilha
         c.commit()
     finally: c.close()
     return {**rep, **rep2}
+
+
+# ---------------- update 11: valor manual por fornecedor ----------------
+COL = dict(FORN)          # «E-WIN» → fob_ewin …
+MANUAL_SQL = """CREATE TABLE IF NOT EXISTS fob_manual(codigo TEXT NOT NULL, fornecedor TEXT NOT NULL, valor REAL NOT NULL, valor_planilha REAL, por TEXT, em TEXT NOT NULL, PRIMARY KEY(codigo, fornecedor));
+CREATE TABLE IF NOT EXISTS fob_hist(id INTEGER PRIMARY KEY, codigo TEXT NOT NULL, fornecedor TEXT NOT NULL, antes REAL, depois REAL, acao TEXT NOT NULL, por TEXT, em TEXT NOT NULL);"""
+
+def _recalc(c, codigo):
+    """Refaz o FOB (o menor entre os fornecedores) da linha e grava em products. Origem «MANUAL» quando o menor é um valor mudado à mão."""
+    r = c.execute("SELECT * FROM fob_prices WHERE codigo=?", (codigo,)).fetchone()
+    if not r: return
+    r = dict(zip([d[0] for d in c.execute("SELECT * FROM fob_prices LIMIT 0").description], r))
+    vals = {n: r[col] for n, col in FORN if r[col] is not None}
+    man = {m[0]: m[1] for m in c.execute("SELECT fornecedor, em FROM fob_manual WHERE codigo=?", (codigo,))}
+    if vals:
+        v = min(vals.values()); fs = [n for n, x in vals.items() if abs(x - v) < 1e-9]; forn = " / ".join(fs)
+        mf = [f for f in fs if f in man]
+        if mf: origem, data = "MANUAL", man[mf[0]][:10]
+        elif forn == r["fob_fornecedor"]: origem, data = r["fob_origem"], r["fob_data"]
+        else: origem, data = None, None
+    else: v, forn, origem, data = (r["fob"], r["fob_fornecedor"], r["fob_origem"], r["fob_data"]) if not man else (None, None, None, None)
+    c.execute("UPDATE fob_prices SET fob=?, fob_fornecedor=?, fob_origem=?, fob_data=? WHERE codigo=?", (v, forn, origem, data, codigo))
+    c.execute("UPDATE products SET fob=?, fob_supplier=? WHERE upper(trim(perfect_code))=?", (v, forn if v is not None else None, codigo))
+
+def _aplicar_manuais(c):
+    """Depois de importar a planilha: guarda o valor novo da planilha em valor_planilha e põe de volta o manual."""
+    c.executescript(MANUAL_SQL); n = 0
+    for codigo, forn, valor in c.execute("SELECT codigo, fornecedor, valor FROM fob_manual").fetchall():
+        col = COL.get(forn)
+        if not col: continue
+        if not c.execute("SELECT 1 FROM fob_prices WHERE codigo=?", (codigo,)).fetchone(): c.execute("INSERT INTO fob_prices(codigo) VALUES(?)", (codigo,)); pl = None
+        else: pl = c.execute(f"SELECT {col} FROM fob_prices WHERE codigo=?", (codigo,)).fetchone()[0]
+        c.execute("UPDATE fob_manual SET valor_planilha=? WHERE codigo=? AND fornecedor=?", (pl, codigo, forn))
+        c.execute(f"UPDATE fob_prices SET {col}=? WHERE codigo=?", (valor, codigo)); _recalc(c, codigo); n += 1
+    return n
+
+def editar(codigo, fornecedor, valor, por=None):
+    """Muda (ou inclui) o FOB de um fornecedor; valor None volta ao da planilha. → a linha nova da tela."""
+    import database as db, datetime
+    codigo = re.sub(r"\s+", "", str(codigo or "")).upper(); col = COL.get(fornecedor)
+    if not codigo or not col: raise ValueError("Informe o código e o fornecedor (E-WIN, ZS ou XGM).")
+    if valor is not None:
+        try: valor = round(float(str(valor).replace(",", ".")), 4)
+        except ValueError: raise ValueError("Valor inválido: use número, ex.: 17,35.")
+        if not 0 < valor < 100000: raise ValueError("O FOB precisa ser maior que zero.")
+    agora = datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    with db.session() as c:
+        c.executescript(MANUAL_SQL)
+        try: c.execute("SELECT 1 FROM fob_prices LIMIT 1")
+        except Exception: raise ValueError("Importe a planilha FOB antes de mudar valores.")
+        if not c.execute("SELECT 1 FROM fob_prices WHERE codigo=?", (codigo,)).fetchone(): c.execute("INSERT INTO fob_prices(codigo) VALUES(?)", (codigo,))
+        atual = c.execute(f"SELECT {col} FROM fob_prices WHERE codigo=?", (codigo,)).fetchone()[0]
+        m = c.execute("SELECT valor_planilha FROM fob_manual WHERE codigo=? AND fornecedor=?", (codigo, fornecedor)).fetchone()
+        if valor is None:
+            if not m: raise ValueError("Esse preço já é o da planilha.")
+            c.execute(f"UPDATE fob_prices SET {col}=? WHERE codigo=?", (m[0], codigo)); c.execute("DELETE FROM fob_manual WHERE codigo=? AND fornecedor=?", (codigo, fornecedor))
+            depois, acao = m[0], "voltou à planilha"
+        else:
+            pl = m[0] if m else atual
+            c.execute("INSERT OR REPLACE INTO fob_manual(codigo,fornecedor,valor,valor_planilha,por,em) VALUES(?,?,?,?,?,?)", (codigo, fornecedor, valor, pl, por, agora))
+            c.execute(f"UPDATE fob_prices SET {col}=? WHERE codigo=?", (valor, codigo)); depois, acao = valor, "manual"
+        c.execute("INSERT INTO fob_hist(codigo,fornecedor,antes,depois,acao,por,em) VALUES(?,?,?,?,?,?,?)", (codigo, fornecedor, atual, depois, acao, por, agora))
+        _recalc(c, codigo)
+    return {"codigo": codigo, "fornecedor": fornecedor, "valor": depois}
+
+def manuais(codigos):
+    """{código: {fornecedor: {valor_planilha, por, em}}} dos valores mudados à mão."""
+    from queries import q as Q
+    out = {}
+    try: rows = Q("SELECT * FROM fob_manual")
+    except Exception: return out
+    cs = set(codigos)
+    for r in rows:
+        if r["codigo"] in cs: out.setdefault(r["codigo"], {})[r["fornecedor"]] = {"valor_planilha": r["valor_planilha"], "por": r["por"], "em": r["em"]}
+    return out
 
 def listing(q=None, filtro="", page=1, size=100):
     """Tela FOB: produtos do CATÁLOGO com o FOB importado (US$). filtro: '' todos · 'com' só com FOB · 'sem' só sem FOB.
@@ -147,6 +223,8 @@ def listing(q=None, filtro="", page=1, size=100):
     tot = q1(f"SELECT COUNT(*) n FROM ({sql})", p)["n"]
     rows = Q(f"SELECT * FROM ({sql}) ORDER BY (fob IS NULL), (pos IS NULL), pos, perfect_code LIMIT {size} OFFSET {(page - 1) * size}", p)
     for r in rows: r["des"], r["rd"] = bool(r["des"]), bool(r["rd"]); r.pop("pos", None)
+    mm = manuais({str(r["perfect_code"] or "").strip().upper() for r in rows})          # update 11: valores mudados à mão
+    for r in rows: r["manual"] = mm.get(str(r["perfect_code"] or "").strip().upper(), {})
     k = q1(f"SELECT COUNT(*) n, SUM(f.fob IS NOT NULL) c, AVG(f.fob) m FROM products p {J} WHERE p.catalog_position IS NOT NULL")
     return {"available": True, "total": tot, "page": page, "size": size, "rows": rows, "summary": {"catalogo": k["n"], "com_fob": int(k["c"] or 0), "sem_fob": k["n"] - int(k["c"] or 0), "fob_medio": round(k["m"], 2) if k["m"] else None,
             "itens_fob": meta["n"], "carregado_em": meta["at"], "fob_sem_produto": q1("SELECT COUNT(*) n FROM fob_prices WHERE codigo NOT IN (SELECT upper(trim(perfect_code)) FROM products)")["n"]}}

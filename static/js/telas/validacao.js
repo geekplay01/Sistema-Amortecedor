@@ -36,7 +36,7 @@
 
   /* ======================= bancada ======================= */
   function bancada(el, vid, o = {}) {
-    let v = null, passo = null, armado = null, timer = null, sel = null, base = null, esc3 = null, tecla3 = null, modo = "marcar";
+    let v = null, passo = null, armado = null, timer = null, sel = null, base = null, esc3 = null, tecla3 = null, modo = "marcar", cur3 = null;          // cur3: a medida da faixa do passo 3 (update 11)
     const zoom = {}, desfazer = [];          // zoom e posição de cada desenho no passo 3 (ficam ao trocar de passo); números postos (Ctrl+Z)
     const ro = () => v.status !== "andamento";
     /* versão leve do desenho (JPEG 1600 px); o endereço só muda quando a imagem muda (img_ver), então o navegador reaproveita */
@@ -139,7 +139,9 @@
        Digitação no desenho (padrão, sem API): «Digitar no desenho» marca a linha; o clique na cota abre o campo ali mesmo (PERFECT: valor e tolerâncias,
        «553±3» já separa; fornecedor: valor). Enter grava, põe o número no desenho e passa para a próxima linha. Roda do mouse aproxima, arrastar move,
        «Tela cheia» abre o desenho grande. Com a leitura pelo Claude ligada em Configurações, aparece também «Ler medidas com o Claude». */
-    const marca = (l, i, lado) => l[lado] ? `<span class="psd-mk" data-i="${i}" style="left:${l[lado][0] * 100}%;top:${l[lado][1] * 100}%" title="${esc(l.n + " " + l.nome)}">${l.n}</span>` : "";
+    /* update 11: número redondo com a cor da situação da linha (falta conferir · conferida · reprovada) e maior na medida atual */
+    const estMk = l => ap(l) === "R" ? " rep" : l.conferida ? " ok" : "";
+    const marca = (l, i, lado) => l[lado] ? `<span class="psd-mk${estMk(l)}${armado === i ? " atual" : ""}" data-i="${i}" style="left:${l[lado][0] * 100}%;top:${l[lado][1] * 100}%" title="${esc(l.n + " " + l.nome)}">${l.n}</span>` : "";
     const marcas = lado => v.dados.linhas.map((l, i) => marca(l, i, lado)).join("");
     const LADO = { pp: "PERFECT", pf: "fornecedor" };
     const linha = (l, i) => { const dis = ro() ? "disabled" : "", a = ap(l);
@@ -154,15 +156,23 @@
     const papel = (lado, titulo, extra, img) => `<div class="psd-vdes" data-des="${lado}"><h4><span class="tt">${titulo}${extra ? `<small>${extra}</small>` : ""}</span>
         <span class="psd-zctl">${img ? `<button type="button" data-z="mais" aria-label="Aproximar">${ico("plus", "sm")}</button><button type="button" data-z="menos" aria-label="Afastar"><b>−</b></button><button type="button" data-z="ajustar">Ajustar</button><button type="button" data-z="cheia">Tela cheia</button>` : ""}</span></h4>
       <div class="psd-papel" data-lado="${lado}">${img ? `<div class="psd-zoom"><img alt="" src="${img}">${marcas(lado)}</div>` : empty("Sem desenho.")}</div></div>`;
-    const marcando = () => armado == null ? "" : `<div class="psd-vmarca">${ico("pencil", "sm")}<span>${modo === "marcar" ? "Marcando" : "Digitando"} <b>${esc(v.dados.linhas[armado].n + " " + v.dados.linhas[armado].nome)}</b>: clique na cota${modo === "marcar" ? ". Ctrl+Z desfaz; duplo clique no número abre o valor" : ""}</span>
-        <span class="psd-seg sm" role="group" aria-label="Modo"><button type="button" data-modo="marcar" aria-pressed="${modo === "marcar"}">Só marcar</button><button type="button" data-modo="digitar" aria-pressed="${modo === "digitar"}">Marcar e digitar</button></span>
-        <button type="button" class="psd-btn sm" data-pular>Pular linha</button><button type="button" class="psd-btn sm" data-parar>Parar</button></div>`;
+    /* update 11 (maquete aprovada em 01/12/2026): faixa de UMA medida por vez embaixo dos desenhos. A medida da faixa fica «armada»: clicar a cota no desenho
+       põe o número (ou abre o campo, em «Marcar e digitar») e passa para a próxima; ‹ › e Enter andam; os campos são os mesmos da tabela (que fica recolhida). */
+    const faixa3 = () => { const L = v.dados.linhas; if (!L.length) return ""; const i = Math.min(cur3, L.length - 1), l = L[i], dis = ro() ? "disabled" : "";
+      const campo = (k, rot, cls = "") => `<label><span>${rot}</span><input data-fk="${k}" class="${cls}" value="${esc(l[k] || "")}" ${dis} aria-label="${rot}"${k === "p" && l.fonte_p ? ` title="Já preenchido: ${esc(l.fonte_p)}. Confira."` : ""}></label>`;
+      return `<button type="button" class="psd-vnav ant" data-nav="-1" aria-label="Medida anterior">${ico("chevron-right")}</button>
+        <div class="qual"><span class="psd-mk${estMk(l)} atual"><b>${l.n}</b></span><div><b>${esc(l.nome)}</b><span>Medida ${i + 1} de ${L.length}${armado === i && !ro() ? ", clique a cota no desenho" : ""}</span></div></div>
+        <div class="campos">${campo("p", "PERFECT")}${campo("tm", "Tol. +", "tol")}${campo("tn", "Tol. −", "tol")}${campo("f", "Fornecedor")}<label><span>Ap</span><span class="ap" data-fap>${apTag(ap(l))}</span></label>
+          <span class="pos" aria-label="Número nos desenhos"><span class="${l.pp ? "on" : ""}">PERFECT</span><span class="${l.pf ? "on" : ""}">Fornecedor</span></span></div>
+        <div class="dir"><button type="button" class="psd-vconf" data-fconf aria-pressed="${!!l.conferida}" ${dis}>${ico("check", "sm")}Conferida</button>
+          <button type="button" class="psd-vnav" data-nav="1" aria-label="Próxima medida">${ico("chevron-right")}</button></div>`; };
+    const modoSeg = () => ro() ? "" : `<span class="psd-seg sm" role="group" aria-label="Ao clicar a cota"><button type="button" data-modo="marcar" aria-pressed="${modo === "marcar"}">Só marcar</button><button type="button" data-modo="digitar" aria-pressed="${modo === "digitar"}">Marcar e digitar</button></span>`;
     const passo3 = () => { const c = conta(v.dados.linhas), lida = v.leitura_em, podeLer = v.ia.ok && !ro() && v.imagens.perfect && v.imagens.fornecedor && v.family;
+      if (cur3 == null || cur3 >= v.dados.linhas.length) { const k = v.dados.linhas.findIndex(l => !l.conferida); cur3 = k < 0 ? 0 : k; }
       return `<div class="psd-vmedidas"><div class="min-w-0">
         <div class="psd-vleit"><span class="info">${lida ? `<b>${nf(c.linhas)} ${c.linhas === 1 ? "medida" : "medidas"}</b>, lidas pelo Claude em ${dmy(lida)} às ${String(lida).slice(11, 16)}; <b>${nf(c.conferidas)}</b> ${c.conferidas === 1 ? "conferida" : "conferidas"}`
             : c.linhas ? `<b>${nf(c.linhas)} ${c.linhas === 1 ? "medida preenchida" : "medidas preenchidas"}</b>, <b>${nf(c.conferidas)}</b> ${c.conferidas === 1 ? "conferida" : "conferidas"}` : "Nenhuma medida preenchida ainda"}</span>
           ${ro() ? "" : `<span class="dir">
-            ${v.dados.linhas.length ? `<button type="button" class="psd-btn sm ${c.linhas || v.ia.ligada ? "" : "prim"}" data-digitar>${ico("pencil", "sm")}Marcar no desenho</button>` : ""}
             ${v.imagens.perfect && v.imagens.fornecedor ? `<button type="button" class="psd-btn sm" data-sobrepor>${ico("layers", "sm")}Sobrepor</button>` : ""}
             ${v.ia.ligada ? `<button type="button" class="psd-btn sm ${lida || !v.ia.ok ? "" : "prim"}" data-ler ${podeLer ? "" : "disabled"}>${ico("sparkles", "sm")}${lida ? "Ler de novo" : "Ler medidas com o Claude"}</button>` : ""}
             <button type="button" class="psd-btn sm" data-mais ${v.dados.linhas.length >= 25 ? "disabled" : ""}>${ico("plus", "sm")}Adicionar medida</button>
@@ -174,14 +184,16 @@
         ${(() => { if (ro()) return ""; const r = v.reaproveitar || {}, ks = ["pp", "pf"].filter(k => r[k]); if (!ks.length) return "";
           const de = ks.map(k => k === "pp" ? `PERFECT de ${r.pp.code} (${nf(r.pp.n)} linha${r.pp.n === 1 ? "" : "s"})` : `fornecedor ${r.pf.supplier} de ${r.pf.code} (${nf(r.pf.n)} linha${r.pf.n === 1 ? "" : "s"})`).join(" e ");
           return `<div class="psd-vaviso">${ico("history", "sm")}<span>Dá para reaproveitar as posições dos números: ${esc(de)}. Só entram nas linhas sem número; depois é só corrigir arrastando.</span><button type="button" class="psd-btn sm" data-reap="${ks.join(",")}">Reaproveitar posições</button></div>`; })()}
-        <div id="vmarca">${marcando()}</div>
-        ${v.dados.linhas.length ? `<div class="psd-vtab-w"><table class="psd-vtab"><thead><tr><th>Nº</th><th>Medida</th><th class="r">PERFECT</th><th class="r">Fornecedor</th><th class="r">Tol. +</th><th class="r">Tol. −</th><th class="c">Ap</th><th>Melhoria</th><th class="c">Conferida</th><th></th></tr></thead>
-          <tbody>${v.dados.linhas.map(linha).join("")}</tbody></table></div>` : empty("Escolha a família no passo 2 para montar a tabela.")}
+        <div class="psd-vpilha">
+          ${papel("pp", "Desenho PERFECT", v.dados.mascara.length ? "máscara limpa" : "", v.imagens.perfect ? src(imgPerfect()) : "")}
+          ${papel("pf", "Desenho do fornecedor", esc([v.supplier, v.supplier_code].filter(Boolean).join(" ")), v.imagens.fornecedor ? src("fornecedor") : "")}
+        </div>
+        <div class="psd-vleg" aria-hidden="true"><span><i class="psd-mk"></i>falta conferir</span><span><i class="psd-mk ok"></i>conferida</span><span><i class="psd-mk rep"></i>reprovada</span><span><i class="psd-mk atual"></i>medida atual</span><span class="psd-vmodo" id="vmodo">${modoSeg()}</span></div>
+        ${v.dados.linhas.length ? `<div class="psd-vfaixa" id="vfaixa">${faixa3()}</div>
+          <details class="psd-vtodas"><summary>Ver todas as medidas (${nf(v.dados.linhas.length)})</summary>
+          <div class="psd-vtab-w"><table class="psd-vtab"><thead><tr><th>Nº</th><th>Medida</th><th class="r">PERFECT</th><th class="r">Fornecedor</th><th class="r">Tol. +</th><th class="r">Tol. −</th><th class="c">Ap</th><th>Melhoria</th><th class="c">Conferida</th><th></th></tr></thead>
+          <tbody>${v.dados.linhas.map(linha).join("")}</tbody></table></div></details>` : empty("Escolha a família no passo 2 para montar a tabela.")}
         ${ro() ? "" : `<p class="psd-vdica">No PERFECT, «553±3» ou «12.1 +0.15/0» já separa as tolerâncias. Tolerância «OK» aprova e «N» reprova a linha, como no modelo. Roda do mouse aproxima, arrastar move o desenho, arrastar um número muda o lugar dele.</p>`}
-      </div>
-      <div class="psd-vpilha">
-        ${papel("pp", "Desenho PERFECT", v.dados.mascara.length ? "máscara limpa" : "", v.imagens.perfect ? src(imgPerfect()) : "")}
-        ${papel("pf", "Desenho do fornecedor", esc([v.supplier, v.supplier_code].filter(Boolean).join(" ")), v.imagens.fornecedor ? src("fornecedor") : "")}
       </div></div>${rodape(3, "Próximo: revisão e aprovação")}`; };
     /* «553±3» → 553, 3, −3 · «12.1 +0.15/0» → 12.1, 0.15, 0 · «Ø51» → 51 */
     const separa = t => { const s = String(t || "").trim().replace(/^[ØøΦ]\s*/, "");
@@ -195,10 +207,14 @@
       const atualiza = i => { const tr = tab && tab.querySelector(`tr[data-i="${i}"]`), l = v.dados.linhas[i]; if (!tr) return;
         ["p", "f", "tm", "tn", "melhoria"].forEach(k => { const x = tr.querySelector(`[data-k="${k}"]`); if (x) x.value = l[k] || ""; }); tr.querySelector("[data-ap]").innerHTML = apTag(ap(l)); };
       const melhoria = l => { const a = ap(l); if (a === "R" && !l.melhoria && l.p) l.melhoria = `CHANGE TO ${l.p}`.toUpperCase(); else if (a !== "R" && /^CHANGE TO /.test(l.melhoria || "")) l.melhoria = ""; };
-      const armar = i => { armado = i == null || i >= v.dados.linhas.length ? null : i; $("#vmarca", c).innerHTML = marcando();
+      /* update 11: cor dos números da linha i (nos dois desenhos) e a faixa da medida atual */
+      const pintaMk = i => { const l = v.dados.linhas[i]; if (!l) return; c.querySelectorAll(`.psd-papel .psd-mk[data-i="${i}"]`).forEach(m => { m.classList.toggle("ok", estMk(l) === " ok"); m.classList.toggle("rep", estMk(l) === " rep"); }); };
+      const pintaFaixa = () => { const f = $("#vfaixa", c); if (f) f.innerHTML = faixa3(); const m = $("#vmodo", c); if (m) m.innerHTML = modoSeg(); };
+      const armar = i => { armado = ro() || i == null || i >= v.dados.linhas.length ? null : i; if (armado != null) cur3 = armado; pintaFaixa();
+        c.querySelectorAll(".psd-papel .psd-mk").forEach(m => m.classList.toggle("atual", +m.dataset.i === armado));
         c.querySelectorAll("[data-arma]").forEach(y => y.classList.toggle("armado", +y.dataset.arma === armado)); c.querySelectorAll(".psd-vtab tr[data-i]").forEach(y => y.classList.toggle("armada", +y.dataset.i === armado));
         c.querySelectorAll(".psd-papel[data-lado]").forEach(p => p.classList.toggle("armado", armado != null));
-        if (armado != null) { const tr = tab && tab.querySelector(`tr[data-i="${armado}"]`); if (tr) tr.scrollIntoView({ block: "nearest" }); } };
+        if (armado != null) { const tr = tab && tab.querySelector(`tr[data-i="${armado}"]`); if (tr && tr.closest("details[open]")) tr.scrollIntoView({ block: "nearest" }); } };
       /* excluir cota (próximo update, 26/11/2026): qualquer linha sai desta validação (inclusive as da família) e a numeração se refaz; «Desfazer» volta no mesmo lugar */
       const renumera = () => v.dados.linhas.forEach((l, k) => l.n = k + 1);
       const excluirLinha = i => { const l = v.dados.linhas[i]; if (!l) return; clearTimeout(timer);
@@ -237,6 +253,7 @@
           if (k === "conferida") l.conferida = i.checked; else l[k] = i.value;
           if (k === "p" && l.fonte_p) { delete l.fonte_p; i.classList.remove("pre"); i.removeAttribute("title"); }
           if (["p", "f", "tm", "tn"].includes(k)) { melhoria(l); tr.querySelector("[data-ap]").innerHTML = apTag(ap(l)); tr.querySelector('[data-k="melhoria"]').value = l.melhoria || ""; }
+          pintaMk(+tr.dataset.i); if (+tr.dataset.i === cur3) pintaFaixa();
           salvarLinhas(); });
         tab.addEventListener("click", e => { const b = e.target.closest("[data-arma]"), x = e.target.closest("[data-tira]");
           if (b) armar(armado === +b.dataset.arma ? null : +b.dataset.arma);
@@ -295,7 +312,7 @@
           if (!pan) return; const dx = e.clientX - pan.x0, dy = e.clientY - pan.y0; if (Math.abs(dx) + Math.abs(dy) > 4) pan.moveu = true;
           if (pan.moveu && st.z > 1) { st.x = pan.sx + dx; st.y = pan.sy + dy; fecharPop(); aplica(); p.classList.add("movendo"); } });
         p.addEventListener("pointerup", e => { p.classList.remove("movendo");
-          if (arr) { const m = arr; arr = null; if (!m._mov) return selecionar(+m.dataset.i, lado);          // clique sem arrastar: seleciona (Delete tira)
+          if (arr) { const m = arr; arr = null; if (!m._mov) { armar(+m.dataset.i); return selecionar(+m.dataset.i, lado); }          // clique sem arrastar: vai para a medida e seleciona (Delete tira)
             v.dados.linhas[+m.dataset.i][lado] = fr(e); salvarLinhas(); return; }
           const clique = pan && !pan.moveu; pan = null; if (!clique || ro() || armado == null) return;
           if (modo === "digitar") return abrirPop(lado, p, z, fr(e), e, true);
@@ -339,6 +356,21 @@
         ler.disabled = true; ler.innerHTML = `${ico("loader-circle", "sm psd-gira")}Lendo os desenhos…`;
         try { clearTimeout(timer); const r = await JS(`/${vid}/ler`, "POST"); v = r; redesenharTopo(); corpo(); TW.toast(`${nf(r.lidas || 0)} medida(s) lida(s). Confira cada linha antes de concluir.`, { titulo: "Leitura concluída" }); }
         catch (e) { TW.erro(e); ler.disabled = false; ler.innerHTML = `${ico("sparkles", "sm")}${v.leitura_em ? "Ler de novo" : "Ler medidas com o Claude"}`; } });
+      /* update 11: a faixa da medida atual — os campos gravam como a tabela; Enter ou › vai para a próxima; «Conferida» marca a linha */
+      const fx = $("#vfaixa", c);
+      if (fx) {
+        const vai = d => { const n = v.dados.linhas.length; fecharPop(); armar(((cur3 + d) % n + n) % n); if (ro()) { cur3 = ((cur3 + d) % n + n) % n; pintaFaixa(); } };
+        fx.addEventListener("click", e => { const nv = e.target.closest("[data-nav]"); if (nv) return vai(+nv.dataset.nav);
+          if (e.target.closest("[data-fconf]") && !ro()) { const l = v.dados.linhas[cur3]; l.conferida = !l.conferida; const cb = tab && tab.querySelector(`tr[data-i="${cur3}"] [data-k="conferida"]`); if (cb) cb.checked = l.conferida;
+            pintaMk(cur3); pintaFaixa(); salvarLinhas(); } });
+        fx.addEventListener("input", e => { const inp = e.target.closest("[data-fk]"); if (!inp) return; const i = cur3, l = v.dados.linhas[i], k = inp.dataset.fk; l[k] = inp.value;
+          if (k === "p" && l.fonte_p) { delete l.fonte_p; inp.removeAttribute("title"); }
+          melhoria(l); atualiza(i); pintaMk(i); fx.querySelector("[data-fap]").innerHTML = apTag(ap(l)); fx.querySelector(".qual .psd-mk").className = `psd-mk${estMk(l)} atual`; salvarLinhas(); });
+        fx.addEventListener("change", e => { const inp = e.target.closest('[data-fk="p"]'); if (!inp) return; const s = separa(inp.value); if (s.tm == null) return;          // «553±3» separa as tolerâncias
+          const l = v.dados.linhas[cur3]; l.p = s.v; l.tm = s.tm; l.tn = s.tn; melhoria(l); atualiza(cur3); pintaMk(cur3); salvarLinhas(); pintaFaixa(); });
+        fx.addEventListener("keydown", e => { if (e.key === "Enter" && e.target.closest("[data-fk]")) { e.preventDefault(); e.target.dispatchEvent(new Event("change", { bubbles: true })); vai(1); const p = fx.querySelector('[data-fk="p"]'); if (p) p.focus(); } });
+      }
+      if (!ro() && v.dados.linhas.length) armar(cur3); else pintaFaixa();
       const mais = c.querySelector("[data-mais]");
       if (mais) mais.addEventListener("click", () => { v.dados.linhas.push({ n: v.dados.linhas.length + 1, nome: "NOVA MEDIDA", p: "", f: "", tm: "", tn: "", melhoria: "", conferida: false, lida: false, pp: null, pf: null, obs: "", extra: true }); salvar({ linhas: v.dados.linhas }, true); });
       const ca = c.querySelector("[data-confa]");

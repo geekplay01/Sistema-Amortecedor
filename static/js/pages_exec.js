@@ -336,14 +336,37 @@ window.PSD_EXEC = ctx => {
       const tab = $("#ftab"); tab.style.opacity = 1;
       tab.innerHTML = `${TW.table([{ h: "Código" }, { h: "Descrição", nw: false }, { h: "FOB mín. (US$)", r: 1 }, { h: "Melhor preço" }, { h: "E-WIN", r: 1 }, { h: "ZS", r: 1 }, { h: "XGM", r: 1 }, { h: "Cód. fornecedor" }],
             d.rows.map(r => { const v = [r.fob_ewin, r.fob_zs, r.fob_xgm].filter(x => x != null), mn = v.length ? Math.min(...v) : null;
-              const cel = x => x == null ? "–" : Math.abs(x - mn) < 1e-9 ? `<span class="psd-fob-min" title="Melhor preço">${money(x)}</span>` : money(x);          // etapa 22 · Q6: o menor em verde (empate: os dois)
+              const cel0 = x => x == null ? "–" : Math.abs(x - mn) < 1e-9 ? `<span class="psd-fob-min" title="Melhor preço">${money(x)}</span>` : money(x);          // etapa 22 · Q6: o menor em verde (empate: os dois)
+              /* update 11: o administrador clica no preço para mudar (ou incluir); «manual» = mudado à mão, vale até voltar ao da planilha */
+              const cel = (x, forn) => { const m = (r.manual || {})[forn], tag = m ? ` <span class="psd-fob-man" title="Mudado por ${esc(m.por || "–")} em ${esc(dmy(m.em))}; na planilha: ${m.valor_planilha == null ? "sem preço" : money(m.valor_planilha)}">manual</span>` : "";
+                return admin ? `<button type="button" class="psd-fob-ed" data-fed="${esc(r.perfect_code)}" data-forn="${forn}">${x == null ? '<span class="vz">–</span><span class="inc">+ incluir</span>' : cel0(x)}${tag}</button>` : cel0(x) + tag; };
               const fora = [r.des && TW.badge("DES", "violet"), r.rd && TW.badge("R-D", "green")].filter(Boolean).join(" ");   // item só de DES/R-D (fora do catálogo), achado pela busca
               return [`<b>${esc(r.perfect_code)}</b>${fora ? " " + fora : ""}`, esc(r.description || ""), r.fob == null ? TW.badge("sem FOB", "amber") : `<b>${money(r.fob)}</b>`,
                 r.fob_fornecedor ? `${String(r.fob_fornecedor).split(" / ").map(f => TW.badge(f, FORN[f] || "slate")).join(" ")} ${esc(r.fob_origem || "")} ${r.fob_data ? dmy(r.fob_data) : ""}` : "–",
-                cel(r.fob_ewin), cel(r.fob_zs), cel(r.fob_xgm), esc(r.fob_cod_fornecedor || "–")]; }))}
+                cel(r.fob_ewin, "E-WIN"), cel(r.fob_zs, "ZS"), cel(r.fob_xgm, "XGM"), esc(r.fob_cod_fornecedor || "–")]; }))}
           <div class="mt-3 flex items-center justify-between text-sm text-mute"><span>${nf(d.total)} produto(s), página ${d.page} de ${pages}</span>${pages > 1 ? `<span class="flex gap-2">${TW.btn("fpv", "‹ Anterior")}${TW.btn("fnx", "Próxima ›")}</span>` : ""}</div>`;
       if (pages > 1) { $("#fpv").disabled = d.page <= 1; $("#fnx").disabled = d.page >= pages; $("#fpv").onclick = () => { st.page--; load(); }; $("#fnx").onclick = () => { st.page++; load(); }; }
     };
+    /* update 11: editor do preço (caixinha ao lado da célula): Enter salva, Esc fecha; «Voltar ao da planilha» quando o valor é manual */
+    let admin = false; try { admin = !!(await J("/api/auth/me")).admin; } catch (e) { }
+    const fechaEd = () => { const p = document.getElementById("psd-fobpop"); if (p) p.remove(); };
+    const salva = async (code, forn, valor) => {
+      try { const r = await J("/api/fob/" + encodeURIComponent(code), { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ fornecedor: forn, valor }) });
+        fechaEd(); TW.toast(valor == null ? `${code}, ${forn}: voltou ao preço da planilha` : `${code}, ${forn}: FOB ${money(r.valor)} salvo`, { tom: "ok" }); load(); } catch (er) { TW.erro(er); } };
+    root.addEventListener("click", e => { const b = e.target.closest(".psd-fob-ed"); if (!b) { if (!e.target.closest("#psd-fobpop")) fechaEd(); return; }
+      fechaEd(); const r = d.rows.find(x => x.perfect_code === b.dataset.fed) || {}, forn = b.dataset.forn, col = { "E-WIN": "fob_ewin", ZS: "fob_zs", XGM: "fob_xgm" }[forn], m = (r.manual || {})[forn];
+      const pl = m ? m.valor_planilha : r[col], box = b.getBoundingClientRect(), pop = document.createElement("div");
+      pop.id = "psd-fobpop"; pop.className = "psd-fobpop"; pop.setAttribute("role", "dialog"); pop.setAttribute("aria-label", `FOB ${forn} do ${b.dataset.fed}`);
+      pop.innerHTML = `<b>${esc(forn)}, ${esc(b.dataset.fed)}</b><p>Na planilha: <b>${pl == null ? "sem preço" : money(pl)}</b>${m ? `. Mudado por ${esc(m.por || "–")} em ${esc(dmy(m.em))}` : ""}</p>
+        <input type="text" inputmode="decimal" value="${r[col] == null ? "" : r[col]}" aria-label="Novo FOB (US$)" placeholder="US$">
+        <div class="bt">${m ? '<button type="button" class="psd-btn" data-pl>Voltar ao da planilha</button>' : ""}<button type="button" class="psd-btn" data-x>Cancelar</button><button type="button" class="psd-btn prim" data-ok>Salvar</button></div>`;
+      document.body.appendChild(pop);
+      pop.style.top = Math.min(innerHeight - pop.offsetHeight - 8, box.bottom + 6) + "px"; pop.style.left = Math.max(8, Math.min(innerWidth - pop.offsetWidth - 8, box.right - pop.offsetWidth)) + "px";
+      const inp = pop.querySelector("input"); inp.focus(); inp.select();
+      const ok = () => { const t = inp.value.trim(); if (!t) return TW.toast("Digite o valor em US$.", { tom: "aviso" }); salva(b.dataset.fed, forn, t); };
+      inp.onkeydown = ev => { if (ev.key === "Enter") ok(); if (ev.key === "Escape") fechaEd(); };
+      pop.onclick = ev => { if (ev.target.closest("[data-ok]")) ok(); else if (ev.target.closest("[data-x]")) fechaEd(); else if (ev.target.closest("[data-pl]")) salva(b.dataset.fed, forn, null); };
+    });
     upload(); load();
   }
 

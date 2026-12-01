@@ -2,6 +2,9 @@
 <html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{% block title %}PERFECT Shock Data{% endblock %}</title>
 <link rel="icon" type="image/x-icon" href="/favicon.ico?v=3">
+{# update 11: «Adicionar à tela inicial» no celular (ícone próprio, abre sem a barra do navegador) #}
+<link rel="manifest" href="{{ url_for('static', filename='manifest.json') }}"><meta name="theme-color" content="#202D56">
+<link rel="apple-touch-icon" href="{{ url_for('static', filename='img/apple-touch-icon.png') }}"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Shock Data">
 <script>try{var t=localStorage.getItem("psd-theme");document.documentElement.setAttribute("data-theme",t||"light");if(localStorage.getItem("psd-menu-fixo")==="0")document.documentElement.classList.add("psd-mini")}catch(e){}</script>{% block tema %}{% endblock %}
 <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
 {% if tw_page is defined and tw_page %}

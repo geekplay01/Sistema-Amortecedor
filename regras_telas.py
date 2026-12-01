@@ -81,7 +81,10 @@ def lista():
                                            "«Mínimo» da planilha indica outro. Origem e data só quando a planilha indica esse mesmo fornecedor. Sem preço por fornecedor vale o «Mínimo».",
                                            "A lista mostra os produtos do catálogo. A busca acha também os itens da tabela FOB que só existem em DES/R-D, "
                                            "marcados «DES» e/ou «R-D»; códigos da planilha que não são PERFECT nem DES/R-D não aparecem.",
-                                           "Reenviar a tabela substitui a anterior."]),
+                                           "Reenviar a tabela substitui a anterior.",
+                                           "<b>Mudar o valor</b> (só administrador): clique no preço do fornecedor (ou em «+ incluir») e digite. O FOB mínimo e o «Melhor preço» se refazem; "
+                                           "o preço fica com o selo «manual» (quem mudou, quando e o valor da planilha) e a origem «MANUAL». O valor manual vale até «Voltar ao da planilha», "
+                                           "mesmo depois de reenviar a tabela. Cada mudança fica no histórico."]),
         ("cobertura", "Cobertura de concorrentes", [
             "<b>Catálogo</b>: só itens do catálogo; referência pela regra dos concorrentes (CrossCatalogo; o servidor quando a planilha não tem o item); OEM fora. Curva ABC pelas vendas dos 12 meses fechados (A até 80%, B até 95%).",
             "<b>Desenvolvimento</b>: DES em andamento (sem ITEM RECEBIDO, sem cancelado, não bloqueado, só código AMD). Frota da Fraga pelo veículo e anos da aplicação (o mesmo veículo × ano conta uma vez); sem casamento, COFAP × Fraga e depois a FROTA do servidor. Lançamento = início de produção a partir de 2024.",

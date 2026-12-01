@@ -185,7 +185,7 @@ def _estados(itens, sits):
         l["ass"] = {}
         for k in CHAVES:
             r = a.get(k)
-            if r: l["ass"][k] = {"em": r["em"], "via": "sistema"} if r["ipi"] is not None and r["ipi"] == v else None
+            if r: l["ass"][k] = {"em": r["em"], "via": "sistema", "por": r["por"] if r["por"] and aprovador_de({"username": r["por"]}) != k else None} if r["ipi"] is not None and r["ipi"] == v else None          # update 11: «por» = o master assinou por ele
             elif k == "mariana" and em == "aprovado" and s.get("ipi") == v: l["ass"][k] = {"em": s.get("respondido_em") or s.get("enviado_em"), "via": "e-mail"}          # o e-mail vale pelo IPI enviado
             else: l["ass"][k] = None
         l["ass_vencida"] = [k for k in CHAVES if a.get(k) and a[k]["ipi"] is not None and a[k]["ipi"] != v]

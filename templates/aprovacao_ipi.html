@@ -8,7 +8,7 @@
    precificação pelo próprio sistema (ipi.acao); a Mariana marca também a etapa da Prexx #}
 <header class="ap-topo"><img src="{{ url_for('static', filename='img/shock-data-128.png') }}" alt="PERFECT Shock Data" width="40" height="40">
   <div><h1>Aprovação de IPI</h1><span class="marca">PERFECT Shock Data</span></div>
-  <span class="quem"><a class="ap-baixar" href="/api/ipi/aprovador/planilha.xlsx" aria-label="Baixar planilha"><svg class="psd-ico sm" aria-hidden="true"><use href="{{ ICONES }}#i-download"/></svg><span class="txt">Baixar planilha</span></a>
+  <span class="quem">{% if master %}<span id="ap-como"></span><a class="ap-voltar" href="/monitoramento-ipi">Voltar ao sistema</a>{% endif %}<a class="ap-baixar" href="/api/ipi/aprovador/planilha.xlsx" aria-label="Baixar planilha"><svg class="psd-ico sm" aria-hidden="true"><use href="{{ ICONES }}#i-download"/></svg><span class="txt">Baixar planilha</span></a>
     <button class="themebtn" id="themebtn" type="button" aria-label="Alternar tema claro/escuro" title="Alternar tema claro/escuro"><svg class="psd-ico i-sun" aria-hidden="true"><use href="{{ ICONES }}#i-sun"/></svg><svg class="psd-ico i-moon" aria-hidden="true"><use href="{{ ICONES }}#i-moon"/></svg></button>
     {% if user %}<b class="nome" id="ap-quem">{{ user.username }}</b><a href="/logout">Sair</a>{% endif %}</span></header>
 <main class="ap-main" id="ap" aria-live="polite"><p class="ap-rodape">Carregando…</p></main>
