@@ -221,6 +221,21 @@ Um cartão (`.psd-banc`): cabeçalho com o código, a descrição e os dados do 
 - Validação, Damping, Desenhos e Atualização de dados: aviso `.psd-mobaviso` «só para consulta» e sem edição.
 - «Adicionar à tela inicial»: `static/manifest.json`, ícones `app-192/512` (e versões com fundo azul-marinho para ícone recortado) e `apple-touch-icon`.
 
+### 6.4g Tela de entrada e de primeiro acesso (update 15, /frontend-design + /ui-ux-pro-max; aprovada em 01/12/2026)
+`templates/login.html` + `static/css/login.css` (classes `.lg-*`) + `static/js/festas.js`. Não carrega `style.css` nem `marca.css`: tokens próprios
+(claro/escuro pelo tema do app).
+- **Painel da marca** `.lg-marca` (sempre azul-marinho, gradiente para `#16204A`): grade de prancheta azul-claro a 7 %, as quatro faixas inclinadas da
+  marca (`.lg-faixas`), o **desenho técnico do amortecedor em corte** (`.lg-amort`, SVG em linhas azul-claro, com as cotas LMAX e Ø em branco — o elemento
+  marcante) e, embaixo, «Shock Data», «Central de Dados de Amortecedores» e a frase do mês (`#lg-frase`, Barlow 500).
+- **Logo** branco (`logo-perfect-branca.png`) direto no azul-marinho: 40 px no computador, 32 px no celular, `max-width` para nunca passar da borda.
+- **Formulário** `.lg-form` limpo: título Barlow 600 32 px («Entrar» / «Primeiro acesso»), campos e botão de 48 px, raio 12 px; botão azul-marinho
+  (escuro: `#3E5FC2`). Computador: painel 1,15 fr × formulário 1 fr. Celular (≤ 767 px): o painel vira faixa no topo (logo, desenho, texto, nessa ordem).
+- **Festividade do mês** (`festas.js`): Janeiro Ano Novo (fogos), Carnaval e Páscoa pela data do ano (Carnaval = Páscoa − 47 dias), Maio Dia das Mães,
+  Junho–Julho Festa Junina, Agosto Dia dos Pais, Setembro Independência, Outubro Rosa, Novembro Azul, Dezembro Natal; meses sem festividade = só a marca.
+  Desenho fixo em SVG (`.fx-*`: bandeirinhas, luzinhas, gorro no logo, fogueira, ovos, laço, fitas, serpentinas, flor, gravata, estouros) + animação de
+  ~5 s no `canvas` (`.lg-festa`) ao abrir ou atualizar; depois tudo fica parado. Densidade por tipo para não poluir; enfeite no alto empurra o logo
+  (`[data-festa]`). Movimento reduzido = um quadro parado. `?festa=<nome>` (ou `nenhuma`) mostra qualquer festividade. Nada de biblioteca externa.
+
 ### 6.4d Monitoramento de IPI (update 9, `telas/ipi.js`; maquete aprovada em 27/11/2026)
 - **Faixa do fluxo** `.psd-fluxo`: os 5 números são o caminho do item, da esquerda para a direita (update 10: Pendente precificação → Aguardando aprovação →
   IPI aprovado → Pendente aprovação Prexx → Aprovado Prexx); cada um é um botão que filtra a lista (o escolhido ganha a linha azul-clara embaixo). Os

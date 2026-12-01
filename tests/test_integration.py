@@ -246,6 +246,9 @@ class Fluxo(unittest.TestCase):
             self.assertEqual(c.post("/setup", data={"username": "x", "password": "senha-forte-9", "password2": "senha-forte-9"}).headers["Location"], "/login")   # só cria o 1º
             c2 = A.app.test_client(); self.assertEqual(c2.get("/metas").headers["Location"].split("?")[0], "/login")
             self.assertIn("incorretos", c2.post("/login", data={"username": "adm", "password": "errada"}).get_data(as_text=True))
+            h = c2.get("/login").get_data(as_text=True)          # update 15: nova tela de entrada (painel da marca, logo branco, festividade do mês)
+            for x in ("css/login.css", "js/festas.js", "logo-perfect-branca.png", 'id="lg-festa"'): self.assertIn(x, h)
+            self.assertEqual(c2.get("/static/js/festas.js").status_code, 200)
             r = c2.post("/login", data={"username": "adm", "password": "senha-forte-9", "next": "//evil.com"}); self.assertEqual(r.headers["Location"], "/")        # sem redirecionamento aberto
             self.assertEqual(c2.get("/api/auth/me").json["user"]["username"], "adm"); self.assertEqual(c2.post("/api/auth/password", json={"old": "senha-forte-9", "new": "outra-senha-10"}).json, {"ok": True})
             # perfil: trocar usuário (exige a senha), foto de perfil, administração de usuários

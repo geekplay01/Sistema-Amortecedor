@@ -353,4 +353,16 @@ Regra do usuário para este e os próximos: usar o código atual como referênci
   (.mA/.mR), `app.py` (proximos na API do aprovador), `ipi.planilha_atual` (aba Próximos), `aprovacao_ipi.js` + `marca.css` (.ap-prox).
   Conferido: F-008 do AMD2441 montado no rascunho com o código novo, sem gravar em banco (antes × depois mostrado ao usuário); na cópia, Pf A verde e
   Py R vermelho; 377 próximos na tela dos aprovadores.
-- [ ] Testes, reiniciar o app e commit (updates 12, 13 e 14), à espera do usuário.
+- [x] Testes 9/9, app reiniciado e commit ca54752 (updates 12–14).
+
+## Update 15 (01/12/2026) — tela de entrada: logo, celular, fundo e festividade do mês (/frontend-design + /ui-ux-pro-max)
+- Grilling (Q1–Q5, «Sim para todas»): logo branco direto no azul-marinho (40 px computador, 32 px celular, nunca passa da largura); painel da marca
+  com as quatro faixas e o desenho técnico do amortecedor em corte (prancheta), formulário ao lado (computador) ou embaixo (celular, campos de 48 px);
+  festividade de cada mês (Ano Novo, Carnaval e Páscoa pela data, Dia das Mães, Junina/Julina, Dia dos Pais, Independência, Outubro Rosa, Novembro
+  Azul, Natal) com desenho fixo + animação curta de ~5 s ao abrir/atualizar, depois parada; movimento reduzido = já parada; ?festa=… para conferir;
+  vale na tela de entrada e na de primeiro acesso; claro/escuro pelo tema do app.
+- Montado direto no código e conferido só na cópia (psd-copia-login): `templates/login.html`, `static/css/login.css`, `static/js/festas.js`.
+  Ajustes achados no teste: neve/partículas já espalhadas no quadro final, densidade por tipo (balões demais na Junina), enfeite do topo empurra o
+  logo, laço de campanha redesenhado, no celular o desenho fica entre o logo e o texto.
+- [x] Aprovado («Aprovo, aplicar»). DESIGN §6.4g e LEIA-ME atualizados; teste da tela de entrada em `test_integration`.
+- [x] Testes 9/9 (o alerta do banco real foi o login do usuário às 15:21), app reiniciado (a tela nova já responde) e commit.

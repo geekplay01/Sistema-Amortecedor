@@ -5,21 +5,59 @@
 <title>{{ 'Criar administrador' if mode == 'setup' else 'Entrar' }} · PERFECT Shock Data</title>
 <script>try{var t=localStorage.getItem("psd-theme");document.documentElement.setAttribute("data-theme",t||"light")}catch(e){}</script>
 <link rel="icon" type="image/x-icon" href="/favicon.ico?v=3">
-<link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+<link rel="manifest" href="{{ url_for('static', filename='manifest.json') }}"><meta name="theme-color" content="#202D56">
+<link rel="apple-touch-icon" href="{{ url_for('static', filename='img/apple-touch-icon.png') }}">
+{# update 15 (01/12/2026, /frontend-design + /ui-ux-pro-max): painel da marca com o desenho técnico do amortecedor e a festividade do mês;
+   o formulário ao lado (computador) ou embaixo (celular). A tela de primeiro acesso usa o mesmo modelo. #}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/login.css') }}">
 </head>
-<body class="login-body">
-<main class="login-card">
-  <div class="login-logo"><img src="{{ url_for('static', filename='img/logo-perfect.png') }}" alt="PERFECT Automotive"></div>
-  <h1>{{ 'Primeiro acesso' if mode == 'setup' else 'Central de Dados de Amortecedores' }}</h1>
-  <p class="muted">{% if mode == 'setup' %}Crie o <b>administrador</b> do sistema. Esta é a única conta por enquanto e não existe senha padrão.{% else %}Entre com seu usuário.{% endif %}</p>
-  {% if error %}<div class="login-err" role="alert">{{ error }}</div>{% endif %}
-  <form method="post" autocomplete="on">
-    <input type="hidden" name="next" value="{{ next }}">
-    <label>Usuário<input name="username" required minlength="3" autofocus autocomplete="username"></label>
-    <label>Senha<input name="password" type="password" required minlength="{{ 8 if mode == 'setup' else 1 }}" autocomplete="{{ 'new-password' if mode == 'setup' else 'current-password' }}"></label>
-    {% if mode == 'setup' %}<label>Repita a senha<input name="password2" type="password" required minlength="8" autocomplete="new-password"></label><small class="muted">Mínimo de 8 caracteres.</small>{% endif %}
-    <button class="btn" type="submit">{{ 'Criar administrador' if mode == 'setup' else 'Entrar' }}</button>
-  </form>
-</main>
+<body class="lg-body">
+<div class="lg">
+  <section class="lg-marca" aria-label="PERFECT Shock Data">
+    <div class="lg-grade" aria-hidden="true"></div>
+    <div class="lg-faixas" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+    <svg class="lg-amort" viewBox="0 0 640 260" aria-hidden="true" fill="none" stroke-linecap="round" stroke-linejoin="round">
+      <!-- amortecedor em corte, como numa prancheta: olhal, haste, guia, corpo, pistão, coifa e as cotas -->
+      <g class="tr">
+        <circle cx="48" cy="130" r="26"/><circle cx="48" cy="130" r="11"/>
+        <path d="M74 122h112M74 138h112"/>
+        <rect x="186" y="104" width="54" height="52" rx="6"/>
+        <path d="M240 112h44v36h-44"/>
+        <rect x="284" y="96" width="262" height="68" rx="10"/>
+        <path d="M296 108h238M296 152h238" class="fino"/>
+        <rect x="318" y="113" width="34" height="34" rx="3" class="pistao"/>
+        <path d="M352 122h82M352 138h82" class="fino"/>
+        <path d="M546 116h26v28h-26"/>
+        <circle cx="598" cy="130" r="26"/><circle cx="598" cy="130" r="11"/>
+        <path d="M200 104c6-14 22-14 28 0M200 156c6 14 22 14 28 0" class="fino"/>
+      </g>
+      <g class="cota">
+        <path d="M48 214h550M48 206v16M598 206v16"/><path d="M48 214l10-4v8zM598 214l-10-4v8z" class="seta"/>
+        <path d="M284 46h262M284 38v16M546 38v16"/><path d="M284 46l10-4v8zM546 46l-10-4v8z" class="seta"/>
+      </g>
+      <text x="323" y="236" class="txt">LMAX 595 ±3</text>
+      <text x="415" y="34" class="txt">Ø 51</text>
+    </svg>
+    <img class="lg-logo" src="{{ url_for('static', filename='img/logo-perfect-branca.png') }}" alt="PERFECT Automotive">
+    <div class="lg-deco" id="lg-deco" aria-hidden="true"></div>
+    <canvas class="lg-festa" id="lg-festa" aria-hidden="true"></canvas>
+    <div class="lg-rodape"><b>Shock Data</b><span>Central de Dados de Amortecedores</span><em id="lg-frase" hidden></em></div>
+  </section>
+  <main class="lg-form">
+    <div class="lg-caixa">
+      <h1>{{ 'Primeiro acesso' if mode == 'setup' else 'Entrar' }}</h1>
+      <p class="lg-sub">{% if mode == 'setup' %}Crie o administrador do sistema. Não existe senha padrão.{% else %}Use o seu usuário e a sua senha.{% endif %}</p>
+      {% if error %}<div class="lg-erro" role="alert">{{ error }}</div>{% endif %}
+      <form method="post" autocomplete="on">
+        <input type="hidden" name="next" value="{{ next }}">
+        <label>Usuário<input name="username" required minlength="3" autofocus autocomplete="username" autocapitalize="none" spellcheck="false"></label>
+        <label>Senha<input name="password" type="password" required minlength="{{ 8 if mode == 'setup' else 1 }}" autocomplete="{{ 'new-password' if mode == 'setup' else 'current-password' }}"></label>
+        {% if mode == 'setup' %}<label>Repita a senha<input name="password2" type="password" required minlength="8" autocomplete="new-password"></label><small class="lg-dica">Mínimo de 8 caracteres.</small>{% endif %}
+        <button type="submit">{{ 'Criar administrador' if mode == 'setup' else 'Entrar' }}</button>
+      </form>
+    </div>
+  </main>
+</div>
+<script src="{{ url_for('static', filename='js/festas.js') }}"></script>
 </body>
 </html>

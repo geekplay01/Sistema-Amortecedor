@@ -295,6 +295,8 @@ ETAPA 24 — 25/11/2026 (decisões em DECISOES_ETAPA24.md, regras em REGRAS_DE_N
    - Celular: indicadores 2 por linha, «Filtros» num botão, tabelas com a 1ª coluna fixa e cartões nas telas de consulta; Validação, Damping,
      Desenhos e Atualização só para consulta. Para pôr na tela inicial: no Chrome do Android, menu ⋮ › «Adicionar à tela inicial»; no iPhone,
      Safari › Compartilhar › «Adicionar à Tela de Início». (Pelo endereço da rede, http, o Android cria um atalho; o modo app completo pede https.)
+ - Atualização de 01/12/2026 (updates 12–15): Ap à mão na Validação (medidas e damping), recorte do damping com zoom, F-008 com números menores,
+   próximos cadastros na tela dos aprovadores e a nova tela de entrada com a festividade do mês (para ver outro mês: /login?festa=natal, junina…).
  OPCIONAL: leitura das medidas pelo Claude (API da Anthropic; as imagens dos desenhos saem do PC)
  1. .venv\Scripts\python.exe -m pip install anthropic
  2. No arquivo %USERPROFILE%\.perfect_shock_data\.env, acrescente  ANTHROPIC_API_KEY=<chave da API da Anthropic>
