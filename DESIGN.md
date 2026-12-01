@@ -242,6 +242,9 @@ Um cartão (`.psd-banc`): cabeçalho com o código, a descrição e os dados do 
   sobre o **P de PERFECT** (posição calculada na imagem do logo, ~17,5 % da largura): balança na tela de entrada; parado no logo do menu do app, em
   dezembro (`app.js` + `.psd-gorro`). **Carregamento padrão**: as quatro faixas da marca (`.psd-load`/`PSDTW.carregando` no app; `.lg-load` no botão
   «Entrar»); com o app fora do ar, o service worker (`/sw.js`) mostra «Reiniciando o Shock Data…» e volta sozinho (no PC/localhost).
+- **Update 18 (01/12/2026)**: a folha de projeto fica **sem nenhum texto ou número** (zonas, cotas, notas, «A», «CORTE A-A» e os campos do
+  carimbo saíram; o carimbo fica só com a grade e as faixas), **inclinada −8°**, com **opacidade de 45 %** na mesma cor (traço forte 45 %, fino 27 %, mantendo a proporção) e **atrás de tudo** no painel
+  (`z-index:-2`: abaixo das faixas da marca, da grade, da neve e do logo).
 - **Sessão (update 16)**: a cada vez que o app abre, as sessões anteriores deixam de valer (`auth.BOOT`): todos entram de novo pela tela de entrada.
 
 ### 6.4d Monitoramento de IPI (update 9, `telas/ipi.js`; maquete aprovada em 27/11/2026)

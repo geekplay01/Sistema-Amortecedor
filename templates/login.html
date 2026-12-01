@@ -26,8 +26,7 @@
       <g class="mold"><rect x="14" y="14" width="812" height="566"/><rect x="28" y="28" width="784" height="538" class="grosso"/>
         {% for i in range(1, 8) %}<path d="M{{ 28 + 98 * i }} 14v14M{{ 28 + 98 * i }} 566v14"/>{% endfor %}
         {% for i in range(1, 4) %}<path d="M14 {{ 28 + 134.5 * i }}h14M812 {{ 28 + 134.5 * i }}h14"/>{% endfor %}</g>
-      <g class="zona">{% for i in range(8) %}<text x="{{ 77 + 98 * i }}" y="25">{{ i + 1 }}</text><text x="{{ 77 + 98 * i }}" y="577">{{ i + 1 }}</text>{% endfor %}
-        {% for l in 'ABCD' %}<text x="21" y="{{ 99 + 134.5 * loop.index0 }}">{{ l }}</text><text x="819" y="{{ 99 + 134.5 * loop.index0 }}">{{ l }}</text>{% endfor %}</g>
+      {# update 18: sem textos nem números (zonas, cotas, notas e carimbo): fica só o traçado #}
       <!-- vista de frente: olhal, haste, guia, prato da mola, corpo e olhal de baixo -->
       <path class="eixo" d="M66 230H736"/>
       <g class="peca">
@@ -40,7 +39,7 @@
         <circle cx="692" cy="230" r="26"/><circle cx="692" cy="230" r="11"/><circle cx="692" cy="230" r="18" class="fino"/>
       </g>
       <!-- corte A-A marcado na vista -->
-      <g class="corte"><path d="M540 176v-14M540 284v14"/><path d="M540 162h-16M540 298h-16" marker-end="url(#seta)"/><text x="546" y="160">A</text><text x="546" y="310">A</text></g>
+      <g class="corte"><path d="M540 176v-14M540 284v14"/><path d="M540 162h-16M540 298h-16" marker-end="url(#seta)"/></g>
       <!-- cotas -->
       <g class="cota">
         <path d="M110 260V352M692 260V352"/><path d="M110 344H692" marker-start="url(#seta)" marker-end="url(#seta)"/>
@@ -48,27 +47,16 @@
         <path d="M232 241L262 290H300"/>
         <path d="M110 384H520" marker-start="url(#seta)" marker-end="url(#seta)" class="fina"/><path d="M520 268V392" class="fina"/>
       </g>
-      <g class="txt"><text x="358" y="338">LMAX 595 ±3</text><text x="306" y="378">LMIN 395</text><text x="266" y="285">Ø 22</text>
-        <text x="758" y="234" transform="rotate(-90 758 234)" text-anchor="middle">Ø 51</text></g>
       <!-- corte A-A (corpo, folga e haste) -->
       <g class="secao" transform="translate(150 488)">
         <path d="M-40 0a40 40 0 1 0 80 0a40 40 0 1 0 -80 0zM-31 0a31 31 0 1 1 62 0a31 31 0 1 1 -62 0z" fill="url(#hach)" fill-rule="evenodd" class="hz"/><circle r="40"/><circle r="31"/><circle r="11" fill="url(#hach)"/><circle r="11"/>
         <path d="M-52 0H52M0 -52V52" class="eixo"/>
       </g>
-      <text x="150" y="552" class="rot" text-anchor="middle">CORTE A-A</text>
-      <!-- notas e carimbo PERFECT -->
-      <g class="nota"><text x="250" y="490">NOTAS</text><text x="250" y="510">1. Cotas em mm.</text><text x="250" y="528">2. Tolerâncias gerais ISO 2768-m.</text><text x="250" y="546">3. Sem rebarbas e cantos vivos.</text></g>
+      <!-- carimbo PERFECT: só a grade e as faixas da marca -->
       <g class="carimbo">
         <rect x="520" y="456" width="292" height="110"/>
         <path d="M520 456H812M520 492H812M520 529H812M640 456V492M616 492V566M716 492V566"/>
-        <path d="M530 486l6-22h7l-6 22zM541 486l6-22h7l-6 22zM552 486l6-22h7l-6 22z" class="faixa"/><text x="570" y="482" class="marca">PERFECT</text>
-        <text x="648" y="470" class="pq">DESCRIÇÃO</text><text x="648" y="486" class="gr">AMORTECEDOR DIANTEIRO</text>
-        <text x="526" y="505" class="pq">CÓDIGO</text><text x="526" y="522" class="gr">AMD2441</text>
-        <text x="622" y="505" class="pq">ESCALA</text><text x="622" y="522" class="gr">1:1</text>
-        <text x="722" y="505" class="pq">FOLHA</text><text x="722" y="522" class="gr">A3</text>
-        <text x="526" y="542" class="pq">DESENHO</text><text x="526" y="559" class="gr">PRODUTO</text>
-        <text x="622" y="542" class="pq">REVISÃO</text><text x="622" y="559" class="gr">00</text>
-        <text x="722" y="542" class="pq">UNIDADE</text><text x="722" y="559" class="gr">mm</text>
+        <path d="M530 486l6-22h7l-6 22zM541 486l6-22h7l-6 22zM552 486l6-22h7l-6 22z" class="faixa"/>
       </g>
     </svg>
     <img class="lg-logo" src="{{ url_for('static', filename='img/logo-perfect-branca.png') }}" alt="PERFECT Automotive">

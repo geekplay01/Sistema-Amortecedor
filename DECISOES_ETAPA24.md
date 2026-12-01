@@ -376,4 +376,13 @@ Regra do usuário para este e os próximos: usar o código atual como referênci
 - [x] `auth.py` (BOOT, /sw.js aberto), `app.py` (/sw.js), `static/sw.js`, `templates/login.html` (folha, botão), `base.html` (registro do SW),
   `login.css`, `festas.js`, `static/img/gorro.svg`, `app.js` + `marca.css` (gorro no menu), telas com o carregamento padrão (pages_exec, amostras,
   desenvolvimento, envio, lados, produtos, dashboard). Conferido na cópia: computador, celular, menu e «Reiniciando» com o app parado.
-- [x] Aprovação das imagens (01/12/2026); app reiniciado e commit feito.
+- [x] Aprovação das imagens (01/12/2026); app reiniciado e commit c3d56be.
+
+## Update 18 (01/12/2026) — folha de projeto sem textos, inclinada e mais clara
+- Pedido: tirar os textos e números da folha, deixá-la inclinada e diminuir em 75 % a transparência na mesma cor (lido como opacidade ×0,25).
+- Revisão: 7,5 % ficou apagado; o usuário pediu «aumente para 80%» → --tr .80 e --tr2 .48 (mesma proporção forte/fino).
+- Revisão 2: «Mantenha os 75% e deixe-a para trás» → --tr .75, --tr2 .45 e z-index −2 (as faixas da marca passam por cima da folha).
+- Revisão 3: «deixe agora com 60%» → --tr .60, --tr2 .36. Revisão 4: «um pouco menor uns 45%» → --tr .45, --tr2 .27.
+- [x] `templates/login.html` (todos os `<text>` da folha removidos), `login.css` (rotate(−8°), --tr .45, --tr2 .27, z-index −2; regras de texto removidas).
+  Conferido na cópia (5057): 0 textos na folha, inclinação e cor aplicadas.
+- [x] Aprovado em 45 % (01/12/2026); testes 9/9, app reiniciado e commit feito.
