@@ -65,7 +65,7 @@
     const via = r => (r.via || []).length ? `<div class="mt-1 flex flex-wrap gap-1">${r.via.map(v => `<span class="rounded-lg border border-line px-1.5 py-0.5 text-xs text-mute" title="Código ${esc(v.type)} que casou com a busca"><b class="text-ink">${esc(v.brand || v.type)}</b> ${esc(v.code)}</span>`).join("")}</div>` : "";
     const carregar = async () => {
       const s = F.get(), soRd = pesquisa && (s.origem === "des" || s.origem === "rd");
-      $("#pt").innerHTML = soRd ? "" : `<div class="rounded-2xl border border-line bg-card px-5 py-8 text-sm text-mute">Carregando…</div>`; $("#pp").innerHTML = ""; $("#pmeta").innerHTML = "";
+      $("#pt").innerHTML = soRd ? "" : PSDTW.carregando("Carregando produtos…"); $("#pp").innerHTML = ""; $("#pmeta").innerHTML = "";
       try {
         if (!soRd) {
           const d = await J("/api/products?" + qs({ ...s, page: pg })), pages = Math.max(1, Math.ceil(d.total / d.size)), ativos = Object.keys(s).length;

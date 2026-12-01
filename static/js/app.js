@@ -167,6 +167,22 @@ document.addEventListener("click", async e => { if (!e.target.closest("#psd-fech
   refresh().then(st => { if (st && st.running) poll(); });
 })();
 
+/* ---- update 16: em dezembro, o gorro de Natal (static/img/gorro.svg) parado sobre o logo do menu e da tela dos aprovadores ---- */
+(() => {
+  let natal = new Date().getMonth() === 11;
+  try { const q = new URLSearchParams(location.search).get("festa"); if (q) natal = q === "natal"; } catch (e) { }
+  if (!natal) return;
+  /* update 17: só no P de PERFECT (logo do menu; o P começa a ~17,5 % da largura do logo), pequeno */
+  const lg = document.querySelector(".nav-brand img"); if (!lg) return;
+  const el = lg.closest(".nav-brand"); if (el.querySelector(".psd-gorro")) return;
+  const g = document.createElement("img"); g.className = "psd-gorro"; g.src = "/static/img/gorro.svg"; g.alt = ""; g.setAttribute("aria-hidden", "true");
+  el.classList.add("psd-com-gorro"); el.appendChild(g);
+  const poe = () => { const r = lg.getBoundingClientRect(), b = el.getBoundingClientRect(); if (!r.width) return; const w = Math.max(14, Math.round(r.height * 1.05));
+    Object.assign(g.style, { width: w + "px", left: Math.round(r.left - b.left + r.width * .175 - w * .18) + "px", top: Math.round(r.top - b.top - w * .62) + "px" }); };
+  if (lg.complete) poe(); else lg.addEventListener("load", poe);
+  addEventListener("resize", poe); new MutationObserver(poe).observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });          // menu fixo/recolhido muda o tamanho do logo
+})();
+
 /* ---- update 11: botão «Aprovação de IPI» do topo (só administrador): mostra quantos itens ainda faltam assinar ---- */
 (() => {
   const b = document.getElementById("psd-ipifalta"); if (!b) return;

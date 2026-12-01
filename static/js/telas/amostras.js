@@ -110,7 +110,7 @@
     };
 
     const carregar = async () => {
-      $("#abody").innerHTML = `<div class="rounded-2xl border border-line bg-card px-5 py-8 text-sm text-mute">Carregando…</div>`; $("#ap").innerHTML = "";
+      $("#abody").innerHTML = PSDTW.carregando("Carregando amostras…"); $("#ap").innerHTML = "";
       try { await (aba() === "pendentes" ? carregarPendentes() : carregarPedidos()); } catch (e) { $("#abody").innerHTML = notice(esc(e.message), "red"); }
     };
     const aplicar = (logo = false) => { pg = 1; clearTimeout(timer); timer = setTimeout(carregar, logo ? 0 : 300); };

@@ -9,7 +9,8 @@ from flask import request, session, redirect, url_for, render_template, jsonify
 from werkzeug.security import generate_password_hash, check_password_hash
 import database as db
 
-OPEN_PREFIXES = ("/login", "/setup", "/logout", "/static/", "/vendor/", "/favicon.ico", "/api/auth/me")
+OPEN_PREFIXES = ("/login", "/setup", "/logout", "/static/", "/vendor/", "/favicon.ico", "/api/auth/me", "/sw.js")
+BOOT = secrets.token_hex(8)          # update 16: muda a cada vez que o app abre — sessão de antes do reinício não vale (todos entram de novo)
 _FAILS = {}      # ip -> [timestamps] (bloqueio simples contra tentativas em sequência)
 
 def enabled(): return os.environ.get("PSD_AUTH", "on").lower() != "off"
@@ -70,12 +71,13 @@ SESSAO = {"aprovador_ipi": 7 * 24 * 3600}          # update 10: aprovador entra 
 SESSAO_PADRAO = 12 * 3600
 
 def _entrar(u):
-    session.clear(); session["user"] = u; session.permanent = True; session["ate"] = time.time() + SESSAO.get(u.get("role"), SESSAO_PADRAO)
+    session.clear(); session["user"] = u; session.permanent = True; session["ate"] = time.time() + SESSAO.get(u.get("role"), SESSAO_PADRAO); session["boot"] = BOOT
 
 def current_user():
     u = session.get("user")
     if not u: return None
     if session.get("ate") and time.time() > session["ate"]: session.clear(); return None
+    if session.get("boot") != BOOT: session.clear(); return None          # update 16: entrou antes do último reinício do app
     r = _row(u["id"])          # sempre o estado atual (usuário renomeado, perfil alterado, conta removida)
     if not r: session.clear(); return None
     return {"id": r["id"], "username": r["username"], "role": r["role"], "avatar": bool(r["avatar"])}

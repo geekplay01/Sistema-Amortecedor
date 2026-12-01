@@ -365,4 +365,15 @@ Regra do usuário para este e os próximos: usar o código atual como referênci
   Ajustes achados no teste: neve/partículas já espalhadas no quadro final, densidade por tipo (balões demais na Junina), enfeite do topo empurra o
   logo, laço de campanha redesenhado, no celular o desenho fica entre o logo e o texto.
 - [x] Aprovado («Aprovo, aplicar»). DESIGN §6.4g e LEIA-ME atualizados; teste da tela de entrada em `test_integration`.
-- [x] Testes 9/9 (o alerta do banco real foi o login do usuário às 15:21), app reiniciado (a tela nova já responde) e commit.
+- [x] Testes 9/9 (o alerta do banco real foi o login do usuário às 15:21), app reiniciado (a tela nova já responde) e commit 9736811.
+
+## Update 16/17 (01/12/2026) — login a cada reinício, carregamento padrão, animações contínuas, gorro e folha de projeto
+- Grilling (Q1–Q5, «Sim para todas»): sessões caem a cada reinício (`auth.BOOT`); carregamento padrão = faixas da marca (telas, botão «Entrar»,
+  «Reiniciando…» pelo service worker); animações contínuas e leves; gorro novo (skill `design:design`, regras de ícone; o gerador dela pede API externa
+  e não foi usado) na tela de entrada e no logo do app em dezembro; folha de projeto com carimbo PERFECT e amortecedor 2D.
+- Revisão do usuário: folha só com o traçado azul bem sutil no fundo; gorro menor, minimalista com volume, só no P de PERFECT (o da tela dos aprovadores
+  saiu); no celular sem a folha; carregamento aprovado.
+- [x] `auth.py` (BOOT, /sw.js aberto), `app.py` (/sw.js), `static/sw.js`, `templates/login.html` (folha, botão), `base.html` (registro do SW),
+  `login.css`, `festas.js`, `static/img/gorro.svg`, `app.js` + `marca.css` (gorro no menu), telas com o carregamento padrão (pages_exec, amostras,
+  desenvolvimento, envio, lados, produtos, dashboard). Conferido na cópia: computador, celular, menu e «Reiniciando» com o app parado.
+- [x] Aprovação das imagens (01/12/2026); app reiniciado e commit feito.

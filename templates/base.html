@@ -16,4 +16,6 @@
 <script>window.PSD_ICONES = "{{ url_for('static', filename='img/icones.svg') }}";</script>
 </head>
 <body class="{% block bodyclass %}{% endblock %}">{% block body %}{% endblock %}
-<script src="{{ url_for('static', filename='js/app.js') }}"></script></body></html>
+<script src="{{ url_for('static', filename='js/app.js') }}"></script>
+<script>if("serviceWorker" in navigator&&window.isSecureContext)navigator.serviceWorker.register("/sw.js").catch(function(){});</script>{# update 16: «Reiniciando…» enquanto o app reinicia #}
+</body></html>

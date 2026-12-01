@@ -23,7 +23,7 @@
     const F = TW.filtros("dashboard", ["pk"]); let d = null;
     root.innerHTML = `<div class="flex flex-col gap-5">
       <div id="dban" class="flex flex-col gap-3"></div>
-      <div id="dk" class="grid grid-cols-2 gap-4 lg:grid-cols-4"><p class="m-0 text-sm text-mute">Carregando indicadores…</p></div>
+      <div id="dk" class="grid grid-cols-2 gap-4 lg:grid-cols-4">${'<div class="skel h-24"></div>'.repeat(4)}</div>
       <div id="dg" class="grid grid-cols-1 gap-4 xl:grid-cols-2"></div>
     </div>`;
 

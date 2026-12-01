@@ -17,15 +17,27 @@ html,body{margin:0;height:100%}
 .lg-faixas i{display:block;width:46px;height:340px;border-radius:6px}
 .lg-faixas i:nth-child(1){background:var(--sky)}.lg-faixas i:nth-child(2){background:var(--red)}.lg-faixas i:nth-child(3){background:var(--orange)}.lg-faixas i:nth-child(4){background:#fff;opacity:.85}
 .lg-logo{position:relative;z-index:2;display:block;width:auto;height:40px;max-width:min(260px,70%);object-fit:contain;align-self:flex-start}
-.lg-amort{position:absolute;left:6%;right:6%;top:50%;transform:translateY(-50%);width:88%;max-width:720px;margin:auto;z-index:0}
-.lg-amort .tr *{stroke:rgb(100 196 233/.75);stroke-width:2.2}.lg-amort .tr .fino{stroke-width:1.2;stroke:rgb(100 196 233/.45)}
-.lg-amort .tr .pistao{fill:rgb(100 196 233/.14)}
-.lg-amort .cota *{stroke:rgb(255 255 255/.45);stroke-width:1.2}.lg-amort .cota .seta{fill:rgb(255 255 255/.45);stroke:none}
-.lg-amort .txt{fill:rgb(255 255 255/.7);stroke:none;font:500 15px var(--fd);letter-spacing:.02em}
+/* update 17: a folha de projeto vira só o traçado, em azul-claro bem sutil, como fundo do painel (sem papel, sem sombra, sem inclinação) */
+.lg-folha{--tr:rgb(100 196 233/.30);--tr2:rgb(100 196 233/.18);position:absolute;left:50%;top:50%;z-index:0;width:min(92%,820px);height:auto;transform:translate(-50%,-50%)}
+.lg-folha *{vector-effect:non-scaling-stroke}
+.lg-folha .mold *{stroke:var(--tr2);stroke-width:1}.lg-folha .mold .grosso{stroke:var(--tr);stroke-width:1.4}
+.lg-folha .zona text{fill:var(--tr2);font:500 11px var(--fd);text-anchor:middle;stroke:none}
+.lg-folha .eixo{stroke:var(--tr2);stroke-width:1;stroke-dasharray:22 5 3 5}
+.lg-folha .peca *{stroke:var(--tr);stroke-width:1.6}.lg-folha .peca .fino{stroke:var(--tr2);stroke-width:1}.lg-folha .peca .prato{fill:none}
+.lg-folha .corte path{stroke:var(--tr);stroke-width:1.6}.lg-folha .corte text{fill:var(--tr);font:600 15px var(--fd);stroke:none}
+.lg-folha .cota path{stroke:var(--tr2);stroke-width:1}.lg-folha .cota .fina{stroke-dasharray:4 3}
+.lg-folha marker path{fill:var(--tr)}.lg-folha pattern path{stroke:var(--tr2)}
+.lg-folha .txt text{fill:var(--tr);font:600 15px var(--fd);stroke:none}
+.lg-folha .secao circle{stroke:var(--tr);stroke-width:1.4}.lg-folha .secao .eixo{stroke-width:.9}
+.lg-folha .rot{fill:var(--tr);font:600 13px var(--fd);letter-spacing:.04em;stroke:none}
+.lg-folha .nota text{fill:var(--tr2);font:500 12px var(--fd);stroke:none}.lg-folha .nota text:first-child{font-weight:600;fill:var(--tr)}
+.lg-folha .carimbo path,.lg-folha .carimbo rect{stroke:var(--tr);stroke-width:1.1;fill:none}.lg-folha .carimbo .faixa{stroke:none;fill:var(--tr)}
+.lg-folha .carimbo .marca{fill:var(--tr);font:700 17px var(--fd);font-style:italic;letter-spacing:.06em;stroke:none}
+.lg-folha .carimbo .pq{fill:var(--tr2);font:500 9.5px var(--fd);stroke:none}.lg-folha .carimbo .gr{fill:var(--tr);font:600 14px var(--fd);stroke:none}
 .lg-rodape{position:relative;z-index:2;display:flex;flex-direction:column;gap:2px}
 .lg-rodape b{font:600 30px/1.1 var(--fd);letter-spacing:-.01em}.lg-rodape span{color:rgb(255 255 255/.72);font-size:15px}
 .lg-rodape em{margin-top:10px;font:500 17px var(--fd);font-style:normal;color:#fff}
-.lg-deco{position:absolute;inset:0;z-index:1;pointer-events:none}
+.lg-deco{position:absolute;inset:0;z-index:3;pointer-events:none}          /* acima do logo: o gorro pousa nele */
 /* festividade com enfeite no alto (luzes, bandeirinhas, fitas): o logo desce para não ficar embaixo do enfeite */
 .lg-marca:is([data-festa="natal"],[data-festa="junina"]){padding-top:96px}.lg-marca:is([data-festa="carnaval"],[data-festa="independencia"]){padding-top:118px}
 .lg-festa{position:absolute;inset:0;z-index:1;width:100%;height:100%;pointer-events:none}
@@ -39,7 +51,13 @@ html,body{margin:0;height:100%}
 .lg-caixa input{height:48px;padding:0 14px;border:1px solid var(--line);border-radius:12px;background:var(--campo);color:var(--tx);font:16px var(--ft);outline:none}
 .lg-caixa input:focus{border-color:var(--foco);box-shadow:0 0 0 3px color-mix(in srgb,var(--foco) 22%,transparent)}
 .lg-caixa button{height:48px;margin-top:6px;border:0;border-radius:12px;background:var(--btn);color:#fff;font:600 16px var(--fd);cursor:pointer}
-.lg-caixa button:hover{background:var(--btn-h)}.lg-caixa button:focus-visible{outline:3px solid var(--foco);outline-offset:2px}
+.lg-caixa button:hover{background:var(--btn-h)}.lg-caixa button:disabled{cursor:progress;opacity:.92}
+.lg-caixa button{display:inline-flex;align-items:center;justify-content:center;gap:10px}
+/* update 16: carregamento padrão (as quatro faixas da marca) dentro do botão */
+.lg-load{display:inline-flex;gap:3px;transform:skewX(-22deg)}.lg-load i{display:block;width:4px;height:16px;border-radius:1.5px;animation:lg-bar 1s ease-in-out infinite}
+.lg-load i:nth-child(1){background:var(--sky)}.lg-load i:nth-child(2){background:var(--red);animation-delay:.12s}.lg-load i:nth-child(3){background:var(--orange);animation-delay:.24s}.lg-load i:nth-child(4){background:#fff;animation-delay:.36s}
+@keyframes lg-bar{0%,100%{transform:scaleY(.45);opacity:.6}50%{transform:scaleY(1);opacity:1}}
+@media (prefers-reduced-motion:reduce){.lg-load i{animation:none}}.lg-caixa button:focus-visible{outline:3px solid var(--foco);outline-offset:2px}
 .lg-dica{color:var(--mut);font-size:13px}
 .lg-erro{margin:0 0 14px;padding:10px 14px;border-radius:12px;background:var(--erro-bg);color:var(--erro);font-size:14px}
 /* ---------- celular: o painel vira uma faixa no topo ---------- */
@@ -50,7 +68,8 @@ html,body{margin:0;height:100%}
   .fx-bandeiras,.fx-luzes{height:54px}.fx-fitas{height:66px}
   .lg-logo{height:32px;max-width:62%;order:-1}
   .lg-faixas{right:-40px;top:-30px;gap:12px}.lg-faixas i{width:26px;height:200px}
-  .lg-amort{position:relative;left:auto;right:auto;top:auto;transform:none;width:100%;max-width:420px;margin:10px auto 6px;opacity:.85}          /* no fluxo: entre o logo e o texto, sem sobrepor */
+  .lg-folha{display:none}          /* update 17: no celular, sem o desenho do projeto */
+  .lg-marca{min-height:0;gap:18px}
   .lg-rodape b{font-size:22px}.lg-rodape span{font-size:13px}.lg-rodape em{margin-top:6px;font-size:15px}
   .lg-form{place-items:start center;padding:26px 20px 32px}
   .lg-caixa h1{font-size:26px}
@@ -60,19 +79,21 @@ html,body{margin:0;height:100%}
 .fx-bandeiras{left:0;right:0;top:0;height:90px}
 .fx-bandeiras path.fio{stroke:rgb(255 255 255/.6);stroke-width:1.5;fill:none}
 .fx-luzes{left:0;right:0;top:0;height:70px}
-.fx-gorro{width:58px;height:46px}
+.fx-gorro{z-index:3;height:auto;transform:rotate(-16deg);transform-origin:70% 90%;filter:drop-shadow(0 2px 3px rgb(0 0 0/.35))}
 .fx-fogueira{right:9%;bottom:14%;width:96px;height:96px}
 .fx-ovos{right:7%;bottom:12%;width:170px;height:90px}
 .fx-laco{right:12%;bottom:16%;width:86px;height:110px}
 .fx-fitas{left:0;right:0;top:0;height:120px}
 @media (max-width:767px){.fx-fogueira{width:64px;height:64px;bottom:10%}.fx-ovos{width:120px;height:64px}.fx-laco{width:58px;height:76px;bottom:12%}}
-@media (prefers-reduced-motion:no-preference){
-  .fx-bandeiras g.b{transform-origin:top center;animation:fx-balanca 2.4s ease-in-out 3 alternate}
-  .fx-luzes circle{animation:fx-pisca 1.1s ease-in-out 5 alternate}
+@media (prefers-reduced-motion:no-preference){          /* update 16: constantes (infinite) */
+  .fx-bandeiras g.b{transform-origin:top center;animation:fx-balanca 2.4s ease-in-out infinite alternate}
+  .fx-luzes circle{animation:fx-pisca 1.1s ease-in-out infinite alternate}
   .fx-luzes circle:nth-child(3n){animation-delay:.35s}.fx-luzes circle:nth-child(3n+1){animation-delay:.7s}
-  .fx-fogueira .chama{transform-origin:50% 100%;animation:fx-chama .5s ease-in-out 10 alternate}
-  .fx-fitas path{animation:fx-onda 2.5s ease-in-out 2 alternate}
+  .fx-fogueira .chama{transform-origin:50% 100%;animation:fx-chama .5s ease-in-out infinite alternate}
+  .fx-fitas path{animation:fx-onda 2.5s ease-in-out infinite alternate}
+  .fx-gorro{animation:fx-gorro 3.2s ease-in-out infinite alternate}
 }
+@keyframes fx-gorro{from{transform:rotate(-19deg)}to{transform:rotate(-12deg)}}
 @keyframes fx-balanca{from{transform:rotate(-4deg)}to{transform:rotate(4deg)}}
 @keyframes fx-pisca{from{opacity:.35}to{opacity:1}}
 @keyframes fx-chama{from{transform:scaleY(.86)}to{transform:scaleY(1.06)}}

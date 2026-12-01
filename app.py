@@ -112,6 +112,10 @@ def favicon():
     # um ícone só na aba, em todas as páginas e no login (pedido do usuário em 26/11/2026): o logo ShockAbsorberData.ico; o favicon.svg não é mais ligado
     r = send_file(os.path.join(app.root_path, "static", "img", "ShockAbsorberData.ico"), mimetype="image/x-icon"); r.headers["Cache-Control"] = "public, max-age=3600"; return r
 
+@app.get("/sw.js")          # update 16: «Reiniciando o Shock Data…» enquanto o app reinicia (escopo «/», sem cache)
+def service_worker():
+    r = send_file(os.path.join(app.root_path, "static", "sw.js"), mimetype="application/javascript"); r.headers["Service-Worker-Allowed"] = "/"; r.headers["Cache-Control"] = "no-cache"; return r
+
 @app.route("/")
 def home():
     return render_template("home.html", s=db.stats(), user=auth.current_user())

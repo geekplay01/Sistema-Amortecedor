@@ -201,6 +201,9 @@ dialog.psd-confirm .c-acts{display:flex;justify-content:flex-end;gap:8px;padding
 .card .num,.cards .num{font-family:var(--fontd)}
 details.sec summary{font-family:var(--fontd);font-size:15px}
 .syncchip{border-radius:999px}
+/* update 16: gorro de Natal (dezembro) parado sobre o começo do logo do menu e da tela dos aprovadores */
+.psd-com-gorro{position:relative}
+.psd-com-gorro img.psd-gorro{position:absolute;z-index:3;pointer-events:none;width:20px;height:auto;max-width:none;margin:0;transform:rotate(-14deg);filter:drop-shadow(0 1px 1.5px rgb(0 0 0/.35))}          /* vence «.nav-brand img»; posição no P calculada no app.js */
 /* update 11: botão «Aprovação de IPI» do topo (administrador); o número é o que falta assinar */
 .psd-ipibtn{display:inline-flex;align-items:center;gap:7px;height:34px;padding:0 12px;margin-right:8px;border:1px solid var(--line);border-radius:999px;background:var(--card);color:var(--tx);text-decoration:none;font-size:12.5px;white-space:nowrap;box-shadow:var(--shadow)}
 .psd-ipibtn:hover{border-color:var(--b400)}.psd-ipibtn b{min-width:20px;padding:0 6px;border-radius:999px;background:var(--ok);color:#fff;font:600 11.5px/19px var(--fontd);text-align:center}

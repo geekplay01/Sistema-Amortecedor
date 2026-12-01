@@ -235,6 +235,14 @@ Um cartão (`.psd-banc`): cabeçalho com o código, a descrição e os dados do 
   Desenho fixo em SVG (`.fx-*`: bandeirinhas, luzinhas, gorro no logo, fogueira, ovos, laço, fitas, serpentinas, flor, gravata, estouros) + animação de
   ~5 s no `canvas` (`.lg-festa`) ao abrir ou atualizar; depois tudo fica parado. Densidade por tipo para não poluir; enfeite no alto empurra o logo
   (`[data-festa]`). Movimento reduzido = um quadro parado. `?festa=<nome>` (ou `nenhuma`) mostra qualquer festividade. Nada de biblioteca externa.
+- **Update 16/17 (01/12/2026)**: o desenho do painel virou uma **folha de projeto** (`.lg-folha`: margem com zonas 1–8/A–D, amortecedor em 2D com
+  cotas LMAX/LMIN/Ø, corte A-A hachurado, notas e o carimbo PERFECT com as faixas), só o **traçado em azul-claro bem sutil** (30 % / 18 %) sobre o
+  fundo, sem papel nem sombra; **no celular a folha não aparece**. Animações **contínuas** (canvas a ~30 quadros/s, pausa com a aba escondida;
+  enfeites em CSS `infinite`). **Gorro** (`static/img/gorro.svg`, minimalista com volume: degradê no cone, barra lisa e pompom esférico) pequeno, só
+  sobre o **P de PERFECT** (posição calculada na imagem do logo, ~17,5 % da largura): balança na tela de entrada; parado no logo do menu do app, em
+  dezembro (`app.js` + `.psd-gorro`). **Carregamento padrão**: as quatro faixas da marca (`.psd-load`/`PSDTW.carregando` no app; `.lg-load` no botão
+  «Entrar»); com o app fora do ar, o service worker (`/sw.js`) mostra «Reiniciando o Shock Data…» e volta sozinho (no PC/localhost).
+- **Sessão (update 16)**: a cada vez que o app abre, as sessões anteriores deixam de valer (`auth.BOOT`): todos entram de novo pela tela de entrada.
 
 ### 6.4d Monitoramento de IPI (update 9, `telas/ipi.js`; maquete aprovada em 27/11/2026)
 - **Faixa do fluxo** `.psd-fluxo`: os 5 números são o caminho do item, da esquerda para a direita (update 10: Pendente precificação → Aguardando aprovação →

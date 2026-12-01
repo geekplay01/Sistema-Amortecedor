@@ -108,7 +108,7 @@
 
     const carregar = async () => {
       const s = F.get(), qs = api(s) + "&page=" + pg;
-      $("#rt").innerHTML = `<div class="rounded-2xl border border-line bg-card px-5 py-8 text-sm text-mute">Carregando…</div>`;
+      $("#rt").innerHTML = PSDTW.carregando("Carregando itens…");
       try {
         const d = await J(`/api/rd/${k}?` + qs), pages = Math.max(1, Math.ceil(d.total / d.size)), ativos = Object.keys(s).filter(x => x !== "ordem" && x !== "linha").length;
         $("#rmeta").innerHTML = `<b class="text-ink">${nf(d.linhas)}</b> item(ns)${d.total !== d.linhas ? ` (${cod(d.total)})` : ""} em «${esc(nomeEstagio(estagio(s)))}», ${esc(linNome(fc.linha))}${fc.marca !== "TODAS" ? `, marca ${esc(fc.marca)}` : ""}${ativos ? `, ${ativos} filtro(s) ativo(s)` : ""}`;

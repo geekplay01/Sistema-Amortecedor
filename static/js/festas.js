@@ -1,5 +1,5 @@
-/* Update 15 · festividade do mês na tela de entrada (templates/login.html). Desenhos fixos (SVG) + uma animação curta (canvas, ~5 s ao abrir ou
-   atualizar) e depois tudo fica parado como decoração; com «reduzir movimento» os desenhos já aparecem parados. Carnaval e Páscoa pela data de cada
+/* Update 15/16 · festividade do mês na tela de entrada (templates/login.html). Desenhos fixos (SVG) + animação contínua e leve no canvas
+   (pausa com a aba escondida); com «reduzir movimento» os desenhos já aparecem parados. Carnaval e Páscoa pela data de cada
    ano; ?festa=natal (anonovo, carnaval, pascoa, maes, junina, pais, independencia, rosa, azul, nenhuma) mostra qualquer uma. Sem nada externo. */
 (function () {
   const painel = document.querySelector(".lg-marca"), cv = document.getElementById("lg-festa"), deco = document.getElementById("lg-deco"), frase = document.getElementById("lg-frase");
@@ -46,10 +46,13 @@
     ${[0, 72, 144, 216, 288].map(a => `<ellipse cx="43" cy="22" rx="11" ry="18" fill="#F59BBE" transform="rotate(${a} 43 40)"/>`).join("")}<circle cx="43" cy="40" r="9" fill="#F6A019"/></svg>`;
   const gravata = () => `<svg class="fx fx-laco" viewBox="0 0 86 110"><path d="M33 6 H53 L49 20 H37 Z" fill="#64C4E9"/><path d="M37 20 H49 L58 82 L43 104 L28 82 Z" fill="#64C4E9"/>
     <path d="M38 34 L52 48 M34 58 L54 74" stroke="#fff" stroke-width="3" opacity=".7"/></svg>`;
+  /* update 16: gorro desenhado (static/img/gorro.svg, o mesmo do menu do app em dezembro), inclinado sobre o começo do logo e balançando de leve */
+  /* update 17: pequeno, só sobre o P de PERFECT (o P começa a ~17,5 % da largura do logo; a imagem fica «contain» dentro da caixa) */
+  const posP = img => { const r = img.getBoundingClientRect(), nw = img.naturalWidth || 960, nh = img.naturalHeight || 101, k = Math.min(r.width / nw, r.height / nh),
+      w = nw * k, h = nh * k; return { x: r.left + (r.width - w) / 2 + w * .175, y: r.top + (r.height - h) / 2, h }; };
   const gorro = () => { const lg = painel.querySelector(".lg-logo"); if (!lg) return "";
-    const pr = painel.getBoundingClientRect(), r = lg.getBoundingClientRect();
-    return `<svg class="fx fx-gorro" viewBox="0 0 58 46" style="left:${r.left - pr.left - 18}px;top:${r.top - pr.top - 30}px"><path d="M6 36 C12 12 30 2 48 8 C40 14 36 24 38 36 Z" fill="#E72B3B"/>
-      <rect x="2" y="32" width="40" height="10" rx="5" fill="#fff"/><circle cx="50" cy="9" r="6" fill="#fff"/></svg>`; };
+    const pr = painel.getBoundingClientRect(), p = posP(lg), w = Math.max(16, Math.round(p.h * 1.05));
+    return `<img class="fx fx-gorro" src="/static/img/gorro.svg" alt="" style="width:${w}px;left:${Math.round(p.x - pr.left - w * .18)}px;top:${Math.round(p.y - pr.top - w * .62)}px">`; };
 
   /* ---------- cada festividade: frase, desenho fixo e animação ---------- */
   const F = {
@@ -110,17 +113,15 @@
     }
     P = P.filter(p => p.vida > 0); };
   const pinta = () => { ctx.clearRect(0, 0, W, H); for (const p of P) desenha(p); ctx.globalAlpha = 1; };
-  const DUR = 5000;
   if (parado) {          /* reduzir movimento: um quadro só, já espalhado */
     if (f.tipo === "fogos") { for (let i = 0; i < 3; i++) { estouro(); for (let k = 0; k < 30; k++) passo(1); } }
     else for (let k = 0; k < 220; k++) passo(1);
     pinta(); return;
   }
-  let t0 = null, quadro = 0;
-  const loop = ts => { if (t0 == null) t0 = ts; const el = ts - t0; passo(quadro++); pinta();
-    if (el < DUR) requestAnimationFrame(loop);
-    else if (f.tipo === "fogos") { const fim = ts; const some = s => { const k = Math.min(1, (s - fim) / 900); P.forEach(p => p.vida -= .03); pinta(); if (k < 1 && P.length) requestAnimationFrame(some); }; requestAnimationFrame(some); }
-  };
+  /* update 16: a animação fica rodando, leve (~30 quadros/s); pausa com a aba escondida e volta ao mostrar */
+  let quadro = 0, ultimo = 0, vivo = true;
+  const loop = ts => { if (!vivo) return; if (ts - ultimo >= 32) { ultimo = ts; passo(quadro++); pinta(); } requestAnimationFrame(loop); };
+  document.addEventListener("visibilitychange", () => { const v = !document.hidden; if (v && !vivo) { vivo = true; requestAnimationFrame(loop); } else if (!v) vivo = false; });
   requestAnimationFrame(loop);
   let rt; addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(() => { medir(); if (festa === "natal") deco.innerHTML = f.deco(); pinta(); }, 150); });
 })();

@@ -80,7 +80,7 @@
 
     const carregar = async () => {
       const f = F.get();
-      $("#lt").innerHTML = `<div class="rounded-2xl border border-line bg-card px-5 py-8 text-sm text-mute">Carregando…</div>`; $("#lp").innerHTML = ""; $("#lmeta").innerHTML = "";
+      $("#lt").innerHTML = PSDTW.carregando("Carregando lados…"); $("#lp").innerHTML = ""; $("#lmeta").innerHTML = "";
       try {
         const d = await J("/api/sides?" + qs({ ...f, page: pg })), pages = Math.max(1, Math.ceil(d.total / d.size)), ativos = Object.keys(f).filter(k => k !== "escopo").length;
         const novo = !st || JSON.stringify(st) !== JSON.stringify(d.stats); LV = d.levels || {}; st = d.stats;

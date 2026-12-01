@@ -42,7 +42,7 @@
 
     const carregar = async () => {
       const f = F.get();
-      $("#et").innerHTML = `<div class="rounded-2xl border border-line bg-card px-5 py-8 text-sm text-mute">Carregando…</div>`; $("#ep").innerHTML = "";
+      $("#et").innerHTML = PSDTW.carregando("Carregando envios…"); $("#ep").innerHTML = "";
       try {
         const d = await J("/api/shipments?" + qs({ ...f, status: status(), page: pg })), pages = Math.max(1, Math.ceil(d.total / d.size)), novo = !sums; sums = d.summary; rows = d.rows;
         desenharTopo(); if (novo) desenharFiltros();

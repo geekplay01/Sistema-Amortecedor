@@ -5,7 +5,7 @@ window.PSD_EXEC = ctx => {
   const MONTHS = ["", "janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
   const FORN = { "ZS": "blue", "E-WIN": "green", "XGM": "violet", "VERIFICAR": "amber" };
   const debounce = (f, ms = 200) => { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => f(...a), ms); }; };
-  const waiting = t => `<div class="flex items-center gap-3 rounded-2xl border border-line bg-card px-5 py-8 text-sm text-mute"><span class="h-4 w-4 animate-spin rounded-full border-2 border-slate-400 border-t-blue-500"></span>${t}</div>`;
+  const waiting = t => TW.carregando(t);          // update 16: carregamento padrão do app (faixas da marca + frase)
   const pc = (c, l) => window.psdCode ? window.psdCode(c, l) : `<b>${esc(l || c)}</b>`;      // código com conector (menu: pesquisa · lados · pedidos · vendas)
   const nodata = (obj, extra = "") => TW.empty(`Os dados ainda não chegaram do servidor${obj ? ` (<code>${obj}</code>)` : ""}. Clique em <b>Sincronizar</b> no topo da tela${extra}.`);
 

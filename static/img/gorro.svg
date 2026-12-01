@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 54" width="64" height="54">
+  <!-- update 17: gorro de Natal minimalista com volume (3D): cone com degradê de luz e sombra, barra lisa arredondada e pompom esférico.
+       Pequeno, pousa só sobre o P de PERFECT (tela de entrada e menu do app, em dezembro). -->
+  <defs>
+    <linearGradient id="c" x1="0" y1=".2" x2="1" y2=".8"><stop offset="0" stop-color="#FF6B76"/><stop offset=".45" stop-color="#E72B3B"/><stop offset="1" stop-color="#9F0D19"/></linearGradient>
+    <linearGradient id="b" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFFFFF"/><stop offset=".6" stop-color="#EEF2F7"/><stop offset="1" stop-color="#C9D3E0"/></linearGradient>
+    <radialGradient id="p" cx=".35" cy=".32" r=".75"><stop offset="0" stop-color="#FFFFFF"/><stop offset=".65" stop-color="#EDF1F6"/><stop offset="1" stop-color="#BFCBDA"/></radialGradient>
+  </defs>
+  <path d="M8 40 C11 22 24 8 42 7 C51 7 57 12 56 21 C53 17 48 15 43 16 C38 24 38 33 41 40 Z" fill="url(#c)"/>
+  <path d="M43 16 C48 15 53 17 56 21 C56 18 55 15 53 13 C49 12 46 13 43 16 Z" fill="#7E0A14" opacity=".55"/>
+  <rect x="4" y="37" width="42" height="11" rx="5.5" fill="url(#b)"/>
+  <circle cx="56" cy="23" r="6.5" fill="url(#p)"/>
+</svg>
