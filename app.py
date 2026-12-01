@@ -533,7 +533,7 @@ def api_val_criar():
 def api_val_obter(vid): return jsonify(validacao.obter(vid))
 @app.patch("/api/validacao/<int:vid>")
 @_val
-def api_val_salvar(vid): return jsonify(validacao.salvar(vid, request.get_json(force=True) or {}))
+def api_val_salvar(vid): return jsonify(validacao.salvar(vid, request.get_json(force=True) or {}, _quem()))
 @app.delete("/api/validacao/<int:vid>")
 @_val
 def api_val_excluir(vid): return jsonify(ok=True, **validacao.excluir(vid))
@@ -724,7 +724,9 @@ def api_ipi(): return jsonify(ipi.publico({k: request.args.get(k, "") for k in (
 def api_ipi_aprovador():
     d = ipi.publico({}); u = auth.current_user(); k = ipi.aprovador_de(u); master = auth.is_admin() and not k
     voce = next(({"chave": a["chave"], "nome": a["nome"]} for a in ipi.APROVADORES if a["chave"] == k), None)
-    return jsonify(kpi=d["kpi"], aprovadores=d["aprovadores"], itens=d["itens"], voce=voce, prexx=k == ipi.PREXX or master, master=master, usuario=(u or {}).get("username"))
+    PX = ("id", "code", "status", "brand", "make", "vehicle", "application_text", "year_from", "year_to", "description", "ipi", "sug", "regra")          # update 14: próximos, só para ver
+    return jsonify(kpi=d["kpi"], aprovadores=d["aprovadores"], itens=d["itens"], voce=voce, prexx=k == ipi.PREXX or master, master=master, usuario=(u or {}).get("username"),
+                   proximos=[{c: l.get(c) for c in PX} for l in d["proximos"]])
 
 _IPI_RESUMO = {}
 @app.get("/api/ipi/resumo")          # update 11: número do botão «Aprovação de IPI» do topo (só administrador; guardado 60 s)

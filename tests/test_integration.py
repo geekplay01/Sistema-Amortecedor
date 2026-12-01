@@ -361,8 +361,10 @@ class Fluxo(unittest.TestCase):
             self.assertTrue(c2.get("/dashboard").headers["Location"].endswith("/aprovacao-ipi")); self.assertEqual(c2.get("/api/ipi").status_code, 403)
             self.assertEqual(c2.get("/api/rd/des").status_code, 403); self.assertEqual(c2.get("/aprovacao-ipi").status_code, 200)
             ap = c2.get("/api/ipi/aprovador").json; self.assertEqual(ap["kpi"], kpi_app); self.assertEqual(sum(1 for l in ap["itens"] if l["sit"] == "ressalva"), n_cod); self.assertEqual(c2.post("/api/ipi/envio").status_code, 403)
-            self.assertEqual((ap["voce"]["chave"], ap["prexx"]), ("gabriel", False)); self.assertNotIn("proximos", ap)
+            self.assertEqual((ap["voce"]["chave"], ap["prexx"]), ("gabriel", False))
+            self.assertTrue(ap["proximos"]); self.assertTrue(all(p["status"] in ("EM COTAÇÃO", "PEDIDO CONFIRMADO") for p in ap["proximos"]))          # update 14: próximos, só para ver
             x2 = c2.get("/api/ipi/aprovador/planilha.xlsx"); self.assertEqual(x2.status_code, 200); self.assertIn("APROVACAOIPI.xlsx", x2.headers["Content-Disposition"])          # «Baixar planilha» da tela deles
+            import openpyxl, io as _io; wb2 = openpyxl.load_workbook(_io.BytesIO(x2.data)); self.assertEqual(wb2.sheetnames[1], "Próximos"); self.assertEqual(wb2["Próximos"].max_row, len(ap["proximos"]) + 1)
             acao = lambda cl, **b: cl.post("/api/ipi/aprovador/acao", json=b)
             um = [l["id"] for l in ap["itens"] if l["sit"] == "um"]
             self.assertEqual(acao(c2, acao="assinar", ids=um).json["n"], len(um))                                # «Aprovar todos» do Gabriel

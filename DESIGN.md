@@ -170,6 +170,13 @@ Um cartão (`.psd-banc`): cabeçalho com o código, a descrição e os dados do 
   cabe embaixo). Enter grava e passa para a próxima.
 - **Só marcar** (padrão) | **Marcar e digitar**: no primeiro, cada clique põe o número e passa para a próxima linha; Ctrl+Z tira o último; duplo clique num
   número abre o campo; clicar num número leva a faixa para aquela medida. O nome da cota é um campo na tabela (maiúsculas, vai para o F-008).
+- **Ap à mão (update 12)**: o selo do Ap é um botão discreto (`.psd-apbtn`, borda tracejada só ao passar o mouse) na faixa, na tabela e no damping; abre o
+  menu `.psd-apmenu` (Automático com o valor da conta · Aprovar · Reprovar). Decidido à mão = contorno e texto «manual» (`.psd-apman`) na cor da
+  decisão (**update 14**: verde `--ok` aprovado, vermelho `--pf-red` reprovado; antes era azul para os dois); quem e quando no título. Só leitura
+  (concluída) mostra o selo e «manual», sem botão.
+- **F-008 (update 14)**: os números no desenho do fornecedor mantêm o desenho do modelo (quadrado branco, borda vermelha, número vermelho em negrito),
+  mas pequenos para não cobrir as cotas: caixa do Excel com ~1,3 % da largura da imagem (mín. 8 pt), número ≥ 6 pt, borda 0,75 pt; na imagem pintada
+  (sem Excel) ~0,9 % da largura (mín. 14 px). Ficam logo acima do ponto marcado (ou abaixo, sem espaço em cima).
 - **Sobrepor** (`.psd-vsob`, tela inteira): PERFECT em vermelho `--sob-p`, fornecedor em azul `--sob-f`, coincidência escura `--sob-e` (cores do desenho,
   iguais nos dois temas), legenda no topo; arrastar move e a roda muda o tamanho do desenho do fornecedor.
 - **Item com mola** no passo 2: chave liga/desliga `.psd-switch` (rótulo em negrito + linha de apoio).
@@ -180,7 +187,9 @@ Um cartão (`.psd-banc`): cabeçalho com o código, a descrição e os dados do 
 - **Damping**: Enter vai para o valor ao lado (no fim, a linha de baixo), Shift+Enter volta, colar vários números preenche a linha.
 - **Zoom**: roda do mouse sobre o ponto, botões «+ − Ajustar» e «Tela cheia» no título do desenho (`.psd-zctl`); os números mantêm o tamanho (`--z`).
   **Rodinha apertada** (botão do meio) arrasta o desenho, em qualquer modo; o clique esquerdo continua marcando (etapa 24 · Q3).
-- **Recorte do damping** (passo 4, `.psd-vrecs`, grade de um quadro por desenho com «só a tabela» / «desenho inteiro» ao lado do nome): arrastar seleciona
+- **Recorte do damping** (passo 4, `.psd-vrecs`; **update 13**: faixa própria na largura toda, embaixo do damping e da conclusão, PERFECT e fornecedor
+  lado a lado e grandes como no passo 3, cada um com «+ − Ajustar» e «Tela cheia» (`.psd-zctl`), roda do mouse aproxima e a rodinha apertada move; a
+  seleção é medida na camada com zoom; «só a tabela» / «desenho inteiro» ao lado do nome): arrastar seleciona
   sobre a tabela de damping e «Manter só a seleção» (ícone `crop`) guarda o retângulo (`.psd-recorte`: borda vermelha da marca, o resto escurecido); só esse
   pedaço vai para a aba DampingForce do F-008. «Desenho inteiro» desfaz.
 - **Revisões** (Q5): concluída, a bancada oferece «Nova revisão (Rev.0n)» no lugar de duplicar; a faixa `.psd-vrevs` lista as revisões da validação (a atual
@@ -240,6 +249,8 @@ Um cartão (`.psd-banc`): cabeçalho com o código, a descrição e os dados do 
   observação; a linha vira o quadro laranja `.ap-ressalva`). A Mariana vê uma caixa de seleção nos itens aprovados e «Selecionar aprovados» no grupo; a
   barra flutuante `.ap-barra` traz «Pendente aprovação Prexx» e «Aprovado Prexx». Toda ação em lote mostra o aviso `.ap-aviso` com «Desfazer».
   No celular (≤ 900 px) a linha empilha: IPI, código e situação; veículo; as duas assinaturas lado a lado; «Outro IPI».
+  **Update 14:** no fim, «Próximos cadastros» recolhido (`details.ap-prox`), só para ver: separados por IPI (10,4 / 2,6, com o número na cor do grupo),
+  uma linha por item (`.ap-plin`: IPI, código e ID, veículo, status); a busca vale também aqui. A planilha da tela ganha a aba «Próximos».
 ### 6.5 Retorno e estados
 - Carregando: `PSDTW.esqueleto(linhas, kpis)` no lugar do conteúdo (preferir a texto «Carregando…»); `carregando()` para blocos pequenos.
 - Vazio: `PSDTW.empty(texto)` — frase curta com o que fazer.

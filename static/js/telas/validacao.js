@@ -13,7 +13,10 @@
 
   /* regras do modelo F-008, iguais a validacao.ap / ap_damping (o servidor confere de novo ao gerar) */
   const numv = v => { const s = String(v ?? "").trim().replace(/[ØøΦ\s]/g, "").replace(",", "."); if (!s || !/^[-+]?(\d+\.?\d*|\.\d+)$/.test(s)) return null; return Number(s); };
-  const ap = l => {
+  /* update 12: Ap decidido à mão (A/R) vale sobre a conta; vazio = automático */
+  const manual = m => { m = String(m || "").trim().toUpperCase(); return m === "A" || m === "R" ? m : ""; };
+  const ap = l => manual(l.ap_manual) || apAuto(l);
+  const apAuto = l => {
     const F = String(l.p || "").trim(), I = String(l.f || "").trim(), L = String(l.tm || "").trim(), M = String(l.tn || "").trim();
     if (L.toLowerCase() === "ok") return "A"; if (L.toUpperCase() === "N") return "R";
     if (!F || !I || numv(F) === 0) return "";
@@ -33,6 +36,24 @@
   const usada = l => String(l.p || "").trim() || String(l.f || "").trim();
   const conta = ls => { const u = ls.filter(usada); return { linhas: u.length, conferidas: u.filter(l => l.conferida).length, A: u.filter(l => ap(l) === "A").length, R: u.filter(l => ap(l) === "R").length }; };
   const apTag = a => a ? `<span class="psd-ap ${a}">${a}</span>` : '<span class="text-mute">–</span>';
+  /* update 12: o selo do Ap vira botão (Automático | Aprovar | Reprovar); decidido à mão = contorno e «manual» com quem e quando */
+  const dmyh = s => s ? `${String(s).slice(8, 10)}/${String(s).slice(5, 7)} ${String(s).slice(11, 16)}` : "";
+  const apBtn = (alvo, ef, auto, m, por, em, so) => so ? `${apTag(ef)}${m ? `<span class="psd-apman m${m}" title="Decidido à mão">manual</span>` : ""}`
+    : `<button type="button" class="psd-apbtn${m ? " man m" + m : ""}" data-apm="${alvo}" data-auto="${auto || ""}" data-m="${m}" aria-haspopup="menu"
+        title="${m ? `Decidido à mão${por ? " por " + esc(por) : ""}${em ? " em " + dmyh(em) : ""}; a conta dá ${auto || "–"}` : "Ap pela conta; clique para aprovar ou reprovar à mão"}">${apTag(ef)}${m ? '<span class="psd-apman">manual</span>' : ""}</button>`;
+  /* menu do Ap: escolhe e chama ok("" | "A" | "R") */
+  const menuAp = (btn, ok) => { document.querySelectorAll(".psd-apmenu").forEach(x => x.remove());
+    const m = btn.dataset.m, auto = btn.dataset.auto, r = btn.getBoundingClientRect(), menu = document.createElement("div");
+    menu.className = "psd-menu psd-apmenu"; menu.setAttribute("role", "menu");
+    const op = (v, t) => `<button type="button" role="menuitemradio" aria-checked="${m === v}" class="psd-opt${m === v ? " on" : ""}" data-v="${v}">${t}</button>`;
+    menu.innerHTML = op("", `Automático <span class="n">${auto || "–"}</span>`) + op("A", '<span class="psd-ap A">A</span> Aprovar') + op("R", '<span class="psd-ap R">R</span> Reprovar');
+    document.body.appendChild(menu);
+    Object.assign(menu.style, { position: "fixed", zIndex: 80, top: Math.min(innerHeight - menu.offsetHeight - 8, r.bottom + 4) + "px", left: Math.max(8, Math.min(innerWidth - menu.offsetWidth - 8, r.left)) + "px" });
+    const fecha = e => { if (e && menu.contains(e.target)) return; menu.remove(); document.removeEventListener("pointerdown", fecha, true); };
+    setTimeout(() => document.addEventListener("pointerdown", fecha, true));
+    menu.addEventListener("click", e => { const b = e.target.closest("[data-v]"); if (!b) return; fecha(); ok(b.dataset.v); });
+    menu.addEventListener("keydown", e => { if (e.key === "Escape") fecha(); });
+    menu.querySelector(".on, button").focus(); };
 
   /* ======================= bancada ======================= */
   function bancada(el, vid, o = {}) {
@@ -141,6 +162,7 @@
        «Tela cheia» abre o desenho grande. Com a leitura pelo Claude ligada em Configurações, aparece também «Ler medidas com o Claude». */
     /* update 11: número redondo com a cor da situação da linha (falta conferir · conferida · reprovada) e maior na medida atual */
     const estMk = l => ap(l) === "R" ? " rep" : l.conferida ? " ok" : "";
+    const apCel = (l, i) => apBtn(`l${i}`, ap(l), apAuto(l), manual(l.ap_manual), l.ap_por, l.ap_em, ro());
     const marca = (l, i, lado) => l[lado] ? `<span class="psd-mk${estMk(l)}${armado === i ? " atual" : ""}" data-i="${i}" style="left:${l[lado][0] * 100}%;top:${l[lado][1] * 100}%" title="${esc(l.n + " " + l.nome)}">${l.n}</span>` : "";
     const marcas = lado => v.dados.linhas.map((l, i) => marca(l, i, lado)).join("");
     const LADO = { pp: "PERFECT", pf: "fornecedor" };
@@ -149,7 +171,7 @@
         <td><button type="button" class="psd-num${armado === i ? " armado" : ""}" data-arma="${i}" ${dis} title="Digitar esta medida no desenho">${l.n}</button></td>
         <td class="nome">${!ro() ? `<input data-k="nome" class="nm" value="${esc(l.nome)}" title="Nome da cota no F-008 (só nesta validação)" aria-label="Nome da cota em inglês">` : `<span>${esc(l.nome)}</span>`}${l.obs ? `<small title="${esc(l.obs)}">${esc(l.obs)}</small>` : ""}</td>
         ${["p", "f", "tm", "tn"].map(k => `<td><input data-k="${k}" value="${esc(l[k] || "")}" class="r${k === "p" && l.fonte_p ? " pre" : ""}" ${k === "p" && l.fonte_p ? `title="Já preenchido: ${esc(l.fonte_p)}. Confira."` : ""} ${dis} aria-label="${{ p: "PERFECT", f: "Fornecedor", tm: "Tolerância +", tn: "Tolerância −" }[k]}"></td>`).join("")}
-        <td class="c" data-ap>${apTag(a)}</td>
+        <td class="c" data-ap>${apCel(l, i)}</td>
         <td><input data-k="melhoria" value="${esc(l.melhoria || "")}" ${dis} aria-label="Melhoria (Improve)"></td>
         <td class="c"><input type="checkbox" data-k="conferida" ${l.conferida ? "checked" : ""} ${dis} aria-label="Conferida"></td>
         <td>${!ro() ? `<button type="button" class="psd-vx" data-tira="${i}" aria-label="Excluir a medida ${esc(l.nome)}" title="Excluir a medida desta validação">${ico("x", "sm")}</button>` : ""}</td></tr>`; };
@@ -162,7 +184,7 @@
       const campo = (k, rot, cls = "") => `<label><span>${rot}</span><input data-fk="${k}" class="${cls}" value="${esc(l[k] || "")}" ${dis} aria-label="${rot}"${k === "p" && l.fonte_p ? ` title="Já preenchido: ${esc(l.fonte_p)}. Confira."` : ""}></label>`;
       return `<button type="button" class="psd-vnav ant" data-nav="-1" aria-label="Medida anterior">${ico("chevron-right")}</button>
         <div class="qual"><span class="psd-mk${estMk(l)} atual"><b>${l.n}</b></span><div><b>${esc(l.nome)}</b><span>Medida ${i + 1} de ${L.length}${armado === i && !ro() ? ", clique a cota no desenho" : ""}</span></div></div>
-        <div class="campos">${campo("p", "PERFECT")}${campo("tm", "Tol. +", "tol")}${campo("tn", "Tol. −", "tol")}${campo("f", "Fornecedor")}<label><span>Ap</span><span class="ap" data-fap>${apTag(ap(l))}</span></label>
+        <div class="campos">${campo("p", "PERFECT")}${campo("tm", "Tol. +", "tol")}${campo("tn", "Tol. −", "tol")}${campo("f", "Fornecedor")}<label><span>Ap</span><span class="ap" data-fap>${apCel(l, i)}</span></label>
           <span class="pos" aria-label="Número nos desenhos"><span class="${l.pp ? "on" : ""}">PERFECT</span><span class="${l.pf ? "on" : ""}">Fornecedor</span></span></div>
         <div class="dir"><button type="button" class="psd-vconf" data-fconf aria-pressed="${!!l.conferida}" ${dis}>${ico("check", "sm")}Conferida</button>
           <button type="button" class="psd-vnav" data-nav="1" aria-label="Próxima medida">${ico("chevron-right")}</button></div>`; };
@@ -205,7 +227,8 @@
       const foco = i => c.querySelectorAll(".psd-mk, .psd-vtab tr").forEach(x => x.classList.toggle("foco", i != null && x.dataset.i === String(i)));
       const tab = c.querySelector(".psd-vtab");
       const atualiza = i => { const tr = tab && tab.querySelector(`tr[data-i="${i}"]`), l = v.dados.linhas[i]; if (!tr) return;
-        ["p", "f", "tm", "tn", "melhoria"].forEach(k => { const x = tr.querySelector(`[data-k="${k}"]`); if (x) x.value = l[k] || ""; }); tr.querySelector("[data-ap]").innerHTML = apTag(ap(l)); };
+        ["p", "f", "tm", "tn", "melhoria"].forEach(k => { const x = tr.querySelector(`[data-k="${k}"]`); if (x) x.value = l[k] || ""; }); tr.querySelector("[data-ap]").innerHTML = apCel(l, i);
+        const cb = tr.querySelector('[data-k="conferida"]'); if (cb) cb.checked = !!l.conferida; };
       const melhoria = l => { const a = ap(l); if (a === "R" && !l.melhoria && l.p) l.melhoria = `CHANGE TO ${l.p}`.toUpperCase(); else if (a !== "R" && /^CHANGE TO /.test(l.melhoria || "")) l.melhoria = ""; };
       /* update 11: cor dos números da linha i (nos dois desenhos) e a faixa da medida atual */
       const pintaMk = i => { const l = v.dados.linhas[i]; if (!l) return; c.querySelectorAll(`.psd-papel .psd-mk[data-i="${i}"]`).forEach(m => { m.classList.toggle("ok", estMk(l) === " ok"); m.classList.toggle("rep", estMk(l) === " rep"); }); };
@@ -252,7 +275,7 @@
         tab.addEventListener("input", e => { const i = e.target.closest("[data-k]"); if (!i) return; const tr = i.closest("tr"), l = v.dados.linhas[+tr.dataset.i], k = i.dataset.k;
           if (k === "conferida") l.conferida = i.checked; else l[k] = i.value;
           if (k === "p" && l.fonte_p) { delete l.fonte_p; i.classList.remove("pre"); i.removeAttribute("title"); }
-          if (["p", "f", "tm", "tn"].includes(k)) { melhoria(l); tr.querySelector("[data-ap]").innerHTML = apTag(ap(l)); tr.querySelector('[data-k="melhoria"]').value = l.melhoria || ""; }
+          if (["p", "f", "tm", "tn"].includes(k)) { melhoria(l); tr.querySelector("[data-ap]").innerHTML = apCel(l, +tr.dataset.i); tr.querySelector('[data-k="melhoria"]').value = l.melhoria || ""; }
           pintaMk(+tr.dataset.i); if (+tr.dataset.i === cur3) pintaFaixa();
           salvarLinhas(); });
         tab.addEventListener("click", e => { const b = e.target.closest("[data-arma]"), x = e.target.closest("[data-tira]");
@@ -365,11 +388,16 @@
             pintaMk(cur3); pintaFaixa(); salvarLinhas(); } });
         fx.addEventListener("input", e => { const inp = e.target.closest("[data-fk]"); if (!inp) return; const i = cur3, l = v.dados.linhas[i], k = inp.dataset.fk; l[k] = inp.value;
           if (k === "p" && l.fonte_p) { delete l.fonte_p; inp.removeAttribute("title"); }
-          melhoria(l); atualiza(i); pintaMk(i); fx.querySelector("[data-fap]").innerHTML = apTag(ap(l)); fx.querySelector(".qual .psd-mk").className = `psd-mk${estMk(l)} atual`; salvarLinhas(); });
+          melhoria(l); atualiza(i); pintaMk(i); fx.querySelector("[data-fap]").innerHTML = apCel(l, i); fx.querySelector(".qual .psd-mk").className = `psd-mk${estMk(l)} atual`; salvarLinhas(); });
         fx.addEventListener("change", e => { const inp = e.target.closest('[data-fk="p"]'); if (!inp) return; const s = separa(inp.value); if (s.tm == null) return;          // «553±3» separa as tolerâncias
           const l = v.dados.linhas[cur3]; l.p = s.v; l.tm = s.tm; l.tn = s.tn; melhoria(l); atualiza(cur3); pintaMk(cur3); salvarLinhas(); pintaFaixa(); });
         fx.addEventListener("keydown", e => { if (e.key === "Enter" && e.target.closest("[data-fk]")) { e.preventDefault(); e.target.dispatchEvent(new Event("change", { bubbles: true })); vai(1); const p = fx.querySelector('[data-fk="p"]'); if (p) p.focus(); } });
       }
+      /* update 12: Ap à mão (faixa e tabela): Automático | Aprovar | Reprovar; decidir conta como conferida; Reprovar põe «CHANGE TO …» na melhoria */
+      if (!ro()) c.querySelector(".psd-vmedidas").addEventListener("click", e => { const b = e.target.closest('[data-apm^="l"]');          /* no conteúdo do passo (novo a cada desenho), não em #vbc */ if (!b) return; e.preventDefault();
+        const i = +b.dataset.apm.slice(1), l = v.dados.linhas[i]; if (!l) return;
+        menuAp(b, val => { l.ap_manual = val; if (val) l.conferida = true; melhoria(l); atualiza(i); pintaMk(i); if (i === cur3) pintaFaixa(); salvarLinhas();
+          TW.toast(val ? `${l.nome}: ${val === "A" ? "aprovada" : "reprovada"} à mão.` : `${l.nome}: Ap volta a ser pela conta (${apAuto(l) || "–"}).`, { tom: "info" }); }); });
       if (!ro() && v.dados.linhas.length) armar(cur3); else pintaFaixa();
       const mais = c.querySelector("[data-mais]");
       if (mais) mais.addEventListener("click", () => { v.dados.linhas.push({ n: v.dados.linhas.length + 1, nome: "NOVA MEDIDA", p: "", f: "", tm: "", tn: "", melhoria: "", conferida: false, lida: false, pp: null, pf: null, obs: "", extra: true }); salvar({ linhas: v.dados.linhas }, true); });
@@ -421,18 +449,15 @@
     };
 
     /* ---------- passo 4: revisão e aprovação ---------- */
+    /* update 12: Ap do damping (por linha Pf/Py) também pode ser decidido à mão */
+    const dampCel = g => { const dm = v.dados.damping, x = ((v.dados.damping_manual || {})[g]) || {}, m = manual(x.v), auto = apDamp(dm.p[g], dm.f[g], v.damping_regra);
+      return apBtn(`d${g}`, m || auto, auto, m, x.por, x.em, ro()); };
     const passo4 = () => { const c = conta(v.dados.linhas), dm = v.dados.damping, dis = ro() ? "disabled" : "", falta = c.linhas - c.conferidas;
-      const lin = (g, lado, rot) => `<tr><td>${rot}</td>${[0, 1, 2, 3, 4].map(j => `<td><input class="r" data-dg="${g}" data-dl="${lado}" data-dj="${j}" value="${esc(dm[lado][g][j] || "")}" ${dis} aria-label="${rot} ${VEL[j]} m/s"></td>`).join("")}${lado === "p" ? `<td class="c" rowspan="2" data-dap="${g}">${apTag(apDamp(dm.p[g], dm.f[g], v.damping_regra))}</td>` : ""}</tr>`;
+      const lin = (g, lado, rot) => `<tr><td>${rot}</td>${[0, 1, 2, 3, 4].map(j => `<td><input class="r" data-dg="${g}" data-dl="${lado}" data-dj="${j}" value="${esc(dm[lado][g][j] || "")}" ${dis} aria-label="${rot} ${VEL[j]} m/s"></td>`).join("")}${lado === "p" ? `<td class="c" rowspan="2" data-dap="${g}">${dampCel(g)}</td>` : ""}</tr>`;
       return `<div class="psd-vrev"><section><h3>Damping force</h3>
           <div class="psd-vtab-w"><table class="psd-vtab"><thead><tr><th>F (N)</th>${VEL.map(x => `<th class="r">${x}</th>`).join("")}<th class="c">Ap</th></tr></thead>
           <tbody>${lin("pf", "p", "Pf PERFECT")}${lin("pf", "f", "Pf fornecedor")}${lin("py", "p", "Py PERFECT")}${lin("py", "f", "Py fornecedor")}</tbody></table></div>
-          <p class="psd-vdica">Valores nominais em N, por velocidade (m/s).</p>
-          ${v.imagens.perfect || v.imagens.fornecedor ? `<div class="psd-vrecs"><div class="psd-rot">Imagens da aba de damping do F-008</div>
-            <p class="psd-vdica">Arraste sobre a tabela de damping de cada desenho e use «Manter só a seleção»; sem recorte, vai o desenho inteiro.</p>
-            <div class="psd-vrecs-g">${["pp", "pf"].filter(k => v.imagens[k === "pp" ? "perfect" : "fornecedor"]).map(k => { const r = (v.dados.recorte || {})[k];
-              return `<div class="psd-vrec"><div class="tt"><b>${k === "pp" ? "PERFECT" : "Fornecedor"}</b><span>${r ? "só a tabela" : "desenho inteiro"}</span></div>
-                <div class="psd-papel psd-masc" data-recp="${k}" tabindex="0"><img alt="" src="${src(k === "pp" ? imgPerfect() : "fornecedor")}">${r ? `<div class="psd-recorte" style="left:${r[0] * 100}%;top:${r[1] * 100}%;width:${r[2] * 100}%;height:${r[3] * 100}%"></div>` : ""}<div class="psd-sel" hidden></div></div>
-                ${ro() ? "" : `<div class="a"><button type="button" class="psd-btn sm" data-recok="${k}">${ico("crop", "sm")}Manter só a seleção</button>${r ? `<button type="button" class="psd-btn sm" data-recx="${k}">Desenho inteiro</button>` : ""}</div>`}</div>`; }).join("")}</div></div>` : ""}</section>
+          <p class="psd-vdica">Valores nominais em N, por velocidade (m/s).</p></section>
         <section><h3>Conclusão</h3>
           <div class="psd-est psd-vconta"><button type="button" tabindex="-1"><span class="t">Aprovadas (A)</span><span class="n">${nf(c.A)}</span></button><button type="button" tabindex="-1" class="${c.R ? "red" : ""}"><span class="t">Reprovadas (R)</span><span class="n">${nf(c.R)}</span></button>
             <button type="button" tabindex="-1" class="${falta ? "amb" : ""}"><span class="t">Conferidas</span><span class="n">${nf(c.conferidas)}</span><span class="l">de ${nf(c.linhas)}</span></button></div>
@@ -451,24 +476,57 @@
           ${v.revisoes.length > 1 ? `<div class="psd-vrevs"><div class="psd-rot">Revisões desta validação</div>${v.revisoes.map(r => `<div class="${r.id === v.id ? "atual" : ""}">
               ${r.id === v.id ? `<b>Rev.${String(r.revisao).padStart(2, "0")}</b>` : `<a href="#" data-irpar="${r.id}">Rev.${String(r.revisao).padStart(2, "0")}</a>`}${badge(ST[r.status][0], ST[r.status][1])}<span class="text-mute">${r.concluida_em ? dmy(r.concluida_em) : dmy(r.updated_at)}</span>
               <span class="ml-auto flex gap-1.5">${r.xlsx ? `<a class="psd-vfile" href="/api/validacao/${r.id}/arquivo/xlsx">xlsx</a>` : ""}${r.pdf ? `<a class="psd-vfile" href="/api/validacao/${r.id}/arquivo/pdf">pdf</a>` : ""}</span></div>`).join("")}</div>` : ""}
-        </section></div>`; };
+        </section></div>
+        ${v.imagens.perfect || v.imagens.fornecedor ? `<div class="psd-vrecs"><div class="psd-rot">Imagens da aba de damping do F-008</div>
+          <p class="psd-vdica">Arraste sobre a tabela de damping de cada desenho e use «Manter só a seleção»; sem recorte, vai o desenho inteiro. A roda do mouse aproxima e a rodinha apertada move.</p>
+          <div class="psd-vrecs-g">${["pp", "pf"].filter(k => v.imagens[k === "pp" ? "perfect" : "fornecedor"]).map(k => { const r = (v.dados.recorte || {})[k];
+            /* update 13: as imagens do damping grandes, lado a lado (como no passo 3), com zoom e mover; a seleção acompanha o zoom */
+            return `<div class="psd-vrec psd-vdes" data-des="r${k}"><h4><span class="tt"><b>${k === "pp" ? "PERFECT" : "Fornecedor"}</b><small>${r ? "só a tabela" : "desenho inteiro"}</small></span>
+                <span class="psd-zctl"><button type="button" data-z="mais" aria-label="Aproximar">${ico("plus", "sm")}</button><button type="button" data-z="menos" aria-label="Afastar"><b>−</b></button><button type="button" data-z="ajustar">Ajustar</button><button type="button" data-z="cheia">Tela cheia</button></span></h4>
+              <div class="psd-papel psd-masc" data-recp="${k}" tabindex="0"><div class="psd-zoom"><img alt="" src="${src(k === "pp" ? imgPerfect() : "fornecedor")}">${r ? `<div class="psd-recorte" style="left:${r[0] * 100}%;top:${r[1] * 100}%;width:${r[2] * 100}%;height:${r[3] * 100}%"></div>` : ""}<div class="psd-sel" hidden></div></div></div>
+              ${ro() ? "" : `<div class="a"><button type="button" class="psd-btn sm" data-recok="${k}">${ico("crop", "sm")}Manter só a seleção</button>${r ? `<button type="button" class="psd-btn sm" data-recx="${k}">Desenho inteiro</button>` : ""}</div>`}</div>`; }).join("")}</div></div>` : ""}`; };
     const ligar4 = c => {
       /* recorte da tabela de damping (etapa 24): arrastar seleciona; «Manter só a seleção» guarda; «Desenho inteiro» desfaz */
       const selRec = {};
-      if (!ro()) c.querySelectorAll("[data-recp]").forEach(box => { const k = box.dataset.recp, sx = box.querySelector(".psd-sel");
-        const fr = e => { const b = box.getBoundingClientRect(); return [Math.min(Math.max((e.clientX - b.left) / b.width, 0), 1), Math.min(Math.max((e.clientY - b.top) / b.height, 0), 1)]; };
+      /* update 13: zoom (roda, + − Ajustar, Tela cheia) e mover (rodinha apertada) como no passo 3; a seleção é medida na camada com zoom, então vale no desenho todo */
+      c.querySelectorAll("[data-recp]").forEach(box => { const k = box.dataset.recp, sx = box.querySelector(".psd-sel"), z = box.querySelector(".psd-zoom"), blk = box.closest(".psd-vrec");
+        const st = { z: 1, x: 0, y: 0 };
+        const limita = () => { const W = box.clientWidth, H = box.clientHeight; st.x = Math.min(0, Math.max(W - W * st.z, st.x)); st.y = Math.min(0, Math.max(H - H * st.z, st.y)); };
+        const aplica = () => { limita(); z.style.transform = `translate(${st.x}px,${st.y}px) scale(${st.z})`; };
+        const zoomEm = (f, cx, cy) => { const nz = Math.min(8, Math.max(1, st.z * f)); st.x = cx - (cx - st.x) * nz / st.z; st.y = cy - (cy - st.y) * nz / st.z; st.z = nz; aplica(); };
+        box.addEventListener("wheel", e => { e.preventDefault(); const r = box.getBoundingClientRect(); zoomEm(e.deltaY < 0 ? 1.25 : 0.8, e.clientX - r.left, e.clientY - r.top); }, { passive: false });
+        blk.querySelector(".psd-zctl").addEventListener("click", e => { const b = e.target.closest("[data-z]"); if (!b) return; const W = box.clientWidth / 2, H = box.clientHeight / 2;
+          if (b.dataset.z === "mais") zoomEm(1.5, W, H); else if (b.dataset.z === "menos") zoomEm(1 / 1.5, W, H); else if (b.dataset.z === "ajustar") { Object.assign(st, { z: 1, x: 0, y: 0 }); aplica(); }
+          else { const on = !blk.classList.contains("cheio");          /* tela cheia: o bloco vai para o <body> e volta para o mesmo lugar ao fechar */
+            if (on) { blk._lugar = document.createComment("recorte"); blk.before(blk._lugar); document.body.appendChild(blk); } else if (blk._lugar) { blk._lugar.replaceWith(blk); blk._lugar = null; }
+            blk.classList.toggle("cheio", on); document.body.classList.toggle("psd-vcheio", on); b.textContent = on ? "Fechar tela cheia" : "Tela cheia";
+            if (on) { const ir = z.querySelector("img"), ratio = ir.naturalWidth / ir.naturalHeight || 1.414; box.style.width = Math.min(innerWidth - 48, (innerHeight - 150) * ratio) + "px"; } else box.style.width = "";
+            Object.assign(st, { z: 1, x: 0, y: 0 }); aplica(); } });
+        const fr = e => { const b = z.getBoundingClientRect(); return [Math.min(Math.max((e.clientX - b.left) / b.width, 0), 1), Math.min(Math.max((e.clientY - b.top) / b.height, 0), 1)]; };
         const mostra = () => { const s = selRec[k]; if (!s) { sx.hidden = true; return; } Object.assign(sx.style, { left: s[0] * 100 + "%", top: s[1] * 100 + "%", width: s[2] * 100 + "%", height: s[3] * 100 + "%" }); sx.hidden = false; };
-        let ini = null;
-        box.addEventListener("pointerdown", e => { if (e.button !== 0) return; box.setPointerCapture(e.pointerId); ini = fr(e); selRec[k] = [...ini, 0, 0]; mostra(); });
-        box.addEventListener("pointermove", e => { if (!ini) return; const p = fr(e); selRec[k] = [Math.min(ini[0], p[0]), Math.min(ini[1], p[1]), Math.abs(p[0] - ini[0]), Math.abs(p[1] - ini[1])]; mostra(); });
-        box.addEventListener("pointerup", () => { ini = null; const s = selRec[k]; if (s && (s[2] < 0.01 || s[3] < 0.01)) { selRec[k] = null; mostra(); } }); });
+        let ini = null, pan = null;
+        box.addEventListener("mousedown", e => { if (e.button === 1) e.preventDefault(); });
+        box.addEventListener("auxclick", e => { if (e.button === 1) e.preventDefault(); });
+        box.addEventListener("pointerdown", e => {
+          if (e.button === 1) { e.preventDefault(); pan = { x0: e.clientX, y0: e.clientY, sx: st.x, sy: st.y }; box.setPointerCapture(e.pointerId); box.classList.add("movendo"); return; }
+          if (e.button !== 0 || ro()) return; box.setPointerCapture(e.pointerId); ini = fr(e); selRec[k] = [...ini, 0, 0]; mostra(); });
+        box.addEventListener("pointermove", e => { if (pan) { st.x = pan.sx + e.clientX - pan.x0; st.y = pan.sy + e.clientY - pan.y0; aplica(); return; }
+          if (!ini) return; const p = fr(e); selRec[k] = [Math.min(ini[0], p[0]), Math.min(ini[1], p[1]), Math.abs(p[0] - ini[0]), Math.abs(p[1] - ini[1])]; mostra(); });
+        box.addEventListener("pointerup", () => { if (pan) { pan = null; box.classList.remove("movendo"); return; }
+          ini = null; const s = selRec[k]; if (s && (s[2] < 0.01 || s[3] < 0.01)) { selRec[k] = null; mostra(); } }); });
+      const saiCheia = () => document.querySelectorAll(".psd-vrec.cheio").forEach(b => b.querySelector('[data-z="cheia"]').click());          // antes de redesenhar o passo, a tela cheia volta ao lugar
       c.querySelectorAll("[data-recok]").forEach(b => b.addEventListener("click", () => { const k = b.dataset.recok;
-        if (!selRec[k]) return TW.toast("Arraste sobre a tabela de damping do desenho primeiro.", { tom: "aviso" }); salvar({ recorte: { [k]: selRec[k] } }, true); }));
-      c.querySelectorAll("[data-recx]").forEach(b => b.addEventListener("click", () => salvar({ recorte: { [b.dataset.recx]: null } }, true)));
+        if (!selRec[k]) return TW.toast("Arraste sobre a tabela de damping do desenho primeiro.", { tom: "aviso" }); saiCheia(); salvar({ recorte: { [k]: selRec[k] } }, true); }));
+      c.querySelectorAll("[data-recx]").forEach(b => b.addEventListener("click", () => { saiCheia(); salvar({ recorte: { [b.dataset.recx]: null } }, true); }));
       /* damping: Enter vai para o valor ao lado (no fim da linha, o 1º da linha de baixo), Shift+Enter volta; colar vários números preenche a linha; «1155±365» guarda 1155 */
       const cels = [...c.querySelectorAll("[data-dg]")];
       const grava = i => { const dm = v.dados.damping; dm[i.dataset.dl][i.dataset.dg][+i.dataset.dj] = i.value;
-        c.querySelector(`[data-dap="${i.dataset.dg}"]`).innerHTML = apTag(apDamp(dm.p[i.dataset.dg], dm.f[i.dataset.dg], v.damping_regra)); clearTimeout(timer); timer = setTimeout(() => salvar({ damping: dm }), 700); };
+        c.querySelector(`[data-dap="${i.dataset.dg}"]`).innerHTML = dampCel(i.dataset.dg); clearTimeout(timer); timer = setTimeout(() => salvar({ damping: dm }), 700); };
+      /* update 12: Ap do damping à mão (grava na hora e redesenha o passo: a conta A/R da conclusão não muda, mas o selo sim) */
+      if (!ro()) c.querySelector(".psd-vrev").addEventListener("click", e => { const b = e.target.closest('[data-apm^="d"]'); if (!b) return; e.preventDefault();
+        const g = b.dataset.apm.slice(1);
+        menuAp(b, val => { clearTimeout(timer); const dman = v.dados.damping_manual = v.dados.damping_manual || {}; dman[g] = val ? { v: val } : null;
+          c.querySelector(`[data-dap="${g}"]`).innerHTML = dampCel(g); salvar({ damping: v.dados.damping, damping_manual: { [g]: val } }, true); }); });
       const nominal = i => { if (i.value.includes("±")) { i.value = i.value.split("±")[0].trim(); grava(i); } };
       cels.forEach((i, k) => {
         i.addEventListener("input", () => grava(i));

@@ -21,6 +21,8 @@ class Regras(unittest.TestCase):
                  (L("M12X1.25-6h", "m12x1.25-6H"), "A"), (L("M12X1.25-6h", "M12X1.25-6g"), "R"), (L("GAS", "GAS"), "A"), (L("PA6", "PLASTIC"), "R"),
                  (L("PA6", "PLASTIC", "OK", "OK"), "A"), (L("75", "75", "N"), "R"), (L("", "10"), ""), (L("10", ""), ""), (L("Ø51", "51", "2.5", "-2.5"), "A")]
         for l, esperado in casos: self.assertEqual(V.ap(l), esperado, l)
+        self.assertEqual(V.ap({**L("553", "552", "3", "-3"), "ap_manual": "R"}), "R"); self.assertEqual(V.ap({**L("75", "75", "N"), "ap_manual": "a"}), "A")          # update 12: decisão à mão vale
+        self.assertEqual(V.ap({**L("553", "552", "3", "-3"), "ap_manual": "X"}), "A")
 
     def test_damping_e_familias(self):
         import validacao as V
@@ -220,7 +222,16 @@ class Bancada(unittest.TestCase):
         V.desenho(vid, "perfect", _Arq("P.png", _png())); V.desenho(vid, "fornecedor", _Arq("F.png", _png()))
         V.salvar(vid, {"supplier_code": "DQF1"})
         ls = V.obter(vid)["dados"]["linhas"]; del ls[5]; V.salvar(vid, {"linhas": ls})          # cota excluída na bancada (próximo update): 15 linhas
+        # update 12: Ap decidido à mão vale sobre a conta (400 × 401 ±2 daria A), guarda quem e quando, e vai para o F-008 no lugar da fórmula
+        ls = V.obter(vid)["dados"]["linhas"]; self.assertEqual(ls[0]["ap"], "A"); ls[0]["ap_manual"] = "R"
+        v = V.salvar(vid, {"linhas": ls, "damping_manual": {"pf": "A", "py": "x"}}, por="teste")
+        l0 = v["dados"]["linhas"][0]; self.assertEqual((l0["ap"], l0["ap_auto"], l0["ap_por"]), ("R", "A", "teste")); self.assertTrue(l0["ap_em"])
+        self.assertEqual((v["damping_ap"]["pf"], v["dados"]["damping_manual"]["py"]), ("A", None)); self.assertEqual(v["conta"]["R"], 1)
+        em = l0["ap_em"]; v = V.salvar(vid, {"linhas": v["dados"]["linhas"]}, por="outro"); self.assertEqual((v["dados"]["linhas"][0]["ap_por"], v["dados"]["linhas"][0]["ap_em"]), ("teste", em))          # sem mudar a decisão, quem decidiu fica
         v = V.gerar(vid, "reprovada", pdf=False); self.assertEqual(v["status"], "reprovada")
+        import openpyxl
+        wb = openpyxl.load_workbook(V.arquivo_gerado(vid, "xlsx")[0]); self.assertEqual(wb.worksheets[0]["N10"].value, "R"); self.assertTrue(str(wb.worksheets[0]["N11"].value).startswith("="))
+        self.assertEqual(wb.worksheets[1]["M11"].value, "A"); self.assertTrue(str(wb.worksheets[1]["M12"].value).startswith("="))
         c = self.db.conn()
         try: self.assertEqual(c.execute("SELECT COUNT(*) FROM drawing_files").fetchone()[0], 0)
         finally: c.close()

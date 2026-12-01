@@ -79,7 +79,8 @@ def _aplicar_mola(linhas, mola, antiga=None):
     for i, l in enumerate(sem, 1): l["n"] = i
     return sem
 
-def _linha_vazia(): return {"n": 0, "nome": "", "p": "", "f": "", "tm": "", "tn": "", "melhoria": "", "conferida": False, "lida": False, "pp": None, "pf": None, "obs": "", "extra": False}
+def _linha_vazia(): return {"n": 0, "nome": "", "p": "", "f": "", "tm": "", "tn": "", "melhoria": "", "conferida": False, "lida": False, "pp": None, "pf": None, "obs": "", "extra": False,
+                            "ap_manual": "", "ap_por": "", "ap_em": ""}          # update 12: Ap decidido à mão (A/R), quem e quando
 
 # ---------------- regras do modelo (A / R) ----------------
 def num(v):
@@ -88,7 +89,14 @@ def num(v):
     try: return float(s)
     except ValueError: return None
 
+def _manual(m):
+    m = str(m or "").strip().upper(); return m if m in ("A", "R") else ""
+
 def ap(l):
+    """Ap que vale: a decisão à mão (update 12: aprovar/reprovar a medida) ou, sem ela, a conta do modelo (ap_auto)."""
+    return _manual(l.get("ap_manual")) or ap_auto(l)
+
+def ap_auto(l):
     """Coluna Ap do F-008 (fórmula N10), na tela: A, R ou vazio (sem os dois valores)."""
     F, I, L, M = (str(l.get(k) or "").strip() for k in ("p", "f", "tm", "tn"))
     if L.lower() == "ok": return "A"
@@ -287,10 +295,11 @@ def _arquivo(vid, nome):
 def obter(vid):
     """Tudo o que a bancada desenha: cabeçalho, imagens disponíveis, linhas com Ap e a conta, damping com Ap, famílias e arquivos gerados."""
     v = _row(vid); d = v["dados"]
-    for l in d["linhas"]: l["ap"] = ap(l)
-    dm = d["damping"]
+    for l in d["linhas"]: l["ap"] = ap(l); l["ap_auto"] = ap_auto(l)
+    dm = d["damping"]; dman = d.setdefault("damping_manual", {})
     v["damping_regra"] = rg = _regra_damping(v["family"])
-    v["damping_ap"] = {"pf": ap_damping(dm["p"]["pf"], dm["f"]["pf"], rg), "py": ap_damping(dm["p"]["py"], dm["f"]["py"], rg)}
+    v["damping_ap_auto"] = {g: ap_damping(dm["p"][g], dm["f"][g], rg) for g in ("pf", "py")}
+    v["damping_ap"] = {g: _manual((dman.get(g) or {}).get("v")) or v["damping_ap_auto"][g] for g in ("pf", "py")}          # update 12: decisão à mão vale
     usadas = [l for l in d["linhas"] if str(l.get("p") or "").strip() or str(l.get("f") or "").strip()]
     v["conta"] = {"linhas": len(usadas), "conferidas": sum(1 for l in usadas if l.get("conferida")), "A": sum(1 for l in usadas if l["ap"] == "A"), "R": sum(1 for l in usadas if l["ap"] == "R")}
     v["img_ver"] = _versoes(vid); v["imagens"] = {k: bool(n) for k, n in v["img_ver"].items()}
@@ -324,9 +333,11 @@ def _gravar(vid, **campos):
 def _so_andamento(v):
     if v["status"] != "andamento": raise ValueError("Esta validação já foi concluída. Para validar de novo, abra uma nova validação.")
 
-def salvar(vid, patch):
-    """Rascunho: fornecedor, código do fornecedor, data de recebimento, família (refaz as linhas, guardando valores de mesmo nome), linhas e damping."""
+def salvar(vid, patch, por=None):
+    """Rascunho: fornecedor, código do fornecedor, data de recebimento, família (refaz as linhas, guardando valores de mesmo nome), linhas e damping.
+    Update 12: Ap decidido à mão por linha (ap_manual A/R, vazio = automático) e por linha do damping (damping_manual {pf, py}); guarda quem e quando mudou."""
     v = _row(vid); _so_andamento(v); d = v["dados"]; campos = {}
+    antes = {(l.get("nome") or "").upper(): l for l in d.get("linhas", [])}
     for k in ("supplier", "supplier_code", "received_at"):
         if k in patch: campos[k] = (str(patch[k] or "").strip() or None) if k != "supplier" else (str(patch[k] or "").strip().upper() or None)
     if "family" in patch and (patch["family"] or "").upper() != (v["family"] or ""):
@@ -347,6 +358,9 @@ def salvar(vid, patch):
             if t is not None and t > 0: x["tn"] = f"-{x['tn']}"          # tolerância «−» sempre negativa (a fórmula soma F + M)
             for k in ("pp", "pf"):
                 pt = x.get(k); x[k] = [min(max(float(pt[0]), 0.0), 1.0), min(max(float(pt[1]), 0.0), 1.0)] if isinstance(pt, (list, tuple)) and len(pt) == 2 else None
+            x["ap_manual"] = _manual(x.get("ap_manual")); a = antes.get(x["nome"]) or {}
+            if x["ap_manual"] != _manual(a.get("ap_manual")): x["ap_por"], x["ap_em"] = (por or "", _agora()) if x["ap_manual"] else ("", "")
+            else: x["ap_por"], x["ap_em"] = a.get("ap_por") or "", a.get("ap_em") or ""
             if x["nome"]: novas.append(x)
         d["linhas"] = novas
     if "mola" in patch:
@@ -376,6 +390,11 @@ def salvar(vid, patch):
         dm = patch["damping"] or {}
         nominal = lambda x: str(x or "").split("±")[0].strip()          # «1155±365» → 1155 (o modelo usa só o nominal)
         d["damping"] = {lado: {g: ([nominal(x) for x in ((dm.get(lado) or {}).get(g) or [])][:5] + [""] * 5)[:5] for g in ("pf", "py")} for lado in ("p", "f")}
+    if isinstance(patch.get("damping_manual"), dict):          # update 12: Ap do damping decidido à mão
+        dman = d.setdefault("damping_manual", {})
+        for g, val in patch["damping_manual"].items():
+            if g not in ("pf", "py"): continue
+            m = _manual(val); dman[g] = {"v": m, "por": por or "", "em": _agora()} if m else None
     campos["dados"] = d; _gravar(vid, **campos)
     return obter(vid)
 
@@ -613,14 +632,14 @@ def marcar(path, linhas, campo):
     """Imagem com os números das medidas (quadrado vermelho de borda, número vermelho, como no F-008) na posição `campo` (pp | pf)."""
     from PIL import Image, ImageDraw
     with Image.open(path) as im: img = im.convert("RGB"); img.load()
-    dr = ImageDraw.Draw(img); lado = max(22, round(img.width * 0.016)); ft = _fonte(round(lado * 0.68)); vermelho = (231, 43, 59)
+    dr = ImageDraw.Draw(img); lado = max(14, round(img.width * 0.009)); ft = _fonte(round(lado * 0.72)); vermelho = (231, 43, 59)          # update 14: menores (antes 1,6 % da largura)
     for l in linhas:
         pt = l.get(campo)
         if not pt or not (str(l.get("p") or "").strip() or str(l.get("f") or "").strip()): continue
         x, y = pt[0] * img.width, pt[1] * img.height; t = str(l["n"]); w = max(lado, dr.textlength(t, font=ft) + lado * 0.4)
-        box = [x - w / 2, y - lado - 4, x + w / 2, y - 4]
-        if box[1] < 0: box = [box[0], y + 4, box[2], y + 4 + lado]
-        dr.rectangle(box, fill=(255, 255, 255), outline=vermelho, width=max(2, lado // 10))
+        box = [x - w / 2, y - lado - 2, x + w / 2, y - 2]
+        if box[1] < 0: box = [box[0], y + 2, box[2], y + 2 + lado]
+        dr.rectangle(box, fill=(255, 255, 255), outline=vermelho, width=max(1, lado // 12))
         dr.text(((box[0] + box[2]) / 2, (box[1] + box[3]) / 2), t, fill=vermelho, font=ft, anchor="mm")
     return img
 
@@ -700,10 +719,13 @@ def _montar_f008(modelo, v, d, decisao, pp, pf, xlsx, caixas):
         ws.cell(r, 12).value = tm.upper() if tm.lower() in ("ok", "n") else _valor_excel(tm)
         ws.cell(r, 13).value = tn.upper() if tn.lower() in ("ok", "n") else _valor_excel(tn)
         ws.cell(r, 15).value = (l.get("melhoria") or "").strip() or None
-    dm = d["damping"]
+        if _manual(l.get("ap_manual")): ws.cell(r, 14).value = _manual(l["ap_manual"])          # update 12: decisão à mão no lugar da fórmula do Ap (coluna N)
+    dm = d["damping"]; dman = d.get("damping_manual") or {}
     for g, r in (("pf", 11), ("py", 12)):
         for j in range(5):
             dmp.cell(r, 3 + j).value = _valor_excel(dm["p"][g][j]); dmp.cell(r, 8 + j).value = _valor_excel(dm["f"][g][j])
+        m = _manual((dman.get(g) or {}).get("v"))
+        if m: dmp.cell(r, 13).value = m          # update 12: Ap do damping decidido à mão (coluna M)
     with Image.open(pp) as im: ip = im.convert("RGB"); ip.load()
     with Image.open(pf) as im: fr = im.convert("RGB"); fr.load()
     ifn = fr if caixas else marcar(pf, d["linhas"], "pf")          # com caixas de texto (Excel), o desenho vai limpo e os números por cima
@@ -728,15 +750,15 @@ try {
     $ws = $wb.Worksheets.Item(1); $pic = $null
     foreach ($s in $ws.Shapes) { if ($s.TopLeftCell.Row -eq 37 -and $s.TopLeftCell.Column -eq 1) { $pic = $s } }
     if ($pic -ne $null -and $marc.Count -gt 0) {
-      $lado = [Math]::Max(13, $pic.Width * 0.028)
+      $lado = [Math]::Max(8, $pic.Width * 0.013)          # update 14: números menores (antes 13 pt / 2,8 % da largura), para não cobrir as cotas
       foreach ($k in $marc) {
-        $w = $lado * ([string]$k.n).Length * 0.55 + $lado * 0.55
-        $l = $pic.Left + [double]$k.x * $pic.Width - $w / 2; $t = $pic.Top + [double]$k.y * $pic.Height - $lado - 2
-        if ($t -lt $pic.Top) { $t = $pic.Top + [double]$k.y * $pic.Height + 2 }
+        $w = $lado * ([string]$k.n).Length * 0.55 + $lado * 0.5
+        $l = $pic.Left + [double]$k.x * $pic.Width - $w / 2; $t = $pic.Top + [double]$k.y * $pic.Height - $lado - 1
+        if ($t -lt $pic.Top) { $t = $pic.Top + [double]$k.y * $pic.Height + 1 }
         $b = $ws.Shapes.AddTextbox(1, $l, $t, $w, $lado); $b.Name = "Medida " + $k.n
-        $b.Fill.ForeColor.RGB = 16777215; $b.Line.ForeColor.RGB = 3877863; $b.Line.Weight = 1.25
+        $b.Fill.ForeColor.RGB = 16777215; $b.Line.ForeColor.RGB = 3877863; $b.Line.Weight = 0.75
         $tf = $b.TextFrame2; $tf.MarginLeft = 0; $tf.MarginRight = 0; $tf.MarginTop = 0; $tf.MarginBottom = 0; $tf.VerticalAnchor = 3; $tf.WordWrap = 0
-        $tr = $tf.TextRange; $tr.Text = [string]$k.n; $tr.Font.Bold = 1; $tr.Font.Size = [Math]::Round($lado * 0.62); $tr.Font.Fill.ForeColor.RGB = 3877863; $tr.ParagraphFormat.Alignment = 2
+        $tr = $tf.TextRange; $tr.Text = [string]$k.n; $tr.Font.Bold = 1; $tr.Font.Size = [Math]::Max(6, [Math]::Round($lado * 0.72)); $tr.Font.Fill.ForeColor.RGB = 3877863; $tr.ParagraphFormat.Alignment = 2
       }
     }
     $wb.Save()

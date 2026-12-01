@@ -45,6 +45,19 @@
         <span>${esc([pos(r.description), r.application_text].filter(Boolean).join(", "))}</span><span class="rg">sugestão pelo ${esc(String(r.regra || "").replace(/^padrão, conferir$/, "padrão (conferir)"))}</span></span>
       ${meio}<span class="ap-sit ${r.sit}"><i></i>${SIT[r.sit] || r.sit}</span>${acao}</li>`; };
 
+  /* update 14: próximos cadastros (ainda sem negociação finalizada), recolhidos e só para ver; a busca vale aqui também */
+  let proxAberto = false;
+  const proximos = () => { const P = (d.proximos || []).filter(r => !busca || [r.id, r.code, r.make, r.vehicle, r.application_text, r.brand].join(" ").toUpperCase().includes(busca));
+    if (!(d.proximos || []).length) return "";
+    const st = s => String(s || "").charAt(0) + String(s || "").slice(1).toLowerCase();
+    const lin = (r, g) => `<li class="ap-plin" style="--cor:${g.cor}"><span class="ipi">${nf(val(r), 1)}<small>%</small></span>
+      <span class="cod"><b>${esc(r.code)}</b><span>ID ${esc(r.id)}, ${esc(r.brand || "")}</span></span>
+      <span class="vei"><b>${esc([r.make, r.vehicle].filter(Boolean).join(" "))}${r.year_from ? ` ${r.year_from}${r.year_to ? "–" + r.year_to : ""}` : ""}</b><span>${esc([pos(r.description), r.application_text].filter(Boolean).join(", "))}</span></span>
+      <span class="ap-pst">${esc(st(r.status))}</span></li>`;
+    return `<details class="ap-prox" ${proxAberto ? "open" : ""}><summary>Próximos cadastros <span>${nf(P.length)} ${P.length === 1 ? "item" : "itens"} ainda sem negociação finalizada</span></summary>
+      ${G.map(g => { const L = P.filter(r => val(r) === g.v); return L.length ? `<div class="ap-pgrp" style="--cor:${g.cor}"><div class="ap-pcab"><b>${nf(g.v, 1)}%</b> ${g.t}<span>${nf(L.length)}</span></div><ul>${L.map(r => lin(r, g)).join("")}</ul></div>` : ""; }).join("")}</details>`; };
+  document.addEventListener("toggle", e => { if (e.target.classList && e.target.classList.contains("ap-prox")) proxAberto = e.target.open; }, true);
+
   function desenhar() {
     const n = d.itens.filter(faltaSua).length;
     const vis = d.itens.filter(r => (!f || FILTROS[f](r)) && (!busca || [r.id, r.code, r.make, r.vehicle, r.application_text, r.brand].join(" ").toUpperCase().includes(busca)));
@@ -71,7 +84,7 @@
       <div class="ap-filtro"><label><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>
         <input id="busca" type="search" autocomplete="off" placeholder="Procurar código, ID ou veículo" value="${esc(busca)}" aria-label="Procurar"></label>
         ${chip("", "Todos", d.itens.length)}${eu() ? chip("sua", d.master ? `Falta ${curto(eu())}` : "Falta a sua", n) : ""}${chip("um", "1 de 2", conta("um"))}${chip("res", "Outro IPI pedido", conta("res"))}</div>
-      ${G.map(grupo).join("")}`;
+      ${G.map(grupo).join("")}${proximos()}`;
     flutua();
     ultimo = null;
   }

@@ -325,4 +325,32 @@ Regra do usuário para este e os próximos: usar o código atual como referênci
   Conferido na cópia: computador igual (Pedidos, Desenvolvimento), celular (Desenvolvimento, Monitoramento em cartões, Validação só consulta), Validação
   (clique pôs o número e avançou), FOB (11,75 manual, origem MANUAL). Ajustes achados no teste: `.psd-banc` overflow:clip (a faixa grudar), contorno
   do desenho armado discreto, mudança de modo na legenda, altura fixa das células nos cartões, «+ incluir» só ao passar o mouse.
-- [ ] Testes, reiniciar e commit à espera do usuário.
+- [x] Testes 9/9, app reiniciado e commit 6751b75.
+
+## Update 12 (01/12/2026) — aprovar ou reprovar a medida à mão (medidas e damping)
+- Grilling (Q1–Q5, «Sim para todas»): Ap à mão (Automático | Aprovar | Reprovar) nas medidas e nas duas linhas do damping, só em andamento (concluída
+  = «Nova revisão»); botão no selo do Ap (faixa, tabela, damping) com «manual», quem e quando; decidir = conferida, R põe «CHANGE TO»; contagem A/R
+  usa a decisão; F-008 recebe A/R na célula do Ap (N da medida, M do damping) no lugar da fórmula só nas linhas decididas; «OK»/«N» continuam.
+- [x] `validacao.py` (ap/ap_auto/_manual, salvar com `por`, damping_manual, F-008), `app.py` (passa o login), `telas/validacao.js` (apBtn, menuAp,
+  faixa/tabela/damping), `marca.css` (.psd-apbtn, .psd-apman, .psd-apmenu), teste em `test_validacao`. Conferido na cópia (validação 3): SYSTEM
+  reprovada à mão (conferida, gravada com hora) e Pf do damping aprovado à mão; a conclusão contou a R.
+- [x] Testes completos 9/9 (o alerta do banco real foi o uso do usuário na validação 11, gravada às 11:37 e 11:41).
+- [ ] Reiniciar o app e commit, à espera do usuário.
+
+## Update 13 (01/12/2026) — recorte do damping grande, com zoom
+- Grilling (Q1–Q3, «Sim para todas»): imagens do damping numa faixa própria na largura toda, lado a lado e grandes; zoom (roda, + − Ajustar, Tela
+  cheia) e mover (rodinha apertada); arrastar com o botão esquerdo seleciona e a seleção acompanha o zoom; «Manter só a seleção» / «Desenho inteiro» iguais.
+- [x] `telas/validacao.js` (passo 4: bloco `.psd-vrecs` fora da grade, zoom e mover, seleção na camada `.psd-zoom`, tela cheia volta ao lugar antes de
+  gravar), `marca.css` (.psd-vrecs-g em duas colunas, título do bloco). Conferido na cópia (validação 3): zoom 2,25×, seleção gravada [0,41 0,40 0,21 0,22]
+  só a tabela, «Desenho inteiro» aparece.
+- [ ] Reiniciar o app e commit, à espera do usuário (junto com o update 12).
+
+## Update 14 (01/12/2026) — antes do commit: F-008 polido, cor do Ap à mão, próximos para a Mariana
+- Grilling (Q1–Q3, «Sim para todas»): números do F-008 com o mesmo desenho e cerca de metade do tamanho (xlsx, PDF e imagem pintada); contorno do Ap
+  à mão verde quando aprovado e vermelho quando reprovado (faixa, tabela e damping); «Próximos cadastros» recolhidos e só para ver na tela dos
+  aprovadores (Mariana, Gabriel e master) e aba «Próximos» na planilha.
+- [x] `validacao.py` (PS_PDF: caixa máx(8 pt, 1,3 %), fonte ≥ 6, borda 0,75; `marcar`: máx(14 px, 0,9 %)), `telas/validacao.js` + `marca.css`
+  (.mA/.mR), `app.py` (proximos na API do aprovador), `ipi.planilha_atual` (aba Próximos), `aprovacao_ipi.js` + `marca.css` (.ap-prox).
+  Conferido: F-008 do AMD2441 montado no rascunho com o código novo, sem gravar em banco (antes × depois mostrado ao usuário); na cópia, Pf A verde e
+  Py R vermelho; 377 próximos na tela dos aprovadores.
+- [ ] Testes, reiniciar o app e commit (updates 12, 13 e 14), à espera do usuário.
