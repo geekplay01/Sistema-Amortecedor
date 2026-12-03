@@ -340,6 +340,13 @@ def salvar(vid, patch, por=None):
     antes = {(l.get("nome") or "").upper(): l for l in d.get("linhas", [])}
     for k in ("supplier", "supplier_code", "received_at"):
         if k in patch: campos[k] = (str(patch[k] or "").strip() or None) if k != "supplier" else (str(patch[k] or "").strip().upper() or None)
+    if "revisao" in patch:          # update 22: o número da revisão (Rev.nn) pode ser trocado em andamento; 0 a 99, sem repetir no mesmo item
+        try: rv = int(str(patch["revisao"]).strip())
+        except (TypeError, ValueError): raise ValueError("A revisão é um número de 0 a 99.")
+        if not 0 <= rv <= 99: raise ValueError("A revisão é um número de 0 a 99.")
+        if rv != int(v.get("revisao") or 0):
+            if q1("SELECT id FROM validacoes WHERE coalesce(serie,id)=? AND coalesce(revisao,0)=? AND id<>?", (serie(v), rv, vid)): raise ValueError(f"Já existe a Rev.{rv:02d} deste item.")
+            campos["revisao"] = rv
     if "family" in patch and (patch["family"] or "").upper() != (v["family"] or ""):
         fam = (patch["family"] or "").upper()
         if fam and fam not in {x["v"] for x in familias()}: raise ValueError("Família sem modelo F-008.")
@@ -599,12 +606,26 @@ def ler(vid):
     return out
 
 # ---------------- F-008 ----------------
+MDW = 7          # largura do dígito da fonte padrão dos modelos (Arial 10) em px
+def _dim_coluna(ws, letra):
+    """A largura da coluna no openpyxl: colunas vizinhas iguais vêm num registro só (min..max, guardado na letra da primeira) — procurar só pela letra
+    acha a coluna errada ou nenhuma (update 22: era isso que fazia a imagem sair da área)."""
+    from openpyxl.utils import column_index_from_string
+    i = column_index_from_string(letra)
+    if letra in ws.column_dimensions and (ws.column_dimensions[letra].min or i) <= i <= (ws.column_dimensions[letra].max or i): return ws.column_dimensions[letra]
+    return next((cd for cd in ws.column_dimensions.values() if cd.min and cd.max and cd.min <= i <= cd.max), None)
+
 def _px_coluna(ws, letra):
-    w = ws.column_dimensions[letra].width if letra in ws.column_dimensions and ws.column_dimensions[letra].width else 8.43
-    return w * 7 + 5
+    """Largura da coluna em px como o Excel desenha (update 22: antes «largura × 7 + 5» e sem achar as colunas agrupadas, a imagem saía da área)."""
+    cd = _dim_coluna(ws, letra)
+    if cd is not None and cd.hidden: return 0
+    w = cd.width if cd is not None and cd.width else (ws.sheet_format.defaultColWidth or (ws.sheet_format.baseColWidth or 8) + 0.71)
+    return int(((256 * w + int(128 / MDW)) / 256) * MDW)
 def _px_linha(ws, r):
-    h = ws.row_dimensions[r].height if r in ws.row_dimensions and ws.row_dimensions[r].height else 15
-    return h * 96 / 72
+    rd = ws.row_dimensions[r] if r in ws.row_dimensions else None
+    if rd is not None and rd.hidden: return 0
+    h = rd.height if rd is not None and rd.height else (ws.sheet_format.defaultRowHeight or 15)
+    return int(round(h * 96 / 72))
 
 def _por_imagem(ws, pil, faixa):
     """Põe a imagem dentro da área mesclada `faixa` (ex.: S10:AJ34), mantendo a proporção, com 6 px de folga."""
@@ -615,10 +636,19 @@ def _por_imagem(ws, pil, faixa):
     esc = min(W / pil.width, H / pil.height)
     b = io.BytesIO(); pil.save(b, "PNG"); b.seek(0)
     xi = XLImage(b); xi.width, xi.height = int(pil.width * esc), int(pil.height * esc)
-    from openpyxl.drawing.spreadsheet_drawing import OneCellAnchor, AnchorMarker
-    from openpyxl.drawing.xdr import XDRPositiveSize2D
+    from openpyxl.drawing.spreadsheet_drawing import TwoCellAnchor, AnchorMarker
     from openpyxl.utils.units import pixels_to_EMU
-    xi.anchor = OneCellAnchor(_from=AnchorMarker(col=c1 - 1, colOff=pixels_to_EMU(6), row=r1 - 1, rowOff=pixels_to_EMU(6)), ext=XDRPositiveSize2D(pixels_to_EMU(xi.width), pixels_to_EMU(xi.height)))
+    def fim(ini, ult, px, tam):          # célula (índice 0) e deslocamento onde a imagem termina, andando a partir de `ini` com 6 px de folga
+        resta = 6 + tam
+        for k in range(ini, ult + 1):
+            p = px(k)
+            if resta <= p: return k - 1, resta
+            resta -= p
+        return ult - 1, px(ult)
+    cf, cof = fim(c1, c2, lambda k: _px_coluna(ws, get_column_letter(k)), xi.width); rf, rof = fim(r1, r2, lambda k: _px_linha(ws, k), xi.height)
+    # update 22: presa nas células dos dois cantos (antes só no de cima): o Excel mantém a imagem dentro da área também ao imprimir o PDF
+    xi.anchor = TwoCellAnchor(editAs="oneCell", _from=AnchorMarker(col=c1 - 1, colOff=pixels_to_EMU(6), row=r1 - 1, rowOff=pixels_to_EMU(6)),
+                              to=AnchorMarker(col=cf, colOff=pixels_to_EMU(cof), row=rf, rowOff=pixels_to_EMU(rof)))
     ws.add_image(xi)
 
 def _fonte(tam):
@@ -684,15 +714,50 @@ def gerar(vid, decisao, by=None, pdf=True):
         except Exception as e:
             _montar_f008(modelo, v, d, decisao, pp, pf, xlsx, caixas=False)
             aviso = f"O Excel não respondeu ({e}): o xlsx está pronto, com os números pintados no desenho, e o PDF não foi gerado."
-    fid = None
+    fid = None; retirados = []
     if decisao == "aprovada":
         try: fid = subir_desenho(v)
         except Exception as e: aviso = ((aviso + " ") if aviso else "") + f"O desenho não subiu para Desenhos ({e})."
+    else:
+        try: retirados = tirar_desenhos_anteriores(v, by)
+        except Exception as e: aviso = ((aviso + " ") if aviso else "") + f"O desenho da aprovação anterior não saiu de Desenhos ({e})."
     _gravar(vid, status=decisao, concluida_em=_agora(), xlsx=base + ".xlsx", pdf=pdf_nome, aviso=aviso, drawing_file_id=fid, by_user=by or v.get("by_user"))
     try: pp_ = preparar_par(vid, by)          # item com lados: o outro lado fica pronto para concluir (ajuste 3)
     except Exception: pp_ = None
-    out = obter(vid); out["par_preparado"] = pp_
+    out = obter(vid); out["par_preparado"] = pp_; out["desenho_retirado"] = retirados
     return out
+
+def tirar_desenhos_anteriores(v, by=None):
+    """Update 22: reprovar uma revisão tira de Desenhos o desenho que uma revisão ANTERIOR (criada antes) do mesmo item aprovou e mandou para lá — só o
+    arquivo de fonte «Validação» ligado a ela. O original continua na pasta da validação; a revisão aprovada guarda quando e por qual revisão saiu."""
+    import drawings
+    out = []
+    for r in q("""SELECT id, coalesce(revisao,0) revisao, drawing_file_id, dados FROM validacoes
+                  WHERE coalesce(serie,id)=? AND id<? AND status='aprovada' AND drawing_file_id IS NOT NULL""", (serie(v), v["id"])):
+        f = q1("SELECT id, filename FROM drawing_files WHERE id=? AND source='Validação'", (r["drawing_file_id"],))
+        if f: drawings.delete_file(f["id"]); out.append(f["filename"])
+        d = json.loads(r["dados"] or "{}")
+        d["desenho_retirado"] = {"em": _agora(), "por": by or "", "arquivo": f["filename"] if f else None, "pela_revisao": int(v.get("revisao") or 0)}
+        with db.session() as c: c.execute("UPDATE validacoes SET drawing_file_id=NULL, dados=? WHERE id=?", (json.dumps(d, ensure_ascii=False), r["id"]))
+    return out
+
+def decisao_damping(v, d):
+    """Update 22: conclusão da aba DampingForce pelo Ap das linhas Pf e Py (o Ap à mão vale sobre a conta): algum R = reprovada; sem R e com algum A =
+    aprovada; sem Ap nenhum (sem valores de damping) = None (o F-008 usa a decisão das medidas)."""
+    dm, dman, regra = d.get("damping") or _damping_vazio(), d.get("damping_manual") or {}, _regra_damping(v.get("family"))
+    aps = [_manual((dman.get(g) or {}).get("v")) or ap_damping(dm["p"][g], dm["f"][g], regra) for g in ("pf", "py")]
+    return "reprovada" if "R" in aps else "aprovada" if "A" in aps else None
+
+VERDE, VERMELHO = "FF00B050", "FFFF0000"
+def _cor_conclusao(ws, ok, nok):
+    """Update 22: o modelo tem as duas cores no X da conclusão e, na aba de damping, o verde vence até no DISAPPROVED. No arquivo gerado fica só a cor
+    certa: verde no APPROVED, vermelho no DISAPPROVED (o modelo em bases_exemplo não muda)."""
+    for cf, regras in ws.conditional_formatting._cf_rules.items():
+        alvo = str(cf.sqref)
+        cor = VERDE if alvo in ok else VERMELHO if alvo in nok else None
+        if not cor: continue
+        manter = [r for r in regras if r.dxf and r.dxf.fill and r.dxf.fill.bgColor is not None and r.dxf.fill.bgColor.rgb == cor]
+        if manter: regras[:] = manter
 
 def _recortar(img, r):
     """Recorte [x, y, w, h] em fração (a tabela de damping do desenho); sem recorte, a imagem inteira."""
@@ -732,7 +797,10 @@ def _montar_f008(modelo, v, d, decisao, pp, pf, xlsx, caixas):
     rec = d.get("recorte") or {}
     _por_imagem(ws, ip, "S10:AJ34"); _por_imagem(ws, ifn, "A37:R57")
     _por_imagem(dmp, _recortar(ip, rec.get("pp")), "R11:AI25"); _por_imagem(dmp, _recortar(fr, rec["pf"]) if rec.get("pf") else ifn, "A28:Q48")          # aba de damping: só a tabela, se recortada
-    ws["S50" if decisao == "aprovada" else "S52"] = "X"; dmp["R41" if decisao == "aprovada" else "R43"] = "X"
+    ws["S50" if decisao == "aprovada" else "S52"] = "X"
+    dd = decisao_damping(v, d) or decisao          # update 22: a aba de damping conclui pelo Ap do próprio damping; sem damping, pela decisão das medidas
+    dmp["R41" if dd == "aprovada" else "R43"] = "X"
+    _cor_conclusao(ws, ("S50",), ("S52:T53",)); _cor_conclusao(dmp, ("R41",), ("R43",))
     try:
         from openpyxl.workbook.properties import CalcProperties
         wb.calculation = CalcProperties(fullCalcOnLoad=True)

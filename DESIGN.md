@@ -195,6 +195,10 @@ Um cartão (`.psd-banc`): cabeçalho com o código, a descrição e os dados do 
 - **Revisões** (Q5): concluída, a bancada oferece «Nova revisão (Rev.0n)» no lugar de duplicar; a faixa `.psd-vrevs` lista as revisões da validação (a atual
   marcada) e a lista da tela Validação mostra uma linha por validação (a revisão mais nova) com a contagem de revisões. Excluir (Q4): lixeira `.psd-vx` ao
   lado da revisão, em qualquer situação, com confirmação `perigo`.
+- **Número da revisão (update 22):** em andamento, o selo `.psd-vrevn` do topo vira botão (borda tracejada azul e lápis; hover mais forte; foco com anel)
+  e abre a caixa `TW.confirmar` com campo numérico já preenchido (0 a 99). Concluída, volta a ser só selo. As dicas de uso da bancada (tolerância, roda do
+  mouse, arrastar, recorte do damping, «Arraste para mover» do Sobrepor) **não ficam na tela**: estão em Regras da tela. Fica só o rótulo de unidade
+  «Valores nominais em N, por velocidade (m/s)».
 - **Excluir cota (update 5):** ✕ (`.psd-vx`) em toda linha da tabela de medidas, inclusive as da família; o aviso traz «Desfazer» (8 s). No desenho, clicar
   num número o seleciona (`.psd-mk.sel`: cheio em vermelho com anel de foco) e Delete o tira; o botão direito abre um menu pequeno (`.psd-vctx`, mesmo
   visual do `.psd-menu`) com «Tirar o número n deste desenho». Arrastar continua movendo o número; Esc desfaz a seleção; Ctrl+Z devolve.

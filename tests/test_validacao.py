@@ -238,6 +238,56 @@ class Bancada(unittest.TestCase):
         import openpyxl
         ws = openpyxl.load_workbook(V.arquivo_gerado(vid, "xlsx")[0]).worksheets[0]; self.assertEqual((ws["S50"].value, ws["S52"].value), (None, "X"))
         self.assertEqual((ws["B24"].value, ws["B25"].value), (ls[14]["nome"].upper(), None))          # a linha que sobrou no modelo sai limpa (sem o nome antigo)
+        # update 22: a aba de damping conclui pelo Ap do damping (Pf aprovado à mão) mesmo com as medidas reprovadas; X verde no APPROVED e vermelho no DISAPPROVED
+        wb = openpyxl.load_workbook(V.arquivo_gerado(vid, "xlsx")[0]); dm = wb.worksheets[1]
+        self.assertEqual((dm["R41"].value, dm["R43"].value), ("X", None))
+        cores = lambda w: {str(cf.sqref): [r.dxf.fill.bgColor.rgb for r in rs] for cf, rs in w.conditional_formatting._cf_rules.items() if str(cf.sqref) in ("R41", "R43", "S50", "S52:T53")}
+        self.assertEqual(cores(dm), {"R41": [V.VERDE], "R43": [V.VERMELHO]}); self.assertEqual(cores(wb.worksheets[0]), {"S50": [V.VERDE], "S52:T53": [V.VERMELHO]})
+
+    def test_update22_revisao_damping_imagens_e_desenho_que_sai(self):
+        """Update 22: número da revisão editável em andamento; conclusão do damping pelo Ap dele; imagens dentro da área (largura da coluna como no Excel);
+        reprovar uma revisão tira de Desenhos o desenho que a anterior aprovou."""
+        import validacao as V, openpyxl
+        from openpyxl.utils import range_boundaries, get_column_letter
+        vid = V.criar("rd", "AMD0200"); V.salvar(vid, {"family": "CONVENCIONAL"})
+        V.desenho(vid, "perfect", _Arq("P.png", _png(tam=(2400, 900)))); V.desenho(vid, "fornecedor", _Arq("F.png", _png(tam=(900, 2400))))
+        ls = V.obter(vid)["dados"]["linhas"]; ls[0].update(p="400", f="401", tm="2", tn="2", conferida=True)
+        V.salvar(vid, {"linhas": ls, "supplier_code": "DQF9"})
+        # revisão: 0 a 99, só número
+        for ruim in ("100", "-1", "x", ""):
+            with self.assertRaises(ValueError, msg=ruim): V.salvar(vid, {"revisao": ruim})
+        v = V.salvar(vid, {"revisao": "3"}); self.assertEqual(v["revisao"], 3); self.assertTrue(v["nome_f008"].endswith("DQF9 - REV.03"))
+        # damping: algum R = reprovada; sem R e com A = aprovada; sem Ap = None (segue o botão)
+        d = V.obter(vid)["dados"]; self.assertIsNone(V.decisao_damping(V.obter(vid), d))
+        d["damping_manual"] = {"pf": {"v": "A"}, "py": {"v": "R"}}; self.assertEqual(V.decisao_damping(V.obter(vid), d), "reprovada")
+        d["damping_manual"] = {"pf": {"v": "A"}}; self.assertEqual(V.decisao_damping(V.obter(vid), d), "aprovada")
+        V.salvar(vid, {"damping_manual": {"pf": "R"}})
+        v = V.gerar(vid, "aprovada", by="teste", pdf=False); self.assertTrue(v["drawing_file_id"]); self.assertEqual(v["desenho_retirado"], [])
+        wb = openpyxl.load_workbook(V.arquivo_gerado(vid, "xlsx")[0]); ws, dm = wb.worksheets[0], wb.worksheets[1]
+        self.assertEqual((ws["S50"].value, dm["R41"].value, dm["R43"].value, wb["Dados"]["B25"].value), ("X", None, "X", 3))          # medidas aprovadas, damping reprovado
+        # imagens inteiras dentro da área (largura de coluna como o Excel: 13 → 91 px; antes 96)
+        w0 = openpyxl.Workbook().active; w0.column_dimensions["B"].width = 13; w0.column_dimensions["C"].hidden = True
+        self.assertEqual((V._px_coluna(w0, "B"), V._px_coluna(w0, "C")), (91, 0))
+        for w, faixas in ((ws, ("S10:AJ34", "A37:R57")), (dm, ("R11:AI25", "A28:Q48"))):
+            imgs = [i for i in w._images if getattr(i.anchor, "to", None) is not None]          # presa nos dois cantos (TwoCellAnchor)
+            for fx in faixas:
+                c1, r1, c2, r2 = range_boundaries(fx)
+                W = sum(V._px_coluna(w, get_column_letter(c)) for c in range(c1, c2 + 1)); H = sum(V._px_linha(w, r) for r in range(r1, r2 + 1))
+                i = next(i for i in imgs if (i.anchor._from.col, i.anchor._from.row) == (c1 - 1, r1 - 1))
+                a, t = i.anchor._from, i.anchor.to          # fim da imagem medido do canto da área (EMU → px)
+                fx_, fy_ = sum(V._px_coluna(w, get_column_letter(c)) for c in range(c1, t.col + 1)) + t.colOff / 9525, sum(V._px_linha(w, r) for r in range(r1, t.row + 1)) + t.rowOff / 9525
+                iw, ih = fx_ - a.colOff / 9525, fy_ - a.rowOff / 9525
+                self.assertLessEqual((t.col, t.row), (c2 - 1, r2 - 1), fx); self.assertLessEqual(fx_ + 6, W + 0.01, fx); self.assertLessEqual(fy_ + 6, H + 0.01, fx)
+                self.assertGreater(max(iw / (W - 12), ih / (H - 12)), 0.97, fx)          # cabe com folga de 6 px e ocupa a área
+        # nova revisão: número = maior + 1; não repete; reprovar tira o desenho que a Rev.03 aprovou
+        nv = V.nova(vid); self.assertEqual(V.obter(nv)["revisao"], 4)
+        with self.assertRaises(ValueError): V.salvar(nv, {"revisao": 3})
+        r = V.gerar(nv, "reprovada", by="teste", pdf=False); self.assertEqual(r["desenho_retirado"], ["RED - AMD0200 - E-WIN - DQF9 - REV.00.png"])
+        c = self.db.conn()
+        try: self.assertEqual(c.execute("SELECT COUNT(*) FROM drawing_files").fetchone()[0], 0)
+        finally: c.close()
+        a = V.obter(vid); self.assertIsNone(a["drawing_file_id"]); self.assertEqual((a["dados"]["desenho_retirado"]["pela_revisao"], a["dados"]["desenho_retirado"]["por"]), (4, "teste"))
+        self.assertTrue(any(f.startswith("fornecedor_original") for f in os.listdir(os.path.join(V.DIR, str(vid)))))          # o original continua na validação
 
     def test_par_pela_aplicacao_lista_com_pares_e_sem_duplicar(self):
         """Próximo update (26/11/2026): item fora do catálogo acha o par pela aplicação (mesma montadora, veículo, aplicação, anos e eixo; lado oposto;

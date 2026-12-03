@@ -132,7 +132,7 @@ def lista():
             "<b>Itens com lados</b> (LD × LE na planilha Lados): ao concluir um lado, o outro fica pronto — família, medidas, conferência, posições, damping e o desenho PERFECT vigente dele. "
             "Falta enviar o desenho do fornecedor do outro lado e concluir; o botão da mesma decisão fica em destaque. «Espelhar posições» vira os números se o desenho for espelhado.",
             "«Item com mola» (passo 2) acrescenta a medida LMAX2 logo abaixo do LMAX. «Sobrepor» mostra os dois desenhos juntos (PERFECT vermelho, fornecedor azul, coincidência escura); com "
-            "2 ou mais linhas marcadas nos dois desenhos, alinha sozinho. Damping: Enter passa para o valor ao lado; colar vários números preenche a linha.",
+            "2 ou mais linhas marcadas nos dois desenhos, alinha sozinho; arraste para mover o desenho do fornecedor e use a roda do mouse para mudar o tamanho dele. Damping: Enter passa para o valor ao lado; colar vários números preenche a linha.",
             "Leitura pelo Claude: desligada por padrão (Configurações › Regras de negócio). Ligada, o Claude (Opus 5.5, pela API, com a chave ANTHROPIC_API_KEY do ~/.perfect_shock_data/.env) "
             "lê os dois desenhos e preenche valor, tolerância e lugar de cada cota; não aprova nada. As imagens dos desenhos saem do PC para a API da Anthropic.",
             "<b>Ap</b> (A/R) é a fórmula do modelo: tolerância «OK» aprova e «N» reprova; roscas (M…), ângulos e textos comparam como texto; números aprovam dentro da tolerância "
@@ -142,10 +142,15 @@ def lista():
             "conferida, entra na contagem A/R e vai para o F-008 no lugar da fórmula do Ap (só nessa linha). Fica o selo «manual» com quem decidiu e quando; «Automático» volta à conta.",
             "<b>4 · Revisão e aprovação</b>: só com todas as linhas conferidas. Aprovar ou Reprovar preenche o modelo da família (Dados, medidas, damping, as duas imagens e o X da conclusão) e grava "
             "«F-008 - Validation Test - Rev.00 - <código> - <fornecedor> - <código do fornecedor> - REV.nn» (nn = revisão da validação) em xlsx e pdf (o pdf pelo Excel do PC) em <code>data\\validacoes</code>. "
-            "Só Aprovar sobe o desenho original do fornecedor para Desenhos («RED - … - REV.00», fonte «Validação»), como a revisão vigente.",
+            "Só Aprovar sobe o desenho original do fornecedor para Desenhos («RED - … - REV.00», fonte «Validação»), como a revisão vigente. Reprovar não sobe nada e, se uma "
+            "revisão anterior do mesmo item foi aprovada, tira de Desenhos o desenho que ela mandou (o original continua na pasta da validação; a revisão aprovada mostra quando saiu).",
+            "<b>Conclusão do F-008</b>: a 1ª aba recebe o X de APPROVED ou DISAPPROVED pelo botão (Aprovar ou Reprovar). A aba de damping conclui pelo Ap do próprio damping "
+            "(Pf e Py, com o Ap à mão valendo): algum R = DISAPPROVED, sem R e com algum A = APPROVED; sem valores de damping, segue o botão. O X fica verde no APPROVED e vermelho no DISAPPROVED.",
             "Aba de damping do F-008: arraste sobre a tabela de damping de cada desenho e use «Manter só a seleção»; sem recorte, vai o desenho inteiro. "
+            "A roda do mouse aproxima e a rodinha apertada move. As imagens entram inteiras dentro da área de cada uma, sem passar das linhas. "
             "Com o Excel no PC, os números das medidas entram como caixas de texto («Medida n») sobre o desenho do fornecedor e podem ser movidos no Excel; sem Excel, são pintados no desenho.",
             "Concluída, a validação não muda mais; «Nova revisão» abre a Rev.01, Rev.02… com tudo da anterior (troque o que mudou), e as anteriores ficam guardadas. "
+            "Em andamento, clique no selo «Rev.nn» do topo para trocar o número da revisão (0 a 99, sem repetir no mesmo item): vai no «Test revision» e no nome do F-008. "
             "Uma validação por código: validar de novo um item já validado abre a próxima revisão, nunca outra Rev.00. "
             "A lixeira exclui a revisão com os arquivos dela (o desenho já enviado para Desenhos fica). O status do item no servidor não muda (o servidor só é lido).",
             "<b>Par LD/LE</b>: pela planilha Lados; sem par ali (por exemplo, item fora do catálogo), pelo item do servidor com a mesma montadora, veículo, aplicação, "

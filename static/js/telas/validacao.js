@@ -72,7 +72,8 @@
 
     const topo = () => `<div class="psd-banc-top">
         ${o.voltar ? `<a class="psd-vvolta" href="${o.voltar}">${ico("chevron-right", "sm")}<span>Voltar à lista</span></a>` : ""}
-        <span class="id">${esc(v.code)}</span><span class="psd-vrevn" title="Revisão do teste (último REV do nome do F-008)">Rev.${String(v.revisao || 0).padStart(2, "0")}</span><span class="desc">${esc([v.info.description, v.info.vehicle].filter(Boolean).join(", "))}</span>
+        <span class="id">${esc(v.code)}</span>${ro() ? `<span class="psd-vrevn" title="Revisão do teste (último REV do nome do F-008)">Rev.${String(v.revisao || 0).padStart(2, "0")}</span>`
+          : `<button type="button" class="psd-vrevn" data-rev title="Trocar o número da revisão (vai no F-008)">Rev.${String(v.revisao || 0).padStart(2, "0")}${ico("pencil", "sm")}</button>`}<span class="desc">${esc([v.info.description, v.info.vehicle].filter(Boolean).join(", "))}</span>
         <dl class="psd-par"><div><dt>Fornecedor</dt><dd>${esc(v.supplier || "–")}</dd></div><div><dt>Cód. fornecedor</dt><dd>${esc(v.supplier_code || "–")}</dd></div>
           <div><dt>Família</dt><dd>${esc(FAM(v.family) || "–")}</dd></div><div><dt>Tipo</dt><dd>${esc(FAM(v.kind_label))}</dd></div>
           ${v.par ? `<div><dt>Lado</dt><dd>${esc(v.par.meu)}, par ${v.par.validacao ? `<a class="psd-vpar" href="#" data-irpar="${v.par.validacao.id}">${esc(v.par.code)} (${esc(v.par.lado)})</a>` : esc(`${v.par.code} (${v.par.lado})`)}</dd></div>` : ""}</dl>
@@ -215,7 +216,6 @@
           <details class="psd-vtodas"><summary>Ver todas as medidas (${nf(v.dados.linhas.length)})</summary>
           <div class="psd-vtab-w"><table class="psd-vtab"><thead><tr><th>Nº</th><th>Medida</th><th class="r">PERFECT</th><th class="r">Fornecedor</th><th class="r">Tol. +</th><th class="r">Tol. −</th><th class="c">Ap</th><th>Melhoria</th><th class="c">Conferida</th><th></th></tr></thead>
           <tbody>${v.dados.linhas.map(linha).join("")}</tbody></table></div></details>` : empty("Escolha a família no passo 2 para montar a tabela.")}
-        ${ro() ? "" : `<p class="psd-vdica">No PERFECT, «553±3» ou «12.1 +0.15/0» já separa as tolerâncias. Tolerância «OK» aprova e «N» reprova a linha, como no modelo. Roda do mouse aproxima, arrastar move o desenho, arrastar um número muda o lugar dele.</p>`}
       </div></div>${rodape(3, "Próximo: revisão e aprovação")}`; };
     /* «553±3» → 553, 3, −3 · «12.1 +0.15/0» → 12.1, 0.15, 0 · «Ø51» → 51 */
     const separa = t => { const s = String(t || "").trim().replace(/^[ØøΦ]\s*/, "");
@@ -427,7 +427,7 @@
       box.innerHTML = `<div class="h"><b>Desenhos sobrepostos</b><span class="leg"><i class="r"></i>só no PERFECT</span><span class="leg"><i class="a"></i>só no fornecedor</span><span class="leg"><i class="e"></i>nos dois</span>
           <span class="ml-auto flex flex-wrap gap-1.5"><button type="button" class="psd-btn sm" data-al ${pares.length < 2 ? "disabled title=\"Marque 2 ou mais linhas nos dois desenhos\"" : ""}>Alinhar pelos números</button>
           <button type="button" class="psd-btn sm" data-sc="1.02">Fornecedor maior</button><button type="button" class="psd-btn sm" data-sc="0.98">Fornecedor menor</button><button type="button" class="psd-btn sm" data-fim>Fechar</button></span></div>
-        <p class="d">${auto ? `Alinhado por ${nf(pares.length)} números marcados nos dois desenhos.` : pares.length >= 2 ? "Os números marcados não dão um alinhamento coerente (confira se marcam a mesma cota nos dois desenhos)." : "Marque 2 ou mais linhas nos dois desenhos para alinhar sozinho."} Arraste para mover o desenho do fornecedor; a roda do mouse muda o tamanho dele.</p>
+        <p class="d">${auto ? `Alinhado por ${nf(pares.length)} números marcados nos dois desenhos.` : pares.length >= 2 ? "Os números marcados não dão um alinhamento coerente (confira se marcam a mesma cota nos dois desenhos)." : "Marque 2 ou mais linhas nos dois desenhos para alinhar sozinho."}</p>
         <div class="cv"><canvas></canvas></div>`;
       document.body.appendChild(box); document.body.classList.add("psd-vcheio");
       const cv = box.querySelector("canvas"), x = cv.getContext("2d"); cv.width = A.width; cv.height = A.height;
@@ -469,7 +469,8 @@
           <div class="psd-varq">
             ${["xlsx", "pdf"].map(t => ro() && v[t] ? `<a href="/api/validacao/${vid}/arquivo/${t}" class="psd-varq-l"><span class="ext ${t}">${t.toUpperCase()}</span><span>${esc(v[t])}</span>${ico("download", "sm")}</a>`
               : `<div class="psd-varq-l mudo"><span class="ext ${t}">${t.toUpperCase()}</span><span>${esc(v.nome_f008)}.${t}</span></div>`).join("")}
-            <div class="text-sm text-mute">${ro() ? (v.status === "aprovada" ? (v.drawing_file_id ? `Desenho do fornecedor enviado para <a class="font-semibold text-blue-600" href="/desenhos?open=${encodeURIComponent(v.code)}">Desenhos</a>.` : "") : "Reprovada: o desenho não foi para Desenhos.") : `Ao aprovar: o desenho do fornecedor vai para Desenhos como ${esc((v.kind === "rd" ? "RED" : "DES") + " - " + v.code + " - " + (v.supplier || "FORNECEDOR") + " - " + (v.supplier_code || "CÓDIGO") + " - REV.00")}.`}</div>
+            <div class="text-sm text-mute">${ro() ? (v.status === "aprovada" ? (v.drawing_file_id ? `Desenho do fornecedor enviado para <a class="font-semibold text-blue-600" href="/desenhos?open=${encodeURIComponent(v.code)}">Desenhos</a>.`
+              : v.dados.desenho_retirado ? `O desenho saiu de Desenhos quando a Rev.${String(v.dados.desenho_retirado.pela_revisao).padStart(2, "0")} foi reprovada, em ${dmy(v.dados.desenho_retirado.em)}.` : "") : "Reprovada: o desenho não foi para Desenhos.") : `Ao aprovar: o desenho do fornecedor vai para Desenhos como ${esc((v.kind === "rd" ? "RED" : "DES") + " - " + v.code + " - " + (v.supplier || "FORNECEDOR") + " - " + (v.supplier_code || "CÓDIGO") + " - REV.00")}.`}</div>
           </div>
           ${v.aviso ? notice(esc(v.aviso), "amber") : ""}
           ${ro() ? `<div class="psd-vdecide"><button type="button" class="psd-btn" data-nova>${ico("plus", "sm")}Nova revisão (Rev.${String((Math.max(...v.revisoes.map(r => r.revisao)) || 0) + 1).padStart(2, "0")})</button></div>` : ""}
@@ -477,9 +478,7 @@
               ${r.id === v.id ? `<b>Rev.${String(r.revisao).padStart(2, "0")}</b>` : `<a href="#" data-irpar="${r.id}">Rev.${String(r.revisao).padStart(2, "0")}</a>`}${badge(ST[r.status][0], ST[r.status][1])}<span class="text-mute">${r.concluida_em ? dmy(r.concluida_em) : dmy(r.updated_at)}</span>
               <span class="ml-auto flex gap-1.5">${r.xlsx ? `<a class="psd-vfile" href="/api/validacao/${r.id}/arquivo/xlsx">xlsx</a>` : ""}${r.pdf ? `<a class="psd-vfile" href="/api/validacao/${r.id}/arquivo/pdf">pdf</a>` : ""}</span></div>`).join("")}</div>` : ""}
         </section></div>
-        ${v.imagens.perfect || v.imagens.fornecedor ? `<div class="psd-vrecs"><div class="psd-rot">Imagens da aba de damping do F-008</div>
-          <p class="psd-vdica">Arraste sobre a tabela de damping de cada desenho e use «Manter só a seleção»; sem recorte, vai o desenho inteiro. A roda do mouse aproxima e a rodinha apertada move.</p>
-          <div class="psd-vrecs-g">${["pp", "pf"].filter(k => v.imagens[k === "pp" ? "perfect" : "fornecedor"]).map(k => { const r = (v.dados.recorte || {})[k];
+        ${v.imagens.perfect || v.imagens.fornecedor ? `<div class="psd-vrecs"><div class="psd-rot">Imagens da aba de damping do F-008</div>          <div class="psd-vrecs-g">${["pp", "pf"].filter(k => v.imagens[k === "pp" ? "perfect" : "fornecedor"]).map(k => { const r = (v.dados.recorte || {})[k];
             /* update 13: as imagens do damping grandes, lado a lado (como no passo 3), com zoom e mover; a seleção acompanha o zoom */
             return `<div class="psd-vrec psd-vdes" data-des="r${k}"><h4><span class="tt"><b>${k === "pp" ? "PERFECT" : "Fornecedor"}</b><small>${r ? "só a tabela" : "desenho inteiro"}</small></span>
                 <span class="psd-zctl"><button type="button" data-z="mais" aria-label="Aproximar">${ico("plus", "sm")}</button><button type="button" data-z="menos" aria-label="Afastar"><b>−</b></button><button type="button" data-z="ajustar">Ajustar</button><button type="button" data-z="cheia">Tela cheia</button></span></h4>
@@ -537,9 +536,10 @@
       });
       c.querySelectorAll("[data-dec]").forEach(b => b.addEventListener("click", async () => { const ok = b.dataset.dec === "aprovada";
         if (!(await TW.confirmar({ titulo: ok ? "Aprovar o desenho e gerar o F-008?" : "Reprovar o desenho e gerar o F-008?", texto: `${v.nome_f008}.xlsx e .pdf`, botao: ok ? "Aprovar e gerar" : "Reprovar e gerar", perigo: !ok, icone: ok ? "circle-check" : "",
-          nota: ok ? "O desenho do fornecedor vai para Desenhos. A validação fica fechada para edição." : "A validação fica fechada para edição; para validar de novo, abra uma nova validação." }))) return;
+          nota: ok ? "O desenho do fornecedor vai para Desenhos. A validação fica fechada para edição."
+            : `A validação fica fechada para edição; para validar de novo, abra uma nova revisão.${v.revisoes.some(r => r.id < v.id && r.status === "aprovada") ? " O desenho que uma revisão anterior aprovada mandou para Desenhos sai de lá." : ""}` }))) return;
         b.disabled = true; b.innerHTML = `${ico("loader-circle", "sm psd-gira")}Gerando o F-008…`;
-        try { clearTimeout(timer); v = await JS(`/${vid}/concluir`, "POST", { decisao: b.dataset.dec }); redesenharTopo(); corpo(); TW.toast(v.aviso || (ok ? "F-008 gerado e desenho enviado para Desenhos." : "F-008 gerado com a reprovação."), { tom: v.aviso ? "aviso" : "ok", titulo: ok ? "Validação aprovada" : "Validação reprovada" });
+        try { clearTimeout(timer); v = await JS(`/${vid}/concluir`, "POST", { decisao: b.dataset.dec }); redesenharTopo(); corpo(); TW.toast(v.aviso || (ok ? "F-008 gerado e desenho enviado para Desenhos." : "F-008 gerado com a reprovação." + ((v.desenho_retirado || []).length ? " O desenho da aprovação anterior saiu de Desenhos." : "")), { tom: v.aviso ? "aviso" : "ok", titulo: ok ? "Validação aprovada" : "Validação reprovada" });
           const pp = v.par_preparado;          // item com lados: oferece o outro lado, já preenchido
           if (pp && pp.ja) { TW.toast(`${pp.code} (${pp.lado}) já tem validação ${pp.ja.status === "aprovada" ? "aprovada" : "reprovada"}${pp.ja.em ? " em " + dmy(pp.ja.em) : ""}: não foi mexida. Para validar de novo, abra a Rev.${String(pp.ja.revisao + 1).padStart(2, "0")} nela.`, { tom: "aviso", titulo: "Par já validado" }); return; }
           if (pp && await TW.confirmar({ titulo: `Validar também ${pp.code} (${pp.lado})?`, icone: "arrow-left-right", botao: `Abrir ${pp.code}`, cancelar: "Agora não",
@@ -558,7 +558,14 @@
 
     el.addEventListener("click", e => { const b = e.target.closest("[data-passo]"); if (b && el.contains(b)) ir(+b.dataset.passo);
       const pr = e.target.closest("[data-irpar]"); if (pr) { e.preventDefault(); irPara(pr.dataset.irpar); }
-      if (e.target.closest("[data-excluir]")) excluir(); });
+      if (e.target.closest("[data-excluir]")) excluir();
+      if (e.target.closest("[data-rev]")) trocarRev(); });
+    /* update 22: trocar o número da revisão (só em andamento; 0 a 99, sem repetir no mesmo item) */
+    const trocarRev = async () => {
+      const r = await TW.confirmar({ titulo: "Número da revisão", texto: `Vai no campo «Test revision» e no nome do F-008 (REV.nn) de ${v.code}.`, icone: "pencil",
+        campo: { tipo: "number", rotulo: "Revisão (0 a 99)", valor: v.revisao || 0, attrs: 'min="0" max="99" step="1" inputmode="numeric"' }, botao: "Salvar revisão" });
+      if (r === false || String(r).trim() === "" || +r === (v.revisao || 0)) return;
+      await salvar({ revisao: +r }, true); TW.toast(`Agora é a Rev.${String(v.revisao || 0).padStart(2, "0")}.`); };
     /* excluir qualquer revisão (etapa 24): some o registro e os arquivos dela; o desenho já enviado para Desenhos fica */
     const excluir = async () => {
       const outras = v.revisoes.filter(r => r.id !== v.id);

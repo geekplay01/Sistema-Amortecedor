@@ -437,3 +437,25 @@ pedido: «Precisa estender o formato da ficha para todo o sistema». Grill (Q1�
 - [x] Conferido na cópia (5055): 18 telas sem erro e sem link antigo de código; prévia de catálogo e de «fora do catálogo»; clique na tracejada abre a
   janela de R-D; celular sem rolagem lateral.
 - [x] Testes 9/9 (200 s, banco real intacto). Aprovado em 03/12/2026: commit feito e app real reiniciado. Falta o push (usuário).
+
+## Update 22 — Validação: conclusão do damping, número da revisão, desenho que sai, imagens do F-008 (03/12/2026)
+
+pedido: conclusão do damping igual à das medidas mesmo aprovado; trocar a revisão; aprovado vai a Desenhos, reprovado não; imagens sem passar das
+linhas; textos de ajuda da tela para Regras. Diagnóstico no banco real (só leitura): AMD2441 Rev.00 aprovada (desenho 9 em Desenhos), Rev.01/02
+reprovadas e o desenho ficou; Rev.02 com damping A/A à mão saiu DISAPPROVED na folha DampingForce. Grill (Q1–Q6) aceito com «sim para todos»:
+- Q1 o X da folha DampingForce segue o Ap do damping (Pf e Py, Ap à mão conta): algum R → DISAPPROVED (R43); sem R e algum A → APPROVED (R41);
+  sem Ap → a decisão do botão. A 1ª folha segue o botão Aprovar/Reprovar (`decisao_damping`).
+- Q2 cor do X no arquivo gerado: APPROVED verde, DISAPPROVED vermelho, nas duas folhas (o modelo tinha as duas regras em cada célula e a verde
+  ganhava em R43); só as regras da cor certa ficam (`_cor_conclusao`). Modelo intocado.
+- Q3 Rev.nn trocável só em andamento: 0–99, sem repetir na mesma série; vai em B25 e no nome do F-008. Concluída continua por «Nova revisão».
+- Q4 aprovado → Desenhos; reprovado não. Reprovar uma revisão posterior tira de Desenhos o desenho que a anterior aprovada mandou (fonte
+  «Validação»), marca `dados.desenho_retirado` na anterior; o original fica na pasta da validação (`tirar_desenhos_anteriores`).
+- Q5 imagens: largura da coluna procurada no grupo min..max do openpyxl (`_dim_coluna`; era a causa de a imagem passar da área) e imagem presa nas
+  duas pontas (`TwoCellAnchor`), na proporção, nas duas folhas.
+- Q6 saíram da tela (vão só em Regras da tela): dica do damping, «No PERFECT, «553±3»…» e «Arraste para mover…» do Sobrepor.
+- Arquivos: `validacao.py`, `static/js/telas/validacao.js`, `static/js/tw.js` (campo do confirmar com `valor`/`attrs`), `static/css/marca.css`
+  (`button.psd-vrevn`), `regras_telas.py`, `REGRAS_DE_NEGOCIO.md` §13, `DESIGN.md` 6.4c, `tests/test_validacao.py`.
+- [x] F-008 gerado com o Excel e conferido no PDF: as 4 imagens dentro das áreas (fornecedor termina 5 px antes da borda); DampingForce com X verde
+  em APPROVED e 1ª folha com X vermelho em DISAPPROVED.
+- [x] Cópia (5055): botão Rev.nn abre o diálogo, 150 barrado, troca para Rev.02 com aviso, servidor recusa 150 e «x»; textos de ajuda fora da tela.
+- [ ] Commit, à espera do usuário.
