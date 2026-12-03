@@ -277,6 +277,14 @@ Um cartão (`.psd-banc`): cabeçalho com o código, a descrição e os dados do 
   No celular (≤ 900 px) a linha empilha: IPI, código e situação; veículo; as duas assinaturas lado a lado; «Outro IPI».
   **Update 14:** no fim, «Próximos cadastros» recolhido (`details.ap-prox`), só para ver: separados por IPI (10,4 / 2,6, com o número na cor do grupo),
   uma linha por item (`.ap-plin`: IPI, código e ID, veículo, status); a busca vale também aqui. A planilha da tela ganha a aba «Próximos».
+  **Update 19 (03/12/2026):** **três assinaturas** na linha (Mariana, Gabriel Santos, Gabriel Gusmão; colunas de 10,5rem; `.ap-ressalva` ocupa as
+  três; no celular a área `gu` fica embaixo das duas primeiras). Etapas `.ap-etapas` com número variável (`--n`): Mariana e Gabriel Santos →
+  Gabriel Gusmão → Recentemente aprovados, e as duas da Prexx só para a Mariana e o master. Situação nova `.ap-sit.etapa2` (laranja, «Falta
+  Gabriel Gusmão»). Faixa `.ap-novos` (bolinha laranja + «N itens novos desde a sua última visita») sob o título. Caixa `.ap-pxbox` «Enviar
+  para a Prexx» (superfície com borda, botão verde) só para a Mariana. «Próximos cadastros» vira só a frase «ainda não há itens».
+  No Monitoramento de IPI: faixa de etapas no topo (Aguardando liberação, Mariana e Gabriel Santos, Gabriel Gusmão, Outro IPI pedido,
+  Recentemente aprovados), botões «Avisar …» (ícone `bell`), coluna de seleção e barra `#isel` com as ações da aba (Liberar para aprovação,
+  Voltar para aguardando, Marcar como já aprovado; na aba Recentes, as marcas da Prexx).
 ### 6.5 Retorno e estados
 - Carregando: `PSDTW.esqueleto(linhas, kpis)` no lugar do conteúdo (preferir a texto «Carregando…»); `carregando()` para blocos pequenos.
 - Vazio: `PSDTW.empty(texto)` — frase curta com o que fazer.

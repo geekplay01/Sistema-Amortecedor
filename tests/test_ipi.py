@@ -5,20 +5,23 @@ import ipi
 
 
 class TestRegraUpdate10(unittest.TestCase):
-    def test_pendente_precificacao(self):
-        """Negociação finalizada e ainda não passou (ITEM RECEBIDO / PENDENTE INFORMAÇÃO DO ITEM); Inmetro e validação não contam."""
+    def test_lista_finalizando_cit(self):
+        """Update 19: a lista do Monitoramento = status FINALIZANDO CIT (o status manual decide a etapa)."""
         self.assertTrue(ipi.pendente({"negociacao": "NEGOCIAÇÃO FINALIZADA", "status": "FINALIZANDO CIT"}))
-        self.assertTrue(ipi.pendente({"negociacao": "negociação finalizada", "status": "finalizando cit"}))
+        self.assertTrue(ipi.pendente({"negociacao": None, "status": " finalizando cit "}))
         self.assertFalse(ipi.pendente({"negociacao": "NEGOCIAÇÃO FINALIZADA", "status": "ITEM RECEBIDO"}))
-        self.assertFalse(ipi.pendente({"negociacao": "NEGOCIAÇÃO FINALIZADA", "status": "PENDENTE INFORMAÇÃO DO ITEM"}))
-        self.assertFalse(ipi.pendente({"negociacao": "", "status": "EM COTAÇÃO"}))
-        self.assertFalse(ipi.pendente({"negociacao": None, "status": "FINALIZANDO CIT"}))
+        self.assertFalse(ipi.pendente({"negociacao": "", "status": "PEDIDO CONFIRMADO"}))
+        self.assertEqual(len(ipi.INICIAL), 13)
 
     def test_quem_assina(self):
         self.assertEqual(ipi.aprovador_de({"username": "mariana.agostinho"}), "mariana")
         self.assertEqual(ipi.aprovador_de({"username": "MarianaAgostinho"}), "mariana")
         self.assertEqual(ipi.aprovador_de({"username": "gabrielsantos@perfectbrasil.com.br"}), "gabriel")
+        self.assertEqual(ipi.aprovador_de({"username": "gabriel.santos"}), "gabriel")
+        self.assertEqual(ipi.aprovador_de({"username": "gabriel.gusmao"}), "gusmao")
+        self.assertIsNone(ipi.aprovador_de({"username": "gabriel"}))          # dois Gabriels: o login precisa dizer qual
         self.assertIsNone(ipi.aprovador_de({"username": "italoc"})); self.assertIsNone(ipi.aprovador_de(None))
+        self.assertEqual((ipi.ETAPA1, ipi.ETAPA2), (["mariana", "gabriel"], ["gusmao"]))
 
 
 class TestDetecta(unittest.TestCase):

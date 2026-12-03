@@ -722,28 +722,72 @@ def api_inmetro():
 
 # ---- update 9 · Monitoramento de IPI (ipi.py) ----
 @app.get("/api/ipi")
-def api_ipi(): return jsonify(ipi.publico({k: request.args.get(k, "") for k in ("sit", "ipi", "q")}))
+def api_ipi(): return jsonify(ipi.publico({k: request.args.get(k, "") for k in ("lista", "sit", "ipi", "q")}))
 
-@app.get("/api/ipi/aprovador")          # tela do perfil «Aprovador IPI» (update 10: só os pendentes de precificação; cada um assina pelo sistema)
+def _ipi_quem():
+    """(chave do aprovador ou None, é o master?) do usuário logado."""
+    u = auth.current_user(); k = ipi.aprovador_de(u)
+    return k, auth.is_admin() and not k
+
+def _ipi_link():
+    """Endereço da tela dos aprovadores pela rede (para o aviso por e-mail); None se o acesso pela rede não estiver ativo."""
+    e = _celular()["enderecos"]
+    return e[0] + "/aprovacao-ipi" if e and _celular()["ativo"] else None
+
+@app.get("/api/ipi/aprovador")          # tela do perfil «Aprovador IPI» (update 19: cada um vê a sua etapa e os aprovados do mês)
 def api_ipi_aprovador():
-    d = ipi.publico({}); u = auth.current_user(); k = ipi.aprovador_de(u); master = auth.is_admin() and not k
-    voce = next(({"chave": a["chave"], "nome": a["nome"]} for a in ipi.APROVADORES if a["chave"] == k), None)
-    PX = ("id", "code", "status", "brand", "make", "vehicle", "application_text", "year_from", "year_to", "description", "ipi", "sug", "regra")          # update 14: próximos, só para ver
-    return jsonify(kpi=d["kpi"], aprovadores=d["aprovadores"], itens=d["itens"], voce=voce, prexx=k == ipi.PREXX or master, master=master, usuario=(u or {}).get("username"),
-                   proximos=[{c: l.get(c) for c in PX} for l in d["proximos"]])
+    u = auth.current_user(); k, master = _ipi_quem()
+    d = ipi.aprovador(k, master, (u or {}).get("username"))
+    voce = next(({"chave": a["chave"], "nome": a["nome"], "etapa": a["etapa"]} for a in ipi.APROVADORES if a["chave"] == k), None)
+    return jsonify(**d, voce=voce, master=master, usuario=(u or {}).get("username"), proximos=[])          # update 19: próximos escondidos por enquanto
 
 _IPI_RESUMO = {}
 @app.get("/api/ipi/resumo")          # update 11: número do botão «Aprovação de IPI» do topo (só administrador; guardado 60 s)
 def api_ipi_resumo():
     admin_only()
     if time.time() - _IPI_RESUMO.get("t", 0) > 60:
-        k = ipi.tela({})["kpi"]; _IPI_RESUMO.update(t=time.time(), d={"falta": k["aguardando"], "total": k["controladoria"]})
+        k = ipi.tela({})["kpi"]; _IPI_RESUMO.update(t=time.time(), d={"falta": k["aprovadores"], "total": k["aprovacao"]})
     return jsonify(_IPI_RESUMO["d"])
+
+@app.post("/api/ipi/status")          # update 19: status manual da lista (liberar · aguardar · ja), só o administrador
+def api_ipi_status():
+    admin_only(); b = request.get_json(force=True) or {}; _IPI_RESUMO.clear()
+    if b.get("acao") not in ("liberar", "aguardar", "ja"): return jsonify(error="Ação desconhecida."), 400
+    try: r = ipi.acao(None, b["acao"], b.get("ids") or [], por=_quem(), admin=True)
+    except ValueError as e: return jsonify(error=str(e)), 400
+    if b["acao"] == "liberar" and r["ids"]:
+        try: r["aviso"] = ipi.aviso(1, _ipi_link(), set(r["ids"]))["gmail"]          # rascunho para a Mariana e o Gabriel Santos (em teste)
+        except ValueError: pass
+    return jsonify(ok=True, **r)
+
+@app.get("/api/ipi/aviso/<int:etapa>")          # update 19: rascunho do Gmail avisando a etapa 1 ou 2 dos itens que esperam por ela
+def api_ipi_aviso(etapa):
+    admin_only()
+    try: return jsonify(ipi.aviso(etapa, _ipi_link()))
+    except ValueError as e: return jsonify(error=str(e)), 400
+
+def _ipi_prexx_ok():
+    k, master = _ipi_quem()
+    if not (master or k == ipi.PREXX): abort(403)
+
+@app.post("/api/ipi/aprovador/prexx")          # update 19: «Enviar para a Prexx» (Mariana ou master): planilha + rascunho no Gmail de quem clica
+def api_ipi_prexx():
+    _ipi_prexx_ok(); b = request.get_json(force=True, silent=True) or {}
+    try: return jsonify(ipi.prexx_preparar(set(map(str, b.get("ids") or [])) or None))
+    except ValueError as e: return jsonify(error=str(e)), 400
+
+@app.get("/api/ipi/aprovador/prexx.xlsx")
+def api_ipi_prexx_xlsx():
+    _ipi_prexx_ok(); ids = {i for i in (request.args.get("ids") or "").split(",") if i}
+    try: bio, nome = ipi.prexx_planilha(ids or None)
+    except ValueError as e: return jsonify(error=str(e)), 404
+    return send_file(bio, as_attachment=True, download_name=nome, mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
 
 @app.post("/api/ipi/aprovador/acao")          # assinar · desfazer · outro · retirar · prexx (ipi.acao)
 def api_ipi_aprovador_acao():
     b = request.get_json(force=True) or {}; u = auth.current_user(); quem = ipi.aprovador_de(u)
-    if not quem and auth.is_admin() and b.get("como") in ipi.CHAVES: quem = b["como"]          # update 11: o master age como a Mariana ou o Gabriel (fica «por <login>»)
+    if not quem and auth.is_admin() and b.get("como") in ipi.CHAVES: quem = b["como"]          # update 11: o master age como qualquer aprovador (fica «por <login>»)
+    if b.get("acao") in ("liberar", "aguardar", "ja"): return jsonify(error="O status da lista muda pelo Monitoramento de IPI."), 400
     _IPI_RESUMO.clear()
     try:
         return jsonify(ok=True, **ipi.acao(quem, b.get("acao"), b.get("ids") or [], ipi.LEVE if b.get("ipi") == 10.4 else ipi.PESADO if b.get("ipi") == 2.6 else None,
@@ -753,7 +797,8 @@ def api_ipi_aprovador_acao():
 
 @app.get("/api/ipi/aprovador/planilha.xlsx")          # «Baixar planilha» da tela dos aprovadores: os itens de agora no modelo IPI.xlsx
 def api_ipi_aprovador_planilha():
-    bio, nome = ipi.planilha_atual()
+    u = auth.current_user(); k, master = _ipi_quem()
+    bio, nome = ipi.planilha_atual(ipi.aprovador(k, master, (u or {}).get("username"))["itens"])          # update 19: o que a pessoa vê
     return send_file(bio, as_attachment=True, download_name=nome, mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
 
 @app.post("/api/ipi/envio")
@@ -785,7 +830,9 @@ def api_ipi_resposta():
     except (ValueError, TypeError) as e: return jsonify(error=str(e)), 400
 
 @app.get("/aprovacao-ipi")
-def aprovacao_ipi(): return render_template("aprovacao_ipi.html", user=auth.current_user(), master=auth.is_admin())
+def aprovacao_ipi():
+    u = auth.current_user(); ipi.visitou((u or {}).get("username"))          # update 19: base do «itens novos desde a sua última visita»
+    return render_template("aprovacao_ipi.html", user=u, master=auth.is_admin())
 
 @app.get("/api/vendas/uf")          # update 8: mapa da tela Vendas (peças e R$ por UF + os 10 códigos mais vendidos de cada UF)
 def api_vendas_uf():

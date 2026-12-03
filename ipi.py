@@ -1,12 +1,16 @@
 """Update 9 · Monitoramento de IPI — aprovação do IPI dos itens em DESENVOLVIMENTO pela controladoria.
 
-Universo: DESENVOLVIMENTO em andamento (sem ITEM RECEBIDO), famílias Amortecedor e Linha pesada, todas as marcas; um item = uma linha do servidor (ID).
-Update 10 (30/11/2026): pendente precificação = negociação finalizada e o item ainda não passou para ITEM RECEBIDO nem PENDENTE INFORMAÇÃO DO ITEM
-(Inmetro e validação não contam). Cada aprovador (Mariana e Gabriel Santos) assina o item pelo próprio sistema (tela /aprovacao-ipi); «IPI aprovado»
-só com as duas assinaturas. A assinatura vale para o IPI assinado: se o IPI do servidor mudar, ela perde a validade. «Outro IPI» = com ressalva (volta
-para o Italo; some sozinho quando o IPI do servidor muda). Depois de aprovado, a Mariana marca «Pendente aprovação Prexx» e «Aprovado Prexx».
-O e-mail continua como aviso: a resposta da Mariana que aprova no corpo vale como a assinatura dela, e o código citado como ressalva.
-O IPI do servidor é a sugestão cadastrada (pelo Douglas).
+Universo: DESENVOLVIMENTO de Amortecedor e Linha pesada, todas as marcas; um item = uma linha do servidor (ID).
+Update 19 (02/12/2026): a lista é a dos itens em FINALIZANDO CIT, e o status de cada um é MANUAL (o Italo muda pelo app principal até o servidor
+ter essa informação): «Aguardando liberação» (padrão) → «Liberado» (aparece para os aprovadores) · «Já aprovado» (aprovado fora do app).
+Na primeira carga, os itens de FINALIZANDO CIT fora da planilha de 24/11/2026 (INICIAL) viram «Já aprovado».
+Aprovação em duas etapas: 1ª a Mariana e o Gabriel Santos (juntos, em qualquer ordem; precisa dos dois); 2ª o Gabriel Gusmão, que só vê o item
+depois das duas assinaturas. Com a dele o item fica «IPI aprovado» e vai para «Recentemente aprovados» (só o mês da aprovação).
+A assinatura vale para o IPI assinado: se o IPI do servidor mudar, ela perde a validade. «Outro IPI» = com ressalva: o item volta para o Italo
+em «Aguardando liberação» (liberar de novo retira o pedido). Etapa da Prexx (só o Italo e a Mariana veem): a Mariana baixa a planilha e abre um
+rascunho no Gmail dela (cópia para a Prexx); marca «Pendente aprovação Prexx» e, depois, «Aprovado Prexx».
+Um item que sai de FINALIZANDO CIT no meio da aprovação continua na lista até ser aprovado.
+O envio por e-mail (update 9) fica no código, escondido na tela.
 Sugestão pela aplicação (10,4 = leve e passeio; 2,6 = utilitário e pesado), nesta ordem: família Linha pesada · linha do catálogo · Fraga (caminhões e
 ônibus) · palavras da aplicação · histórico do veículo no servidor (sem o próprio código) · 10,4 «conferir».
 """
@@ -15,13 +19,25 @@ from queries import q, q1
 
 LEVE, PESADO = 10.4, 2.6
 CTRL = "FINALIZANDO CIT"
+UNIVERSO = "FINALIZANDO CIT"          # update 19: a lista do Monitoramento (o status manual decide o resto)
 FUTUROS = ("EM COTAÇÃO", "PEDIDO CONFIRMADO")
-APROVADORES = [{"chave": "mariana", "nome": "Mariana Agostinho", "email": "marianaagostinho@perfectbrasil.com.br", "papel": "para", "aprova": True},
-               {"chave": "gabriel", "nome": "Gabriel Santos", "email": "gabrielsantos@perfectbrasil.com.br", "papel": "cc", "aprova": True}]
+APROVADORES = [{"chave": "mariana", "nome": "Mariana Agostinho", "curto": "Mariana", "email": "marianaagostinho@perfectbrasil.com.br", "papel": "para", "aprova": True, "etapa": 1,
+                "logins": ("mariana",)},
+               {"chave": "gabriel", "nome": "Gabriel Santos", "curto": "Gabriel Santos", "email": "gabrielsantos@perfectbrasil.com.br", "papel": "cc", "aprova": True, "etapa": 1,
+                "logins": ("gabriel.santos", "gabrielsantos", "gabriel_santos")},
+               {"chave": "gusmao", "nome": "Gabriel Gusmão", "curto": "Gabriel Gusmão", "email": "gabrielgusmao@perfectbrasil.com.br", "papel": "", "aprova": True, "etapa": 2,
+                "logins": ("gabriel.gusmao", "gabrielgusmao", "gabriel_gusmao", "gusmao")}]
 CHAVES = [a["chave"] for a in APROVADORES]
-PREXX = "mariana"          # quem marca a etapa da Prexx
+ETAPA = {a["chave"]: a["etapa"] for a in APROVADORES}
+ETAPA1 = [k for k in CHAVES if ETAPA[k] == 1]
+ETAPA2 = [k for k in CHAVES if ETAPA[k] == 2]
+PREXX = "mariana"          # quem marca a etapa da Prexx (e o Italo)
+PREXX_CC = ("bruna.quirino@prexx.com.br", "maria.rodrigues@prexx.com.br")          # update 19: as duas em cópia; nada é enviado sozinho (rascunho)
+INICIAL = frozenset({"17239", "17240", "22370", "22371", "22372", "22373", "22374", "22375", "22376", "22377", "22378", "22379", "22380"})          # planilha de 24/11/2026
 TEXTO = ("{saudacao} Mari!\nComo você está?\n\nPoderia nos auxiliar com a aprovação da sugestão de IPI dos itens da planilha em anexo?\n\n"
          "Fico à disposição caso haja qualquer dúvida.")
+TEXTO_PREXX = ("{saudacao}, Bruna e Maria!\n\nSegue em anexo a planilha com a sugestão de IPI dos itens já aprovados aqui na PERFECT.\n"
+               "Poderiam nos ajudar com a aprovação?\n\nFico à disposição para qualquer dúvida.")
 COLUNAS = ["ID", "CÓDIGO", "IPI", "FAMILIA", "MONTADORA", "VEICULO", "APLICAÇÃO", "MARCA", "DESCRIÇÃO", "ANO INICIAL", "ANO FINAL", "OEM", "COFAP", "MONROE", "NAKATA", "KAYABA"]
 REFS = ("OEM", "COFAP", "MONROE", "NAKATA", "KAYABA")
 SEM_RESPOSTA_DIAS = 7
@@ -38,6 +54,10 @@ CREATE TABLE IF NOT EXISTS ipi_assinaturas(rd_id TEXT NOT NULL, aprovador TEXT N
 CREATE TABLE IF NOT EXISTS ipi_pedidos(rd_id TEXT PRIMARY KEY, code TEXT, ipi_de REAL, ipi REAL, obs TEXT, aprovador TEXT, em TEXT NOT NULL, por TEXT);
 CREATE TABLE IF NOT EXISTS ipi_prexx(rd_id TEXT PRIMARY KEY, estado TEXT NOT NULL, em TEXT NOT NULL, por TEXT);
 CREATE TABLE IF NOT EXISTS ipi_eventos(id INTEGER PRIMARY KEY, rd_id TEXT, code TEXT, acao TEXT NOT NULL, aprovador TEXT, ipi REAL, obs TEXT, em TEXT NOT NULL, por TEXT);
+-- update 19: status manual de cada item (aguardando · liberado · ja), marcas de migração e a visita anterior de cada usuário à tela dos aprovadores
+CREATE TABLE IF NOT EXISTS ipi_status(rd_id TEXT PRIMARY KEY, estado TEXT NOT NULL, em TEXT NOT NULL, por TEXT);
+CREATE TABLE IF NOT EXISTS ipi_meta(chave TEXT PRIMARY KEY, valor TEXT);
+CREATE TABLE IF NOT EXISTS ipi_vistos(usuario TEXT PRIMARY KEY COLLATE NOCASE, anterior TEXT, atual TEXT);
 """
 
 def ensure():
@@ -53,11 +73,11 @@ def _num(v):
 
 # ---------------- itens do servidor ----------------
 def _linhas():
-    """Linhas DES em andamento (Amortecedor e Linha pesada, todas as marcas) com ID, IPI do servidor e a linha do catálogo."""
+    """Linhas DES (Amortecedor e Linha pesada, todas as marcas, também as já recebidas) com ID, IPI do servidor e a linha do catálogo."""
     import rd
     out, vistos = [], set()
     for fam in ("amortecedor", "pesada"):
-        w = " AND ".join(rd._univ("DESENVOLVIMENTO", {"linha": fam, "marca": "todas"}) + [rd.NAO_RECEBIDA])
+        w = " AND ".join(rd._univ("DESENVOLVIMENTO", {"linha": fam, "marca": "todas"}))
         for r in q(f"""SELECT r.id rid, r.code, r.status, r.family, r.make, r.vehicle, r.application_text, r.brand, r.description, r.year_from, r.year_to, r.extra,
                        r.negotiation_substatus negociacao, p.catalog_line FROM rd_projects r LEFT JOIN products p ON p.id=r.product_id WHERE {w}""", {"kind": "DESENVOLVIMENTO"}):
             if r["rid"] in vistos: continue
@@ -74,8 +94,8 @@ def _passou(status):
     return s == "ITEM RECEBIDO" or ("PENDENTE" in s and "INFORMA" in s)
 
 def pendente(l):
-    """Pendente precificação (update 10 · Q1): negociação finalizada e ainda não passou da etapa (Inmetro e validação não contam)."""
-    return "FINALIZAD" in (l.get("negociacao") or "").upper() and not _passou(l.get("status"))
+    """Update 19: está na lista do Monitoramento = status FINALIZANDO CIT no servidor (o status manual decide em que etapa está)."""
+    return (l.get("status") or "").upper().strip() == UNIVERSO
 
 def atual(l): return l["ipi"] if l.get("ipi") is not None else l.get("sug")
 
@@ -115,7 +135,7 @@ def sugere(r, ctx):
     return LEVE, "padrão, conferir"
 
 
-# ---------------- envios e respostas ----------------
+# ---------------- envios e respostas (update 9; escondido na tela desde o update 19) ----------------
 def _situacoes():
     """{ID: {situacao, envio_id, enviado_em}} pelo envio CONFIRMADO mais recente de cada item."""
     out = {}
@@ -163,25 +183,48 @@ def registrar_resposta(envio_id, autor, recebido_em, texto, por=None):
                 c.execute(f"UPDATE ipi_envio_itens SET situacao='ressalva' WHERE envio_id=? AND upper(code) IN ({','.join('?' * len(d['ressalvas']))})", (e["id"], *d["ressalvas"]))
     return d
 
-# ---------------- assinaturas pelo sistema (update 10) ----------------
+# ---------------- assinaturas pelo sistema (update 10; etapas no update 19) ----------------
 def aprovador_de(user):
-    """Qual aprovador é o usuário logado: o login é o e-mail, a parte antes do @ ou começa pelo primeiro nome (mariana…, gabriel…)."""
+    """Qual aprovador é o usuário logado: o e-mail, a parte antes do @ ou o login começa por um dos prefixos dele (mariana… · gabriel.santos… · gabriel.gusmao…)."""
     u = ((user or {}).get("username") or "").lower().strip()
     if not u: return None
     for a in APROVADORES:
-        if u in (a["email"], a["email"].split("@")[0]) or u.startswith(a["chave"]): return a["chave"]
+        if u in (a["email"], a["email"].split("@")[0]) or any(u.startswith(p) for p in a["logins"]): return a["chave"]
     return None
 
+_SEMEADO = []
+def _semear():
+    """Update 19 · uma vez: os itens em FINALIZANDO CIT fora da planilha de 24/11/2026 já foram aprovados fora do app → «Já aprovado».
+    Só roda num banco que tem os itens da planilha (o banco de teste não tem: fica tudo «Aguardando liberação»)."""
+    if _SEMEADO: return
+    import database as db
+    if not q1("SELECT 1 FROM ipi_meta WHERE chave='lista_24_11'"):
+        U = [l for l in _linhas() if pendente(l)]
+        if {l["id"] for l in U} & INICIAL:
+            tem = {r["rd_id"] for r in q("SELECT rd_id FROM ipi_status")}; agora = _agora()
+            rows = [(l["id"], "ja", agora, "planilha 24/11/2026") for l in U if l["id"] not in INICIAL and l["id"] not in tem]
+            with db.session() as c:
+                c.executemany("INSERT OR IGNORE INTO ipi_status(rd_id,estado,em,por) VALUES(?,?,?,?)", rows)
+                c.executemany("INSERT INTO ipi_eventos(rd_id,code,acao,aprovador,ipi,obs,em,por) VALUES(?,?,?,?,?,?,?,?)",
+                              [(l["id"], l["code"], "status:ja", None, l["ipi"], "planilha 24/11/2026", agora, "migração") for l in U if l["id"] not in INICIAL and l["id"] not in tem])
+                c.execute("INSERT OR REPLACE INTO ipi_meta(chave,valor) VALUES('lista_24_11',?)", (f"{len(rows)} itens marcados como já aprovados em {agora}",))
+    _SEMEADO.append(True)
+
+def _mes(s): return bool(s) and str(s)[:7] == datetime.date.today().strftime("%Y-%m")
+
 def _estados(itens, sits):
-    """Põe em cada item as assinaturas válidas, o pedido de outro IPI, a etapa da Prexx e a situação final (sit)."""
+    """Põe em cada item o status manual, as assinaturas válidas, o pedido de outro IPI, a etapa da Prexx e a situação final (sit):
+    ja · aguardando · ressalva · liberado (0 de 2) · um (1 de 2) · etapa2 (aguardando o Gabriel Gusmão) · aprovado · pxp · pxok."""
     A = collections.defaultdict(dict)
     for r in q("SELECT * FROM ipi_assinaturas"): A[r["rd_id"]][r["aprovador"]] = r
     P = {r["rd_id"]: r for r in q("SELECT * FROM ipi_pedidos")}
     X = {r["rd_id"]: r for r in q("SELECT * FROM ipi_prexx")}
+    S = {r["rd_id"]: r for r in q("SELECT * FROM ipi_status")}
     for l in itens:
-        v, s, a = atual(l), sits.get(l["id"]) or {}, A.get(l["id"], {})
+        v, s, a, m = atual(l), sits.get(l["id"]) or {}, A.get(l["id"], {}), S.get(l["id"]) or {}
         em = s.get("situacao")
         l["enviado_em"] = s.get("enviado_em")
+        l["estado"] = m.get("estado") or "aguardando"; l["estado_em"] = m.get("em"); l["estado_por"] = m.get("por")
         l["ass"] = {}
         for k in CHAVES:
             r = a.get(k)
@@ -193,46 +236,81 @@ def _estados(itens, sits):
         if p and p["ipi_de"] == v: l["pedido"] = {"ipi": p["ipi"], "obs": p["obs"], "por": p["aprovador"], "em": p["em"], "via": "sistema"}
         elif not p and em == "ressalva" and "mariana" not in a: l["pedido"] = {"ipi": None, "obs": "código citado na resposta do e-mail", "por": "mariana", "em": s.get("respondido_em"), "via": "e-mail"}
         else: l["pedido"] = None
-        n = sum(1 for k in CHAVES if l["ass"][k])
+        n1 = sum(1 for k in ETAPA1 if l["ass"][k]); n2 = sum(1 for k in ETAPA2 if l["ass"][k])
         x = X.get(l["id"])
-        if l["pedido"]: l["sit"] = "ressalva"
-        elif n == len(CHAVES): l["sit"] = {"pend": "pxp", "ok": "pxok"}.get((x or {}).get("estado"), "aprovado")
-        elif n: l["sit"] = "um"
-        else: l["sit"] = "enviado" if em in ("enviado", "aprovado", "ressalva") else "prec"
+        l["etapa2_em"] = max((l["ass"][k]["em"] or "" for k in ETAPA1 if l["ass"][k]), default=None) if n1 == len(ETAPA1) else None
+        l["aprovado_em"] = None
+        if l["estado"] == "ja": l["sit"] = "ja"
+        elif l["pedido"]: l["sit"] = "ressalva"
+        elif l["estado"] != "liberado": l["sit"] = "aguardando"
+        elif n1 < len(ETAPA1): l["sit"] = "um" if n1 else "liberado"
+        elif n2 < len(ETAPA2): l["sit"] = "etapa2"
+        else:
+            l["sit"] = {"pend": "pxp", "ok": "pxok"}.get((x or {}).get("estado"), "aprovado")
+            l["aprovado_em"] = max((l["ass"][k]["em"] or "" for k in ETAPA2), default=None)
+        l["recente"] = l["sit"] in ("aprovado", "pxp", "pxok") and _mes(l["aprovado_em"])
         l["prexx"] = {"estado": x["estado"], "em": x["em"]} if x and l["sit"] in ("pxp", "pxok") else None
     return itens
 
+FLUXO = ("ressalva", "liberado", "um", "etapa2")          # no meio da aprovação: continua na lista mesmo se sair de FINALIZANDO CIT
+
 def _itens():
+    """→ (itens da lista, linhas ativas do servidor). Lista = FINALIZANDO CIT + o que está no meio da aprovação ou foi aprovado no mês."""
+    _semear()
     ctx = _contexto(); sits = _situacoes(); todas = _linhas()
-    for l in todas: l["sug"], l["regra"] = sugere(l, ctx); l["bi03"] = ctx["bi03"].get(l["code"])
-    itens = _estados([l for l in todas if pendente(l)], sits)
-    return itens, todas
+    marc = {r["rd_id"] for r in q("SELECT rd_id FROM ipi_status UNION SELECT rd_id FROM ipi_pedidos UNION SELECT rd_id FROM ipi_assinaturas WHERE ipi IS NOT NULL")}
+    cand = [l for l in todas if pendente(l) or l["id"] in marc]
+    for l in cand: l["sug"], l["regra"] = sugere(l, ctx); l["bi03"] = ctx["bi03"].get(l["code"])
+    _estados(cand, sits)
+    itens = [l for l in cand if pendente(l) or l["sit"] in FLUXO or l["recente"]]
+    ativas = [l for l in todas if (l["status"] or "").upper().strip() != "ITEM RECEBIDO"]
+    for l in ativas:
+        if "sug" not in l: l["sug"], l["regra"] = sugere(l, ctx); l["bi03"] = ctx["bi03"].get(l["code"])
+    return itens, ativas
+
+def _pode_assinar(quem, l):
+    et = ETAPA.get(quem)
+    return (et == 1 and l["sit"] in ("liberado", "um")) or (et == 2 and l["sit"] == "etapa2")
 
 def acao(quem, tipo, ids, ipi_novo=None, obs=None, estado=None, por=None, admin=False):
-    """Ação de um aprovador na tela dele. quem = chave do aprovador (None para o administrador). → {n}.
-    assinar · desfazer (retira a própria assinatura) · outro (pede outro IPI: volta com ressalva) · retirar (o pedido) · prexx (estado pend/ok/None)."""
+    """Ação na lista. quem = chave do aprovador (None para o administrador). → {n, ids}.
+    Aprovadores: assinar · desfazer (retira a própria assinatura) · outro (pede outro IPI: volta para o Italo) · retirar (o pedido) · prexx (estado pend/ok/None).
+    Administrador (status manual, update 19): liberar · aguardar · ja."""
     import database as db
     itens = {l["id"]: l for l in _itens()[0]}
     ids = [str(i) for i in (ids or []) if str(i) in itens]
-    if not ids: raise ValueError("Nenhum item pendente de precificação com esse ID.")
+    if not ids: raise ValueError("Nenhum item da lista do Monitoramento de IPI com esse ID.")
+    if tipo in ("liberar", "aguardar", "ja") and not admin: raise PermissionError("Só o administrador muda o status da lista.")
     if tipo in ("assinar", "desfazer", "outro") and quem not in CHAVES: raise PermissionError("Só os aprovadores assinam.")
     if tipo == "prexx" and quem != PREXX and not admin: raise PermissionError("Só a Mariana marca a etapa da Prexx.")
-    agora, n, ev = _agora(), 0, []
+    agora, n, ev, feitos = _agora(), 0, [], []
+    st = lambda c, i, e: c.execute("INSERT OR REPLACE INTO ipi_status(rd_id,estado,em,por) VALUES(?,?,?,?)", (i, e, agora, por))
     with db.session() as c:
         for i in ids:
             l = itens[i]; v = atual(l)
-            if tipo == "assinar":
-                if l["sit"] == "ressalva" or l["ass"].get(quem): continue
+            if tipo == "liberar":
+                if l["sit"] not in ("aguardando", "ressalva", "ja"): continue
+                st(c, i, "liberado"); c.execute("DELETE FROM ipi_pedidos WHERE rd_id=?", (i,))
+            elif tipo == "aguardar":
+                if l["sit"] not in ("liberado", "um", "etapa2", "ja"): continue
+                st(c, i, "aguardando")
+            elif tipo == "ja":
+                if l["sit"] in ("aprovado", "pxp", "pxok", "ja"): continue
+                st(c, i, "ja")
+            elif tipo == "assinar":
+                if not _pode_assinar(quem, l) or l["ass"].get(quem): continue
                 c.execute("INSERT OR REPLACE INTO ipi_assinaturas(rd_id,aprovador,ipi,em,por) VALUES(?,?,?,?,?)", (i, quem, v, agora, por))
             elif tipo == "desfazer":
                 if not l["ass"].get(quem): continue
+                if ETAPA[quem] == 1 and any(l["ass"].get(k) for k in ETAPA2): continue          # o Gabriel Gusmão já aprovou: só ele desfaz
                 c.execute("INSERT OR REPLACE INTO ipi_assinaturas(rd_id,aprovador,ipi,em,por) VALUES(?,?,NULL,?,?)", (i, quem, agora, por))
                 c.execute("DELETE FROM ipi_prexx WHERE rd_id=?", (i,))
             elif tipo == "outro":
                 if ipi_novo not in (LEVE, PESADO): raise ValueError("Escolha 10,4 ou 2,6.")
+                if not _pode_assinar(quem, l): continue
                 c.execute("INSERT OR REPLACE INTO ipi_pedidos(rd_id,code,ipi_de,ipi,obs,aprovador,em,por) VALUES(?,?,?,?,?,?,?,?)", (i, l["code"], v, ipi_novo, (obs or "").strip() or None, quem, agora, por))
                 c.executemany("INSERT OR REPLACE INTO ipi_assinaturas(rd_id,aprovador,ipi,em,por) VALUES(?,?,NULL,?,?)", [(i, k, agora, por) for k in CHAVES])
-                c.execute("DELETE FROM ipi_prexx WHERE rd_id=?", (i,))
+                c.execute("DELETE FROM ipi_prexx WHERE rd_id=?", (i,)); st(c, i, "aguardando")          # volta para o Italo
             elif tipo == "retirar":
                 p = l["pedido"]
                 if not p or p["via"] != "sistema" or (p["por"] != quem and not admin): continue
@@ -242,15 +320,37 @@ def acao(quem, tipo, ids, ipi_novo=None, obs=None, estado=None, por=None, admin=
                 if estado in ("pend", "ok"): c.execute("INSERT OR REPLACE INTO ipi_prexx(rd_id,estado,em,por) VALUES(?,?,?,?)", (i, estado, agora, por))
                 else: c.execute("DELETE FROM ipi_prexx WHERE rd_id=?", (i,))
             else: raise ValueError("Ação desconhecida.")
-            n += 1; ev.append((i, l["code"], tipo if tipo != "prexx" else f"prexx:{estado or 'nenhum'}", quem, ipi_novo if tipo == "outro" else v, obs, agora, por))
+            n += 1; feitos.append(i)
+            ev.append((i, l["code"], f"prexx:{estado or 'nenhum'}" if tipo == "prexx" else f"status:{tipo}" if tipo in ("liberar", "aguardar", "ja") else tipo, quem, ipi_novo if tipo == "outro" else v, obs, agora, por))
         c.executemany("INSERT INTO ipi_eventos(rd_id,code,acao,aprovador,ipi,obs,em,por) VALUES(?,?,?,?,?,?,?,?)", ev)
-    return {"n": n}
+    return {"n": n, "ids": feitos}
+
+def _saudacao(agora=None): return "Bom dia" if (agora or datetime.datetime.now()).hour < 12 else "Boa tarde"
+
+def _gmail(para=(), cc=(), assunto="", corpo=""):
+    """Nova mensagem do Gmail já preenchida (abre como rascunho na conta de quem clica; nada é enviado sozinho)."""
+    p = {"view": "cm", "fs": "1", "to": ",".join(para), "cc": ",".join(cc), "su": assunto, "body": corpo}
+    return "https://mail.google.com/mail/?" + urllib.parse.urlencode(p, quote_via=urllib.parse.quote)
+
+def aviso(etapa, link=None, ids=None, agora=None):
+    """Update 19 · rascunho do Gmail avisando os aprovadores da etapa (1: Mariana e Gabriel Santos; 2: Gabriel Gusmão) dos itens que esperam por eles."""
+    alvo = ("liberado", "um") if int(etapa) == 1 else ("etapa2",)
+    L = [l for l in _itens()[0] if l["sit"] in alvo and (not ids or l["id"] in ids)]
+    if not L: raise ValueError("Nenhum item esperando esta etapa da aprovação.")
+    quem = [a for a in APROVADORES if a["etapa"] == int(etapa)]
+    hoje = (agora or datetime.datetime.now())
+    nomes = " e ".join(a["curto"].split(" ")[0] for a in quem) if int(etapa) == 1 else quem[0]["curto"].split(" ")[0]
+    pct = lambda v: f"{v:g}".replace(".", ",") if v is not None else "–"
+    linhas = "\n".join(f"- {l['code']} (ID {l['id']}): IPI {pct(atual(l))}%" for l in sorted(L, key=lambda x: x["code"]))
+    corpo = (f"{_saudacao(hoje)}, {nomes}!\n\n{len(L)} {'item está' if len(L) == 1 else 'itens estão'} esperando a sua aprovação de IPI no Shock Data:\n\n{linhas}\n\n"
+             + (f"Acesse: {link}\n\n" if link else "") + "Obrigado!")
+    return {"itens": len(L), "gmail": _gmail([quem[0]["email"]], [a["email"] for a in quem[1:]], f"IPI para aprovação - {hoje:%d/%m/%Y}", corpo)}
 
 def preparar_envio(por=None):
-    """Cria (ou refaz) o envio aberto com todos os itens pendentes de precificação. Devolve {id, itens, assunto, gmail, xlsx}."""
+    """Cria (ou refaz) o envio aberto com todos os itens aguardando liberação. Devolve {id, itens, assunto, gmail, xlsx}."""
     import database as db
-    linhas = [l for l in tela({})["_todas"] if l["sit"] == "prec"]
-    if not linhas: raise ValueError("Nenhum item pendente de precificação.")
+    linhas = [l for l in tela({})["_todas"] if l["sit"] == "aguardando"]
+    if not linhas: raise ValueError("Nenhum item aguardando liberação.")
     hoje = datetime.date.today(); assunto = f"Sugestão de IPI - Amortecedores - {hoje:%d/%m/%Y}"
     with db.session() as c:
         c.execute("UPDATE ipi_envios SET cancelado_em=? WHERE confirmado_em IS NULL AND cancelado_em IS NULL", (_agora(),))
@@ -271,58 +371,69 @@ def cancelar_envio(eid):
 
 def gmail_url(assunto, agora=None):
     """Nova mensagem do Gmail já preenchida (Para, Cópia, Assunto, texto); o anexo o usuário arrasta (link não anexa arquivo)."""
-    h = (agora or datetime.datetime.now()).hour
-    p = {"view": "cm", "fs": "1", "to": ",".join(a["email"] for a in APROVADORES if a["papel"] == "para"), "cc": ",".join(a["email"] for a in APROVADORES if a["papel"] == "cc"),
-         "su": assunto, "body": TEXTO.format(saudacao="Bom dia" if h < 12 else "Boa tarde")}
-    return "https://mail.google.com/mail/?" + urllib.parse.urlencode(p, quote_via=urllib.parse.quote)
+    return _gmail([a["email"] for a in APROVADORES if a["papel"] == "para"], [a["email"] for a in APROVADORES if a["papel"] == "cc"],
+                  assunto, TEXTO.format(saudacao=_saudacao(agora)))
 
-def planilha(eid):
-    """Anexo do e-mail no modelo IPI.xlsx: aba «AprovacaoIPI - dd-mm-aa», as 16 colunas, um item (ID) por linha. → (BytesIO, nome do arquivo)."""
-    import io
+def _xlsx(linhas, titulo, extra=None):
+    """Planilha no modelo IPI.xlsx: aba «AprovacaoIPI - dd-mm-aa», as 16 colunas (IPI do servidor ou, sem ele, o sugerido), um item (ID) por linha;
+    extra = (cabeçalho, função) para uma 17ª coluna. → Workbook."""
     from openpyxl import Workbook
     from openpyxl.styles import Font
+    refs = _refs({l["code"] for l in linhas})
+    wb = Workbook(); ws = wb.active; ws.title = titulo; ws.append(COLUNAS + ([extra[0]] if extra else []))
+    for c in ws[1]: c.font = Font(bold=True)
+    for l in linhas:
+        rf = refs.get(l["code"], {})
+        ws.append([int(l["id"]) if str(l["id"]).isdigit() else l["id"], l["code"], atual(l), l.get("family"), l.get("make"), l.get("vehicle"), l.get("application_text"),
+                   l.get("brand"), l.get("description"), l.get("year_from"), l.get("year_to"), *[", ".join(rf.get(k, [])) or None for k in REFS], *([extra[1](l)] if extra else [])])
+    for col, w in zip("ABCDEFGHIJKLMNOPQ", [8, 12, 6, 24, 16, 20, 28, 12, 40, 11, 11, 30, 18, 18, 18, 18, 24]): ws.column_dimensions[col].width = w
+    ws.freeze_panes = "A2"
+    return wb
+
+def planilha(eid):
+    """Anexo do e-mail no modelo IPI.xlsx (update 9), com o IPI que foi enviado. → (BytesIO, nome do arquivo)."""
+    import io
     e = q1("SELECT * FROM ipi_envios WHERE id=?", (int(eid),))
     if not e: raise ValueError("Envio não encontrado.")
     ids = {r["rd_id"]: r for r in q("SELECT rd_id, code, ipi FROM ipi_envio_itens WHERE envio_id=?", (e["id"],))}
-    por_id = {l["id"]: l for l in _linhas()}; refs = _refs({x["code"] for x in ids.values()})
+    por_id = {l["id"]: l for l in _linhas()}
     d = datetime.datetime.strptime(e["criado_em"][:10], "%Y-%m-%d")
-    wb = Workbook(); ws = wb.active; ws.title = f"AprovacaoIPI - {d:%d-%m-%y}"; ws.append(COLUNAS)
-    for c in ws[1]: c.font = Font(bold=True)
-    for rid, it in ids.items():
-        l = por_id.get(rid, {}); rf = refs.get(it["code"], {})
-        ws.append([int(rid) if str(rid).isdigit() else rid, it["code"], it["ipi"], l.get("family"), l.get("make"), l.get("vehicle"), l.get("application_text"), l.get("brand"),
-                   l.get("description"), l.get("year_from"), l.get("year_to"), *[", ".join(rf.get(k, [])) or None for k in REFS]])
-    for col, w in zip("ABCDEFGHIJKLMNOP", [8, 12, 6, 24, 16, 20, 28, 12, 40, 11, 11, 30, 18, 18, 18, 18]): ws.column_dimensions[col].width = w
-    ws.freeze_panes = "A2"; bio = io.BytesIO(); wb.save(bio); bio.seek(0)
+    linhas = [{**por_id.get(rid, {}), "id": rid, "code": it["code"], "ipi": it["ipi"]} for rid, it in ids.items()]
+    bio = io.BytesIO(); _xlsx(linhas, f"AprovacaoIPI - {d:%d-%m-%y}").save(bio); bio.seek(0)
     return bio, f"{d:%Y%m%d} - APROVACAOIPI.xlsx"
 
-SITUACAO = {"prec": "Pendente de aprovação", "enviado": "Enviado para aprovação", "um": "1 de 2 assinaturas", "ressalva": "Outro IPI pedido", "aprovado": "IPI aprovado",
-            "pxp": "Pendente aprovação Prexx", "pxok": "Aprovado Prexx"}
+SITUACAO = {"ja": "Já aprovado", "aguardando": "Aguardando liberação", "ressalva": "Outro IPI pedido", "liberado": "Liberado, sem assinatura", "um": "1 de 2 assinaturas",
+            "etapa2": "Aguardando Gabriel Gusmão", "aprovado": "IPI aprovado", "pxp": "Pendente aprovação Prexx", "pxok": "Aprovado Prexx",
+            "prec": "Aguardando liberação", "enviado": "Liberado, sem assinatura"}
 
-def planilha_atual():
-    """Planilha da tela dos aprovadores: os itens pendentes de controladoria de agora, no mesmo modelo (16 colunas) + a situação. → (BytesIO, nome)."""
+def planilha_atual(linhas=None):
+    """Planilha da tela dos aprovadores: os itens que a pessoa vê, no mesmo modelo (16 colunas) + a situação. → (BytesIO, nome)."""
     import io
-    from openpyxl import Workbook
-    from openpyxl.styles import Font
-    t = tela({}); itens = t["_todas"]; prox = t["proximos"]; refs = _refs({l["code"] for l in itens + prox}); hoje = datetime.date.today()
-    wb = Workbook(); ws = wb.active; ws.title = f"AprovacaoIPI - {hoje:%d-%m-%y}"; ws.append(COLUNAS + ["SITUAÇÃO"])
-    for c in ws[1]: c.font = Font(bold=True)
-    for l in sorted(itens, key=lambda x: (x["sit"] != "prec", x["code"])):
-        rf = refs.get(l["code"], {})
-        ws.append([int(l["id"]) if str(l["id"]).isdigit() else l["id"], l["code"], l["ipi"] if l["ipi"] is not None else l["sug"], l["family"], l["make"], l["vehicle"], l["application_text"],
-                   l["brand"], l["description"], l["year_from"], l["year_to"], *[", ".join(rf.get(k, [])) or None for k in REFS], SITUACAO.get(l["sit"], l["sit"])])
-    for col, w in zip("ABCDEFGHIJKLMNOPQ", [8, 12, 6, 24, 16, 20, 28, 12, 40, 11, 11, 30, 18, 18, 18, 18, 22]): ws.column_dimensions[col].width = w
-    ws.freeze_panes = "A2"
-    # update 14: segunda aba com os próximos cadastros (ainda sem negociação finalizada): IPI = o do servidor ou, sem ele, o sugerido; e o status
-    wp = wb.create_sheet("Próximos"); wp.append(COLUNAS + ["STATUS"])
-    for c in wp[1]: c.font = Font(bold=True)
-    for l in sorted(prox, key=lambda x: (str(x.get("status") or ""), x["code"])):
-        rf = refs.get(l["code"], {})
-        wp.append([int(l["id"]) if str(l["id"]).isdigit() else l["id"], l["code"], atual(l), l["family"], l["make"], l["vehicle"], l["application_text"],
-                   l["brand"], l["description"], l["year_from"], l["year_to"], *[", ".join(rf.get(k, [])) or None for k in REFS], l["status"]])
-    for col, w in zip("ABCDEFGHIJKLMNOPQ", [8, 12, 6, 24, 16, 20, 28, 12, 40, 11, 11, 30, 18, 18, 18, 18, 20]): wp.column_dimensions[col].width = w
-    wp.freeze_panes = "A2"; bio = io.BytesIO(); wb.save(bio); bio.seek(0)
+    itens = linhas if linhas is not None else tela({})["_todas"]; hoje = datetime.date.today()
+    ordem = {"liberado": 0, "um": 1, "etapa2": 2, "ressalva": 3}
+    wb = _xlsx(sorted(itens, key=lambda x: (ordem.get(x["sit"], 9), x["code"])), f"AprovacaoIPI - {hoje:%d-%m-%y}", ("SITUAÇÃO", lambda l: SITUACAO.get(l["sit"], l["sit"])))
+    bio = io.BytesIO(); wb.save(bio); bio.seek(0)
     return bio, f"{hoje:%Y%m%d} - APROVACAOIPI.xlsx"
+
+def prexx_itens(ids=None):
+    """Itens aprovados que ainda não foram para a Prexx (ou os ids pedidos, se aprovados)."""
+    return [l for l in _itens()[0] if l["sit"] == "aprovado" and (not ids or l["id"] in ids)]
+
+def prexx_planilha(ids=None):
+    """Update 19 · anexo do e-mail para a Prexx: os itens aprovados, no modelo IPI.xlsx. → (BytesIO, nome)."""
+    import io
+    L = sorted(prexx_itens(ids), key=lambda x: x["code"]); hoje = datetime.date.today()
+    if not L: raise ValueError("Nenhum item aprovado esperando o envio para a Prexx.")
+    bio = io.BytesIO(); _xlsx(L, f"AprovacaoIPI - {hoje:%d-%m-%y}").save(bio); bio.seek(0)
+    return bio, f"{hoje:%Y%m%d} - APROVACAOIPI PREXX.xlsx"
+
+def prexx_preparar(ids=None, agora=None):
+    """→ {ids, itens, gmail, xlsx}: rascunho no Gmail de quem clica (Prexx em cópia) e a planilha para arrastar; marcar «Pendente Prexx» é outro passo."""
+    L = prexx_itens(ids)
+    if not L: raise ValueError("Nenhum item aprovado esperando o envio para a Prexx.")
+    hoje = agora or datetime.datetime.now(); sel = [l["id"] for l in L]
+    return {"ids": sel, "itens": len(L), "xlsx": "/api/ipi/aprovador/prexx.xlsx?ids=" + ",".join(sel),
+            "gmail": _gmail((), PREXX_CC, f"Aprovação de IPI - Amortecedores PERFECT - {hoje:%d/%m/%Y}", TEXTO_PREXX.format(saudacao=_saudacao(hoje)))}
 
 def _refs(codes):
     out = collections.defaultdict(lambda: collections.defaultdict(list)); codes = [c for c in codes if c]
@@ -343,6 +454,7 @@ def _anomalias(itens, todas):
         if l["status"] in (CTRL, "PEDIDO CONFIRMADO") and l["ipi"] is None: a["sem_ipi"].append(l)
         if l["ipi"] is not None and l["ipi"] not in (LEVE, PESADO): a["fora"].append(l)
     for l in itens:
+        if l["sit"] == "ja": continue
         if l["ipi"] is not None and l["ipi"] != l["sug"]: a["srv"].append(l)
         if l["bi03"] is not None and l["ipi"] is not None and l["bi03"] != l["ipi"]: a["protheus"].append(l)
         if "misto" in l["regra"]: a["misto"].append(l)
@@ -352,29 +464,44 @@ def _anomalias(itens, todas):
     return a
 
 def _aprovadores(itens):
-    """Cada aprovador com quantos itens já assinou (dos que pedem assinatura: sem pedido de outro IPI)."""
-    alvo = [l for l in itens if l["sit"] != "ressalva"]
+    """Cada aprovador com o que já assinou: 1ª etapa nos itens liberados (sem pedido de outro IPI); 2ª nos que esperam o Gabriel Gusmão."""
     out = []
     for a in APROVADORES:
+        alvo = [l for l in itens if l["sit"] in (("liberado", "um", "etapa2") if a["etapa"] == 1 else ("etapa2",))]
         n = sum(1 for l in alvo if l["ass"].get(a["chave"]))
         est = "nada" if not alvo else "aprovou" if n == len(alvo) else "aguardando"
-        out.append({**a, "assinados": n, "total": len(alvo), "estado": est, "texto": f"assinou {n} de {len(alvo)}" if alvo else "nada para assinar"})
+        txt = (f"assinou {n} de {len(alvo)}" if alvo else "nada para assinar") if a["etapa"] == 1 else (f"{len(alvo)} para aprovar" if alvo else "nada para aprovar")
+        out.append({k: a[k] for k in ("chave", "nome", "curto", "email", "papel", "aprova", "etapa")} | {"assinados": n, "total": len(alvo), "estado": est, "texto": txt})
     return out
 
-GRUPOS = {"aguardando": ("prec", "enviado", "um"), "ipi_aprovado": ("aprovado", "pxp", "pxok")}
+APROVACAO = ("aguardando", "ressalva", "liberado", "um", "etapa2")
+GRUPOS = {"aprovacao": APROVACAO, "aprovadores": ("liberado", "um", "etapa2"), "etapa1": ("liberado", "um"), "aprovado_todos": ("aprovado", "pxp", "pxok")}
+
+def lista_de(l):
+    """Em que aba do app principal o item fica: aprovacao · recentes (aprovado no mês) · anteriores (já aprovado ou aprovado antes deste mês)."""
+    if l["sit"] in APROVACAO: return "aprovacao"
+    return "recentes" if l["recente"] else "anteriores"
+
+def _kpi(itens):
+    k = collections.Counter(l["sit"] for l in itens); L = collections.Counter(lista_de(l) for l in itens)
+    rec = [l for l in itens if lista_de(l) == "recentes"]
+    ap = [l for l in itens if lista_de(l) == "aprovacao"]
+    return {"aprovacao": L["aprovacao"], "recentes": L["recentes"], "anteriores": L["anteriores"], "total": len(itens),
+            "aguardando": k["aguardando"], "ressalva": k["ressalva"], "liberado": k["liberado"], "um": k["um"], "etapa2": k["etapa2"],
+            "aprovadores": k["liberado"] + k["um"] + k["etapa2"], "etapa1": k["liberado"] + k["um"], "ja": k["ja"],
+            "aprovado": sum(1 for l in rec if l["sit"] == "aprovado"), "pxp": sum(1 for l in rec if l["sit"] == "pxp"), "pxok": sum(1 for l in rec if l["sit"] == "pxok"),
+            "leve": sum(1 for l in ap if atual(l) == LEVE), "pesado": sum(1 for l in ap if atual(l) == PESADO)}
 
 def tela(f=None):
+    """App principal. f: lista (aprovacao · recentes · anteriores), sit (situação ou grupo), ipi, q."""
     f = f or {}
-    itens, todas = _itens()
-    prox = [l for l in todas if not pendente(l) and not _passou(l["status"])]
-    an = _anomalias(itens, todas)
-    k = collections.Counter(l["sit"] for l in itens)
-    kpi = {"controladoria": len(itens), "prec": k["prec"], "enviado": k["enviado"], "um": k["um"], "ressalva": k["ressalva"],
-           "aguardando": k["prec"] + k["enviado"] + k["um"], "aprovado": k["aprovado"], "pxp": k["pxp"], "pxok": k["pxok"],
-           "ipi_aprovado": k["aprovado"] + k["pxp"] + k["pxok"],
-           "leve": sum(1 for l in itens if atual(l) == LEVE), "pesado": sum(1 for l in itens if atual(l) == PESADO)}
-    termo = (f.get("q") or "").strip().upper()
-    vis = [l for l in itens if (not f.get("sit") or l["sit"] == f["sit"] or l["sit"] in GRUPOS.get(f["sit"], ()))
+    itens, ativas = _itens()
+    na_lista = {x["id"] for x in itens}
+    prox = [l for l in ativas if not pendente(l) and not _passou(l["status"]) and l["id"] not in na_lista]
+    an = _anomalias(itens, ativas)
+    kpi = _kpi(itens)
+    lista = f.get("lista") or "aprovacao"; termo = (f.get("q") or "").strip().upper()
+    vis = [l for l in itens if lista_de(l) == lista and (not f.get("sit") or l["sit"] == f["sit"] or l["sit"] in GRUPOS.get(f["sit"], ()))
            and (not f.get("ipi") or str(atual(l)) == str(f["ipi"]))
            and (not termo or any(termo in str(l.get(x) or "").upper() for x in ("id", "code", "make", "vehicle", "application_text", "brand", "description")))]
     refs = _refs({l["code"] for l in vis + prox})
@@ -388,3 +515,49 @@ def tela(f=None):
 def publico(f=None):
     """Para a API: sem a chave interna."""
     d = tela(f); d.pop("_todas", None); return d
+
+
+# ---------------- tela dos aprovadores (update 19) ----------------
+def visitou(usuario):
+    """Abriu a tela dos aprovadores: a visita de agora vira a «anterior» da próxima (base do «itens novos»)."""
+    import database as db
+    if not usuario: return
+    with db.session() as c:
+        r = c.execute("SELECT atual FROM ipi_vistos WHERE usuario=?", (usuario,)).fetchone()
+        c.execute("INSERT OR REPLACE INTO ipi_vistos(usuario,anterior,atual) VALUES(?,?,?)", (usuario, r[0] if r else None, _agora()))
+
+def _anterior(usuario):
+    r = q1("SELECT anterior FROM ipi_vistos WHERE usuario=?", (usuario or "",))
+    return (r or {}).get("anterior")
+
+def ve(k, l, master=False):
+    """O que cada um vê: a 1ª etapa vê os liberados, os que esperam o Gabriel Gusmão e os pedidos de outro IPI; ele vê os que esperam por ele e os
+    pedidos dele; todos veem os aprovados do mês. O master vê tudo isso."""
+    if l["recente"]: return True
+    if master: return l["sit"] in FLUXO
+    if l["sit"] == "ressalva": return ETAPA.get(k) == 1 or (l["pedido"] or {}).get("por") == k
+    if l["sit"] in ("liberado", "um"): return ETAPA.get(k) == 1
+    if l["sit"] == "etapa2": return k in CHAVES
+    return False
+
+def aprovador(k, master=False, usuario=None):
+    """Dados da tela /aprovacao-ipi para o aprovador k (ou o master): itens que vê, números, novos desde a visita anterior e a Prexx (só Mariana e master)."""
+    itens, _ = _itens()
+    px = master or k == PREXX
+    vis = []
+    for l in itens:
+        if not ve(k, l, master): continue
+        l = dict(l)
+        if not px and l["sit"] in ("pxp", "pxok"): l["sit"], l["prexx"] = "aprovado", None          # a etapa da Prexx é só do Italo e da Mariana
+        vis.append(l)
+    ant = _anterior(usuario)
+    chegou = lambda l: l["etapa2_em"] if l["sit"] == "etapa2" else l["estado_em"]
+    novos = [l for l in vis if l["sit"] in (("etapa2",) if ETAPA.get(k) == 2 else ("liberado", "um", "etapa2") if master else ("liberado", "um"))
+             and (not k or not l["ass"].get(k)) and (not ant or (chegou(l) or "") > ant)]
+    c = collections.Counter(l["sit"] for l in vis)
+    kpi = {"etapa1": c["liberado"] + c["um"], "etapa2": c["etapa2"], "ressalva": c["ressalva"], "recentes": sum(1 for l in vis if l["recente"]),
+           "aprovado": c["aprovado"], "pxp": c["pxp"], "pxok": c["pxok"], "total": len(vis)}
+    refs = _refs({l["code"] for l in vis})
+    for l in vis: l["refs"] = {k2: (refs.get(l["code"], {}).get(k2) or [])[:3] for k2 in REFS}
+    return {"itens": vis, "kpi": kpi, "aprovadores": _aprovadores(itens), "prexx": px, "novos": len(novos), "anterior": ant,
+            "prexx_pendentes": sum(1 for l in vis if l["sit"] == "aprovado") if px else 0}

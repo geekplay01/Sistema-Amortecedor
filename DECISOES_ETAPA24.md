@@ -386,3 +386,12 @@ Regra do usuário para este e os próximos: usar o código atual como referênci
 - [x] `templates/login.html` (todos os `<text>` da folha removidos), `login.css` (rotate(−8°), --tr .45, --tr2 .27, z-index −2; regras de texto removidas).
   Conferido na cópia (5057): 0 textos na folha, inclinação e cor aplicadas.
 - [x] Aprovado em 45 % (01/12/2026); testes 9/9, app reiniciado e commit feito.
+## Update 19 (03/12/2026) — Monitoramento de IPI: lista FINALIZANDO CIT, status manual e três aprovadores
+- Pedido: usar a planilha 20261124 - APROVACAOIPI.xlsx como os itens em monitoramento (os demais já aprovados); status mudado à mão no app; liberado aparece para a Mariana; aprovação atualiza o principal e fica em «Recentemente aprovados» até a virada do mês.
+- Grill (respondido pelo usuário): universo = status FINALIZANDO CIT; Mariana e Gabriel Santos aprovam juntos (qualquer ordem), depois Gabriel Gusmão (só vê depois dos dois); rotina da Mariana para a Prexx = planilha + rascunho no Gmail dela (nunca envia), Cópia bruna.quirino@ e maria.rodrigues@prexx.com.br; etapa Prexx só para o Italo e a Mariana; um usuário e senha para cada um (o usuário cria em Configurações › Usuários, perfil «Aprovador IPI», logins mariana, gabriel.santos, gabriel.gusmao); Próximos escondido com «ainda não há itens»; aviso de liberação em teste = rascunho no Gmail + contador «N itens novos».
+- Aceitos como recomendado: status Aguardando liberação / Liberado / Já aprovado; «Outro IPI» volta ao Italo; Recentes = mês corrente; envio por e-mail escondido; item que sai de FINALIZANDO CIT no meio continua até aprovar; os outros FINALIZANDO CIT começam como «Já aprovado».
+- Assumido (a confirmar): e-mail do Gusmão gabrielgusmao@perfectbrasil.com.br.
+- [x] `ipi.py` (ipi_status, ipi_meta, ipi_vistos, semente única, etapas, aviso, Prexx), `app.py` (/api/ipi/status, /api/ipi/aviso, /api/ipi/aprovador/prexx[.xlsx]), `exporter.py`, `ipi.js`, `aprovacao_ipi.js`, `marca.css`, testes (test_ipi, test_12c), regras_telas, REGRAS_DE_NEGOCIO, DESIGN.
+- [x] Conferido na cópia (5055): faixa de etapas, barra de seleção, abas Recentes/Já aprovados, tela dos aprovadores como master (três assinaturas, caixa Prexx, «itens novos», «ainda não há itens»), celular.
+- [x] Aprovado (03/12/2026): app real reiniciado e commit. A semente já tinha rodado no banco real em 02/12/2026 10:46 (34 marcados «Já aprovado»);
+  em 03/12 entraram mais 18 itens em FINALIZANDO CIT, que ficam «Aguardando liberação» até o usuário decidir.

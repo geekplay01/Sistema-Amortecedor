@@ -782,7 +782,7 @@ body.psd-aprov .ap-como button[aria-pressed=true]{background:var(--ap-sup2);colo
 .ap-main h2{margin:0;font:600 30px/1.2 var(--fontd);letter-spacing:-.01em;color:var(--ap-tx)}
 .ap-rodape{margin:0;font-size:12.5px;color:var(--ap-fraco)}
 /* etapas (cada uma filtra) */
-.ap-etapas{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border:1px solid var(--ap-linha);border-radius:14px;background:var(--ap-sup);overflow:hidden}
+.ap-etapas{display:grid;grid-template-columns:repeat(var(--n,4),minmax(0,1fr));border:1px solid var(--ap-linha);border-radius:14px;background:var(--ap-sup);overflow:hidden}
 body.psd-aprov .ap-etapas button{all:unset;box-sizing:border-box;cursor:pointer;display:flex;flex-direction:column;gap:2px;padding:14px 18px;border-left:1px solid var(--ap-linha);position:relative}
 body.psd-aprov .ap-etapas button:first-child{border-left:0}body.psd-aprov .ap-etapas button:hover,body.psd-aprov .ap-etapas button[aria-pressed=true]{background:var(--ap-sup2)}
 body.psd-aprov .ap-etapas button:focus-visible{outline:2px solid var(--ap-leve);outline-offset:-2px}
@@ -812,7 +812,7 @@ body.psd-aprov .ap-btn.esp{border-color:var(--ap-esp);color:var(--ap-esp-tx)}
 body.psd-aprov .ap-btn.sm{height:32px;padding:0 11px;font-size:13px;border-radius:8px}
 /* a linha do livro */
 .ap-linhas{list-style:none;margin:0;padding:0}
-.ap-linha{display:grid;grid-template-columns:var(--ap-sel,0px) 4.4rem 8.4rem minmax(0,1fr) 12rem 12rem 8.6rem 6.6rem;gap:14px;align-items:center;padding:10px 20px;border-top:1px solid color-mix(in srgb,var(--ap-linha) 70%,transparent)}
+.ap-linha{display:grid;grid-template-columns:var(--ap-sel,0px) 4.4rem 8.4rem minmax(0,1fr) 10.5rem 10.5rem 10.5rem 8.6rem 6.6rem;          /* update 19: três assinaturas */gap:14px;align-items:center;padding:10px 20px;border-top:1px solid color-mix(in srgb,var(--ap-linha) 70%,transparent)}
 .ap-linha:first-child{border-top:0}.ap-linha:hover{background:color-mix(in srgb,var(--ap-sup2) 60%,transparent)}
 .ap-main.com-sel{--ap-sel:22px}
 .ap-linha .sel{display:flex;align-items:center}.ap-linha .sel input{width:18px;height:18px;margin:0;accent-color:var(--ap-ok)}
@@ -832,12 +832,17 @@ body.psd-aprov .ap-chave[aria-checked=true]{background:var(--ap-ok);border-color
 body.psd-aprov .ap-chave:disabled{opacity:.5;cursor:default}
 .ap-selo{flex:none;display:grid;place-items:center;width:24px;height:24px;border-radius:50%;border:1.5px dashed var(--ap-fraco)}.ap-selo svg{width:14px;height:14px}
 .ap-ass.on .ap-selo{border:0;background:var(--ap-ok);color:var(--ap-sobre-ok)}
-.ap-ressalva{grid-column:span 2;min-width:0;padding:8px 12px;border-radius:10px;border:1px solid color-mix(in srgb,var(--ap-esp) 45%,var(--ap-linha));background:color-mix(in srgb,var(--ap-esp) 8%,var(--ap-sup))}
+.ap-ressalva{grid-column:span 3;min-width:0;padding:8px 12px;border-radius:10px;border:1px solid color-mix(in srgb,var(--ap-esp) 45%,var(--ap-linha));background:color-mix(in srgb,var(--ap-esp) 8%,var(--ap-sup))}
 .ap-ressalva b{font:600 15px var(--fontd);color:var(--ap-esp-tx)}.ap-ressalva .m{display:block;font-size:12px;color:var(--ap-apoio)}
 .ap-ressalva q{display:block;quotes:none;font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ap-sit{display:inline-flex;align-items:center;gap:6px;justify-self:start;font-size:12.5px;white-space:nowrap;color:var(--ap-fraco)}.ap-sit i{width:8px;height:8px;border-radius:50%;background:currentColor}
 .ap-sit.um,.ap-sit.ressalva,.ap-sit.pxp,.ap-sit.enviado{color:var(--ap-esp-tx)}.ap-sit.um i,.ap-sit.ressalva i,.ap-sit.pxp i,.ap-sit.enviado i{background:var(--ap-esp)}
 .ap-sit.aprovado{color:var(--ap-ok-tx)}.ap-sit.aprovado i{background:var(--ap-ok)}
+.ap-sit.etapa2{color:var(--ap-esp-tx)}.ap-sit.etapa2 i{background:var(--ap-esp)}
+/* update 19: itens novos desde a visita anterior; envio para a Prexx (só a Mariana e o master) */
+.ap-novos{display:flex;align-items:center;gap:8px;margin:-10px 0 0;font:500 14px var(--fontd);color:var(--ap-esp-tx)}.ap-novos i{width:9px;height:9px;border-radius:50%;background:var(--ap-esp)}
+.ap-pxbox{display:flex;align-items:center;gap:16px;flex-wrap:wrap;padding:14px 18px;border:1px solid var(--ap-linha);border-radius:14px;background:var(--ap-sup)}
+.ap-pxbox>div{flex:1 1 18rem;min-width:0}.ap-pxbox b{display:block;font:500 16px var(--fontd);color:var(--ap-tx)}.ap-pxbox span{font-size:13px;color:var(--ap-apoio)}
 .ap-sit.pxok{color:var(--ap-sobre-ok);background:var(--ap-ok);padding:3px 9px;border-radius:999px}.ap-sit.pxok i{background:var(--ap-sobre-ok)}
 .ap-sit.pxp{padding:2px 8px;border-radius:999px;border:1px solid var(--ap-esp)}
 .ap-linha .outro{justify-self:end}
@@ -878,9 +883,9 @@ body.psd-aprov .ap-aviso button{border:0;background:none;color:inherit;font:600 
   .ap-main h2{font-size:24px}
   .ap-etapas{grid-template-columns:repeat(2,minmax(0,1fr))}body.psd-aprov .ap-etapas button:nth-child(3){border-left:0}body.psd-aprov .ap-etapas button:nth-child(n+3){border-top:1px solid var(--ap-linha)}
   .ap-gcab .tx{font-size:44px}.ap-gcab .tx small{font-size:20px}.ap-gcab .acoes{margin-left:0;width:100%}.ap-gcab .acoes .ap-btn{flex:1}
-  .ap-linha{grid-template-columns:var(--ap-sel,0px) minmax(0,1fr) minmax(0,1fr);grid-template-areas:"sel ipi sit" "sel cod cod" "sel vei vei" "sel am ag" "sel out out";gap:6px 14px;padding:14px 16px}
+  .ap-linha{grid-template-columns:var(--ap-sel,0px) minmax(0,1fr) minmax(0,1fr);grid-template-areas:"sel ipi sit" "sel cod cod" "sel vei vei" "sel am ag" "sel gu gu" "sel out out";gap:6px 14px;padding:14px 16px}
   .ap-linha .sel{grid-area:sel;align-self:start;padding-top:4px}.ap-linha .ipi{grid-area:ipi}.ap-linha .cod{grid-area:cod}.ap-linha .vei{grid-area:vei}
-  .ap-linha .a-mariana{grid-area:am}.ap-linha .a-gabriel{grid-area:ag}.ap-linha .ap-ressalva{grid-area:am / am / am / ag}.ap-linha .ap-sit{grid-area:sit;justify-self:end}.ap-linha .outro{grid-area:out;justify-self:start}
+  .ap-linha .a-mariana{grid-area:am}.ap-linha .a-gabriel{grid-area:ag}.ap-linha .a-gusmao{grid-area:gu}.ap-linha .ap-ressalva{grid-area:am / am / gu / ag}.ap-linha .ap-sit{grid-area:sit;justify-self:end}.ap-linha .outro{grid-area:out;justify-self:start}
   .ap-linha .vei b,.ap-linha .vei span,.ap-ass .qd{white-space:normal}
 }
 

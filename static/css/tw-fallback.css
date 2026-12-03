@@ -2,7 +2,6 @@
 .-mb-px{margin-bottom:-1px}
 .absolute{position:absolute}
 .align-top{vertical-align:top}
-.animate-spin{animation:psd-spin 1s linear infinite}
 .bg-accent{background-color:var(--accent)}
 .bg-amber-500{background-color:#F6A019}
 .bg-amber-500\/10{background-color:rgba(246,160,25,0.1)}
@@ -40,9 +39,7 @@
 .border-emerald-500\/40{border-color:rgba(16,185,129,0.4)}
 .border-line{border-color:var(--line)}
 .border-red-500\/40{border-color:rgba(231,43,59,0.4)}
-.border-slate-400{border-color:#94a3b8}
 .border-t{border-top-width:1px}
-.border-t-blue-500{border-top-color:var(--b500,#2F4A8C)}
 .border-transparent{border-color:transparent}
 .break-words{overflow-wrap:break-word}
 .cursor-pointer{cursor:pointer}
@@ -138,7 +135,6 @@
 .mb-4{margin-bottom:1rem}
 .min-w-0{min-width:0}
 .min-w-\[10rem\]{min-width:10rem}
-.min-w-\[11rem\]{min-width:11rem}
 .min-w-\[12rem\]{min-width:12rem}
 .min-w-\[13rem\]{min-width:13rem}
 .min-w-\[14rem\]{min-width:14rem}

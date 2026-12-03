@@ -153,27 +153,27 @@ def lista():
             "(ou botão direito › «Tirar o número») para tirar só a posição; Ctrl+Z devolve."]),
         ("monitoramento-ipi", "Monitoramento de IPI", [
             "Itens de DESENVOLVIMENTO em andamento das famílias Amortecedor e Linha pesada, de todas as marcas; um item = uma linha do servidor (ID). Tudo vem do servidor (DESENVOLVIMENTO_PRODUTOS).",
-            "<b>Pendente precificação</b> = negociação finalizada e o item ainda não passou para ITEM RECEBIDO nem PENDENTE INFORMAÇÃO DO ITEM; Inmetro e validação não contam. "
-            "O IPI do servidor é a sugestão cadastrada.",
-            "<b>Assinaturas</b>: a Mariana e o Gabriel Santos assinam cada item pela tela deles (Aprovação de IPI). <b>Aguardando aprovação</b> = nenhuma ou uma assinatura "
-            "(«1 de 2»); <b>IPI aprovado</b> = as duas. A assinatura vale para o IPI assinado: se o IPI do servidor mudar, ela perde a validade e o item volta a aguardar. "
-            "«Outro IPI» pedido por um deles deixa o item com ressalva até você retirar o pedido ou o IPI do servidor mudar.",
-            "<b>Prexx</b>: com o IPI aprovado, a Mariana marca os itens como <b>Pendente aprovação Prexx</b> e, quando a Prexx aprova, como <b>Aprovado Prexx</b>. "
-            "Se alguém retira a assinatura, o item sai da etapa da Prexx.",
-            "<b>Enviar para aprovação</b>: baixa a planilha no modelo IPI.xlsx (aba «AprovacaoIPI», as 16 colunas, IPI do servidor ou, sem ele, o sugerido) e abre o Gmail com Para "
-            "(Mariana Agostinho), Cópia (Gabriel Santos), assunto «Sugestão de IPI - Amortecedores - data» e o texto; o anexo é arrastado à mão. «Confirmar envio» marca os itens como enviados. "
-            "O e-mail é um aviso: as assinaturas continuam pela tela deles.",
-            "<b>Resposta</b>: quando o corpo do e-mail diz que aprovou («aprovei», «aprovado», «de acordo»…, sem «não» antes), vale como a assinatura da Mariana no IPI enviado; "
-            "o texto citado de e-mails anteriores é ignorado. Código do envio citado na resposta fica com ressalva. A resposta é registrada pelo Claude, a pedido, ou colada na tela.",
+            "<b>Lista</b>: os itens com status <b>FINALIZANDO CIT</b> no servidor. Até o servidor trazer a etapa, você muda o status de cada item à mão (marque os itens e use a barra): "
+            "<b>Aguardando liberação</b>, <b>Liberar para aprovação</b> ou <b>Marcar como já aprovado</b>. Na primeira abertura, só os 13 itens da planilha de 24/11/2026 ficaram "
+            "aguardando; os demais FINALIZANDO CIT entraram como já aprovados. Item que sai de FINALIZANDO CIT no meio da aprovação continua na lista até ser aprovado.",
+            "<b>Aprovação</b>: item liberado aparece para a Mariana e o Gabriel Santos, que assinam pela tela deles (Aprovação de IPI), em qualquer ordem («1 de 2»). "
+            "Com as duas assinaturas o item passa ao Gabriel Gusmão; só a assinatura dele aprova. A assinatura vale para o IPI assinado: se o IPI do servidor mudar, ela perde a validade. "
+            "«Outro IPI» pedido por qualquer um dos três apaga as assinaturas e devolve o item a você com ressalva; «Liberar» manda de novo para aprovação.",
+            "<b>Avisar</b>: «Liberar para aprovação» e os botões «Avisar» abrem um rascunho no Gmail para os aprovadores da etapa, com a lista dos itens e o link da tela deles. "
+            "Nada é enviado sozinho. Na tela deles aparece «N itens novos desde a sua última visita».",
+            "<b>Recentemente aprovados</b>: os aprovados pelo Gabriel Gusmão no mês corrente; na virada do mês passam para <b>Já aprovados</b>.",
+            "<b>Prexx</b> (só você e a Mariana veem): com o IPI aprovado, «Enviar para a Prexx» baixa a planilha dos itens e abre um rascunho no Gmail dela, com a Bruna e a Maria (Prexx) "
+            "em cópia; depois os itens podem ser marcados como <b>Pendente aprovação Prexx</b> e, quando a Prexx aprova, <b>Aprovado Prexx</b>.",
             "<b>Sugestão de IPI</b> (10,4 = leve e passeio; 2,6 = utilitário e pesado), nesta ordem: família Linha pesada; linha do catálogo (Leve; Pick-up e utilitários ou Pesada); "
             "Fraga (caminhões e ônibus); palavras da aplicação (pick-up, furgão, cargo, van, caminhão, cabine, ônibus; «exceto …» não conta); o IPI que o mesmo veículo já teve no servidor "
             "(sem o próprio código; «misto» quando teve os dois); senão 10,4 para conferir.",
-            "<b>Anomalias</b>: IPI do servidor diferente da sugestão; IPI do Protheus (BI03) diferente do servidor; veículo com os dois IPIs; Pedido confirmado ou Finalizando CIT sem IPI; "
-            "IPI diferente de 10,4 e 2,6; e-mail confirmado há mais de 7 dias sem aprovação.",
-            "<b>Próximos cadastros</b>: os itens em andamento ainda sem negociação finalizada (Em cotação e Pedido confirmado), com a sugestão; só aqui, não na tela dos aprovadores.",
-            "<b>Aprovadores</b> (perfil «Aprovador IPI»): veem só a tela deles, com os itens pendentes de precificação. O login identifica quem assina: o e-mail, a parte antes do @ "
-            "ou um nome que comece por «mariana» ou «gabriel». A sessão deles dura 7 dias (celular); a dos demais, 12 horas. Com o acesso pela rede ligado, o sistema não fecha "
-            "sozinho ao fechar a aba."]),
+            "<b>Anomalias</b> (fora os já aprovados): IPI do servidor diferente da sugestão; IPI do Protheus (BI03) diferente do servidor; veículo com os dois IPIs; "
+            "Pedido confirmado ou Finalizando CIT sem IPI; IPI diferente de 10,4 e 2,6; e-mail de aprovação antigo confirmado há mais de 7 dias sem resposta.",
+            "<b>Próximos cadastros</b>: os itens em andamento ainda sem negociação finalizada (Em cotação e Pedido confirmado), com a sugestão; só aqui. Na tela dos aprovadores, por enquanto, "
+            "aparece «ainda não há itens».",
+            "<b>Aprovadores</b> (perfil «Aprovador IPI»; logins mariana, gabriel.santos e gabriel.gusmao): veem só a tela deles, com os itens da etapa deles. O login identifica quem assina: "
+            "o e-mail, a parte antes do @ ou um nome que comece por «mariana», «gabriel.santos» ou «gabriel.gusmao» («gabriel» sozinho não assina). A sessão deles dura 7 dias (celular); "
+            "a dos demais, 12 horas. Com o acesso pela rede ligado, o sistema não fecha sozinho ao fechar a aba."]),
         ("amostras", "Compra de amostras", [
             "<b>Sugestões</b>: itens PERFECT em DESENVOLVIMENTO marcados PENDENTE COMPRAS, sem amostra comprada, fora do catálogo e com status diferente de ITEM RECEBIDO (só Amortecedor). "
             "Redesenvolvimento não tem sugestão: para comprar amostra de um item já desenvolvido, use «+ Nova amostra». Cada referência abre a consulta do menor preço.",
