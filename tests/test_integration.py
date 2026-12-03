@@ -827,6 +827,14 @@ class Fluxo(unittest.TestCase):
         self.assertLessEqual(len(pv["apl"]), 3); self.assertEqual(pv["napl"], len(d["aplicacoes"]["catalogo"])); self.assertNotIn("vendas", pv)
         self.assertEqual(C.get("/api/item-id/999999/previa").status_code, 404)
         js = C.get("/static/js/core.js").get_data(as_text=True); self.assertIn("psd-fcod", js); self.assertIn("/previa", js)
+        # update 21: prévia pelo código (telas sem o id) — no catálogo é a mesma; fora dele diz só se está em DES/R-D; vazio = 404
+        self.assertEqual(C.get("/api/item-previa/" + p["perfect_code"].lower()).json, pv)
+        f = C.get("/api/item-previa/NAOEXISTE999").json; self.assertEqual((f["fora"], f["rd"], f["no_catalogo"]), (True, [], False))
+        if rd:
+            x = C.get("/api/item-previa/" + rd[0]).json
+            if x.get("fora"): self.assertTrue(set(x["rd"]) <= {"DESENVOLVIMENTO", "REDESENVOLVIMENTO"} and x["rd"])
+        self.assertEqual(C.get("/api/item-previa/%20").status_code, 404)
+        self.assertIn("fcodrd", js); self.assertIn("/api/item-previa/", js)
 
     def test_32_cobertura_de_concorrentes(self):
         """Etapa 17 · Q12/Q13/Q27: catálogo = concorrente × referência × nosso código (atalhos de curva/linha/concorrente = lista); desenvolvimento = DES em andamento

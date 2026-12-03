@@ -52,7 +52,7 @@
       const n = ["situacao", "classe", "falta", "conta", "q"].filter(x => s[x]).length;
       $("#em").innerHTML = `<b class="text-ink">${nf(d.total)}</b> item(ns)${n ? `, ${n} filtro(s) ativo(s)` : ""}, ${nf(c.antes_de_chegar)} com pedido a caminho que chega tarde`;
       $("#et").innerHTML = d.rows.length ? TW.table([{ h: "Código" }, { h: "Descrição" }, { h: "Situação" }, { h: "Classe" }, { h: "Venda 12 m", r: true }, { h: "Média/mês", r: true }, { h: "Estoque", r: true }, { h: "A caminho", r: true }, { h: "Cobertura (meses)" }, { h: "Falta em" }, { h: "Valor 12 m", r: true }],
-          d.rows.map(r => [window.psdCode ? psdCode(r.codigo) : `<b>${esc(r.codigo)}</b>`, r.descricao ? `<span class="block max-w-[18rem] truncate" title="${esc(r.descricao)}">${esc(r.descricao)}</span>` : '<span class="text-mute">–</span>',
+          d.rows.map(r => [PSD.fcod(null, r.codigo) + (window.psdCode ? " " + psdCode(r.codigo, "↗") : ""), r.descricao ? `<span class="block max-w-[18rem] truncate" title="${esc(r.descricao)}">${esc(r.descricao)}</span>` : '<span class="text-mute">–</span>',
             badge(SIT[r.situacao][0], SIT[r.situacao][1]), esc(r.classe), nf(r.venda_12m), nf(r.media_mensal, 1), estoqueCel(r), r.a_caminho ? nf(r.a_caminho) : '<span class="text-mute">–</span>', barra(r.cobertura, L), falta(r, d.meses), brl0(r.valor_12m)]), { h: "max-h-[65vh]" })
         : empty("Nenhum item com estes filtros.");
       $("#ep").innerHTML = pager(pg, Math.max(1, Math.ceil(d.total / d.size)));

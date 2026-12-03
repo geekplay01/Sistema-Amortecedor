@@ -89,8 +89,8 @@
       const parts = await Promise.all(want.map(k => J(`/api/rd/${k}?` + qs(f)).then(d => [k, d])));
       $("#px").innerHTML = parts.map(([k, d]) => TW.card(`${badge(RD_LAB[k], k === "des" ? "blue" : "green")} <span class="ml-1">${nf(d.total)} item(ns)</span>`,
         d.rows.length ? TW.table([{ h: "Código" }, { h: "Descrição", nw: false }, { h: "Veículo(s)", nw: false }, { h: "Status" }, { h: "Catálogo" }], d.rows.slice(0, 12).map(r => [
-          `<a href="#" class="font-semibold text-blue-600" data-rd="${k}" data-code="${esc(r.code)}">${esc(r.code)}</a>`, `<span class="block max-w-[22rem] truncate" title="${esc(r.description || "")}">${esc(r.description || "")}</span>`,
-          `<span class="block max-w-[18rem] truncate" title="${esc(r.vehicles || "")}">${esc(r.vehicles || "")}</span>`, esc(r.statuses || "–"), r.product_id ? `<a href="#" class="text-blue-600" data-ficha="${r.product_id}">abrir ficha</a>` : '<span class="text-mute">–</span>']), { h: "max-h-[40vh]" })
+          PSD.fcodrd(k, r.code), `<span class="block max-w-[22rem] truncate" title="${esc(r.description || "")}">${esc(r.description || "")}</span>`,
+          `<span class="block max-w-[18rem] truncate" title="${esc(r.vehicles || "")}">${esc(r.vehicles || "")}</span>`, esc(r.statuses || "–"), r.product_id ? PSD.fcod(r.product_id, r.code) : '<span class="text-mute">–</span>']), { h: "max-h-[40vh]" })
           : empty("Nenhum item."),
         `<a class="rounded-lg border border-line bg-card px-3 py-1.5 text-sm font-semibold text-ink hover:bg-slate-500/10" href="/${k === "des" ? "desenvolvimento" : "redesenvolvimento"}?${qs(f)}">Ver todos</a>`)).join("");
     };
@@ -158,7 +158,7 @@
       $("#imeta").innerHTML = `<b class="text-ink">${nf(d.total)}</b> código(s)${ativos ? `, ${ativos} filtro(s) ativo(s)` : ""}`;
       $("#it").innerHTML = d.rows.length ? TW.table([{ h: "Código" }, { h: "Situação" }, { h: "Família" }, { h: "Nº ZS" }, { h: "Nº E-WIN" }, { h: "Código de barras" }, { h: "Descrição padronizada", nw: false }], d.rows.map(l => {
         const sel = SELO[l.sit] || [l.sit, ""], rdl = l.grupo === "rd";
-        const cod = rdl ? `<a href="#" class="font-semibold text-blue-600" data-rd="${l.tipo === "DES" ? "des" : "rd"}" data-code="${esc(l.code)}">${esc(l.code)}</a> ${badge(l.tipo, l.tipo === "DES" ? "blue" : "green")}` : `<a class="font-semibold text-blue-600" href="/item/${encodeURIComponent(l.code)}">${esc(l.code)}</a>`;
+        const cod = rdl ? `${PSD.fcodrd(l.tipo === "DES" ? "des" : "rd", l.code)} ${badge(l.tipo, l.tipo === "DES" ? "blue" : "green")}` : PSD.fcod(null, l.code);
         const eans = [...new Set([l.ean_zs, l.ean_ew].filter(Boolean))];
         return [`${cod}${l.descr ? `<span class="block max-w-[16rem] truncate text-xs text-mute" title="${esc(l.descr)}">${esc(l.descr)}</span>` : ""}`,
           `<span class="psd-inm${sel[1]}">${sel[0]}</span>${rdl && l.status ? `<span class="block text-xs text-mute">${esc(l.status)}</span>` : ""}${l.num_srv ? `<span class="block text-xs text-mute">nº ${esc(l.num_srv)}, do servidor</span>` : ""}${l.div.length ? `<span class="psd-dv">diverge: ${l.div.map(x => DIV[x]).join(", ")}</span>` : ""}`,

@@ -17,7 +17,7 @@
   const pct = (v, d = 2) => v == null ? "–" : nf(v, d) + "%";
   const pager = (pg, pages) => { const b = (p, dis, l) => `<button type="button" data-p="${p}" class="rounded-lg border border-line bg-card px-3 py-1.5 text-ink" ${dis ? "disabled" : ""}>${l}</button>`;
     return pages > 1 ? `${b(pg - 1, pg < 2, "‹")} Página ${pg} de ${pages} ${b(pg + 1, pg >= pages, "›")}` : ""; };
-  const itemLink = c => `<a href="/item/${encodeURIComponent(c)}" class="font-semibold text-blue-600 no-underline hover:underline" title="Abrir a página do item">${esc(c)}</a>`;
+  const itemLink = c => c ? PSD.fcod(null, c) : "–";          // update 21: etiqueta da ficha
 
   /* variação × mesmo período do ano anterior: garantia que SOBE é ruim (vermelho), que cai é bom (verde) */
   const delta = (cur, ant, pp) => {
@@ -167,7 +167,7 @@
         d.codigos.map(r => [itemLink(r.codigo), r.descricao ? `<span class="block max-w-[22rem] truncate" title="${esc(r.descricao)}">${esc(r.descricao)}</span>` : meio, nf(r.pecas), pct(100 * r.pecas / (k.pecas || 1), 1), brl0(r.valor), nf(r.defeitos),
           `<button type="button" data-q="${esc(r.codigo)}" class="text-xs font-semibold text-blue-600" title="Filtrar a tela por este código">filtrar</button>`]), { h: "max-h-[26rem]" }), '<span class="text-xs text-mute">clique no código para abrir a página do item</span>');
       $("#glot").innerHTML = card("Lotes com mais peças", d.lotes.length ? TW.table([{ h: "Lote" }, { h: "Código" }, { h: "Fabricação" }, { h: "Peças", r: true }, { h: "Erro", r: true }],
-          d.lotes.map(r => [`<button type="button" data-q="${esc(r.lote)}" class="font-semibold text-blue-600">${esc(r.lote)}</button>${r.validade === "VENCIDO" ? " " + badge("vencido", "amber") : ""}`, esc(r.codigo || "–") + (r.codigos > 1 ? ` <span class="text-xs text-mute">+${r.codigos - 1}</span>` : ""), TW.dmy(r.fabricacao),
+          d.lotes.map(r => [`<button type="button" data-q="${esc(r.lote)}" class="font-semibold text-blue-600">${esc(r.lote)}</button>${r.validade === "VENCIDO" ? " " + badge("vencido", "amber") : ""}`, itemLink(r.codigo) + (r.codigos > 1 ? ` <span class="text-xs text-mute">+${r.codigos - 1}</span>` : ""), TW.dmy(r.fabricacao),
             nf(r.pecas), r.erro_lote ? badge(nf(r.erro_lote), "amber") : meio]), { h: "max-h-[24rem]" }) : empty("Nenhum lote informado nestas ocorrências."));
       $("#gfor").innerHTML = card("Fornecedores", TW.table([{ h: "Fornecedor" }, { h: "Códigos", r: true }, { h: "Peças", r: true }, { h: "Valor", r: true }, { h: "% procedente", r: true }],
           d.fornecedores.map(r => [r.fornecedor ? `<button type="button" data-k="fornecedor" data-v="${esc(r.fornecedor)}" data-tg class="font-semibold text-blue-600">${esc(r.fornecedor)}</button>` : '<span class="text-mute">não informado</span>', nf(r.codigos), nf(r.pecas), brl0(r.valor), pct(r.pct_procedente, 1)]), { h: "max-h-[24rem]" }));

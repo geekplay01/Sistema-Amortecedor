@@ -5,7 +5,7 @@
    Curtidos primeiro (desempate: status mais avançado). Filtros na URL. Detalhe do item: clique no código (data-rd → PSD.rdOpen, no núcleo).
    As regras da tela ficam em Configurações › Regras das telas. */
 (function () {
-  const { $, esc, J, lnk, root, fail, dwFill } = PSD;
+  const { $, esc, J, root, fail, dwFill } = PSD;
   const TW = window.PSDTW, { nf, badge, kpi, notice } = TW;
   const CHAVES = ["linha", "q", "status", "sub", "flag", "curtiu", "supplier", "marca", "negociacao", "vendas", "controladoria", "catalog", "sample", "ordem"];
   const MAIS_SUBS = ["negociacao", "vendas"];         // sub status que saem do quadro e vão para «Mais filtros»
@@ -114,9 +114,9 @@
         $("#rmeta").innerHTML = `<b class="text-ink">${nf(d.linhas)}</b> item(ns)${d.total !== d.linhas ? ` (${cod(d.total)})` : ""} em «${esc(nomeEstagio(estagio(s)))}», ${esc(linNome(fc.linha))}${fc.marca !== "TODAS" ? `, marca ${esc(fc.marca)}` : ""}${ativos ? `, ${ativos} filtro(s) ativo(s)` : ""}`;
         const cols = [{ h: "Código" }, { h: "Curtidas" }, { h: "Status" }, { h: "Sub status", nw: false }, { h: "Inmetro" }, { h: "Aplic.", r: true }, { h: "FOB (US$)" }, { h: "Descrição" },
           { h: "Montadora(s)" }, { h: "Veículo(s)" }, { h: "Fornecedor" }, { h: "Amostra" }, { h: "Catálogo" }, { h: "Desenho" }];
-        $("#rt").innerHTML = TW.table(cols, d.rows.map(r => [`<a href="#" class="font-semibold text-blue-600" data-rd="${k}" data-code="${esc(r.code)}">${esc(r.code)}</a>`,
+        $("#rt").innerHTML = TW.table(cols, d.rows.map(r => [PSD.fcodrd(k, r.code),
           curtidas(r), statusCell(r.statuses), subCell(r.subs), inmCell(r.inmetro), nf(r.n_rows), TW.fobRD(r.fob), clip(r.description, "max-w-[18rem]"), clip(r.makes, "max-w-[10rem]"), clip(r.vehicles), clip(r.suppliers, "max-w-[8rem]"),
-          r.sent ? `enviada ${TW.dmy(r.sent)}` : r.bought ? `comprada ${TW.dmy(r.bought)}` : '<span class="text-mute">–</span>', r.product_id ? lnk(r.product_id, "ficha") : '<span class="text-mute">–</span>', `<span data-dw="${esc(r.code)}"></span>`]),
+          r.sent ? `enviada ${TW.dmy(r.sent)}` : r.bought ? `comprada ${TW.dmy(r.bought)}` : '<span class="text-mute">–</span>', r.product_id ? PSD.fcod(r.product_id, r.code) : '<span class="text-mute">–</span>', `<span data-dw="${esc(r.code)}"></span>`]),
           { h: "max-h-[65vh]" });
         dwFill($("#rt"));
         $("#rp").innerHTML = pages > 1 ? `<button type="button" data-p="${pg - 1}" class="rounded-lg border border-line bg-card px-3 py-1.5 text-ink" ${pg < 2 ? "disabled" : ""}>‹</button> Página ${pg} de ${pages} <button type="button" data-p="${pg + 1}" class="rounded-lg border border-line bg-card px-3 py-1.5 text-ink" ${pg >= pages ? "disabled" : ""}>›</button>` : "";

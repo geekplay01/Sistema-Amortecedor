@@ -29,7 +29,11 @@
      mostra a prévia — silhueta proporcional, linha, IPI, medidas, peso, estoque e 3 aplicações. O clique abre a ficha como antes; Ctrl+clique, outra aba.
      Sem prévia no toque (celular): o toque abre direto. O resumo vem de /api/item-id/<id>/previa, uma vez por código enquanto a tela está aberta. */
   const FL = '<svg class="fl" viewBox="0 0 12 15" aria-hidden="true"><path class="pg" d="M1 1h7l3 3v10H1z"/><path class="ln" d="M3.2 7h5.6M3.2 9.5h5.6M3.2 12h3.4"/><path class="dobra" d="M8 1l3 3H8z"/></svg>';
-  const fcod = (id, code) => `<a class="psd-fcod" href="/item-id/${encodeURIComponent(id)}" data-ficha="${esc(id)}" aria-haspopup="dialog" aria-expanded="false">${FL}<b>${esc(code)}</b></a>`;
+  /* update 21: a etiqueta vale no app todo. Sem id (telas que só têm o código): abre /item/<código> e a prévia vem por /api/item-previa/<código>;
+     «ref» = código da ficha quando o mostrado difere (ex.: «MP-» dos pedidos). fcodrd = código de DES/R-D: borda tracejada, abre a janela de DES/R-D, sem prévia. */
+  const fcod = (id, code, ref) => id ? `<a class="psd-fcod" href="/item-id/${encodeURIComponent(id)}" data-ficha="${esc(id)}" aria-haspopup="dialog" aria-expanded="false">${FL}<b>${esc(code)}</b></a>`
+    : `<a class="psd-fcod" href="/item/${encodeURIComponent(ref || code)}" data-fcode="${esc(ref || code)}" aria-haspopup="dialog" aria-expanded="false">${FL}<b>${esc(code)}</b></a>`;
+  const fcodrd = (k, code) => `<a class="psd-fcod rd" href="#" data-rd="${esc(k)}" data-code="${esc(code)}" title="Abrir ${k === "des" ? "Desenvolvimento" : "Redesenvolvimento"}">${FL}<b>${esc(code)}</b></a>`;
   (() => {
     const cap = s => (s || "").toLowerCase().replace(/(^|\s)\S/g, x => x.toUpperCase());
     const n = (v, d = 0) => v == null ? "—" : Number(v).toLocaleString("pt-BR", { minimumFractionDigits: d, maximumFractionDigits: d });
@@ -37,7 +41,11 @@
       return `<svg class="sil" viewBox="0 0 78 150" aria-hidden="true"><circle class="olho" cx="30" cy="${y0}" r="5"/><rect class="haste" x="${30 - hw / 2}" y="${y0 + 5}" width="${hw}" height="${Math.max(0, h - tubo - 10)}" rx="1"/>
         <rect class="tubo" x="22" y="${y0 + h - tubo - 5}" width="16" height="${Math.max(0, tubo)}" rx="3"/><circle class="olho" cx="30" cy="${y0 + h}" r="5"/>
         <path class="cota" d="M50 ${y0}h10M50 ${y0 + h}h10M55 ${y0}V${y0 + h}"/><path class="cota mn" d="M64 ${y0 + h - c}h10M69 ${y0 + h - c}V${y0 + h}"/></svg>`; };
+    const RDN = { DESENVOLVIMENTO: "DES", REDESENVOLVIMENTO: "R-D" };
     const montar = p => { const m = p.medidas || {}, ap = p.apl || [];
+      if (p.fora) { const rd = (p.rd || []).map(t => RDN[t] || t);
+        return `<div class="cab"><div><b>${esc(p.code)}</b><span>${esc(cap(p.description || ""))}</span></div><span class="sit des">${rd.length ? "Em " + esc(rd.join(" e ")) : "Fora do catálogo"}</span></div>
+          <p class="nada">${rd.length ? "Ainda não está no catálogo. A página do item mostra o andamento." : "Fora do catálogo e de DES/R-D."}</p>`; }
       return `<div class="cab"><div><b>${esc(p.code)}</b><span>${esc(cap(p.description))}</span></div><span class="sit${p.no_catalogo ? "" : " des"}">${p.no_catalogo ? "No catálogo" : "Fora do catálogo"}</span></div>
         <div class="corpo">${m.lmax_mm ? sil(m) : "<span></span>"}<div><dl class="dl"><dt>Linha</dt><dd>${esc(cap((p.linha || "—").replace(/^LINHA\s*/i, "")))}</dd><dt>IPI</dt><dd>${p.ipi != null ? n(p.ipi, 1) + "%" : "—"}</dd>
           <dt>Comprimento</dt><dd>${m.lmax_mm ? `${n(m.lmin_mm)} a ${n(m.lmax_mm)} mm` : "—"}</dd><dt>Haste</dt><dd>${m.rod_diameter_mm ? `Ø ${n(m.rod_diameter_mm, 1)} mm` : "—"}</dd>
@@ -46,19 +54,22 @@
           ${p.napl > ap.length ? `<span class="mais">e mais ${n(p.napl - ap.length)} ${p.napl - ap.length === 1 ? "aplicação" : "aplicações"}</span>` : ""}</div>` : ""}</div></div>`; };
     const cache = new Map(), card = document.createElement("div"); card.className = "psd-fprev"; card.setAttribute("role", "dialog"); card.setAttribute("aria-label", "Prévia da ficha");
     let alvo = null, tA = 0, tF = 0;
-    const pegar = id => { if (!cache.has(id)) cache.set(id, J("/api/item-id/" + encodeURIComponent(id) + "/previa").catch(e => { cache.delete(id); throw e; })); return cache.get(id); };
+    const pegar = a => { const id = a.dataset.ficha, k = id ? "i" + id : "c" + a.dataset.fcode;
+      if (!cache.has(k)) cache.set(k, J(id ? "/api/item-id/" + encodeURIComponent(id) + "/previa" : "/api/item-previa/" + encodeURIComponent(a.dataset.fcode)).catch(e => { cache.delete(k); throw e; }));
+      return cache.get(k); };
+    const ALVO = ".psd-fcod:not(.rd)";
     const fechar = () => { card.classList.remove("vis"); if (alvo) alvo.setAttribute("aria-expanded", "false"); alvo = null; };
     const abrir = async a => { clearTimeout(tF); if (alvo && alvo !== a) alvo.setAttribute("aria-expanded", "false"); alvo = a;
-      let p; try { p = await pegar(a.dataset.ficha); } catch (e) { return; } if (alvo !== a || !a.isConnected) return;
+      let p; try { p = await pegar(a); } catch (e) { return; } if (alvo !== a || !a.isConnected) return;
       if (!card.isConnected) document.body.appendChild(card);
       card.innerHTML = montar(p); const r = a.getBoundingClientRect(), sobra = innerHeight - r.bottom;
       card.style.left = Math.max(scrollX + 8, Math.min(r.left + scrollX, scrollX + innerWidth - card.offsetWidth - 16)) + "px";
       card.style.top = (sobra > card.offsetHeight + 16 ? r.bottom + scrollY + 8 : Math.max(scrollY + 8, r.top + scrollY - card.offsetHeight - 8)) + "px";
       card.classList.add("vis"); a.setAttribute("aria-expanded", "true"); };
-    document.addEventListener("pointerover", e => { const a = e.target.closest(".psd-fcod"); if (a && e.pointerType === "mouse") { clearTimeout(tA); tA = setTimeout(() => abrir(a), 280); }
+    document.addEventListener("pointerover", e => { const a = e.target.closest(ALVO); if (a && e.pointerType === "mouse") { clearTimeout(tA); tA = setTimeout(() => abrir(a), 280); }
       if (a || e.target.closest(".psd-fprev")) clearTimeout(tF); });
     document.addEventListener("pointerout", e => { if (!e.target.closest(".psd-fcod,.psd-fprev")) return; clearTimeout(tA); tF = setTimeout(fechar, 160); });
-    document.addEventListener("focusin", e => { const a = e.target.closest(".psd-fcod"); if (a && a.matches(":focus-visible")) abrir(a); else if (!e.target.closest(".psd-fprev")) fechar(); });
+    document.addEventListener("focusin", e => { const a = e.target.closest(ALVO); if (a && a.matches(":focus-visible")) abrir(a); else if (!e.target.closest(".psd-fprev")) fechar(); });
     document.addEventListener("keydown", e => { if (e.key === "Escape" && alvo) fechar(); });
     addEventListener("scroll", () => { if (alvo) fechar(); }, { passive: true, capture: true });
   })();
@@ -178,5 +189,5 @@
     Object.entries(window.PSD_EXEC({ J, post, $, $$, esc, num, root, fail, empty }).pages).forEach(([s, f]) => pages[s] = pages[s] || f);   // Pedidos em Aberto · Vendas (Curva A) · Garantia (Tailwind)
     (pages[page] || (() => root.innerHTML = empty("Página sem conteúdo.")))();
   };
-  window.PSD = { $, $$, esc, J, post, qs, num, brl, SYS, yr, T, lnk, fcod, empty, root, page, url, fail, dlg, kv, usd, openFicha, listView, inp, sel, prodRow, prodHead, fillSel, initLists, tag, clip, AX, SD, FLG, FGROUPS, flagSel, flagChips, xchips, rdOpen, FMT, fext, dwTile, kb, dmy, KL, dwBlocks, dwFill, dwCol, dwCollect, dwPrevOk, dwNav, NEW, pages, tela, iniciar };
+  window.PSD = { $, $$, esc, J, post, qs, num, brl, SYS, yr, T, lnk, fcod, fcodrd, empty, root, page, url, fail, dlg, kv, usd, openFicha, listView, inp, sel, prodRow, prodHead, fillSel, initLists, tag, clip, AX, SD, FLG, FGROUPS, flagSel, flagChips, xchips, rdOpen, FMT, fext, dwTile, kb, dmy, KL, dwBlocks, dwFill, dwCol, dwCollect, dwPrevOk, dwNav, NEW, pages, tela, iniciar };
 })();

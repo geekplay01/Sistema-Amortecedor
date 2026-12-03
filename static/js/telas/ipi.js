@@ -24,7 +24,7 @@
   const nomeDe = (ap, k) => (ap.find(a => a.chave === k) || {}).curto || k || "";
   const manual = l => l.estado_em && ["aguardando", "ja", "ressalva"].includes(l.sit) ? `<span class="block text-xs text-mute">desde ${quando(l.estado_em)}${l.estado_por ? `, ${esc(l.estado_por)}` : ""}</span>` : "";
   const srv = l => String(l.status || "").toUpperCase() !== "FINALIZANDO CIT" ? `<span class="block text-xs text-amber-700">servidor: ${esc(cap(l.status))}</span>` : "";
-  const cod = l => `<a href="#" class="font-medium text-blue-600" data-rd="des" data-code="${esc(l.code)}">${esc(l.code)}</a>`;
+  const cod = l => PSD.fcodrd("des", l.code);          // update 21: etiqueta de DES (abre a janela de DES/R-D)
   const veic = l => `${esc([l.make, l.vehicle].filter(Boolean).join(" "))}<span class="block text-xs text-mute">${esc(l.application_text || "")}${l.year_from ? `, ${l.year_from}${l.year_to ? "–" + l.year_to : ""}` : ""}</span>`;
   const refs = l => { const r = ["OEM", "COFAP", "MONROE", "NAKATA", "KAYABA"].filter(k => (l.refs[k] || []).length);
     return r.length ? `<div class="psd-refs">${r.map(k => `<span title="${esc(l.refs[k].join(", "))}"><b>${k}</b> ${esc(String(l.refs[k][0]).split(/[,/]/)[0].trim())}</span>`).join("")}</div>` : '<span class="text-mute">–</span>'; };

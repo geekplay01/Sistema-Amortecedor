@@ -6,7 +6,8 @@ window.PSD_EXEC = ctx => {
   const FORN = { "ZS": "blue", "E-WIN": "green", "XGM": "violet", "VERIFICAR": "amber" };
   const debounce = (f, ms = 200) => { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => f(...a), ms); }; };
   const waiting = t => TW.carregando(t);          // update 16: carregamento padrão do app (faixas da marca + frase)
-  const pc = (c, l) => window.psdCode ? window.psdCode(c, l) : `<b>${esc(l || c)}</b>`;      // código com conector (menu: pesquisa · lados · pedidos · vendas)
+  /* update 21: o código é a etiqueta da ficha (PSD.fcod, pelo código; «MP-» fica de fora do link) e o ↗ ao lado abre o menu das outras telas */
+  const pc = c => (window.PSD ? PSD.fcod(null, c, String(c).replace(/^MP-/i, "")) : `<b>${esc(c)}</b>`) + (window.psdCode ? " " + window.psdCode(c, "↗") : "");
   const nodata = (obj, extra = "") => TW.empty(`Os dados ainda não chegaram do servidor${obj ? ` (<code>${obj}</code>)` : ""}. Clique em <b>Sincronizar</b> no topo da tela${extra}.`);
 
   // ───────────────────────── Lead time (pedido → embarque → previsão) ─────────────────────────
@@ -31,7 +32,7 @@ window.PSD_EXEC = ctx => {
           ${TW.kpi("Prometido acima da meta", nf(G.acima_meta), `${nf(G.pct_acima_meta, 0)}% das linhas · ${nf(G.vencidas)} com previsão vencida`, G.acima_meta || G.vencidas ? "red" : "green")}</div>
         ${TW.table([{ h: "Fornecedor" }, { h: "Linhas", r: 1 }, { h: "Prometido", r: 1 }, { h: "Pedido→embarque", r: 1 }, { h: "Embarque→chegada", r: 1 }, { h: "Real (entregues)", r: 1 }, { h: "Atraso médio", r: 1 }, { h: "Acima da meta", r: 1 }, { h: "Vencidas", r: 1 }, { h: "Previsão empurrada", r: 1 }], rows, { h: "max-h-[40vh]" })}
         ${al.length ? `<details class="rounded-xl border border-line bg-card"><summary class="cursor-pointer px-4 py-3 text-sm font-semibold text-ink">Linhas com alerta (${nf(L.linhas.filter(r => r.alertas.length).length)}) — onde o fornecedor pode estar enrolando</summary><div class="p-3">${TW.table([{ h: "Código" }, { h: "Pedido" }, { h: "Fornecedor" }, { h: "Emissão" }, { h: "Previsão" }, { h: "Prometido", r: 1 }, { h: "Alertas", nw: false }],
-          al.map(r => [`<b>${esc(r.codigo)}</b>`, esc(r.numero_pedido), TW.badge(r.fornecedor, FORN[r.fornecedor]), dmy(r.DATA_EMISSAO_PC), dmy(r.DATA_PREV_ENT), dd(r.prazo_prometido), r.alertas.map(a => TW.badge(a, "red")).join(" ")]), { h: "max-h-[50vh]" })}</div></details>` : ""}
+          al.map(r => [pc(r.codigo), esc(r.numero_pedido), TW.badge(r.fornecedor, FORN[r.fornecedor]), dmy(r.DATA_EMISSAO_PC), dmy(r.DATA_PREV_ENT), dd(r.prazo_prometido), r.alertas.map(a => TW.badge(a, "red")).join(" ")]), { h: "max-h-[50vh]" })}</div></details>` : ""}
       </div>`);
   }
 
@@ -72,7 +73,7 @@ window.PSD_EXEC = ctx => {
     const dica = r => [situ(r)[1], `Etapa: ${r.etapa}`, `Quantidade: ${nf(r.quantidade)}`, `Promessa: ${dmy(r.prometido)}`, `Embarque: ${r.embarque ? dmy(r.embarque) : r.embarque_previsto ? "~" + dmy(r.embarque_previsto) : "–"}`,
       `ETA do servidor: ${dmy(r.eta_servidor)}`, r.etapa === PARADO ? "" : `Faixa: ${dmy(r.faixa_de)} – ${dmy(r.faixa_ate)}`, `Confiança: ${r.confianca}`].filter(Boolean).join("\n");
     const linhaPv = r => { const dias = diasDesde(r.emissao), med = mediaForn(r.fornecedor), [st] = situ(r), pct = med && dias != null ? Math.min(100, 100 * dias / med) : 0;
-      return `<tr class="psd-pv" title="${esc(dica(r))}"><td><span class="psd-dot ${st}"></span></td><td class="font-semibold text-ink">${esc(String(r.codigo).replace(/^MP-/i, ""))}</td><td>${esc(r.fornecedor)}</td><td class="tabular-nums">${esc(r.pedido)}</td>
+      return `<tr class="psd-pv" title="${esc(dica(r))}"><td><span class="psd-dot ${st}"></span></td><td>${PSD.fcod(null, String(r.codigo).replace(/^MP-/i, ""))}</td><td>${esc(r.fornecedor)}</td><td class="tabular-nums">${esc(r.pedido)}</td>
         <td class="tabular-nums">${dmy(r.emissao)}</td><td><span class="psd-pvbar" title="${med ? `${nf(dias)} de ${nf(med)} dias típicos do fornecedor` : ""}"><i style="width:${pct}%"></i></span></td>
         <td class="text-right tabular-nums">${dias == null ? "–" : nf(dias)}</td><td class="text-right tabular-nums text-mute">${med == null ? "–" : nf(med) + " d"}</td>
         <td class="tabular-nums">${r.etapa === PARADO ? '<span class="text-mute">verificar saldo</span>' : dmy(r.chegada_prevista)}</td></tr>`; };
@@ -341,7 +342,8 @@ window.PSD_EXEC = ctx => {
               const cel = (x, forn) => { const m = (r.manual || {})[forn], tag = m ? ` <span class="psd-fob-man" title="Mudado por ${esc(m.por || "–")} em ${esc(dmy(m.em))}; na planilha: ${m.valor_planilha == null ? "sem preço" : money(m.valor_planilha)}">manual</span>` : "";
                 return admin ? `<button type="button" class="psd-fob-ed" data-fed="${esc(r.perfect_code)}" data-forn="${forn}">${x == null ? '<span class="vz">–</span><span class="inc">+ incluir</span>' : cel0(x)}${tag}</button>` : cel0(x) + tag; };
               const fora = [r.des && TW.badge("DES", "violet"), r.rd && TW.badge("R-D", "green")].filter(Boolean).join(" ");   // item só de DES/R-D (fora do catálogo), achado pela busca
-              return [`<b>${esc(r.perfect_code)}</b>${fora ? " " + fora : ""}`, esc(r.description || ""), r.fob == null ? TW.badge("sem FOB", "amber") : `<b>${money(r.fob)}</b>`,
+              const cod = r.des ? PSD.fcodrd("des", r.perfect_code) : r.rd ? PSD.fcodrd("rd", r.perfect_code) : PSD.fcod(null, r.perfect_code);          // update 21: etiqueta (DES/R-D abre a janela deles)
+              return [`${cod}${fora ? " " + fora : ""}`, esc(r.description || ""), r.fob == null ? TW.badge("sem FOB", "amber") : `<b>${money(r.fob)}</b>`,
                 r.fob_fornecedor ? `${String(r.fob_fornecedor).split(" / ").map(f => TW.badge(f, FORN[f] || "slate")).join(" ")} ${esc(r.fob_origem || "")} ${r.fob_data ? dmy(r.fob_data) : ""}` : "–",
                 cel(r.fob_ewin, "E-WIN"), cel(r.fob_zs, "ZS"), cel(r.fob_xgm, "XGM"), esc(r.fob_cod_fornecedor || "–")]; }))}
           <div class="mt-3 flex items-center justify-between text-sm text-mute"><span>${nf(d.total)} produto(s), página ${d.page} de ${pages}</span>${pages > 1 ? `<span class="flex gap-2">${TW.btn("fpv", "‹ Anterior")}${TW.btn("fnx", "Próxima ›")}</span>` : ""}</div>`;

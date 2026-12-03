@@ -92,7 +92,7 @@
       const outros = r => (r.meses || []).length > 1 ? ` <span class="text-xs text-mute">também em ${esc(r.meses.filter(m => m !== (r.valid_at || "").slice(0, 7)).map(mesl).join(", "))}</span>` : "";
       $("#mrd").innerHTML = card(`Validações item a item`, `${etq || chips ? `<div class="mb-3 flex flex-wrap items-center gap-2">${etq}${chips}</div>` : ""}`
         + (rows.length ? TW.table([{ h: "Código" }, { h: "Tipo" }, { h: "Descrição" }, { h: "Validado em" }, { h: "Status atual" }, { h: "Controle de status", nw: false }, { h: "Recebido em" }, { h: "Conta?" }],
-            rows.map(r => [`<a href="#" class="font-semibold text-blue-600" data-rd="${SLUG[r.kind]}" data-code="${esc(r.code)}">${esc(r.code)}</a>`, badge(r.kind === DES ? "DES" : "R-D", r.kind === DES ? "blue" : "amber"),
+            rows.map(r => [PSD.fcodrd(SLUG[r.kind], r.code), badge(r.kind === DES ? "DES" : "R-D", r.kind === DES ? "blue" : "amber"),
               r.description ? `<span class="block max-w-[18rem] truncate" title="${esc(r.description)}">${esc(r.description)}</span>` : "–",
               dmy(r.valid_at) + outros(r),
               r.status ? badge(r.status, r.counts ? "green" : "slate") : "–", r.flags.length ? `<div class="flex min-w-[10rem] flex-wrap gap-1">${PSD.flagChips(r.flags)}</div>` : "–",
@@ -107,7 +107,7 @@
       const right = `<select name="conta" class="${campo}"><option value="">Conta? todos (${nf(base.length)})</option><option value="sim" ${s.conta === "sim" ? "selected" : ""}>Contam (${nf(n)})</option><option value="nao" ${s.conta === "nao" ? "selected" : ""}>Não contam (${nf(base.length - n)})</option></select>`;
       ev = { ...ev, rows: base };
       $("#mev").innerHTML = card(soDes ? `Itens ${DES} recebidos no ano e se contam` : "Itens recebidos no ano e se contam", ev.rows.length ? TW.table([{ h: "Código" }, { h: "Tipo" }, { h: "Mudança" }, { h: "Data" }, { h: "Conta?", nw: false }],
-        rows.map(r => [`<a href="#" class="font-semibold text-blue-600" data-rd="${SLUG[r.kind]}" data-code="${esc(r.code)}">${esc(r.code)}</a>`, badge(r.kind, r.kind === DES ? "blue" : "green"),
+        rows.map(r => [PSD.fcodrd(SLUG[r.kind], r.code), badge(r.kind, r.kind === DES ? "blue" : "green"),
           `${esc(r.from_value || "—")} → <b>${esc(r.to_value)}</b>`, dmy(r.at), r.counts ? badge("conta", "green") : `${badge("não conta", "amber")} <span class="text-xs text-mute">${esc(r.why_not || "")}</span>`]), { h: "max-h-[50vh]" })
         + (ev.rows.length >= LIMITE ? `<p class="m-0 mt-2 text-xs text-mute">Mostrando os ${nf(LIMITE)} mais recentes.</p>` : "")
         : empty("Nenhum item chegou a ITEM RECEBIDO neste ano ainda (a data vem da sincronização diária ou da coluna de data de status do servidor)."), ev.rows.length ? right : "");
@@ -116,7 +116,7 @@
     const desenharPendentes = () => {
       if (!tipos().includes(RD)) { $("#mval").innerHTML = ""; return; }
       $("#mval").innerHTML = card(`Validações — ${RD}`, `<p class="m-0 mb-3 text-sm text-mute">Itens em <b class="font-medium text-ink">PENDENTE CONFIRMAÇÃO</b> (Amortecedor): ${nf(pv.total)}, com validação enviada: <b class="font-medium text-ink">${nf(pv.sent)}</b>.</p>` +
-        (pv.rows.length ? TW.table([{ h: "Código" }, { h: "Descrição" }, { h: "Validação" }, { h: "" }], pv.rows.map(r => [`<a href="#" class="font-semibold text-blue-600" data-rd="rd" data-code="${esc(r.code)}">${esc(r.code)}</a>`,
+        (pv.rows.length ? TW.table([{ h: "Código" }, { h: "Descrição" }, { h: "Validação" }, { h: "" }], pv.rows.map(r => [PSD.fcodrd("rd", r.code),
           r.description ? `<span class="block max-w-[22rem] truncate" title="${esc(r.description)}">${esc(r.description)}</span>` : '<span class="text-mute">–</span>',
           r.sent_at ? `${badge("enviada em " + dmy(r.sent_at), "green")} <span class="text-xs text-mute">aguardando ITEM RECEBIDO</span>` : badge("não enviada", "amber"),
           r.sent_at ? "" : `<button type="button" data-vs="${esc(r.code)}" class="rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-700">Marcar enviada</button>`]), { h: "max-h-[50vh]" })

@@ -314,6 +314,16 @@ Um cartão (`.psd-banc`): cabeçalho com o código, a descrição e os dados do 
   dentro do desenho) e a lista Linha, IPI, Comprimento, Haste, Sistema, Peso, Estoque; embaixo, até 3 aplicações e «e mais N aplicações».
   Abre 280 ms depois do mouse parar (na hora com Tab), fecha 160 ms depois de sair, com Esc ou ao rolar; vira para cima quando não cabe embaixo.
   `@media (hover:none)`: sem prévia. Movimento reduzido: sem transição.
+- **Update 21: a etiqueta vale no app todo.** Todo código PERFECT em tabela ou lista é etiqueta; ficam em texto só a tela dos aprovadores (o aprovador
+  não abre a ficha), o código grande do topo da página do item, códigos de concorrente/OEM/fornecedor, rótulos de gráfico, textos de aviso e o par
+  colorido da tela Lados. Três formas:
+  - `PSD.fcod(id, código)`: item do catálogo com id (como antes).
+  - `PSD.fcod(null, código, ref?)`: telas que só têm o código (Pedidos, Vendas, FOB, Estoque, Anomalias, Cobertura, Garantia, Dashboard, par na página
+    do item, Pesquisa). Link `/item/<código>`; prévia por `/api/item-previa/<código>`; fora do catálogo a prévia mostra só o cabeçalho com o selo âmbar
+    «Em DES»/«Em R-D»/«Fora do catálogo» e uma linha `.nada`. `ref` = código da ficha quando o mostrado difere («MP-» dos pedidos).
+  - `PSD.fcodrd(des|rd, código)` → `.psd-fcod.rd`: mesma pílula com **borda tracejada** (ainda não é item de catálogo); abre a janela de DES/R-D, sem prévia.
+  O menu ↗ (`psdCode`, outras telas) fica **ao lado** da etiqueta, nunca no lugar dela. «abrir ficha»/«ficha» em texto viraram a etiqueta do código;
+  o botão «Ficha» da janela do desenho continua botão.
 ### 6.4j Usuários, convite e QR code (update 20)
 - Tela de entrada ganha os modos **«Criar acesso»** (`/cadastro`, com o aviso verde `.lg-ok` depois de enviar) e **«Crie a sua senha»** (`/trocar-senha`,
   sem o campo de usuário, «Olá, fulano…»), com o link discreto `.lg-alt` embaixo do botão («Ainda não tem acesso? Criar acesso», «Voltar para entrar», «Sair»).

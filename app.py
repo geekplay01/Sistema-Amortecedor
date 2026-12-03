@@ -372,6 +372,11 @@ def api_item_previa(pid):
     """Update 20: resumo da prévia da ficha (etiqueta do código, ao passar o mouse)."""
     import item
     return jsonify(item.previa(pid) or abort(404))
+@app.get("/api/item-previa/<path:code>")
+def api_item_previa_codigo(code):
+    """Update 21: a mesma prévia pelo código (etiqueta nas telas que não têm o id do produto); fora do catálogo diz se está em DES/R-D."""
+    import item
+    return jsonify(item.previa_codigo(code) or abort(404))
 @app.get("/item/<path:code>")
 def item_page(code):
     """Página do item (etapa 17 · Q9): aberta pela Pesquisa e por qualquer código clicável."""

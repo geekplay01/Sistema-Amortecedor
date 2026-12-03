@@ -71,6 +71,16 @@ def previa(pid):
     return {"id": pid, "code": code, "description": p["description"], "no_catalogo": p["catalog_position"] is not None, "sistema": p["system_type"],
             "linha": p["catalog_line"], "peso": p["weight_kg"], "ipi": ipi, "medidas": d, "apl": apl[:3], "napl": len(apl), "cob": cob}
 
+def previa_codigo(code):
+    """Update 21: prévia pela etiqueta das telas que só têm o código (Vendas, Pedidos, Estoque…). No catálogo: a mesma de previa(). Fora dele: só o
+    que se sabe — em DES/R-D ou não —, sem inventar. Código vazio = None."""
+    code = re.sub(r"\s+", "", str(code or "")).upper()
+    if not code: return None
+    p = q1("SELECT id FROM products WHERE upper(perfect_code)=?", (code,))
+    if p: return previa(p["id"])
+    r = q1("SELECT GROUP_CONCAT(DISTINCT suggestion) tipos, MAX(description) description FROM rd_projects WHERE upper(code)=?", (code,)) or {}
+    return {"code": code, "description": r.get("description"), "no_catalogo": False, "fora": True, "rd": sorted(t for t in (r.get("tipos") or "").split(",") if t)}
+
 def ficha(code):
     import queries, concorrentes, analytics, curva_abc, leadtime, garantias, drawings, bi03
     code = re.sub(r"\s+", "", str(code or "")).upper()

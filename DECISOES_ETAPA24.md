@@ -422,3 +422,18 @@ Regra do usuário para este e os próximos: usar o código atual como referênci
 - [x] Testes: test_10 (provisória → trocar, lote, pedido de acesso, 3 aprovadores, QR, IP) e test_31 (prévia).
 - [x] Aprovado em 03/12/2026: app real reiniciado; as 3 contas (mariana, gabriel.santos, gabriel.gusmao) criadas no banco real como aprovador_ipi, sem senha e com troca obrigatória. Commit feito.
 - [ ] Usuário: digitar a senha provisória dos 3 em Configurações › Usuários, mandar os convites (QR) e dar o push.
+
+## Update 21 — etiqueta da ficha no app todo (03/12/2026)
+
+pedido: «Precisa estender o formato da ficha para todo o sistema». Grill (Q1–Q6) aceito com «sim para todos»:
+- Q1 escopo: todo código PERFECT em tabela/lista vira etiqueta (Cobertura, Garantia, par na página do item, Pesquisa, Pedidos, Vendas, Estoque,
+  Anomalias, FOB, alertas de Pedidos, top de vendas do Dashboard). Fora: concorrente/OEM/fornecedor, gráficos, Excel, avisos, código do topo do item.
+- Q2 DES/R-D: mesma etiqueta com borda tracejada (`PSD.fcodrd`), abre a janela de DES/R-D, sem prévia.
+- Q3 menu ↗ fica ao lado da etiqueta. Q4 código fora do catálogo: etiqueta também; prévia por código diz «Em DES/R-D» ou «Fora do catálogo e de DES/R-D».
+- Q5 tela dos aprovadores continua em texto. Q6 «abrir ficha»/«ficha» viram a etiqueta; botão «Ficha» do desenho continua.
+- Arquivos: `core.js` (fcod sem id + `ref`, fcodrd, prévia por código), `item.py` (`previa_codigo`), `app.py` (`/api/item-previa/<código>` — prefixo
+  próprio para não colidir com `/api/item/<path:code>`), `marca.css` (`.rd`, `.nada`), `pages_exec.js` e 16 telas, docs e test_31.
+- Não mexido: o par colorido da tela Lados (pílula própria com o lado) e o link da lista de Validação (`/validacao?v=`, abre a validação, não a ficha).
+- [x] Conferido na cópia (5055): 18 telas sem erro e sem link antigo de código; prévia de catálogo e de «fora do catálogo»; clique na tracejada abre a
+  janela de R-D; celular sem rolagem lateral.
+- [x] Testes 9/9 (200 s, banco real intacto). Aprovado em 03/12/2026: commit feito e app real reiniciado. Falta o push (usuário).

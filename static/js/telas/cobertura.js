@@ -14,7 +14,7 @@
   const linha = l => l ? cap(String(l).replace(/^LINHA\s+/, "")) : "Sem linha";
   const CUR = { A: "blue", B: "slate", C: "slate", sem: "slate" }, curva = c => c && c !== "sem" ? badge("Curva " + c, CUR[c]) : '<span class="text-xs text-mute">sem venda</span>';
   const SIT = { ruptura: ["Ruptura", "red"], risco: ["Risco", "amber"], ok: ["OK", "green"], excesso: ["Excesso", "violet"], sem_giro: ["Sem giro", "slate"] };
-  const codigo = c => `<a href="/item/${encodeURIComponent(c)}" class="font-semibold">${esc(c)}</a>`;
+  const codigo = c => PSD.fcod(null, c);          // update 21: etiqueta da ficha
   const ABAS = [["catalogo", "Catálogo: concorrentes × nossos itens", "package"], ["desenvolvimento", "Em desenvolvimento: curva pela frota", "amortecedor"], ["cofap", "COFAP: temos × não temos", "swords"]];
   const SITC = { catalogo: ["Temos no catálogo", "green"], des: ["Em desenvolvimento", "blue"], nao: ["Não temos", "red"] };
   const CLS = { "Automóveis e Utilitários Leves": "Leves e utilitários", "Caminhões": "Caminhões", "Ônibus": "Ônibus" };

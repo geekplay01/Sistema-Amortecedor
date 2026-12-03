@@ -56,7 +56,7 @@
         $("#emeta").innerHTML = `<span><b class="text-ink">${nf(d.total)}</b> envio(s)${n ? `, ${n} filtro(s) ativo(s)` : ""}</span>
           <a class="rounded-lg bg-blue-600 px-3.5 py-2 text-sm font-semibold text-white hover:bg-blue-700" href="/api/export/envio.xlsx?${new URLSearchParams({ ...f, status: status() })}">${PSDTW.ico("download", "sm")} Baixar Excel</a>`;
         $("#et").innerHTML = '<div id="esetopo"></div>' + TW.table([{ h: "" }, { h: "Código" }, { h: "Aplicação", nw: false }, { h: "Lado" }, { h: "Fornecedor" }, { h: "EX" }, { h: "SC" }, { h: "Recebida" }, { h: "Status" }, { h: "Enviada em" }, { h: "Rastreio" }, { h: "Projeto PERFECT" }, { h: "" }], d.rows.map(r => {
-          const code = r.product_id ? `${PSD.fcod(r.product_id, r.perfect_code)}` : r.rd ? `<a href="#" class="font-semibold text-blue-600" data-rd="${r.rd}" data-code="${esc(r.perfect_code)}">${esc(r.perfect_code)}</a>` : `<b>${esc(r.perfect_code)}</b>`;
+          const code = r.product_id ? `${PSD.fcod(r.product_id, r.perfect_code)}` : r.rd ? PSD.fcodrd(r.rd, r.perfect_code) : PSD.fcod(null, r.perfect_code);
           const s = ST[r.status] || [r.status, "slate"];
           return [`<input type="checkbox" class="esel" value="${r.id}">`, code, `<span class="block max-w-[20rem] truncate" title="${esc(r.application || r.description || "")}">${esc(r.application || r.description || "")}</span>`, r.side ? badge(SDL[r.side], "slate") : nada,
             esc(r.supplier || "–"), r.ex_code ? `<code class="text-xs">${esc(r.ex_code)}</code>` : nada,

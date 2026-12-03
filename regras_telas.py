@@ -191,7 +191,9 @@ def lista():
             "Na ordem do catálogo (planilha CatalogoAMD, que prevalece). A busca aceita código PERFECT, OEM ou de concorrente — a linha mostra qual referência casou.",
             "Ficha do item: peso e código de barras do BI03 (Protheus) quando ele tem o item; IPI do servidor. «—» = não consta nas bases.",
             "<b>Etiqueta do código</b> (em todas as telas): o clique abre a ficha; Ctrl+clique abre em outra aba. Passar o mouse (ou chegar com Tab) mostra a prévia: "
-            "silhueta com o comprimento mínimo e máximo, linha, IPI, haste, sistema, peso, estoque em meses e até 3 aplicações. No celular o toque abre a ficha direto.",
+            "silhueta com o comprimento mínimo e máximo, linha, IPI, haste, sistema, peso, estoque em meses e até 3 aplicações. No celular o toque abre a ficha direto. "
+            "Código fora do catálogo: a prévia diz se está em DES/R-D. Etiqueta de <b>borda tracejada</b> = item de DES/R-D: o clique abre a janela de Desenvolvimento ou "
+            "Redesenvolvimento, sem prévia. O ↗ ao lado do código (Pedidos, Vendas, Estoque, Anomalias) abre o mesmo código nas outras telas.",
             "<b>Aba Inmetro</b>: os certificados das planilhas «Inmetro… Certificado» de cada fornecedor (ZS e E-WIN) contra o catálogo. Catálogo: nos dois fornecedores, só ZS, "
             "só E-WIN ou sem certificado. «Só no certificado» = código que está no certificado e não está no catálogo. DES/R-D: itens em andamento, contados em códigos — "
             "<b>em aprovação</b> (sub status PENDENTE INMETRO ou descrição «PENDENTE INCLUSÃO»), <b>com nº Inmetro</b> (código no certificado ou nº vindo do servidor) e <b>fora do certificado</b>.",

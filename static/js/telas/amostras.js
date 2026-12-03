@@ -66,7 +66,7 @@
         const k = r.suggestion === "DESENVOLVIMENTO" ? "des" : "rd", refs = topRefs(r.cross);
         const cr = r.cross.slice(0, 6).map(c => `<a class="mb-1 mr-1 inline-flex items-center gap-1 rounded-full bg-slate-500/15 px-2 py-0.5 text-xs text-ink hover:bg-slate-500/20" target="_blank" rel="noopener" href="${mlUrl(c.brand, c.code)}" title="Abrir a consulta no Mercado Livre, do menor preço"><b>${esc(c.brand || "")}</b> ${esc(c.code)} ↗</a>`).join("") +
           (r.cross.length > 6 ? `<span class="text-xs text-mute" title="${esc(r.cross.slice(6).map(c => (c.brand || "") + " " + c.code).join(", "))}">+${r.cross.length - 6}</span>` : "");
-        return [`<a href="#" class="font-semibold text-blue-600" data-rd="${k}" data-code="${esc(r.code)}">${esc(r.code)}</a><div class="mt-1">${badge(k === "des" ? "DES" : "R-D", k === "des" ? "blue" : "green")}</div>`,
+        return [`${PSD.fcodrd(k, r.code)}<div class="mt-1">${badge(k === "des" ? "DES" : "R-D", k === "des" ? "blue" : "green")}</div>`,
           `<span class="block max-w-[22rem] truncate" title="${esc(r.description || "")}">${esc(r.description || "")}</span><span class="block max-w-[22rem] truncate text-xs text-mute" title="${esc(r.vehicles || "")}">${esc(r.vehicles || "")}</span>`,
           `<span class="text-xs">${esc(r.statuses || "–")}</span>${r.pend_compras ? `<div class="mt-1">${badge("pendente compras", "amber")}</div>` : ""}${r.state === "cotacao" ? `<div class="mt-1">${badge("em cotação", "blue")}</div>` : ""}`,
           `<div class="max-w-[24rem]">${cr || '<span class="text-mute">sem referência cruzada</span>'}</div>`, `<div id="pc-${i}" class="min-w-[9rem]">${refs.length ? '<span class="text-mute">–</span>' : '<span class="text-mute">sem referência</span>'}</div>`,
