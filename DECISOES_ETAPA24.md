@@ -395,3 +395,30 @@ Regra do usuário para este e os próximos: usar o código atual como referênci
 - [x] Conferido na cópia (5055): faixa de etapas, barra de seleção, abas Recentes/Já aprovados, tela dos aprovadores como master (três assinaturas, caixa Prexx, «itens novos», «ainda não há itens»), celular.
 - [x] Aprovado (03/12/2026): app real reiniciado e commit. A semente já tinha rodado no banco real em 02/12/2026 10:46 (34 marcados «Já aprovado»);
   em 03/12 entraram mais 18 itens em FINALIZANDO CIT, que ficam «Aguardando liberação» até o usuário decidir.
+
+## Update 20 (03/12/2026) — vários usuários (3 aprovadores), etiqueta da ficha, QR code do celular e seleção em lote
+- Pedido: vários usuários, com os 3 aprovadores criados no primeiro acesso; novo formato de acesso às fichas (hoje hiperlink, /frontend-design); QR code
+  com IP único para o celular, sem mexer na rede; na tela da Mari «marcar todos» com botão animado ao selecionar (/ui-ux-pro-max + /frontend-design) e,
+  depois da aprovação, o mesmo padrão em todo o app onde houver seleção.
+- Grill (respostas do usuário): Q1 o Claude não define senha — as 3 contas nascem sem senha e com «trocar no 1º acesso»; o Italo digita a provisória
+  (ex.: 123456; mínimo 6) em Configurações › Usuários; cada um cria a sua (mínimo 8). Q2 «Criar acesso» no login → conta «pendente», só entra depois
+  que o administrador libera (escolhe o perfil); o administrador é avisado; e vários de uma vez em Configurações. Q3 endereço fixo 192.168.11.107:5000
+  (QR, convites, Gmail), sem mudar a rede do Windows; reserva no DHCP fica com a TI. Q4 QR em Configurações › Sistema (com download) e no convite de
+  cada usuário. Q5 `segno` (puro Python, sem admin) — instalado. Q6 etiqueta com a folhinha (dobra vermelha) e prévia ao passar o mouse; clique abre
+  como hoje; Ctrl+clique em outra aba; sem prévia no toque — maquete aprovada. Q7 faixa «Selecionar todos» presa no topo, caixa de 3 estados por grupo,
+  caixa em todo item em que a pessoa age, doca animada (mola, número que rola, «✓ Assinar N» com brilho, Pendente/Aprovado Prexx, Limpar/Esc);
+  saem «Aprovar todos» e «Selecionar aprovados»; celular com doca na largura toda — maquete aprovada. Q8 o mesmo padrão onde há seleção em lote,
+  cada tela com as suas ações (nenhuma ação nova).
+- Achado ao aplicar Q8: só **Monitoramento de IPI** e **Envio de amostra** têm seleção em lote com ações. As outras caixas (Validação «Conferida»,
+  Amostras «Enviar/Pendente fornecedor», Desenhos «Só diferenças», Pesquisa de preço, chave do celular) são campos, e ficaram como estavam.
+- [x] `auth.py` (trocar_senha/sem_senha, pendente, /cadastro, /trocar-senha, lote, garantir_aprovadores, pendentes no /api/auth/me), `login.html`,
+  `login.css`, `rules.py` (endereco_celular), `app.py` (_celular com IP fixo, PUT ip, /api/sistema/qr.svg|png, /api/item-id/<id>/previa,
+  garantir_aprovadores ao abrir), `item.py` (previa), `requirements.txt` (segno), `configuracoes.js` (QR, Usuários: vários, provisória, convite,
+  liberar pedido), `app.js` (aviso de pedidos), `core.js` (fcod + prévia), 10 telas com `PSD.fcod`, `tw.js` (seltopo/meio/doca), `ipi.js` e
+  `envio.js` (doca), `aprovacao_ipi.js` (maquete aprovada, mantendo o «Enviar para a Prexx» real com planilha + diálogo), `marca.css`.
+- [x] Conferido nas cópias: 5057 (login ligado) — 3 contas criadas na abertura «sem senha», criar 2 de uma vez, convite com QR, 1º acesso →
+  «Crie a sua senha» (API 403 até trocar), «Criar acesso» → recusado até liberar, aviso ao administrador, liberação pelo perfil; prévia da ficha;
+  tela dos aprovadores (master) com seleção, doca, Esc e celular; Monitoramento e Envio com faixa, doca, Esc e diálogo; celular sem rolagem lateral.
+- [x] Testes: test_10 (provisória → trocar, lote, pedido de acesso, 3 aprovadores, QR, IP) e test_31 (prévia).
+- [x] Aprovado em 03/12/2026: app real reiniciado; as 3 contas (mariana, gabriel.santos, gabriel.gusmao) criadas no banco real como aprovador_ipi, sem senha e com troca obrigatória. Commit feito.
+- [ ] Usuário: digitar a senha provisória dos 3 em Configurações › Usuários, mandar os convites (QR) e dar o push.

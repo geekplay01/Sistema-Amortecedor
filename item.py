@@ -55,6 +55,22 @@ def _anomalias(code, pid):
     except Exception: pass
     return [{"tab": t, "texto": x} for t, x in out]
 
+def previa(pid):
+    """Update 20: resumo pequeno para a prévia da ficha (passar o mouse na etiqueta do código): só o produto, as medidas, 3 aplicações e a cobertura.
+    Leve de propósito — a ficha inteira (ficha()) consulta vendas, pedidos, garantia, desenhos etc."""
+    import bi03
+    p = q1("SELECT id, perfect_code, description, system_type, catalog_line, weight_kg, catalog_position FROM products WHERE id=?", (pid,))
+    if not p: return None
+    code = p["perfect_code"]
+    d = q1("SELECT lmin_mm, lmax_mm, rod_diameter_mm FROM dimensions WHERE product_id=?", (pid,)) or {}
+    apl = q("SELECT make, model, year_from, year_to, axle FROM applications WHERE product_id=? ORDER BY make, model, year_from", (pid,))
+    try: cob = ((_estoque(code)["row"]) or {}).get("cobertura")
+    except Exception: cob = None
+    try: ipi = bi03.ipi(code)
+    except Exception: ipi = None
+    return {"id": pid, "code": code, "description": p["description"], "no_catalogo": p["catalog_position"] is not None, "sistema": p["system_type"],
+            "linha": p["catalog_line"], "peso": p["weight_kg"], "ipi": ipi, "medidas": d, "apl": apl[:3], "napl": len(apl), "cob": cob}
+
 def ficha(code):
     import queries, concorrentes, analytics, curva_abc, leadtime, garantias, drawings, bi03
     code = re.sub(r"\s+", "", str(code or "")).upper()

@@ -367,6 +367,11 @@ def item_by_id(pid):
     from urllib.parse import quote
     p = queries.q1("SELECT perfect_code FROM products WHERE id=?", (pid,)) or abort(404)
     return redirect("/item/" + quote(p["perfect_code"]))
+@app.get("/api/item-id/<int:pid>/previa")
+def api_item_previa(pid):
+    """Update 20: resumo da prévia da ficha (etiqueta do código, ao passar o mouse)."""
+    import item
+    return jsonify(item.previa(pid) or abort(404))
 @app.get("/item/<path:code>")
 def item_page(code):
     """Página do item (etapa 17 · Q9): aberta pela Pesquisa e por qualquer código clicável."""
@@ -730,9 +735,10 @@ def _ipi_quem():
     return k, auth.is_admin() and not k
 
 def _ipi_link():
-    """Endereço da tela dos aprovadores pela rede (para o aviso por e-mail); None se o acesso pela rede não estiver ativo."""
-    e = _celular()["enderecos"]
-    return e[0] + "/aprovacao-ipi" if e and _celular()["ativo"] else None
+    """Endereço da tela dos aprovadores pela rede (para o aviso por e-mail); None se o acesso pela rede não estiver ativo.
+    Update 20: sempre o endereço fixo (rules.endereco_celular), o mesmo do QR code."""
+    c = _celular()
+    return c["endereco"] + "/aprovacao-ipi" if c["ativo"] else None
 
 @app.get("/api/ipi/aprovador")          # tela do perfil «Aprovador IPI» (update 19: cada um vê a sua etapa e os aprovados do mês)
 def api_ipi_aprovador():
@@ -924,15 +930,39 @@ def _enderecos():
     return sorted({i for i in ips if not i.startswith("127.")})
 
 def _celular():
-    host = app.config.get("HOST_ATIVO") or "127.0.0.1"; porta = app.config.get("PORTA_ATIVA") or 5000
+    host = app.config.get("HOST_ATIVO") or "127.0.0.1"; porta = app.config.get("PORTA_ATIVA") or 5000; ip = rules.endereco_celular(); locais = _enderecos()
     return {"ligado": rules.acesso_celular(), "ativo": host not in ("127.0.0.1", "localhost", "::1"),
-            "enderecos": [f"http://{i}:{porta}" for i in _enderecos()]}
+            "enderecos": [f"http://{i}:{porta}" for i in locais],
+            "ip": ip, "endereco": f"http://{ip}:{porta}", "presente": ip in locais, "ips": locais}          # update 20: um endereço só, fixo; «presente» = o PC ainda tem esse IP
 
 @app.put("/api/sistema/celular")
 def api_sistema_celular():
-    admin_only(); b = request.get_json(force=True) or {}
-    rules.set_setting("acesso_celular", "1" if str(b.get("ligado")).strip().lower() in ("1", "true", "sim", "on") else "0", (auth.current_user() or {}).get("username"))
+    admin_only(); b = request.get_json(force=True) or {}; quem = (auth.current_user() or {}).get("username")
+    if "ligado" in b: rules.set_setting("acesso_celular", "1" if str(b.get("ligado")).strip().lower() in ("1", "true", "sim", "on") else "0", quem)
+    if b.get("ip"):          # update 20: troca o endereço fixo (só um IPv4 da rede local)
+        ip = str(b["ip"]).strip()
+        if not re.fullmatch(r"(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)", ip) or ip.startswith("127."): return jsonify(error="Endereço inválido: use um IP da rede, como 192.168.11.107."), 400
+        rules.set_setting("endereco_celular", ip, quem)
     return jsonify(_celular())
+
+def _qr_url():
+    """Update 20: o QR code leva ao endereço fixo + um caminho do próprio app (ex.: /login?u=mariana)."""
+    d = request.args.get("d") or "/"
+    if not d.startswith("/") or d.startswith("//"): d = "/"
+    return _celular()["endereco"] + d
+
+@app.get("/api/sistema/qr.svg")
+def api_sistema_qr_svg():
+    import segno, io
+    buf = io.BytesIO(); segno.make(_qr_url(), error="m").save(buf, kind="svg", scale=8, border=2, dark="#202D56", light="#FFFFFF", xmldecl=False, svgns=True)
+    r = app.response_class(buf.getvalue(), mimetype="image/svg+xml"); r.headers["Cache-Control"] = "no-store"; return r
+
+@app.get("/api/sistema/qr.png")
+def api_sistema_qr_png():
+    import segno, io
+    buf = io.BytesIO(); segno.make(_qr_url(), error="m").save(buf, kind="png", scale=12, border=3, dark="#202D56")
+    nome = re.sub(r"[^\w.-]+", "_", (request.args.get("nome") or "acesso-celular"))[:40]
+    r = app.response_class(buf.getvalue(), mimetype="image/png"); r.headers["Content-Disposition"] = f'attachment; filename="QR {nome}.png"'; return r
 
 @app.post("/api/sistema/fechar")
 def api_sistema_fechar():
@@ -965,6 +995,11 @@ if __name__ == "__main__":
         print("O sistema já está aberto nesta porta: só abri o navegador."); sys.exit(0)
     if os.environ.get("PSD_SCHEDULER", "on") != "off": data_pipeline.start_scheduler(on_done=_after_sync)      # sincronização diária automática (DEV_SYNC_HOURS, padrão 24)
     threading.Thread(target=_aquecer, daemon=True).start()
+    if auth.enabled():          # update 20: contas dos aprovadores de IPI (sem senha; o administrador define a provisória em Configurações › Usuários)
+        try:
+            _novos = auth.garantir_aprovadores()
+            if _novos: print("Contas criadas (perfil Aprovador IPI, sem senha ainda):", ", ".join(_novos))
+        except Exception as e: print("Contas dos aprovadores:", e)
     if os.environ.get("PSD_ABRIR") == "1": threading.Timer(1.5, webbrowser.open, (url,)).start()
     host = os.environ.get("HOST") or ("0.0.0.0" if rules.acesso_celular() else "127.0.0.1")      # update 8: «Acesso pelo celular» atende a rede
     # update 8: pelo atalho (pythonw, sem janela) o sistema fecha sozinho quando a última aba fecha; PSD_AUTOFECHAR=0 desliga.

@@ -1,5 +1,6 @@
 /* Tela · Envio de amostra — visual Tailwind (etapa 16). Fluxo: Compra (SC) → Chegou ⇒ Pendente projeto → Enviada (com o EX do fornecedor) → Finalizada (shipments.py).
-   Cartões por fornecedor (clique filtra; ✎ edita o EX), atalhos de status (padrão «Em aberto»; «Todos» inclui finalizados), seleção em lote.
+   Cartões por fornecedor (clique filtra; ✎ edita o EX), atalhos de status (padrão «Em aberto»; «Todos» inclui finalizados), seleção em lote
+   («Selecionar todos» da página no topo e a doca de ações, update 20).
    Filtros na URL e lembrados (PSDTW.filtros); Excel com os mesmos filtros. Diálogos (novo, editar, enviar) seguem o estilo antigo. */
 (function () {
   const { $, $$, esc, J, post, qs, root, fail, dlg, dmy, dwFill } = PSD;
@@ -20,7 +21,6 @@
       <div id="eg" class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4"></div>
       <div id="eq" class="flex flex-wrap items-center gap-2"></div>
       <form id="ef" class="flex flex-wrap items-center gap-2" autocomplete="off"></form>
-      <div id="ebar" class="hidden flex-wrap items-center gap-2 rounded-xl border border-blue-500/30 bg-blue-500/10 px-4 py-2 text-sm text-ink"></div>
       <div id="emeta" class="flex flex-wrap items-center justify-between gap-3 text-sm text-mute"></div>
       <div id="et"></div><div id="ep" class="flex items-center justify-center gap-3 text-sm text-mute"></div>
     </div>`;
@@ -37,20 +37,26 @@
       $("#eq").innerHTML = `<span class="mr-1 psd-rot">Status</span>` + [["abertos", "Em aberto", s.pendente_projeto + s.enviada], ["pendente_projeto", "Pendente projeto", s.pendente_projeto, true], ["enviada", "Amostra enviada", s.enviada], ["finalizada", "Finalizadas", s.finalizada], ["todos", "Todos", s.pendente_projeto + s.enviada + s.finalizada]]
         .map(([k, l, n, forte]) => chip(`data-st="${k}"`, l, st === k, n, forte)).join(""); };
     const selecionados = () => $$(".esel:checked", root).map(c => +c.value);
-    const barra = () => { const n = selecionados().length, b = $("#ebar"); b.classList.toggle("hidden", !n); b.classList.toggle("flex", !!n);
-      b.innerHTML = n ? `<b>${nf(n)}</b> selecionado(s) <button type="button" class="rounded-lg bg-blue-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-blue-700" data-ea="send">Marcar como enviada…</button><button type="button" class="${botao}" data-ea="finalizada">Finalizar</button><button type="button" class="${botao}" data-ea="pendente_projeto">Voltar p/ pendente projeto</button><button type="button" class="${botao}" data-ea="x">Limpar seleção</button>` : ""; };
+    /* update 20: «Selecionar todos» (da página) no topo da tabela e a doca com as mesmas ações de antes */
+    let paginas = 1;
+    const limpar = () => { $$(".esel", root).forEach(c => c.checked = false); barra(); };
+    const barra = () => { const n = selecionados().length, tot = $$(".esel", root).length, t = $("#esetopo");
+      $$(".esel", root).forEach(c => { const tr = c.closest("tr"); if (tr) tr.classList.toggle("psd-marcada", c.checked); });
+      if (t) { t.innerHTML = tot ? TW.seltopo({ n, total: tot, rotulo: paginas > 1 ? "Selecionar todos desta página" : "Selecionar todos", resumo: `${nf(tot)} ${tot === 1 ? "envio" : "envios"}${paginas > 1 ? " nesta página" : ""}` }) : ""; TW.meio(t); }
+      TW.doca({ n, botoes: `<button type="button" class="psd-btn prim psd-dprim" data-ea="send">${TW.ico("send", "sm")}<span>Marcar como enviada…</span></button><button type="button" class="psd-btn" data-ea="finalizada">Finalizar</button><button type="button" class="psd-btn" data-ea="pendente_projeto">Voltar p/ pendente projeto</button>`,
+        aoClicar: e => { const b = e.target.closest("[data-ea]"); if (b) acaoLote(b.dataset.ea); }, aoLimpar: limpar }); };
 
     const carregar = async () => {
       const f = F.get();
-      $("#et").innerHTML = PSDTW.carregando("Carregando envios…"); $("#ep").innerHTML = "";
+      $("#et").innerHTML = PSDTW.carregando("Carregando envios…"); $("#ep").innerHTML = ""; barra();
       try {
-        const d = await J("/api/shipments?" + qs({ ...f, status: status(), page: pg })), pages = Math.max(1, Math.ceil(d.total / d.size)), novo = !sums; sums = d.summary; rows = d.rows;
+        const d = await J("/api/shipments?" + qs({ ...f, status: status(), page: pg })), pages = Math.max(1, Math.ceil(d.total / d.size)), novo = !sums; sums = d.summary; rows = d.rows; paginas = pages;
         desenharTopo(); if (novo) desenharFiltros();
         const n = Object.keys(f).filter(k => !(k === "status" && f[k] === "abertos")).length;
         $("#emeta").innerHTML = `<span><b class="text-ink">${nf(d.total)}</b> envio(s)${n ? `, ${n} filtro(s) ativo(s)` : ""}</span>
           <a class="rounded-lg bg-blue-600 px-3.5 py-2 text-sm font-semibold text-white hover:bg-blue-700" href="/api/export/envio.xlsx?${new URLSearchParams({ ...f, status: status() })}">${PSDTW.ico("download", "sm")} Baixar Excel</a>`;
-        $("#et").innerHTML = TW.table([{ h: '<input type="checkbox" class="eall" title="Selecionar a página">' }, { h: "Código" }, { h: "Aplicação", nw: false }, { h: "Lado" }, { h: "Fornecedor" }, { h: "EX" }, { h: "SC" }, { h: "Recebida" }, { h: "Status" }, { h: "Enviada em" }, { h: "Rastreio" }, { h: "Projeto PERFECT" }, { h: "" }], d.rows.map(r => {
-          const code = r.product_id ? `<a href="#" class="font-semibold text-blue-600" data-ficha="${r.product_id}">${esc(r.perfect_code)}</a>` : r.rd ? `<a href="#" class="font-semibold text-blue-600" data-rd="${r.rd}" data-code="${esc(r.perfect_code)}">${esc(r.perfect_code)}</a>` : `<b>${esc(r.perfect_code)}</b>`;
+        $("#et").innerHTML = '<div id="esetopo"></div>' + TW.table([{ h: "" }, { h: "Código" }, { h: "Aplicação", nw: false }, { h: "Lado" }, { h: "Fornecedor" }, { h: "EX" }, { h: "SC" }, { h: "Recebida" }, { h: "Status" }, { h: "Enviada em" }, { h: "Rastreio" }, { h: "Projeto PERFECT" }, { h: "" }], d.rows.map(r => {
+          const code = r.product_id ? `${PSD.fcod(r.product_id, r.perfect_code)}` : r.rd ? `<a href="#" class="font-semibold text-blue-600" data-rd="${r.rd}" data-code="${esc(r.perfect_code)}">${esc(r.perfect_code)}</a>` : `<b>${esc(r.perfect_code)}</b>`;
           const s = ST[r.status] || [r.status, "slate"];
           return [`<input type="checkbox" class="esel" value="${r.id}">`, code, `<span class="block max-w-[20rem] truncate" title="${esc(r.application || r.description || "")}">${esc(r.application || r.description || "")}</span>`, r.side ? badge(SDL[r.side], "slate") : nada,
             esc(r.supplier || "–"), r.ex_code ? `<code class="text-xs">${esc(r.ex_code)}</code>` : nada,
@@ -97,16 +103,15 @@
     });
     $("#eg").addEventListener("keydown", e => { const c = e.target.closest("[data-sup]"); if (c && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); c.click(); } });
     $("#ep").addEventListener("click", e => { const b = e.target.closest("[data-p]"); if (b && !b.disabled) { pg = +b.dataset.p; carregar(); scrollTo(0, 0); } });
-    $("#et").addEventListener("change", e => { if (e.target.classList.contains("eall")) $$(".esel", root).forEach(c => c.checked = e.target.checked); if (e.target.matches(".eall,.esel")) barra(); });
+    $("#et").addEventListener("change", e => { if (e.target.hasAttribute("data-seltudo")) { const cs = $$(".esel", root), todos = cs.every(c => c.checked); cs.forEach(c => c.checked = !todos); } if (e.target.matches("[data-seltudo],.esel")) barra(); });
     $("#et").addEventListener("click", e => { const b = e.target.closest("[data-ee]"); if (b) editar(rows.find(x => x.id === +b.dataset.ee)); });
-    $("#ebar").addEventListener("click", async e => { const b = e.target.closest("[data-ea]"); if (!b) return; const ids = selecionados(), a = b.dataset.ea;
-      if (a === "x") { $$(".esel,.eall", root).forEach(c => c.checked = false); return barra(); }
+    const acaoLote = async a => { const ids = selecionados();
       if (a === "send") { const first = rows.find(r => r.id === ids[0]);
         return dialog(`Marcar ${ids.length} amostra(s) como enviada(s)`, `<label>Fornecedor (define o EX)${supSel("sf", first && first.supplier)}</label><label>Data do envio<input type="date" id="sd" value="${new Date().toISOString().slice(0, 10)}"></label><label>Rastreio / documento<input id="st" placeholder="opcional"></label><label>Observações<input id="sn" placeholder="opcional"></label>`,
           () => post("/api/shipments/send", { ids, supplier: val("sf"), date: val("sd"), tracking: val("st"), notes: val("sn") }), "Marcar como enviada"); }
       const acao = a === "finalizada" ? "Finalizar" : "Voltar para pendente projeto";
       if (!await PSDTW.confirmar({ titulo: `${acao}?`, texto: `${ids.length} envio(s) selecionado(s).`, nota: "Dá para desfazer mudando o status de novo.", botao: acao, icone: "send" })) return;
-      try { await post("/api/shipments/status", { ids, status: a }); PSDTW.toast(`${ids.length} envio(s): ${a === "finalizada" ? "finalizado(s)" : "de volta para pendente projeto"}.`); carregar(); } catch (er) { PSDTW.erro(er); } });
+      try { await post("/api/shipments/status", { ids, status: a }); PSDTW.toast(`${ids.length} envio(s): ${a === "finalizada" ? "finalizado(s)" : "de volta para pendente projeto"}.`); carregar(); } catch (er) { PSDTW.erro(er); } };
 
     desenharFiltros(); await carregar();
   }

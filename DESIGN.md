@@ -284,7 +284,45 @@ Um cartão (`.psd-banc`): cabeçalho com o código, a descrição e os dados do 
   para a Prexx» (superfície com borda, botão verde) só para a Mariana. «Próximos cadastros» vira só a frase «ainda não há itens».
   No Monitoramento de IPI: faixa de etapas no topo (Aguardando liberação, Mariana e Gabriel Santos, Gabriel Gusmão, Outro IPI pedido,
   Recentemente aprovados), botões «Avisar …» (ícone `bell`), coluna de seleção e barra `#isel` com as ações da aba (Liberar para aprovação,
-  Voltar para aguardando, Marcar como já aprovado; na aba Recentes, as marcas da Prexx).
+  Voltar para aguardando, Marcar como já aprovado; na aba Recentes, as marcas da Prexx). **[update 20: a barra `#isel` virou a doca, §6.4h]**
+  **Update 20 (03/12/2026, /ui-ux-pro-max + /frontend-design, maquete aprovada):** a seleção vale para tudo em que a pessoa pode agir (falta a
+  assinatura dela; para a Mariana, também aprovados e pendentes da Prexx). **Faixa `.ap-seltopo`** antes dos grupos, presa no alto ao rolar
+  (borda verde quando há seleção): «Selecionar todos» (caixa de três estados, 44 px de alvo) e o resumo («3 para assinar e 2 aprovados para a Prexx»).
+  Cada grupo ganha a caixa de três estados `.ap-gsel` antes do número; a linha marcada fica `.ap-linha.marcada` (verde a 7 %). **Doca `.ap-doca`**
+  no lugar de `.ap-barra`, de «Aprovar todos» e de «Selecionar aprovados»: sobe de baixo com mola (0,42 s; sai em 0,18 s), o número em Barlow 32 px
+  verde **rola** para cima ao somar e para baixo ao tirar (`aria-live`), «✓ Assinar N» verde com **um brilho** que atravessa ao aparecer,
+  «Pendente aprovação Prexx (n)», «Aprovado Prexx (n)» e «Limpar». Esc limpa; trocar «Como …» limpa. Assinar em lote confirma com a conta por IPI
+  («2 a 10,4% e 1 a 2,6%») e o aviso tem «Desfazer»; o aviso sobe acima da doca (`.ap-aviso.sobe`). Celular (≤ 900 px): doca na largura toda,
+  «✕» no canto, rótulos curtos («Pendente Prexx»), «Assinar» ocupa a linha. Movimento reduzido: sem mola, rolagem nem brilho.
+### 6.4h Seleção em lote no app todo (update 20, mesmo padrão da tela dos aprovadores, nas cores do app)
+`PSDTW.seltopo({n, total, rotulo, resumo})` + `PSDTW.meio(el)` e `PSDTW.doca({n, botoes, aoClicar, aoLimpar})` em `tw.js`; CSS `.psd-seltopo`,
+`.psd-doca` em `marca.css`. **Onde:** Monitoramento de IPI e Envio de amostra (as outras caixas do app — «Conferida», «Enviar»,
+«Pendente fornecedor», «Só diferenças» — são campos, não seleção em lote). Regras:
+- A faixa «Selecionar todos» fica **acima da tabela** (não no cabeçalho da coluna), presa ao rolar, borda `--b600` quando há seleção; a coluna de caixas
+  fica sem título. Com paginação, o rótulo diz «Selecionar todos desta página». Linha marcada `tr.psd-marcada` (azul a 8 %).
+- A doca é **uma só** por tela (fica no `body`): número em Barlow 32 px `--b600` (claro) / `--blue` (escuro) que rola, «item(ns) selecionado(s)», os
+  botões **da própria tela** (`.psd-btn`; a principal `.prim.psd-dprim` com o brilho) e «Limpar». Esc limpa quando não há diálogo aberto. Os avisos
+  (`.psd-toasts`) sobem para não ficar atrás dela. Celular (≤ 767 px): largura toda, «✕» no canto, «Limpar» some, botões em duas colunas.
+- Nada muda nas ações: os botões levam os mesmos textos e chamam o mesmo código de antes.
+### 6.4i Etiqueta do código e prévia da ficha (update 20, /frontend-design, maquete aprovada)
+- `PSD.fcod(id, código)` (`core.js`) → `a.psd-fcod`: pílula de 26 px (borda `--line`, raio 7 px, Barlow 600 13 px, números tabulares) com a
+  **folhinha da ficha** (SVG 12 × 15: página, três linhas e a **dobra vermelha** `--pf-red`, o detalhe da marca). Hover/aberta: borda e texto `--blue`,
+  fundo `--hover`, a dobra cresce 1,35×. Foco visível com o anel `--focus`. Usada onde o link era o próprio código (Produtos, Catálogo, Anomalias,
+  Brands, Damping, Desenhos, Envio, Lados, Pendências, Amostras, lista de produtos). «Ficha»/«abrir ficha» e o par da tela Lados continuam como eram.
+- **Prévia** `.psd-fprev` (340 px, raio 14 px, sombra longa): cabeçalho com código (Barlow 19 px), descrição e selo «No catálogo» (verde) / «Fora do
+  catálogo» (âmbar); corpo com a **silhueta proporcional** do amortecedor (corpo, haste e olhais; cota vermelha = LMAX, cinza = LMIN; sem texto
+  dentro do desenho) e a lista Linha, IPI, Comprimento, Haste, Sistema, Peso, Estoque; embaixo, até 3 aplicações e «e mais N aplicações».
+  Abre 280 ms depois do mouse parar (na hora com Tab), fecha 160 ms depois de sair, com Esc ou ao rolar; vira para cima quando não cabe embaixo.
+  `@media (hover:none)`: sem prévia. Movimento reduzido: sem transição.
+### 6.4j Usuários, convite e QR code (update 20)
+- Tela de entrada ganha os modos **«Criar acesso»** (`/cadastro`, com o aviso verde `.lg-ok` depois de enviar) e **«Crie a sua senha»** (`/trocar-senha`,
+  sem o campo de usuário, «Olá, fulano…»), com o link discreto `.lg-alt` embaixo do botão («Ainda não tem acesso? Criar acesso», «Voltar para entrar», «Sair»).
+- **QR code** `.psd-qr`: sempre em **fundo branco** com 8 px de respiro e raio 14 px (a câmera lê também no tema escuro), 168 px; ao lado o endereço em
+  Barlow 18 px e as ações («Baixar QR code», «Trocar o endereço»). Aviso âmbar `.psd-qr-av` (ícone `triangle-alert`) quando o PC não está com o IP fixo.
+  O mesmo bloco aparece no **Convite** (diálogo `.psd-confirm.psd-convite`, 520 px).
+- Configurações › Usuários: selos de estado («pediu acesso» âmbar, «sem senha: defina a provisória» vermelho, «cria a senha no 1º acesso» cinza);
+  pedidos de acesso no topo (aviso âmbar); «Novos usuários» com linhas usuário + perfil (`.psd-unovo`), «Outra pessoa» e uma senha provisória só.
+  Ao abrir qualquer tela, o administrador vê o aviso «N pedidos de acesso» (toast `info`, fixo, uma vez por sessão do navegador) com o link para Usuários.
 ### 6.5 Retorno e estados
 - Carregando: `PSDTW.esqueleto(linhas, kpis)` no lugar do conteúdo (preferir a texto «Carregando…»); `carregando()` para blocos pequenos.
 - Vazio: `PSDTW.empty(texto)` — frase curta com o que fazer.

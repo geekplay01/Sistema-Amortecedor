@@ -570,5 +570,27 @@ window.PSDTW = (() => {
   const UFN = { AC: "Acre", AL: "Alagoas", AP: "Amapá", AM: "Amazonas", BA: "Bahia", CE: "Ceará", DF: "Distrito Federal", ES: "Espírito Santo", GO: "Goiás", MA: "Maranhão", MT: "Mato Grosso",
     MS: "Mato Grosso do Sul", MG: "Minas Gerais", PA: "Pará", PB: "Paraíba", PR: "Paraná", PE: "Pernambuco", PI: "Piauí", RJ: "Rio de Janeiro", RN: "Rio Grande do Norte", RS: "Rio Grande do Sul",
     RO: "Rondônia", RR: "Roraima", SC: "Santa Catarina", SP: "São Paulo", SE: "Sergipe", TO: "Tocantins" };
-  return { esc, nf, brl, brl0, dmy, badge, kpi, card, notice, empty, table, input, select, btn, csv, nome, filtros, ico, stripes, toast, confirmar, erro, editarCodigos, fobRD, enviar, carregando, esqueleto, grafico, CORES, curto, segmentos, medidor, rosca, anel, legenda, barra, pintarBarra, ligarBarra, botao, ops, etiquetas, zonaPlanilha, ligarPlanilha, UFN };
+  /* ---- update 20 (/ui-ux-pro-max + /frontend-design, o mesmo padrão aprovado na tela da Mariana): seleção em lote ----
+     seltopo: faixa «Selecionar todos» (presa no alto ao rolar) com a caixa de três estados e o resumo. Depois de pôr no DOM, chame meio(el).
+       seltopo({ n, total, rotulo, resumo })  — a caixa leva data-seltudo; a tela trata o clique/mudança como antes.
+     doca: barra que sobe de baixo quando há seleção; o número rola quando muda; some descendo ao limpar. Esc ou «Limpar» chamam aoLimpar.
+       doca({ n, botoes: html, aoClicar(e), aoLimpar() }) — n = 0 esconde. Os botões são da própria tela (cada uma mantém as suas ações). */
+  const seltopo = ({ n = 0, total = 0, rotulo = "Selecionar todos", resumo = "" } = {}) =>
+    `<div class="psd-seltopo${n ? " ativa" : ""}"><label class="psd-tudo"><input type="checkbox" data-seltudo ${total && n === total ? "checked" : ""} ${n && n < total ? "data-meio" : ""} ${total ? "" : "disabled"}><span>${rotulo}</span></label>${resumo ? `<span class="psd-selres">${resumo}</span>` : ""}</div>`;
+  const meio = el => (el || document).querySelectorAll("input[data-meio]").forEach(i => { i.indeterminate = true; });
+  const X = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>';
+  let _doca = null, _docaN = 0, _docaO = {};
+  const doca = (o = {}) => { const n = o.n || 0; _docaO = o;
+    if (!n) { if (_doca && !_doca.classList.contains("sai")) { const x = _doca; x.classList.add("sai"); setTimeout(() => { x.remove(); if (_doca === x) _doca = null; }, 200); } _docaN = 0; document.body.classList.remove("psd-com-doca"); return; }
+    if (!_doca || _doca.classList.contains("sai")) {
+      _doca = Object.assign(document.createElement("div"), { className: "psd-doca" }); _doca.setAttribute("role", "region"); _doca.setAttribute("aria-label", "Itens selecionados");
+      _doca.innerHTML = `<div class="psd-dn"><span class="psd-dnum" aria-live="polite"></span><span class="psd-drot"></span><button type="button" class="psd-dx" data-docalimpa aria-label="Limpar seleção">${X}</button></div><div class="psd-dbt"></div>`;
+      _doca.addEventListener("click", e => { if (e.target.closest("[data-docalimpa]")) return _docaO.aoLimpar && _docaO.aoLimpar(); if (_docaO.aoClicar) _docaO.aoClicar(e); });
+      document.body.appendChild(_doca); _docaN = 0; }
+    if (n !== _docaN) { _doca.querySelector(".psd-dnum").innerHTML = `<span class="v ${n > _docaN ? "sobe" : "desce"}">${nf(n)}</span>`; _docaN = n; }
+    _doca.querySelector(".psd-drot").textContent = n === 1 ? "item selecionado" : "itens selecionados";
+    _doca.querySelector(".psd-dbt").innerHTML = (o.botoes || "") + `<button type="button" class="psd-btn psd-dlimpa" data-docalimpa>${X}<span>Limpar</span></button>`;
+    document.body.classList.add("psd-com-doca"); };
+  document.addEventListener("keydown", e => { if (e.key === "Escape" && _doca && !_doca.classList.contains("sai") && !document.querySelector("dialog[open]") && _docaO.aoLimpar) _docaO.aoLimpar(); });
+  return { seltopo, meio, doca, esc, nf, brl, brl0, dmy, badge, kpi, card, notice, empty, table, input, select, btn, csv, nome, filtros, ico, stripes, toast, confirmar, erro, editarCodigos, fobRD, enviar, carregando, esqueleto, grafico, CORES, curto, segmentos, medidor, rosca, anel, legenda, barra, pintarBarra, ligarBarra, botao, ops, etiquetas, zonaPlanilha, ligarPlanilha, UFN };
 })();

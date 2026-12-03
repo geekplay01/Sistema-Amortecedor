@@ -13,7 +13,7 @@
   const mini = "rounded-lg border border-line bg-card px-2.5 py-1 text-xs font-semibold text-ink hover:bg-slate-500/10";
   const ABAS = [["familia", "Família: catálogo × Inmetro"], ["ean", "EAN divergente"], ["pesoean", "Peso e EAN × BI03"], ["protheus", "Pendente cadastro Protheus"], ["cross", "Cross × servidor"], ["repetidos", "Concorrentes repetidos"], ["corrigido", "Cross corrigido no app"], ["sugestoes", "Sugestões de equivalência"]];
   const aba = (t, label, on, n) => `<a href="/anomalias?tab=${t}" data-aba="${t}" class="-mb-px border-b-2 px-3 py-2 text-sm font-semibold no-underline ${on ? "border-blue-500 text-blue-600" : "border-transparent text-mute hover:text-ink"}">${label}${n != null ? ` ${nf(n)}` : ""}</a>`;
-  const ficha = (id, code) => `<a href="#" class="font-semibold text-blue-600" data-ficha="${id}">${esc(code)}</a>`;
+  const ficha = (id, code) => `${PSD.fcod(id, code)}`;
   function anomalias() {
     const pedida = new URLSearchParams(location.search).get("tab"), tab = ABAS.some(([t]) => t === pedida) ? pedida : "familia";
     try { localStorage.removeItem("psd-anomalias-aba"); } catch (e) { }          // a versão anterior lembrava a aba

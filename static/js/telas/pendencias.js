@@ -56,7 +56,7 @@
       $("#pm").innerHTML = `<b class="text-ink">${nf(d.total)}</b> pendência(s)${n ? `, ${n} filtro(s) ativo(s)` : ""}${ok ? `, <span class="font-semibold text-emerald-600">${esc(ok)}</span>` : ""}`;
       $("#pt").innerHTML = TW.table([{ h: "Produto" }, { h: "Tipo" }, { h: "Campo" }, { h: "Descrição", nw: false }, { h: "Desde" }, { h: "Status" }, { h: "" }],
         d.rows.map(x => [
-          x.product_id ? `<a href="#" class="font-semibold text-blue-600" data-ficha="${x.product_id}">${esc(x.perfect_code)}</a>` : '<span class="text-mute">–</span>',
+          x.product_id ? `${PSD.fcod(x.product_id, x.perfect_code)}` : '<span class="text-mute">–</span>',
           badge(KIND[x.kind] ? KIND[x.kind][0] : x.kind, KIND[x.kind] ? KIND[x.kind][1] : "slate"), esc(nomeCampo(x.field || "")) || '<span class="text-mute">–</span>',
           `<span class="block min-w-[18rem]">${descricao(x.description)}</span>`, TW.dmy(x.created_at), badge(x.status, STB[x.status]),
           x.status === "aberta" ? `<span class="flex gap-1">${usavel(x) ? `<button type="button" class="${mini}" data-ap="${x.id}" title="Grava «${esc(usavel(x)[1])}» no produto (no lugar de «${esc(usavel(x)[0])}») e resolve">Usar o da planilha</button>` : ""}<button type="button" class="${mini}" data-pd="${x.id}" data-s="resolvida">Resolver</button><button type="button" class="${mini}" data-pd="${x.id}" data-s="ignorada">Ignorar</button></span>`

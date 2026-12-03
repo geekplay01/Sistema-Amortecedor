@@ -88,7 +88,7 @@
         $("#lmeta").innerHTML = `<b class="text-ink">${nf(d.total)}</b> item(ns)${ativos ? `, ${ativos} filtro(s) ativo(s)` : ""}`;
         $("#lt").innerHTML = TW.table([{ h: "Código" }, { h: "Descrição", nw: false }, { h: "Eixo" }, { h: "Lado" }, { h: "Par (outro lado)" }, { h: "Traseiro (mesma aplicação)", nw: false }, { h: "Dianteiro (mesma aplicação)", nw: false },
           { h: "Possuímos?" }, { h: "Conjunto do veículo", nw: false }, { h: "Veículos", nw: false }], d.rows.map(i => [
-          `<a href="#" class="font-semibold text-blue-600" data-ficha="${i.id}">${esc(i.code)}</a>${window.psdCode ? " " + psdCode(i.code, "↗") : ""}${i.status !== "ativo" ? " " + badge(i.status === "inativo" ? "inativo" : "em breve", i.status === "inativo" ? "red" : "amber") : ""}`,
+          `${PSD.fcod(i.id, i.code)}${window.psdCode ? " " + psdCode(i.code, "↗") : ""}${i.status !== "ativo" ? " " + badge(i.status === "inativo" ? "inativo" : "em breve", i.status === "inativo" ? "red" : "amber") : ""}`,
           `<span class="block min-w-[14rem] max-w-[22rem] truncate" title="${esc(i.description || "")}">${esc(i.description || "")}</span>`, AXL[i.axle] || nada(), lado(i.side), par(i),
           outroEixo(i.rear, i.axle === "dianteiro"), outroEixo(i.front, i.axle === "traseiro"),
           POSSUI[i.other_axle] ? badge(...POSSUI[i.other_axle]) : i.other_axle === "sem_aplicacao" ? nada("sem aplicação") : nada(), conjunto(i), veiculos(i)]), { h: "max-h-[65vh]" });

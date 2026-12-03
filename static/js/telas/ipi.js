@@ -1,7 +1,7 @@
 /* Tela · Monitoramento de IPI (update 9, ipi.py). Update 19: a lista é a dos itens em FINALIZANDO CIT, com status MANUAL:
    «Aguardando liberação» → «Liberar para aprovação» (aparece para a Mariana e o Gabriel Santos; abre um rascunho no Gmail avisando) → as duas
    assinaturas → Gabriel Gusmão → «IPI aprovado» (aba «Recentemente aprovados», só o mês) → Prexx. «Já aprovado» = aprovado fora do app.
-   Faixa do fluxo (cada número filtra), seleção com a barra de ações, abas Em aprovação · Recentemente aprovados · Já aprovados · Anomalias · Próximos.
+   Faixa do fluxo (cada número filtra), seleção com «Selecionar todos» no topo e a doca de ações (update 20), abas Em aprovação · Recentemente aprovados · Já aprovados · Anomalias · Próximos.
    O envio por e-mail do update 9 fica escondido (o código continua no ipi.py). */
 (function () {
   const { $, esc, J, qs, root, fail } = PSD;
@@ -40,13 +40,16 @@
     const F = TW.filtros("monitoramento-ipi", ["sit", "ipi", "q", "aba"]); let d = null, seq = 0; const sel = new Set();
     root.innerHTML = `<div class="psd-ipit"><div id="iacao" class="acao"></div>
       <div id="ifluxo"></div><div id="iabas"></div><div id="ibar"></div>
-      <div id="isel" class="mb-2 hidden flex-wrap items-center gap-2 rounded-xl border border-blue-500/30 bg-blue-500/10 px-4 py-2 text-sm text-ink" role="region" aria-label="Itens selecionados"></div>
       <div id="icorpo">${TW.carregando("Lendo o servidor…")}</div></div>`;
     const lista = () => ABA_LISTA[F.get().aba || ""] || "aprovacao";
     const api = () => { const s = F.get(); return { lista: lista(), sit: s.sit || "", ipi: s.ipi || "", q: s.q || "" }; };
-    const barraSel = () => { const b = $("#isel"), n = sel.size, A = ACOES[lista()] || [];
-      b.classList.toggle("hidden", !n); b.classList.toggle("flex", !!n);
-      b.innerHTML = n ? `<b>${nf(n)}</b> selecionado(s) ${A.map(([k, t, c, ic]) => `<button type="button" class="psd-btn ${c}" data-sel="${k}">${TW.ico(ic, "sm")}${t}</button>`).join("")}<button type="button" class="psd-btn" data-sel="x">Limpar seleção</button>` : ""; };
+    /* update 20: «Selecionar todos» no topo da lista e a doca com as ações da aba (as mesmas de antes) */
+    const topoSel = () => { const t = $("#isetopo"); if (!t || !d) return; t.innerHTML = TW.seltopo({ n: sel.size, total: d.itens.length, resumo: `${nf(d.itens.length)} ${d.itens.length === 1 ? "item" : "itens"} nesta lista` }); TW.meio(t);
+      root.querySelectorAll("[data-item]").forEach(x => { x.checked = sel.has(x.dataset.item); const tr = x.closest("tr"); if (tr) tr.classList.toggle("psd-marcada", x.checked); }); };
+    const barraSel = () => { const n = sel.size, A = ACOES[lista()] || [];
+      TW.doca({ n, botoes: A.map(([k, t, c, ic]) => `<button type="button" class="psd-btn ${c}${c ? " psd-dprim" : ""}" data-sel="${k}">${TW.ico(ic, "sm")}<span>${t}</span></button>`).join(""),
+        aoClicar: e => { const b = e.target.closest("[data-sel]"); if (b) agirSel(b.dataset.sel); }, aoLimpar: () => { sel.clear(); barraSel(); } });
+      topoSel(); };
     const desenhar = () => {
       const s = F.get(), K = d.kpi, aba = s.aba || "", ap = d.aprovadores;
       $("#iacao").innerHTML = TW.botao("Baixar Excel", { href: `/api/export/ipi.xlsx?${qs(api())}`, icone: "download", secundario: true })
@@ -69,18 +72,18 @@
       TW.pintarBarra($("#ibar"), { busca: { valor: s.q, ph: "ID, código, veículo, aplicação ou marca" },
         atalhos: lista() === "aprovacao" ? [{ k: "ipi", v: "10.4", l: "10,4 leve e passeio", n: K.leve, on: s.ipi === "10.4" }, { k: "ipi", v: "2.6", l: "2,6 utilitário e pesado", n: K.pesado, on: s.ipi === "2.6" }] : [],
         etiquetas: TW.etiquetas(s, NOMES, (k, v) => k === "sit" ? SITN[v] || v : k === "ipi" ? nf(+v, 1) : v) });
-      const vivos = new Set(d.itens.map(l => l.id)); [...sel].forEach(id => vivos.has(id) || sel.delete(id)); barraSel();
-      const todos = d.itens.length && d.itens.every(l => sel.has(l.id));
+      const vivos = new Set(d.itens.map(l => l.id)); [...sel].forEach(id => vivos.has(id) || sel.delete(id));
       const texto = { aprovacao: "Selecione os itens que mudaram de status e libere para os aprovadores.", recentes: "Aprovados neste mês; somem da lista na virada do mês.",
         anteriores: "Aprovados fora do app (planilha de 24/11/2026) ou em meses anteriores." }[lista()];
       $("#icorpo").innerHTML = `<p class="mb-2 text-sm text-mute"><span class="font-medium text-ink">${nf(d.itens.length)}</span> item(ns). ${texto}</p>`
-        + (d.itens.length ? TW.table([{ h: `<input type="checkbox" data-tudo aria-label="Selecionar todos" ${todos ? "checked" : ""}>` }, { h: "ID" }, { h: "Código" }, { h: "Situação" }, { h: "IPI servidor" }, { h: "Sugestão" }, { h: "Veículo e aplicação", nw: false }, { h: "Marca" }, { h: "Referências", nw: false }],
+        + (d.itens.length ? `<div id="isetopo"></div>` + TW.table([{ h: "" }, { h: "ID" }, { h: "Código" }, { h: "Situação" }, { h: "IPI servidor" }, { h: "Sugestão" }, { h: "Veículo e aplicação", nw: false }, { h: "Marca" }, { h: "Referências", nw: false }],
           d.itens.map(l => [`<input type="checkbox" data-item="${esc(l.id)}" aria-label="Selecionar ${esc(l.code)}" ${sel.has(l.id) ? "checked" : ""}>`, `<span class="tabular-nums text-mute">${esc(l.id)}</span>`,
             `${cod(l)}<span class="block text-xs text-mute">${esc(cap(l.family))}</span>`,
             `<span class="inline-block min-w-[12rem]">${TW.badge(SIT[l.sit][0], SIT[l.sit][1])}${manual(l)}${assin(l, ap)}${srv(l)}</span>`,
             `${selo(l.ipi, l.ipi != null && l.ipi !== l.sug)}${l.bi03 != null && l.bi03 !== l.ipi ? `<span class="psd-dv">Protheus ${ipi(l.bi03)}</span>` : ""}`,
             `<span class="inline-block min-w-[10rem]">${selo(l.sug)}<span class="block text-xs text-mute">${esc(l.regra)}</span></span>`, `<span class="inline-block min-w-[13rem]">${veic(l)}</span>`, esc(l.brand || "–"), refs(l)]), { h: "max-h-[65vh]" })
           : empty("Nenhum item com estes filtros."));
+      barraSel();
     };
     const anomalias = () => {
       const A = d.anomalias, lst = (xs, f) => xs.length ? `<ul>${xs.map(f).join("")}</ul>` : "";
@@ -106,26 +109,22 @@
     TW.ligarBarra($("#ibar"), { set: (k, v) => aplicar({ [k]: v }), busca: t => aplicar({ q: t }), limpar: () => { const a = F.get().aba; F.clear(); aplicar(a ? { aba: a } : null); } });
     root.addEventListener("change", e => {
       const c = e.target; if (!root.contains(c) || c.type !== "checkbox") return;
-      if (c.hasAttribute("data-tudo")) { d.itens.forEach(l => c.checked ? sel.add(l.id) : sel.delete(l.id)); root.querySelectorAll("[data-item]").forEach(x => { x.checked = c.checked; }); return barraSel(); }
+      if (c.hasAttribute("data-seltudo")) { const todos = d.itens.every(l => sel.has(l.id)); d.itens.forEach(l => todos ? sel.delete(l.id) : sel.add(l.id)); return barraSel(); }
       if (c.dataset.item) { c.checked ? sel.add(c.dataset.item) : sel.delete(c.dataset.item); barraSel(); }
     });
+    const agirSel = async k => { const ids = [...sel];
+      const w = k === "liberar" ? window.open("", "_blank") : null;          /* abre a aba do rascunho já no clique (depois da espera o navegador bloquearia) */
+      try {
+        const r = k.startsWith("px:") ? await post("/api/ipi/aprovador/acao", { acao: "prexx", ids, estado: k.slice(3) || null }) : await post("/api/ipi/status", { acao: k, ids });
+        if (w) { if (r.aviso) w.location = r.aviso; else w.close(); }
+        sel.clear(); barraSel(); TW.toast(`${nf(r.n)} item(ns) ${FEITO[k]}`, { tom: r.n ? "ok" : "info", titulo: r.n ? undefined : "Nada mudou" });
+        if (k === "liberar" && r.n) TW.toast("O rascunho do aviso para a Mariana e o Gabriel Santos abriu no Gmail; revise e envie.", { tom: "info" });
+        carregar();
+      } catch (er) { if (w) w.close(); TW.erro(er); } };
     root.addEventListener("click", async e => {
-      const b = e.target.closest("[data-sit],[data-aba],[data-acao],[data-sel]"); if (!b || !root.contains(b) || b.closest("#ibar")) return;
+      const b = e.target.closest("[data-sit],[data-aba],[data-acao]"); if (!b || !root.contains(b) || b.closest("#ibar")) return;
       if (b.dataset.sit !== undefined) { sel.clear(); return aplicar({ sit: !F.get().aba && (F.get().sit || "") === b.dataset.sit ? "" : b.dataset.sit, aba: "" }); }
       if (b.dataset.aba !== undefined) { sel.clear(); return aplicar({ aba: b.dataset.aba, sit: "", ipi: "" }); }
-      if (b.dataset.sel) {
-        const k = b.dataset.sel, ids = [...sel];
-        if (k === "x") { sel.clear(); return desenhar(); }
-        const w = k === "liberar" ? window.open("", "_blank") : null;          /* abre a aba do rascunho já no clique (depois da espera o navegador bloquearia) */
-        try {
-          const r = k.startsWith("px:") ? await post("/api/ipi/aprovador/acao", { acao: "prexx", ids, estado: k.slice(3) || null }) : await post("/api/ipi/status", { acao: k, ids });
-          if (w) { if (r.aviso) w.location = r.aviso; else w.close(); }
-          sel.clear(); TW.toast(`${nf(r.n)} item(ns) ${FEITO[k]}`, { tom: r.n ? "ok" : "info", titulo: r.n ? undefined : "Nada mudou" });
-          if (k === "liberar" && r.n) TW.toast("O rascunho do aviso para a Mariana e o Gabriel Santos abriu no Gmail; revise e envie.", { tom: "info" });
-          carregar();
-        } catch (er) { if (w) w.close(); TW.erro(er); }
-        return;
-      }
       const a = b.dataset.acao;
       if (a === "aviso") {
         const w = window.open("", "_blank");

@@ -76,7 +76,7 @@
       : `<article class="dw-card orph" data-orph="${c.file_id}" data-name="${esc(c.filename)}" tabindex="0"><div class="dw-th"><div class="sk"></div>${dwTile(c.thumb_id, c.thumb_ext, true)}<span class="rev warn">Sem código</span></div><div class="dw-bd"><b class="clip" title="${esc(c.filename)}">${esc(c.filename)}</b><small class="muted">Clique para informar o código</small></div></article>`;
     // item ainda sem arquivo: código leva à ficha (catálogo) ou à lista DES/R-D
     const REGC = { "Catálogo": "blue", DESENVOLVIMENTO: "amber", REDESENVOLVIMENTO: "violet" };
-    const faltando = c => [c.product_id ? `<a href="#" class="font-semibold text-blue-600" data-ficha="${c.product_id}">${esc(c.code)}</a>`
+    const faltando = c => [c.product_id ? `${PSD.fcod(c.product_id, c.code)}`
         : `<a href="/${c.registries.includes("DESENVOLVIMENTO") ? "desenvolvimento" : "redesenvolvimento"}?q=${encodeURIComponent(c.code)}" class="font-semibold text-blue-600">${esc(c.code)}</a>`,
       `<span class="block min-w-[16rem] max-w-[34rem] truncate" title="${esc(c.description || "")}">${esc(c.description || "")}</span>`,
       c.registries.map(r => badge(r === "DESENVOLVIMENTO" ? "DES" : r === "REDESENVOLVIMENTO" ? "R-D" : r, REGC[r])).join(" ")];

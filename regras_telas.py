@@ -93,7 +93,9 @@ def lista():
         ("desenhos", "Desenhos", [
             "Código e revisão pelo nome do arquivo (RED = redesenvolvimento, DES = desenvolvimento); os cadastros mostram a maior revisão; arquivo idêntico é ignorado.",
             "«Sem desenho» = produto do catálogo sem desenho técnico. «Sem projeto» = DESENVOLVIMENTO em andamento fora do catálogo (não bloqueado, sem ITEM RECEBIDO, sem cancelado) sem Projeto PERFECT."]),
-        ("envio", "Envio de amostra", ["Compra (SC) → Chegou ⇒ Pendente projeto → Enviada (com o EX do fornecedor) → Finalizada. Na importação da Compra_de_amostra só campos vazios são preenchidos."]),
+        ("envio", "Envio de amostra", ["Compra (SC) → Chegou ⇒ Pendente projeto → Enviada (com o EX do fornecedor) → Finalizada. Na importação da Compra_de_amostra só campos vazios são preenchidos.",
+                                       "<b>Seleção em lote</b>: marque os envios (ou «Selecionar todos», que vale para a página aberta); a barra de ações sobe de baixo com o número e "
+                                       "«Marcar como enviada…», «Finalizar» e «Voltar p/ pendente projeto». Esc ou «Limpar» desmarcam."]),
         ("damping", "Damping force", [
             "Faixa = DRAWING × (1 ± tolerância); se DRAWING for menor que o limite da regra carregada, o mínimo ganha e o máximo perde o ajuste. Ponto aprovado se mín ≤ FOUND ≤ máx.",
             "Ensaio <b>reprovado</b> se algum ponto reprovou; <b>aprovado</b> só se todo ponto com DRAWING foi aprovado; senão <b>incompleto</b>. Os valores da regra em uso aparecem na própria tela."]),
@@ -153,7 +155,7 @@ def lista():
             "(ou botão direito › «Tirar o número») para tirar só a posição; Ctrl+Z devolve."]),
         ("monitoramento-ipi", "Monitoramento de IPI", [
             "Itens de DESENVOLVIMENTO em andamento das famílias Amortecedor e Linha pesada, de todas as marcas; um item = uma linha do servidor (ID). Tudo vem do servidor (DESENVOLVIMENTO_PRODUTOS).",
-            "<b>Lista</b>: os itens com status <b>FINALIZANDO CIT</b> no servidor. Até o servidor trazer a etapa, você muda o status de cada item à mão (marque os itens e use a barra): "
+            "<b>Lista</b>: os itens com status <b>FINALIZANDO CIT</b> no servidor. Até o servidor trazer a etapa, você muda o status de cada item à mão (marque os itens ou «Selecionar todos»; a barra de ações sobe de baixo com o número; Esc desmarca): "
             "<b>Aguardando liberação</b>, <b>Liberar para aprovação</b> ou <b>Marcar como já aprovado</b>. Na primeira abertura, só os 13 itens da planilha de 24/11/2026 ficaram "
             "aguardando; os demais FINALIZANDO CIT entraram como já aprovados. Item que sai de FINALIZANDO CIT no meio da aprovação continua na lista até ser aprovado.",
             "<b>Aprovação</b>: item liberado aparece para a Mariana e o Gabriel Santos, que assinam pela tela deles (Aprovação de IPI), em qualquer ordem («1 de 2»). "
@@ -173,7 +175,12 @@ def lista():
             "aparece «ainda não há itens».",
             "<b>Aprovadores</b> (perfil «Aprovador IPI»; logins mariana, gabriel.santos e gabriel.gusmao): veem só a tela deles, com os itens da etapa deles. O login identifica quem assina: "
             "o e-mail, a parte antes do @ ou um nome que comece por «mariana», «gabriel.santos» ou «gabriel.gusmao» («gabriel» sozinho não assina). A sessão deles dura 7 dias (celular); "
-            "a dos demais, 12 horas. Com o acesso pela rede ligado, o sistema não fecha sozinho ao fechar a aba."]),
+            "a dos demais, 12 horas. Com o acesso pela rede ligado, o sistema não fecha sozinho ao fechar a aba.",
+            "<b>Contas dos aprovadores</b>: as três contas nascem sozinhas na primeira abertura com login ligado, sem senha. Você digita uma senha provisória em "
+            "Configurações › Usuários e manda o «Convite» (QR code do endereço do celular, já com o usuário); no primeiro acesso cada um cria a sua senha.",
+            "<b>Na tela dos aprovadores</b>: «Selecionar todos» no topo (preso ao rolar), caixa por grupo de IPI e caixa em cada item em que a pessoa pode agir "
+            "(falta a assinatura dela; para a Mariana, também os aprovados e os pendentes da Prexx). Ao marcar, a barra sobe de baixo com o número e «Assinar N», "
+            "«Pendente aprovação Prexx» e «Aprovado Prexx». Assinar em lote pede confirmação e tem «Desfazer»."]),
         ("amostras", "Compra de amostras", [
             "<b>Sugestões</b>: itens PERFECT em DESENVOLVIMENTO marcados PENDENTE COMPRAS, sem amostra comprada, fora do catálogo e com status diferente de ITEM RECEBIDO (só Amortecedor). "
             "Redesenvolvimento não tem sugestão: para comprar amostra de um item já desenvolvido, use «+ Nova amostra». Cada referência abre a consulta do menor preço.",
@@ -183,6 +190,8 @@ def lista():
         ("produtos", "Produtos e códigos", [
             "Na ordem do catálogo (planilha CatalogoAMD, que prevalece). A busca aceita código PERFECT, OEM ou de concorrente — a linha mostra qual referência casou.",
             "Ficha do item: peso e código de barras do BI03 (Protheus) quando ele tem o item; IPI do servidor. «—» = não consta nas bases.",
+            "<b>Etiqueta do código</b> (em todas as telas): o clique abre a ficha; Ctrl+clique abre em outra aba. Passar o mouse (ou chegar com Tab) mostra a prévia: "
+            "silhueta com o comprimento mínimo e máximo, linha, IPI, haste, sistema, peso, estoque em meses e até 3 aplicações. No celular o toque abre a ficha direto.",
             "<b>Aba Inmetro</b>: os certificados das planilhas «Inmetro… Certificado» de cada fornecedor (ZS e E-WIN) contra o catálogo. Catálogo: nos dois fornecedores, só ZS, "
             "só E-WIN ou sem certificado. «Só no certificado» = código que está no certificado e não está no catálogo. DES/R-D: itens em andamento, contados em códigos — "
             "<b>em aprovação</b> (sub status PENDENTE INMETRO ou descrição «PENDENTE INCLUSÃO»), <b>com nº Inmetro</b> (código no certificado ou nº vindo do servidor) e <b>fora do certificado</b>.",

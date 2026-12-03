@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{{ 'Criar administrador' if mode == 'setup' else 'Entrar' }} · PERFECT Shock Data</title>
+<title>{{ {'setup': 'Criar administrador', 'cadastro': 'Criar acesso', 'trocar': 'Crie a sua senha'}.get(mode, 'Entrar') }} · PERFECT Shock Data</title>
 <script>try{var t=localStorage.getItem("psd-theme");document.documentElement.setAttribute("data-theme",t||"light")}catch(e){}</script>
 <link rel="icon" type="image/x-icon" href="/favicon.ico?v=3">
 <link rel="manifest" href="{{ url_for('static', filename='manifest.json') }}"><meta name="theme-color" content="#202D56">
@@ -66,16 +66,26 @@
   </section>
   <main class="lg-form">
     <div class="lg-caixa">
-      <h1>{{ 'Primeiro acesso' if mode == 'setup' else 'Entrar' }}</h1>
-      <p class="lg-sub">{% if mode == 'setup' %}Crie o administrador do sistema. Não existe senha padrão.{% else %}Use o seu usuário e a sua senha.{% endif %}</p>
+      {# update 20: «cadastro» (pedido de acesso, liberado pelo administrador) e «trocar» (troca obrigatória da senha provisória no primeiro acesso) #}
+      {% set TIT = {'setup': 'Primeiro acesso', 'cadastro': 'Criar acesso', 'trocar': 'Crie a sua senha', 'login': 'Entrar'} %}
+      {% set BTN = {'setup': 'Criar administrador', 'cadastro': 'Pedir acesso', 'trocar': 'Salvar senha e entrar', 'login': 'Entrar'} %}
+      <h1>{{ TIT[mode] }}</h1>
+      <p class="lg-sub">{% if mode == 'setup' %}Crie o administrador do sistema. Não existe senha padrão.{% elif mode == 'cadastro' %}Escolha um usuário e uma senha. O acesso vale depois que o administrador liberar.{% elif mode == 'trocar' %}Olá, {{ usuario }}. A senha que você recebeu é provisória: crie a sua para continuar.{% else %}Use o seu usuário e a sua senha.{% endif %}</p>
       {% if error %}<div class="lg-erro" role="alert">{{ error }}</div>{% endif %}
+      {% if ok %}<div class="lg-ok" role="status">{{ ok }}</div>{% endif %}
+      {% if not (mode == 'cadastro' and ok) %}
       <form method="post" autocomplete="on">
         <input type="hidden" name="next" value="{{ next }}">
-        <label>Usuário<input name="username" required minlength="3" autofocus autocomplete="username" autocapitalize="none" spellcheck="false"></label>
-        <label>Senha<input name="password" type="password" required minlength="{{ 8 if mode == 'setup' else 1 }}" autocomplete="{{ 'new-password' if mode == 'setup' else 'current-password' }}"></label>
-        {% if mode == 'setup' %}<label>Repita a senha<input name="password2" type="password" required minlength="8" autocomplete="new-password"></label><small class="lg-dica">Mínimo de 8 caracteres.</small>{% endif %}
-        <button type="submit">{{ 'Criar administrador' if mode == 'setup' else 'Entrar' }}</button>
+        {% if mode != 'trocar' %}<label>Usuário<input name="username" required minlength="3" {% if not usuario %}autofocus{% endif %} value="{{ usuario or '' }}" autocomplete="username" autocapitalize="none" spellcheck="false"></label>{% endif %}
+        {% set nova = mode in ('setup', 'cadastro', 'trocar') %}
+        <label>{{ 'Nova senha' if mode == 'trocar' else 'Senha' }}<input name="password" type="password" required minlength="{{ 8 if nova else 1 }}" {% if usuario or mode == 'trocar' %}autofocus{% endif %} autocomplete="{{ 'new-password' if nova else 'current-password' }}"></label>
+        {% if nova %}<label>Repita a senha<input name="password2" type="password" required minlength="8" autocomplete="new-password"></label><small class="lg-dica">Mínimo de 8 caracteres.</small>{% endif %}
+        <button type="submit">{{ BTN[mode] }}</button>
       </form>
+      {% endif %}
+      {% if mode == 'login' %}<p class="lg-alt">Ainda não tem acesso? <a href="/cadastro">Criar acesso</a></p>
+      {% elif mode == 'cadastro' %}<p class="lg-alt"><a href="/login">Voltar para entrar</a></p>
+      {% elif mode == 'trocar' %}<p class="lg-alt"><a href="/logout">Sair</a></p>{% endif %}
     </div>
   </main>
 </div>
@@ -83,7 +93,7 @@
 <script>
 /* update 16: o botão mostra o carregamento padrão (faixas da marca) enquanto o login é conferido; «Reiniciando…» quando o app está fora do ar */
 (function () { var f = document.querySelector(".lg-caixa form"); if (f) f.addEventListener("submit", function () { var b = f.querySelector("button[type=submit]");
-  if (b) { b.disabled = true; b.innerHTML = '<span class="lg-load" aria-hidden="true"><i></i><i></i><i></i><i></i></span>' + (b.textContent.indexOf("Criar") === 0 ? "Criando…" : "Entrando…"); } });
+  if (b) { var t = b.textContent; b.disabled = true; b.innerHTML = '<span class="lg-load" aria-hidden="true"><i></i><i></i><i></i><i></i></span>' + (t.indexOf("Criar") === 0 ? "Criando…" : t.indexOf("Pedir") === 0 ? "Enviando…" : t.indexOf("Salvar") === 0 ? "Salvando…" : "Entrando…"); } });
   if ("serviceWorker" in navigator && window.isSecureContext) navigator.serviceWorker.register("/sw.js").catch(function () {}); })();
 </script>
 </body>

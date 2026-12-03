@@ -9,7 +9,7 @@ from flask import request, session, redirect, url_for, render_template, jsonify
 from werkzeug.security import generate_password_hash, check_password_hash
 import database as db
 
-OPEN_PREFIXES = ("/login", "/setup", "/logout", "/static/", "/vendor/", "/favicon.ico", "/api/auth/me", "/sw.js")
+OPEN_PREFIXES = ("/login", "/setup", "/logout", "/cadastro", "/static/", "/vendor/", "/favicon.ico", "/api/auth/me", "/sw.js")
 BOOT = secrets.token_hex(8)          # update 16: muda a cada vez que o app abre — sessão de antes do reinício não vale (todos entram de novo)
 _FAILS = {}      # ip -> [timestamps] (bloqueio simples contra tentativas em sequência)
 
@@ -19,7 +19,10 @@ def _ensure():
     c = db.conn()
     try:
         c.execute("CREATE TABLE IF NOT EXISTS users(id INTEGER PRIMARY KEY, username TEXT UNIQUE NOT NULL COLLATE NOCASE, pw_hash TEXT NOT NULL, role TEXT NOT NULL DEFAULT 'admin', created_at TEXT DEFAULT CURRENT_TIMESTAMP, last_login TEXT)")
-        if "avatar" not in {r[1] for r in c.execute("PRAGMA table_info(users)")}: c.execute("ALTER TABLE users ADD COLUMN avatar TEXT")
+        cols = {r[1] for r in c.execute("PRAGMA table_info(users)")}
+        if "avatar" not in cols: c.execute("ALTER TABLE users ADD COLUMN avatar TEXT")
+        if "trocar_senha" not in cols: c.execute("ALTER TABLE users ADD COLUMN trocar_senha INTEGER NOT NULL DEFAULT 0")          # update 20: senha provisória, trocar no 1º acesso
+        if "sem_senha" not in cols: c.execute("ALTER TABLE users ADD COLUMN sem_senha INTEGER NOT NULL DEFAULT 0")          # update 20: conta criada pelo sistema; o administrador define a provisória
         c.commit()
     finally: c.close()
 
@@ -34,13 +37,18 @@ def secret_key():
     if not os.path.exists(p): open(p, "w").write(secrets.token_hex(32))
     return open(p).read().strip()
 
-def create_user(username, password, role="admin"):
+PROVISORIA_MIN = 6          # update 20: a senha provisória (que o administrador passa) pode ter 6 caracteres; a definitiva, 8
+
+def create_user(username, password, role="admin", trocar=False):
+    """trocar=True: senha provisória (mínimo 6); a pessoa cria a dela no primeiro acesso."""
     username = (username or "").strip()
     if len(username) < 3: raise ValueError("O usuário precisa ter ao menos 3 caracteres.")
-    if len(password or "") < 8: raise ValueError("A senha precisa ter ao menos 8 caracteres.")
+    if not re.fullmatch(r"[\w.\-@]+", username): raise ValueError("Use apenas letras, números, ponto, hífen, sublinhado ou @ no usuário.")
+    mn = PROVISORIA_MIN if trocar else 8
+    if len(password or "") < mn: raise ValueError(f"A senha precisa ter ao menos {mn} caracteres.")
     _ensure(); c = db.conn()
     try:
-        c.execute("INSERT INTO users(username,pw_hash,role) VALUES(?,?,?)", (username, generate_password_hash(password), role)); c.commit()
+        c.execute("INSERT INTO users(username,pw_hash,role,trocar_senha) VALUES(?,?,?,?)", (username, generate_password_hash(password), role, 1 if trocar else 0)); c.commit()
     except Exception as e:
         if "UNIQUE" in str(e): raise ValueError("Esse usuário já existe.")
         raise
@@ -49,9 +57,10 @@ def create_user(username, password, role="admin"):
 def check(username, password):
     _ensure(); c = db.conn()
     try:
-        r = c.execute("SELECT id,username,pw_hash,role,avatar FROM users WHERE username=?", ((username or "").strip(),)).fetchone()
-        if r and check_password_hash(r["pw_hash"], password or ""):
-            c.execute("UPDATE users SET last_login=CURRENT_TIMESTAMP WHERE id=?", (r["id"],)); c.commit(); return {"id": r["id"], "username": r["username"], "role": r["role"], "avatar": bool(r["avatar"])}
+        r = c.execute("SELECT id,username,pw_hash,role,avatar,trocar_senha,sem_senha FROM users WHERE username=?", ((username or "").strip(),)).fetchone()
+        if r and not r["sem_senha"] and check_password_hash(r["pw_hash"], password or ""):          # update 20: conta sem senha definida não entra
+            if r["role"] != "pendente": c.execute("UPDATE users SET last_login=CURRENT_TIMESTAMP WHERE id=?", (r["id"],)); c.commit()
+            return {"id": r["id"], "username": r["username"], "role": r["role"], "avatar": bool(r["avatar"]), "trocar": bool(r["trocar_senha"])}
     finally: c.close()
     return None
 
@@ -59,12 +68,19 @@ def change_password(username, old, new):
     if not check(username, old): raise ValueError("Senha atual incorreta.")
     if len(new or "") < 8: raise ValueError("A nova senha precisa ter ao menos 8 caracteres.")
     c = db.conn()
-    try: c.execute("UPDATE users SET pw_hash=? WHERE username=?", (generate_password_hash(new), username)); c.commit()
+    try: c.execute("UPDATE users SET pw_hash=?, trocar_senha=0 WHERE username=?", (generate_password_hash(new), username)); c.commit()
+    finally: c.close()
+
+def set_own_password(uid, new):
+    """Update 20: a troca obrigatória do primeiro acesso (a pessoa já entrou com a senha provisória)."""
+    if len(new or "") < 8: raise ValueError("A nova senha precisa ter ao menos 8 caracteres.")
+    c = db.conn()
+    try: c.execute("UPDATE users SET pw_hash=?, trocar_senha=0, sem_senha=0 WHERE id=?", (generate_password_hash(new), uid)); c.commit()
     finally: c.close()
 
 def _row(uid):
     _ensure(); c = db.conn()
-    try: return c.execute("SELECT id,username,role,avatar,created_at,last_login FROM users WHERE id=?", (uid,)).fetchone()
+    try: return c.execute("SELECT id,username,role,avatar,created_at,last_login,trocar_senha,sem_senha FROM users WHERE id=?", (uid,)).fetchone()
     finally: c.close()
 
 SESSAO = {"aprovador_ipi": 7 * 24 * 3600}          # update 10: aprovador entra pelo celular e fica 7 dias; os demais 12 h
@@ -80,7 +96,7 @@ def current_user():
     if session.get("boot") != BOOT: session.clear(); return None          # update 16: entrou antes do último reinício do app
     r = _row(u["id"])          # sempre o estado atual (usuário renomeado, perfil alterado, conta removida)
     if not r: session.clear(); return None
-    return {"id": r["id"], "username": r["username"], "role": r["role"], "avatar": bool(r["avatar"])}
+    return {"id": r["id"], "username": r["username"], "role": r["role"], "avatar": bool(r["avatar"]), "trocar": bool(r["trocar_senha"])}
 
 AVATAR_DIR = os.path.join(db.DATA_DIR, "avatars")          # ao lado do banco (cópia de teste ≠ pasta real)
 
@@ -120,7 +136,8 @@ def clear_avatar(uid):
 # ---- administração de usuários ----
 def list_users():
     _ensure(); c = db.conn()
-    try: return [dict(r) | {"avatar": bool(r["avatar"])} for r in c.execute("SELECT id,username,role,avatar,created_at,last_login FROM users ORDER BY username")]
+    try: return [dict(r) | {"avatar": bool(r["avatar"]), "trocar_senha": bool(r["trocar_senha"]), "sem_senha": bool(r["sem_senha"])}
+                 for r in c.execute("SELECT id,username,role,avatar,created_at,last_login,trocar_senha,sem_senha FROM users ORDER BY role='pendente' DESC, username")]
     finally: c.close()
 
 def _admins():
@@ -128,7 +145,7 @@ def _admins():
     try: return c.execute("SELECT COUNT(*) FROM users WHERE role='admin'").fetchone()[0]
     finally: c.close()
 
-ROLES = ("admin", "user", "aprovador_ipi")          # update 9: «Aprovador IPI» só vê a tela de aprovação de IPI (APROVADOR_OK)
+ROLES = ("admin", "user", "aprovador_ipi", "pendente")          # update 9: «Aprovador IPI» só vê a aprovação de IPI (APROVADOR_OK); update 20: «pendente» = pediu acesso no login, ainda não liberado
 APROVADOR_OK = ("/aprovacao-ipi", "/api/ipi/aprovador", "/api/aba", "/api/auth/")
 
 def admin_set_role(uid, role):
@@ -140,11 +157,32 @@ def admin_set_role(uid, role):
     try: c.execute("UPDATE users SET role=? WHERE id=?", (role, uid)); c.commit()
     finally: c.close()
 
-def admin_reset_password(uid, new):
-    if len(new or "") < 8: raise ValueError("A nova senha precisa ter ao menos 8 caracteres.")
+def admin_reset_password(uid, new, by_id=None):
+    """Update 20: a senha que o administrador define para OUTRA pessoa é provisória (mínimo 6): ela cria a dela no primeiro acesso."""
+    outro = uid != by_id; mn = PROVISORIA_MIN if outro else 8
+    if len(new or "") < mn: raise ValueError(f"A nova senha precisa ter ao menos {mn} caracteres.")
     if not _row(uid): raise ValueError("Usuário não encontrado.")
     c = db.conn()
-    try: c.execute("UPDATE users SET pw_hash=? WHERE id=?", (generate_password_hash(new), uid)); c.commit()
+    try: c.execute("UPDATE users SET pw_hash=?, trocar_senha=?, sem_senha=0 WHERE id=?", (generate_password_hash(new), 1 if outro else 0, uid)); c.commit()
+    finally: c.close()
+
+def n_pendentes():
+    _ensure(); c = db.conn()
+    try: return c.execute("SELECT COUNT(*) FROM users WHERE role='pendente'").fetchone()[0]
+    finally: c.close()
+
+APROVADORES_IPI = ("mariana", "gabriel.santos", "gabriel.gusmao")          # update 20: contas dos aprovadores de IPI (ipi.APROVADORES)
+
+def garantir_aprovadores():
+    """Update 20: cria as contas dos três aprovadores que ainda não existem, perfil «Aprovador IPI», SEM senha utilizável:
+    o administrador define a provisória em Configurações › Usuários e cada um cria a sua no primeiro acesso. Só depois que o administrador existe."""
+    _ensure(); c = db.conn(); feitos = []
+    try:
+        if not c.execute("SELECT 1 FROM users WHERE role='admin'").fetchone(): return feitos
+        for u in APROVADORES_IPI:
+            if c.execute("SELECT 1 FROM users WHERE username=?", (u,)).fetchone(): continue
+            c.execute("INSERT INTO users(username,pw_hash,role,trocar_senha,sem_senha) VALUES(?,?,'aprovador_ipi',1,1)", (u, generate_password_hash(secrets.token_hex(32)))); feitos.append(u)
+        c.commit(); return feitos
     finally: c.close()
 
 def admin_delete(uid, by_id):
@@ -168,6 +206,9 @@ def init_app(app):
         if not enabled() or request.path.startswith(OPEN_PREFIXES): return None
         if n_users() == 0: return (jsonify(error="Crie o administrador em /setup.", setup=True), 401) if request.path.startswith("/api/") else redirect(url_for("setup"))
         u = current_user()
+        if u and u.get("role") == "pendente": session.clear(); u = None          # update 20: voltou a «aguardando liberação»
+        if u and u.get("trocar") and request.path != "/trocar-senha":          # update 20: senha provisória — só segue depois de criar a sua
+            return (jsonify(error="Crie a sua senha antes de continuar.", trocar=True), 403) if request.path.startswith("/api/") else redirect(url_for("trocar_senha", next=request.full_path.rstrip("?")))
         if u and u.get("role") == "aprovador_ipi" and not request.path.startswith(APROVADOR_OK):          # update 9: o aprovador só vê a tela dele
             return (jsonify(error="Sem acesso a esta parte do sistema.", aprovador=True), 403) if request.path.startswith("/api/") else redirect("/aprovacao-ipi")
         if u: return None
@@ -190,15 +231,49 @@ def init_app(app):
     @app.route("/login", methods=["GET", "POST"])
     def login():
         if enabled() and n_users() == 0: return redirect(url_for("setup"))
-        err = None; nxt = _safe_next(request.values.get("next"))
+        err = None; nxt = _safe_next(request.values.get("next")); usuario = (request.values.get("u") or request.form.get("username") or "").strip()[:60]
         if request.method == "POST":
             ip = request.remote_addr or "?"
             if _blocked(ip): err = "Muitas tentativas. Aguarde alguns minutos."
             else:
                 u = check(request.form.get("username"), request.form.get("password"))
-                if u: _FAILS.pop(ip, None); _entrar(u); return redirect(nxt)
-                _FAILS.setdefault(ip, []).append(time.time()); err = "Usuário ou senha incorretos."
-        return render_template("login.html", mode="login", error=err, next=nxt)
+                if u and u["role"] == "pendente": err = "Seu pedido de acesso ainda não foi liberado. Fale com o administrador."          # update 20
+                elif u:
+                    _FAILS.pop(ip, None); _entrar(u)
+                    return redirect(url_for("trocar_senha", next=nxt) if u.get("trocar") else nxt)
+                else: _FAILS.setdefault(ip, []).append(time.time()); err = "Usuário ou senha incorretos."
+        return render_template("login.html", mode="login", error=err, next=nxt, usuario=usuario)
+
+    @app.route("/cadastro", methods=["GET", "POST"])
+    def cadastro():
+        """Update 20: «Criar acesso» na tela de login. A conta nasce «pendente»: não entra até o administrador liberar e escolher o perfil."""
+        if enabled() and n_users() == 0: return redirect(url_for("setup"))
+        err = ok = None; usuario = (request.form.get("username") or "").strip()[:60]
+        if request.method == "POST":
+            ip = request.remote_addr or "?"
+            if _blocked(ip): err = "Muitas tentativas. Aguarde alguns minutos."
+            else:
+                try:
+                    if request.form.get("password") != request.form.get("password2"): raise ValueError("As senhas não conferem.")
+                    create_user(usuario, request.form.get("password"), "pendente"); ok = f"Pedido enviado. Assim que o administrador liberar, entre com o usuário {usuario} e a sua senha."
+                except ValueError as e: _FAILS.setdefault(ip, []).append(time.time()); err = str(e)
+        return render_template("login.html", mode="cadastro", error=err, ok=ok, next="/", usuario=usuario)
+
+    @app.route("/trocar-senha", methods=["GET", "POST"])
+    def trocar_senha():
+        """Update 20: primeiro acesso com senha provisória — a pessoa cria a dela (mínimo 8) e segue para onde ia."""
+        u = current_user()
+        if not u: return redirect(url_for("login"))
+        nxt = _safe_next(request.values.get("next"))
+        if not u.get("trocar"): return redirect(nxt)
+        err = None
+        if request.method == "POST":
+            try:
+                if request.form.get("password") != request.form.get("password2"): raise ValueError("As senhas não conferem.")
+                if check(u["username"], request.form.get("password")): raise ValueError("Escolha uma senha diferente da provisória.")
+                set_own_password(u["id"], request.form.get("password")); _entrar(current_user()); return redirect(nxt)
+            except ValueError as e: err = str(e)
+        return render_template("login.html", mode="trocar", error=err, next=nxt, usuario=u["username"])
 
     @app.route("/logout")
     def logout(): session.clear(); return redirect(url_for("login"))
@@ -206,7 +281,8 @@ def init_app(app):
     @app.get("/api/auth/me")
     def me():
         u = current_user(); r = _row(u["id"]) if u else None
-        return jsonify(user=(dict(u) | {"created_at": r["created_at"], "last_login": r["last_login"]}) if u else None, auth=enabled(), admin=is_admin())
+        return jsonify(user=(dict(u) | {"created_at": r["created_at"], "last_login": r["last_login"]}) if u else None, auth=enabled(), admin=is_admin(),
+                       pendentes=n_pendentes() if is_admin() else 0)          # update 20: pedidos de acesso esperando o administrador
 
     def _need_user():
         u = current_user()
@@ -248,17 +324,25 @@ def init_app(app):
 
     @app.post("/api/admin/users")
     def adm_user_new():
+        """Update 20: um ou vários de uma vez ({usuarios: [{username, role}], password}); a senha é provisória (mínimo 6) e cada um cria a sua no 1º acesso."""
         _need_admin(); b = request.get_json(force=True) or {}
-        try: create_user(b.get("username"), b.get("password"), b.get("role") if b.get("role") in ROLES else "user")
-        except ValueError as e: return jsonify(error=str(e)), 400
-        return jsonify(ok=True)
+        lista = b.get("usuarios") if isinstance(b.get("usuarios"), list) else [{"username": b.get("username"), "role": b.get("role")}]
+        lista = [x for x in lista if (x.get("username") or "").strip()]
+        if not lista: return jsonify(error="Informe ao menos um usuário."), 400
+        criados, erros = [], []
+        for x in lista:
+            role = x.get("role") if x.get("role") in ROLES and x.get("role") != "pendente" else "user"
+            try: create_user(x.get("username"), b.get("password"), role, trocar=True); criados.append(x["username"].strip())
+            except ValueError as e: erros.append(f"{(x.get('username') or '').strip()}: {e}")
+        if not criados: return jsonify(error="; ".join(erros)), 400
+        return jsonify(ok=True, criados=criados, erros=erros)
 
     @app.put("/api/admin/users/<int:uid>")
     def adm_user_set(uid):
-        _need_admin(); b = request.get_json(force=True) or {}
+        me_ = _need_admin(); b = request.get_json(force=True) or {}
         try:
             if b.get("role"): admin_set_role(uid, b["role"])
-            if b.get("password"): admin_reset_password(uid, b["password"])
+            if b.get("password"): admin_reset_password(uid, b["password"], (me_ or {}).get("id"))
         except ValueError as e: return jsonify(error=str(e)), 400
         return jsonify(ok=True)
 

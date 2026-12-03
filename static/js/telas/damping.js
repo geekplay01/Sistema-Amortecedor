@@ -86,7 +86,7 @@
       $("#dm-k").innerHTML = kpi("Ensaios salvos", nf(c.all), FL.get().q ? "com a busca atual" : "todos os registrados", "blue") + kpi("Aprovados", nf(c.APPROVED), "todos os pontos na faixa", "green")
         + kpi("Reprovados", nf(c.DISAPPROVED), "ao menos um ponto fora da faixa", c.DISAPPROVED ? "red" : "slate") + kpi("Incompletos", nf(c.INCOMPLETO), "falta FOUND ou DRAWING em algum ponto", c.INCOMPLETO ? "amber" : "slate");
       $("#dm-q").innerHTML = `<span class="mr-1 psd-rot">Atalhos</span>` + [["Aprovados", "APPROVED"], ["Reprovados", "DISAPPROVED"], ["Incompletos", "INCOMPLETO"]].map(([l, v]) => chip(`data-r="${v}"`, l, r === v, c[v])).join(""); };
-    const codigo = t => t.product_id ? `<a href="#" class="font-semibold text-blue-600" data-ficha="${t.product_id}">${esc(t.perfect_code)}</a>` : esc(t.perfect_code || "–");
+    const codigo = t => t.product_id ? `${PSD.fcod(t.product_id, t.perfect_code)}` : esc(t.perfect_code || "–");
     const acoes = t => `<span class="inline-flex gap-1"><button type="button" class="${botao} py-1" data-op="${t.id}">Abrir</button><a class="${botao} py-1" href="/api/damping/tests/${t.id}/export.xlsx">Excel</a><button type="button" class="${botao} py-1" data-rm="${t.id}" data-n="${esc([t.perfect_code, t.label, dmy(t.test_date)].filter(x => x && x !== "–").join(", "))}">Excluir</button></span>`;
     const lista = async () => { try {
       const f = FL.get(), d = await J("/api/damping/tests?" + qs(f)); cnt = d.counts; topo();

@@ -56,6 +56,11 @@ html,body{margin:0;height:100%}
 @media (prefers-reduced-motion:reduce){.lg-load i{animation:none}}.lg-caixa button:focus-visible{outline:3px solid var(--foco);outline-offset:2px}
 .lg-dica{color:var(--mut);font-size:13px}
 .lg-erro{margin:0 0 14px;padding:10px 14px;border-radius:12px;background:var(--erro-bg);color:var(--erro);font-size:14px}
+/* update 20: pedido de acesso enviado e o link para criar acesso / voltar */
+.lg-ok{margin:0 0 14px;padding:12px 14px;border-radius:12px;background:color-mix(in srgb,#0E9F6E 12%,transparent);color:var(--tx);font-size:14px;border-left:4px solid #0E9F6E}
+.lg-alt{margin:18px 0 0;color:var(--mut);font-size:14px}
+.lg-alt a{color:var(--foco);font-weight:600;text-decoration:none;padding:12px 2px}.lg-alt a:hover{text-decoration:underline}
+.lg-alt a:focus-visible{outline:3px solid var(--foco);outline-offset:2px;border-radius:4px}
 /* ---------- celular: o painel vira uma faixa no topo ---------- */
 @media (max-width:767px){
   .lg{grid-template-columns:minmax(0,1fr);grid-template-rows:auto 1fr}

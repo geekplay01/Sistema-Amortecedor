@@ -188,3 +188,11 @@ document.addEventListener("click", async e => { if (!e.target.closest("#psd-fech
   const b = document.getElementById("psd-ipifalta"); if (!b) return;
   fetch("/api/ipi/resumo").then(r => r.ok ? r.json() : null).then(d => { if (d && d.falta) { b.textContent = d.falta.toLocaleString("pt-BR"); b.hidden = false; } }).catch(() => {});
 })();
+
+/* ---- update 20: pedido de acesso (pelo «Criar acesso» do login) esperando o administrador — um aviso por sessão do navegador ---- */
+(() => {
+  if (!document.querySelector(".usermenu") || location.pathname === "/configuracoes") return;
+  fetch("/api/auth/me").then(r => r.ok ? r.json() : null).then(d => { const n = d && d.pendentes; if (!n || !window.PSDTW) return;
+    const k = "psd-pend-" + n; try { if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, "1"); } catch (e) { }
+    PSDTW.toast(`<a href="/configuracoes#usuarios">Abrir Usuários</a> para liberar ou remover.`, { tom: "info", html: true, fixo: true, titulo: n === 1 ? "1 pedido de acesso" : `${n} pedidos de acesso` }); }).catch(() => {});
+})();

@@ -260,7 +260,13 @@ class Fluxo(unittest.TestCase):
             self.assertEqual(c2.post("/api/auth/avatar", data={"file": (io.BytesIO(b"nao e imagem"), "x.png")}, content_type="multipart/form-data").status_code, 400)
             self.assertEqual(len(c2.get("/api/admin/users").json["users"]), 1); self.assertTrue(c2.post("/api/admin/users", json={"username": "ana", "password": "senha-ana-123", "role": "user"}).json["ok"])
             self.assertEqual(c2.put(f"/api/admin/users/{uid}", json={"role": "user"}).status_code, 400); self.assertEqual(c2.delete(f"/api/admin/users/{uid}").status_code, 400)   # nunca fica sem administrador
-            ana = A.app.test_client(); self.assertEqual(ana.post("/login", data={"username": "ana", "password": "senha-ana-123"}).status_code, 302)
+            ana = A.app.test_client(); r = ana.post("/login", data={"username": "ana", "password": "senha-ana-123"}); self.assertEqual(r.headers["Location"].split("?")[0], "/trocar-senha")
+            # update 20: quem o administrador cria recebe senha provisória e cria a sua no 1º acesso (a API responde 403 «trocar» até lá)
+            r = ana.get("/api/dashboard"); self.assertEqual((r.status_code, r.json.get("trocar")), (403, True)); self.assertEqual(ana.get("/metas").headers["Location"].split("?")[0], "/trocar-senha")
+            self.assertIn("diferente", ana.post("/trocar-senha", data={"password": "senha-ana-123", "password2": "senha-ana-123"}).get_data(as_text=True))
+            self.assertIn("conferem", ana.post("/trocar-senha", data={"password": "senha-nova-ana1", "password2": "outra-coisa-12"}).get_data(as_text=True))
+            self.assertEqual(ana.post("/trocar-senha", data={"password": "senha-nova-ana1", "password2": "senha-nova-ana1"}).status_code, 302)
+            self.assertEqual(ana.get("/api/auth/me").status_code, 200); self.assertFalse(A.auth.check("ana", "senha-ana-123")); self.assertTrue(A.auth.check("ana", "senha-nova-ana1"))
             for m, u in (("get", "/api/admin/users"), ("get", "/api/settings"), ("put", "/api/goals"), ("post", "/api/backups")): self.assertEqual(getattr(ana, m)(u, json={}).status_code, 403, u)   # usuário comum não administra
             self.assertEqual(c2.put("/api/settings", json={"goal_valid_user": "italoc"}).json["goal_valid_user"], "ITALOC")
             # com login ligado, «por» grava o NOME do usuário (antes ia o dicionário do usuário → erro 500 e nada salvo: vínculo do Brands e «Nosso código» da Cobertura)
@@ -275,6 +281,35 @@ class Fluxo(unittest.TestCase):
             finally: con.close()
             c2.post("/api/brands/vinculo/desfazer", json={"code": it["code"], "anterior": None}); c2.post("/api/cobertura/cross/desfazer", json={"concorrente": "MONROE", "referencia": "T10-LOGIN", "anterior": None})
             aid = next(u["id"] for u in c2.get("/api/admin/users").json["users"] if u["username"] == "ana"); self.assertTrue(c2.delete(f"/api/admin/users/{aid}").json["ok"])
+            # update 20: vários usuários de uma vez (senha provisória única), com erro por linha sem derrubar as outras
+            r = c2.post("/api/admin/users", json={"usuarios": [{"username": "bia", "role": "user"}, {"username": "x", "role": "user"}, {"username": "caio", "role": "pendente"}], "password": "123456"}).json
+            self.assertEqual(r["criados"], ["bia", "caio"]); self.assertEqual(len(r["erros"]), 1)
+            us = {u["username"]: u for u in c2.get("/api/admin/users").json["users"]}; self.assertEqual(us["caio"]["role"], "user"); self.assertTrue(us["bia"]["trocar_senha"])  # «pendente» não se escolhe aqui
+            self.assertEqual(c2.post("/api/admin/users", json={"usuarios": [{"username": "dani"}], "password": "12345"}).status_code, 400)                                # provisória: mínimo 6
+            # pedido de acesso pelo «Criar acesso»: nasce pendente, não entra até o administrador liberar; o administrador vê o aviso
+            p = A.app.test_client(); self.assertIn("Criar acesso", p.get("/login").get_data(as_text=True)); self.assertEqual(p.get("/cadastro").status_code, 200)
+            self.assertIn("Pedido enviado", p.post("/cadastro", data={"username": "edu.pedido", "password": "senha-do-edu1", "password2": "senha-do-edu1"}).get_data(as_text=True))
+            self.assertIn("já existe", p.post("/cadastro", data={"username": "edu.pedido", "password": "senha-do-edu1", "password2": "senha-do-edu1"}).get_data(as_text=True))
+            self.assertIn("não foi liberado", p.post("/login", data={"username": "edu.pedido", "password": "senha-do-edu1"}).get_data(as_text=True)); self.assertEqual(p.get("/api/dashboard").status_code, 401)
+            self.assertEqual(c2.get("/api/auth/me").json["pendentes"], 1)
+            eid = next(u["id"] for u in c2.get("/api/admin/users").json["users"] if u["username"] == "edu.pedido"); self.assertTrue(c2.put(f"/api/admin/users/{eid}", json={"role": "user"}).json["ok"])
+            self.assertEqual(p.post("/login", data={"username": "edu.pedido", "password": "senha-do-edu1"}).headers["Location"], "/"); self.assertEqual(c2.get("/api/auth/me").json["pendentes"], 0)
+            # as 3 contas dos aprovadores: criadas sem senha (não entram) até o administrador digitar a provisória
+            criadas = A.auth.garantir_aprovadores(); self.assertEqual(sorted(criadas), sorted(A.auth.APROVADORES_IPI)); self.assertEqual(A.auth.garantir_aprovadores(), [])
+            us = {u["username"]: u for u in c2.get("/api/admin/users").json["users"]}; self.assertTrue(us["mariana"]["sem_senha"]); self.assertEqual(us["mariana"]["role"], "aprovador_ipi")
+            self.assertIn("incorretos", A.app.test_client().post("/login", data={"username": "mariana", "password": ""}).get_data(as_text=True))
+            self.assertTrue(c2.put(f"/api/admin/users/{us['mariana']['id']}", json={"password": "123456"}).json["ok"])
+            m = A.app.test_client(); self.assertEqual(m.post("/login", data={"username": "mariana", "password": "123456"}).headers["Location"].split("?")[0], "/trocar-senha")
+            for n in ("bia", "caio", "edu.pedido", *A.auth.APROVADORES_IPI): c2.delete(f"/api/admin/users/{next(u['id'] for u in c2.get('/api/admin/users').json['users'] if u['username'] == n)}")
+            # QR code do acesso pelo celular: endereço fixo (192.168.11.107), caminho só do próprio app; o IP muda só por Configurações
+            q = c2.get("/api/sistema/qr.svg?d=/login?u=mariana"); self.assertEqual(q.mimetype, "image/svg+xml"); self.assertIn(b"<svg", q.data)
+            q = c2.get("/api/sistema/qr.png?nome=mariana"); self.assertEqual(q.mimetype, "image/png"); self.assertIn("QR mariana.png", q.headers["Content-Disposition"])
+            for d in ("//evil.com", "http://evil.com", "evil"):
+                with A.app.test_request_context("/", query_string={"d": d}): self.assertEqual(A._qr_url(), A._celular()["endereco"] + "/", d)                     # nunca leva para fora do app
+            self.assertTrue(c2.get("/api/sistema").json["celular"]["endereco"].startswith("http://192.168.11.107:"))
+            for ip in ("10.0.0", "127.0.0.1", "abc", "300.1.1.1"): self.assertEqual(c2.put("/api/sistema/celular", json={"ip": ip}).status_code, 400, ip)
+            self.assertIn("192.168.11.200", c2.put("/api/sistema/celular", json={"ip": "192.168.11.200"}).json["endereco"]); self.assertIn("192.168.11.200", c2.get("/api/sistema").json["celular"]["endereco"])
+            c2.put("/api/sistema/celular", json={"ip": "192.168.11.107"})
             self.assertEqual(c2.get("/logout").status_code, 302); self.assertEqual(c2.get("/api/dashboard").status_code, 401)
             self.assertEqual(c2.get("/favicon.ico").status_code, 200)
             self.assertNotIn("senha-forte", sqlite3.connect(DB).execute("SELECT pw_hash FROM users").fetchone()[0])                                                      # só o hash
@@ -786,6 +821,12 @@ class Fluxo(unittest.TestCase):
         if rd:                                                                                      # item só em desenvolvimento: página abre sem dados de catálogo
             x = C.get("/api/item/" + rd[0]); self.assertEqual(x.status_code, 200); self.assertTrue(x.json["desenvolvimento"]["rows"]); self.assertFalse(x.json["topo"]["no_catalogo"])
         self.assertEqual(C.get("/api/item/NAOEXISTE999").status_code, 404)
+        # update 20: prévia da ficha (etiqueta do código) — resumo pequeno, sem vendas/pedidos/garantia; no máximo 3 aplicações
+        pv = C.get(f"/api/item-id/{p['id']}/previa").json
+        self.assertEqual((pv["code"], pv["no_catalogo"], pv["medidas"]["lmax_mm"]), (p["perfect_code"], True, d["topo"]["medidas"]["lmax_mm"]))
+        self.assertLessEqual(len(pv["apl"]), 3); self.assertEqual(pv["napl"], len(d["aplicacoes"]["catalogo"])); self.assertNotIn("vendas", pv)
+        self.assertEqual(C.get("/api/item-id/999999/previa").status_code, 404)
+        js = C.get("/static/js/core.js").get_data(as_text=True); self.assertIn("psd-fcod", js); self.assertIn("/previa", js)
 
     def test_32_cobertura_de_concorrentes(self):
         """Etapa 17 · Q12/Q13/Q27: catálogo = concorrente × referência × nosso código (atalhos de curva/linha/concorrente = lista); desenvolvimento = DES em andamento

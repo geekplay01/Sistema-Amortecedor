@@ -266,9 +266,7 @@
 .hover\:text-ink:hover{color:var(--tx)}
 .hover\:text-red-600:hover{color:var(--t-red-600,#C81E2E)}
 @media(min-width:640px){.sm\:col-span-2{grid-column:span 2/span 2}}
-@media(min-width:640px){.sm\:col-span-3{grid-column:span 3/span 3}}
 @media(min-width:640px){.sm\:grid-cols-2{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media(min-width:640px){.sm\:grid-cols-3{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(min-width:640px){.sm\:grid-cols-6{grid-template-columns:repeat(6,minmax(0,1fr))}}
 @media(min-width:640px){.sm\:w-48{width:12rem}}
 @media(min-width:768px){.md\:flex-row{flex-direction:row}}
