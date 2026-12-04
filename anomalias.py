@@ -147,18 +147,19 @@ def export_xlsx(q=""):
     """Excel com as abas Família, EAN, Peso e EAN × BI03 e Pendente cadastro Protheus, filtradas pela busca."""
     import exporter
     wb = exporter.Workbook(); wb.remove(wb.active)
+    S = lambda *x: exporter._sheet(wb, *x, tela="Anomalias", ftxt=f"Busca: {q}" if q else None)          # update 25: padrão das planilhas
     f, e, pe, pr = com_itens("familia", familia(q)), com_itens("ean", ean(q)), com_itens("pesoean", pesoean(q)), com_itens("protheus", protheus(q))
-    exporter._sheet(wb, "Família", ["Código PERFECT", "Descrição", "Aplicação", "Família no catálogo", "Famílias no Inmetro", "Certificados (nº · fornecedor · família)"],
+    S("Família", ["Código PERFECT", "Descrição", "Aplicação", "Família no catálogo", "Famílias no Inmetro", "Certificados (nº · fornecedor · família)"],
                     [[r["perfect_code"], r["description"], r["application"], r["family"], " / ".join(r["inmetro_families"]), "; ".join(f"{c['number']} · {c['supplier'] or '-'} · {c['family']}" for c in r["certificates"])] for r in f])
-    exporter._sheet(wb, "EAN", ["Código PERFECT", "Descrição", "Aplicação", "EAN no catálogo", "EAN importado", "Fonte"], [[r["perfect_code"], r["description"], r["application"], r["current"], r["imported"], r["source"]] for r in e])
-    exporter._sheet(wb, "Peso e EAN × BI03", ["Código PERFECT", "Descrição", "Aplicação", "Campo", "No CatalogoAMD", "No BI03 (Protheus, vale este)"], [[r["perfect_code"], r["description"], r["application"], r["campo"], r["catalogo"], r["bi03"]] for r in pe])
-    exporter._sheet(wb, "Pendente cadastro Protheus", ["Código", "Descrição", "Tipo", "Status", "Fornecedor", "Aplicação", "Situação"], [[r["code"], r["description"], r["tipo"], r["status"], r["supplier"], r["application"], "Pendente cadastro Protheus"] for r in pr])
+    S("EAN", ["Código PERFECT", "Descrição", "Aplicação", "EAN no catálogo", "EAN importado", "Fonte"], [[r["perfect_code"], r["description"], r["application"], r["current"], r["imported"], r["source"]] for r in e])
+    S("Peso e EAN × BI03", ["Código PERFECT", "Descrição", "Aplicação", "Campo", "No CatalogoAMD", "No BI03 (Protheus, vale este)"], [[r["perfect_code"], r["description"], r["application"], r["campo"], r["catalogo"], r["bi03"]] for r in pe])
+    S("Pendente cadastro Protheus", ["Código", "Descrição", "Tipo", "Status", "Fornecedor", "Aplicação", "Situação"], [[r["code"], r["description"], r["tipo"], r["status"], r["supplier"], r["application"], "Pendente cadastro Protheus"] for r in pr])
     cx, rp = com_itens("cross", cross(q)), com_itens("repetidos", repetidos(q))
-    exporter._sheet(wb, "Cross × servidor", ["Código PERFECT", "Descrição", "Aplicação", "Concorrente", "No CrossCatalogo", "No servidor"], [[r["perfect_code"], r["description"], r["application"], r["concorrente"], " / ".join(r["cross"]), " / ".join(r["servidor"])] for r in cx])
-    exporter._sheet(wb, "Concorrentes repetidos", ["Caso", "Concorrente", "Referência(s)", "Código(s) PERFECT", "Descrição", "Aplicação"],
+    S("Cross × servidor", ["Código PERFECT", "Descrição", "Aplicação", "Concorrente", "No CrossCatalogo", "No servidor"], [[r["perfect_code"], r["description"], r["application"], r["concorrente"], " / ".join(r["cross"]), " / ".join(r["servidor"])] for r in cx])
+    S("Concorrentes repetidos", ["Caso", "Concorrente", "Referência(s)", "Código(s) PERFECT", "Descrição", "Aplicação"],
                     [["Mesma referência em vários códigos" if r["grupo"] == "ref_em_varios" else "Várias referências no mesmo código", r["concorrente"], " / ".join(r["referencias"]), " / ".join(r["codigos"]),
                       _itens_txt(r, "description"), _itens_txt(r, "application")] for r in rp])
     co = com_itens("corrigido", corrigido(q))
-    exporter._sheet(wb, "Cross corrigido no app", ["Concorrente", "Referência", "Antes", "Depois (vale no app)", "Descrição (depois)", "Aplicação (depois)", "Quando"],
+    S("Cross corrigido no app", ["Concorrente", "Referência", "Antes", "Depois (vale no app)", "Descrição (depois)", "Aplicação (depois)", "Quando"],
                     [[r["concorrente"], r["referencia"], r["antes"], r["depois"], _itens_txt(r, "description"), _itens_txt(r, "application"), r["em"]] for r in co])
     bio = io.BytesIO(); wb.save(bio); bio.seek(0); return bio, len(f) + len(e) + len(pe) + len(pr) + len(cx) + len(rp) + len(co)

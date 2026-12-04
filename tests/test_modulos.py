@@ -2,6 +2,7 @@
 import os, sys, io, tempfile, unittest
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import pandas as pd
+from tests import xl          # update 25: planilhas com a faixa de título acima do cabeçalho
 import metas, orders, curva_abc as curva, fob_merge
 
 class Metas(unittest.TestCase):
@@ -316,7 +317,7 @@ class SaldosParados(_TmpDB):
         self.assertEqual((r["descricao"], r["saldo"], r["emissao"], r["ultima_previsao"], r["adiamentos"], r["dias_sem_embarque"]), ("AMORTECEDOR DIANT", 100.0, "2024-06-01", "2025-03-01", 1, 866))
         self.assertGreater(r["dias_sem_embarque"], r["limite_dias"])
         bio, fn = exporter.build("parados", {"today": "2026-10-15"}); ws = load_workbook(io.BytesIO(bio.read())).worksheets[0]
-        self.assertEqual(ws.max_row - 1, 1); self.assertEqual(ws.cell(2, 1).value, "P1"); self.assertIn("parados", fn.lower().replace(" ", "_"))
+        self.assertEqual(xl.n(ws), 1); self.assertEqual(xl.linhas(ws)[0][0], "P1"); self.assertIn("parados", fn.lower().replace(" ", "_"))
 
 class VendasUniverso(_TmpDB):
     def test_linha_exata_seletor_e_resumo(self):
@@ -371,7 +372,7 @@ class EstoqueCobertura(_TmpDB):
             for k, n in estoque.listing({"situacao": "ruptura"}, today=datetime.date(2026, 11, 17))["counts"]["classe"].items():
                 self.assertEqual(estoque.listing({"situacao": "ruptura", "classe": k}, today=datetime.date(2026, 11, 17))["total"], n, k)
             self.assertEqual(estoque.listing({"q": "f"}, today=datetime.date(2026, 11, 17))["total"], 1)
-            bio, _ = exporter.build("estoque", {"situacao": "ruptura", "today": "2026-11-17"}); self.assertEqual(load_workbook(io.BytesIO(bio.read())).worksheets[0].max_row - 1, 2)
+            bio, _ = exporter.build("estoque", {"situacao": "ruptura", "today": "2026-11-17"}); self.assertEqual(xl.n(load_workbook(io.BytesIO(bio.read())).worksheets[0]), 2)
 
 class EstoqueProjecao(_TmpDB):
     def test_vai_faltar_antes_de_chegar(self):
@@ -419,7 +420,7 @@ class PrevisaoLinhas(_TmpDB):
                     self.assertEqual(leadtime.previsao_linhas({"fornecedor": "ZS", grp: v})["total"], n, f"{grp}={v}")
             v = leadtime.previsao_linhas({"alerta": "vencida"}); self.assertEqual([r["codigo"] for r in v["rows"]], ["MP-A"]); self.assertEqual(v["rows"][0]["dias_vencida"], 47)
             self.assertEqual(leadtime.previsao_linhas({"q": "mp-c"})["total"], 1); self.assertEqual(leadtime.previsao_linhas({"q": "2"})["rows"][0]["codigo"], "MP-B")
-            bio, fn = exporter.build("previsao", {"alerta": "atrasar"}); ws = load_workbook(io.BytesIO(bio.read())).worksheets[0]; self.assertEqual(ws.max_row - 1, 2)
+            bio, fn = exporter.build("previsao", {"alerta": "atrasar"}); ws = load_workbook(io.BytesIO(bio.read())).worksheets[0]; self.assertEqual(xl.n(ws), 2)
 
 class PrevisaoRealizado(_TmpDB):
     def test_foto_diaria_e_erro_na_chegada(self):

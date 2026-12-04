@@ -217,9 +217,10 @@ def api_src_xlsx(sid):
     if not s: abort(404)
     cols = (json.loads(s["notes"]) if s["notes"] and s["notes"].startswith("{") else {}).get("columns", [])
     wb = exporter.Workbook(); wb.remove(wb.active)
-    exporter._sheet(wb, "Dados", cols, [[json.loads(r["payload"]).get(c, "") for c in cols] for r in queries.q("SELECT payload FROM generic_rows WHERE source_id=? ORDER BY row_no,id", (sid,))])
+    exporter._sheet(wb, "Dados", cols, [[json.loads(r["payload"]).get(c, "") for c in cols] for r in queries.q("SELECT payload FROM generic_rows WHERE source_id=? ORDER BY row_no,id", (sid,))],
+                    tela="Dados avulsos", ftxt=f"Fonte: {s['name']}", usuario=(auth.current_user() or {}).get("username"))
     base = re.sub(r"\.(xlsx?|csv)", "", s["name"], flags=re.I)
-    return send_file(exporter._finish(wb, {"Fonte": s["name"]}), as_attachment=True, download_name=exporter.friendly_name("fontes").replace("Fontes e histórico", "Dados avulsos"), mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+    return send_file(exporter._finish(wb, {"Fonte": s["name"]}, tela="Dados avulsos"), as_attachment=True, download_name=exporter.friendly_name("fontes").replace("Fontes e histórico", "Dados avulsos"), mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
 
 # ---- Lados e Envio de amostra ----
 @app.get("/api/sides")
@@ -496,7 +497,7 @@ def api_dt_xlsx(i):
 @app.get("/api/export/<name>.xlsx")
 def api_export(name):
     from flask import send_file
-    try: bio, fn = exporter.build(name, request.args.to_dict())
+    try: bio, fn = exporter.build(name, request.args.to_dict(), usuario=(auth.current_user() or {}).get("username"))
     except ValueError as e: return jsonify(error=str(e)), 400
     return send_file(bio, as_attachment=True, download_name=fn, mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
 
@@ -750,7 +751,7 @@ def api_ipi_aprovador():
     u = auth.current_user(); k, master = _ipi_quem()
     d = ipi.aprovador(k, master, (u or {}).get("username"))
     voce = next(({"chave": a["chave"], "nome": a["nome"], "etapa": a["etapa"]} for a in ipi.APROVADORES if a["chave"] == k), None)
-    return jsonify(**d, voce=voce, master=master, usuario=(u or {}).get("username"), proximos=[])          # update 19: próximos escondidos por enquanto
+    return jsonify(**d, voce=voce, master=master, usuario=(u or {}).get("username"))          # update 25 · Q6: os próximos cadastros voltam (ipi.proximos)
 
 _IPI_RESUMO = {}
 @app.get("/api/ipi/resumo")          # update 11: número do botão «Aprovação de IPI» do topo (só administrador; guardado 60 s)
@@ -791,6 +792,25 @@ def api_ipi_prexx():
 def api_ipi_prexx_xlsx():
     _ipi_prexx_ok(); ids = {i for i in (request.args.get("ids") or "").split(",") if i}
     try: bio, nome = ipi.prexx_planilha(ids or None)
+    except ValueError as e: return jsonify(error=str(e)), 404
+    return send_file(bio, as_attachment=True, download_name=nome, mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+
+@app.post("/api/ipi/aprovador/prexx/marcar")          # update 25: passo 3 do quadro da Prexx (itens → «Pendente aprovação Prexx» + histórico)
+def api_ipi_prexx_marcar():
+    _ipi_prexx_ok(); b = request.get_json(force=True, silent=True) or {}; _IPI_RESUMO.clear()
+    try: return jsonify(ok=True, **ipi.prexx_marcar(b.get("ids") or [], _quem()))
+    except ValueError as e: return jsonify(error=str(e)), 400
+
+@app.delete("/api/ipi/aprovador/prexx/envio/<int:eid>")          # update 25: desfaz o passo 3
+def api_ipi_prexx_desfazer(eid):
+    _ipi_prexx_ok(); _IPI_RESUMO.clear()
+    try: return jsonify(ok=True, **ipi.prexx_desfazer(eid, _quem()))
+    except ValueError as e: return jsonify(error=str(e)), 400
+
+@app.get("/api/ipi/aprovador/prexx/envio/<int:eid>.xlsx")          # update 25: a planilha de um envio do histórico
+def api_ipi_prexx_envio_xlsx(eid):
+    _ipi_prexx_ok()
+    try: bio, nome = ipi.prexx_envio_planilha(eid)
     except ValueError as e: return jsonify(error=str(e)), 404
     return send_file(bio, as_attachment=True, download_name=nome, mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
 
@@ -976,11 +996,44 @@ def _qr_url():
     if not d.startswith("/") or d.startswith("//"): d = "/"
     return _celular()["endereco"] + d
 
-def _convite_msg(usuario, url, ate):
-    """Update 24 (Q5): o texto do convite, igual no WhatsApp, no e-mail e no «Copiar mensagem»."""
+def _link_pessoal(usuario, role, endereco=None):
+    """Update 25 · Q4: endereço dos próximos acessos. Aprovador IPI: o link pessoal /ipi/<usuário> (abre direto a aprovação); os outros: o app."""
+    import urllib.parse
+    e = endereco or _celular()["endereco"]
+    return f"{e}/ipi/{urllib.parse.quote(usuario)}" if role == "aprovador_ipi" else e + "/"
+
+def _convite_msg(usuario, url, ate, prox=None, ipi_=False):
+    """Update 24 (Q5): o texto do convite. Update 25 · Q5: formatado para o WhatsApp (*negrito*, cada link na sua linha, passos numerados);
+    o mesmo texto vai no «Copiar mensagem». Para o e-mail sai sem os asteriscos (_convite_txt_email) e em cartão HTML (_convite_html)."""
     d = datetime.datetime.fromisoformat(ate)
-    return (f"Olá, {usuario}! Seu acesso ao PERFECT Shock Data está pronto. Abra este link no computador ou celular conectado ao Wi-Fi da empresa e crie a sua senha: "
-            f"{url} (vale até {d:%d/%m}). Depois, entre com o usuário {usuario} e a senha que você criou.")
+    linhas = ["*PERFECT Shock Data*", f"Olá, {usuario}! Seu acesso está pronto.", "", f"*1. Crie a sua senha* (vale até {d:%d/%m}):", url]
+    if prox: linhas += ["", f"*2. Nos próximos acessos{', a aprovação de IPI' if ipi_ else ''}:*", prox]
+    return "\n".join(linhas + ["", f"Usuário: *{usuario}*", "Abra no computador ou no celular conectado ao Wi-Fi da empresa."])
+
+def _convite_txt_email(texto): return texto.replace("*", "")
+
+def _convite_html(usuario, url, ate, prox, ipi_=False):
+    """Update 25 · Q5: o e-mail formatado (cartão com o botão «Criar minha senha»), copiado como HTML para colar no rascunho do Gmail.
+    Tabela com estilo na própria tag (é o que sobrevive ao colar); sem imagem nem degradê (o Gmail não busca imagem na rede da empresa)."""
+    from html import escape as h
+    d = datetime.datetime.fromisoformat(ate); u, lk, px = h(usuario), h(url, quote=True), h(prox, quote=True)
+    faixa = "".join(f'<td style="height:4px;padding:0;background:{c}"></td>' for c in ("#64C4E9", "#E72B3B", "#F6A019", "#202D56"))
+    lin = 'style="padding:8px 0;border-top:1px solid #DCE2EC'
+    nota = '<br><span style="color:#5A6378;font-size:12.5px">abre direto a aprovação de IPI</span>' if ipi_ else ""
+    return (f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;border-collapse:collapse;font-family:\'Segoe UI\',Arial,sans-serif;color:#1B2238">'
+            f'<tr><td style="background:#202D56;padding:18px 24px"><div style="color:#FFFFFF;font-size:20px;font-weight:700;letter-spacing:.08em">PERFECT</div>'
+            f'<div style="color:#9FB3E0;font-size:12px;margin-top:2px">Shock Data</div></td></tr>'
+            f'<tr><td style="padding:0"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse"><tr>{faixa}</tr></table></td></tr>'
+            f'<tr><td style="padding:24px;border:1px solid #DCE2EC;border-top:0">'
+            f'<p style="margin:0 0 6px;font-size:20px;font-weight:600">Olá, {u}!</p>'
+            f'<p style="margin:0 0 18px;font-size:15px;line-height:1.5;color:#3A4358">Seu acesso ao PERFECT Shock Data está pronto. Crie a sua senha pelo botão abaixo, no computador ou no celular conectado ao Wi-Fi da empresa.</p>'
+            f'<a href="{lk}" style="display:inline-block;background:#202D56;color:#FFFFFF;text-decoration:none;font-weight:600;font-size:15px;padding:12px 22px;border-radius:10px">Criar minha senha</a>'
+            f'<p style="margin:10px 0 0;font-size:13px;color:#5A6378">O link vale até {d:%d/%m} e só funciona uma vez.</p>'
+            f'<table role="presentation" cellpadding="0" cellspacing="0" style="margin-top:20px;width:100%;border-collapse:collapse;font-size:14px">'
+            f'<tr><td {lin};color:#5A6378;width:9.5em">Usuário</td><td {lin};font-weight:600">{u}</td></tr>'
+            f'<tr><td {lin};color:#5A6378">Próximos acessos</td><td {lin}"><a href="{px}" style="color:#2F4A8C">{px}</a>'
+            f'{nota}</td></tr></table>'
+            f'<p style="margin:18px 0 0;font-size:12px;color:#7A8291">Se o botão não abrir, copie este endereço no navegador: <span style="color:#2F4A8C">{lk}</span></p></td></tr></table>')
 
 @app.post("/api/admin/users/<int:uid>/convite")
 def api_convite(uid):
@@ -990,12 +1043,14 @@ def api_convite(uid):
     if not u: return jsonify(error="Usuário não encontrado."), 404
     try: tok, ate = auth.criar_convite(uid, (auth.current_user() or {}).get("username"))
     except ValueError as e: return jsonify(error=str(e)), 400
-    c = _celular(); path = "/convite/" + tok; url = c["endereco"] + path; texto = _convite_msg(u["username"], url, ate)
+    c = _celular(); path = "/convite/" + tok; url = c["endereco"] + path; ap = u.get("role") == "aprovador_ipi"
+    prox = _link_pessoal(u["username"], u.get("role"), c["endereco"]); texto = _convite_msg(u["username"], url, ate, prox, ap); email = _convite_txt_email(texto)
     rules.set_setting("endereco_convites", f"{c['ip']}|{datetime.date.today().isoformat()}", (auth.current_user() or {}).get("username"))          # para avisar quando o IP mudar
     tel = u.get("telefone") or ""; tel = ("55" + tel) if tel and len(tel) in (10, 11) else tel
     wa = f"https://wa.me/{tel}?text=" + urllib.parse.quote(texto)
-    return jsonify(ok=True, usuario=u["username"], path=path, url=url, ate=ate, texto=texto, whatsapp=wa, telefone=u.get("telefone"), email=u.get("email"),
-                   gmail=ipi._gmail([u["email"]] if u.get("email") else [], [], "Seu acesso ao PERFECT Shock Data", texto), celular=c)          # c de antes de gravar: «anterior» = o IP dos convites de antes
+    return jsonify(ok=True, usuario=u["username"], path=path, url=url, ate=ate, texto=texto, texto_email=email, html=_convite_html(u["username"], url, ate, prox, ap), proximo=prox,
+                   whatsapp=wa, telefone=u.get("telefone"), email=u.get("email"),
+                   gmail=ipi._gmail([u["email"]] if u.get("email") else [], [], "Seu acesso ao PERFECT Shock Data", email), celular=c)          # c de antes de gravar: «anterior» = o IP dos convites de antes
 
 @app.get("/api/sistema/qr.svg")
 def api_sistema_qr_svg():

@@ -6,7 +6,8 @@
    «N itens novos» = liberados (ou chegados à 2ª etapa) desde a visita anterior. Usa /api/ipi/aprovador e /api/ipi/aprovador/acao.
    Update 20 (03/12/2026, /ui-ux-pro-max + /frontend-design): «Selecionar todos» no topo (preso ao rolar), caixa de três estados por grupo e caixa em todo item
    em que a pessoa pode agir (falta a assinatura dela; para a Mariana, também os aprovados e os pendentes da Prexx). Ao selecionar, a doca sobe de baixo
-   com o número e as ações (Assinar N, Pendente/Aprovado Prexx, Limpar). Saíram «Aprovar todos» e «Selecionar aprovados» de cada grupo. Esc limpa. */
+   com o número e as ações (Assinar N, Pendente/Aprovado Prexx, Limpar). Saíram «Aprovar todos» e «Selecionar aprovados» de cada grupo. Esc limpa.
+   Update 25 (04/12/2026): quadro «Envio para a Prexx» sempre visível (3 passos, últimos envios) e «Próximos cadastros» com o IPI pela regra. */
 (function () {
   const el = document.getElementById("ap"), fl = document.getElementById("ap-flutua"), dlg = document.getElementById("ap-dlg");
   const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -59,8 +60,105 @@
         <span>${esc([pos(r.description), r.application_text].filter(Boolean).join(", "))}</span><span class="rg">sugestão pelo ${esc(String(r.regra || "").replace(/^padrão, conferir$/, "padrão (conferir)"))}</span></span>
       ${meio}<span class="ap-sit ${r.sit}"><i></i>${SIT[r.sit] || r.sit}</span>${acao}</li>`; };
 
-  /* update 19 (Q8): próximos cadastros escondidos por enquanto, com o aviso */
-  const proximos = () => `<details class="ap-prox"><summary>Próximos cadastros <span>ainda não há itens</span></summary><p class="ap-rodape" style="padding:0 20px 16px">Quando houver próximos cadastros, eles aparecem aqui.</p></details>`;
+  /* update 25 · Q6: próximos cadastros = DES em cotação ou com pedido confirmado, com o IPI pela regra e o motivo. Só consulta (os três veem).
+     Filtro por situação, a busca do topo vale aqui, «padrão, conferir» em laranja; 8 por grupo e «Mostrar mais» de 20 em 20. */
+  const PST = { "EM COTAÇÃO": "Em cotação", "PEDIDO CONFIRMADO": "Pedido confirmado" };
+  let prF = "", prN = {};
+  const proximos = () => { const P = d.proximos || [];
+    const B = P.filter(r => !busca || [r.id, r.code, r.make, r.vehicle, r.application_text, r.brand].join(" ").toUpperCase().includes(busca)), L = B.filter(r => !prF || r.status === prF);
+    const ch = [["", "Todos", B.length], ...Object.entries(PST).map(([k, t]) => [k, t, B.filter(r => r.status === k).length])]
+      .map(([k, t, n]) => `<button type="button" data-pf="${esc(k)}" aria-pressed="${prF === k}">${t}<span>${nf(n)}</span></button>`).join("");
+    const lin = r => { const conf = /^padrão/.test(r.regra || ""), dif = r.ipi != null && r.ipi !== r.sug;
+      return `<div class="ap-pr-l"><span class="ipi">${nf(r.sug, 1)}<small>%</small></span><span class="cod"><b>${esc(r.code)}</b><span>ID ${esc(r.id)}${r.brand ? ", " + esc(r.brand) : ""}</span></span>
+        <span class="vei"><b>${esc([r.make, r.vehicle].filter(Boolean).join(" "))}${r.year_from ? ` ${r.year_from}${r.year_to ? "–" + r.year_to : ""}` : ""}</b><span>${esc([pos(r.description), r.application_text].filter(Boolean).join(", ")) || "–"}</span></span>
+        <span class="rg${conf ? " conf" : ""}${dif ? " dif" : ""}">${esc(r.regra || "")}${dif ? `; no servidor, ${nf(r.ipi, 1)}%` : ""}</span><span class="st">${PST[r.status] || esc(r.status)}</span></div>`; };
+    const grp = g => { const R = L.filter(r => r.sug === g.v); if (!R.length) return ""; const k = String(g.v), n = prN[k] || 8, resto = R.length - n;
+      return `<section class="ap-pr-g" style="--cor:${g.cor}" aria-label="Próximos a ${nf(g.v, 1)}%"><div class="ap-pr-gh"><span class="v">${nf(g.v, 1)}<small>%</small></span><b>${g.t}</b><span>${nf(R.length)} ${R.length === 1 ? "item" : "itens"}</span></div>
+        ${R.slice(0, n).map(lin).join("")}${resto > 0 ? `<div class="ap-pr-mais"><button type="button" data-prmais="${k}">Mostrar mais ${nf(Math.min(20, resto))} de ${nf(resto)}</button></div>` : ""}</section>`; };
+    const corpo = !P.length ? '<p class="ap-pr-vazio">Nenhum item em cotação ou com pedido confirmado agora.</p>'
+      : `<div class="ap-pr-ch" role="group" aria-label="Situação no desenvolvimento">${ch}</div>${G.map(grp).join("") || '<p class="ap-pr-vazio">Nenhum item neste filtro.</p>'}`;
+    return `<section class="ap-pr" aria-labelledby="ap-prt"><div class="ap-pr-h"><b id="ap-prt">Próximos cadastros</b><span>${nf(P.length)} ${P.length === 1 ? "item em desenvolvimento que ainda não chegou" : "itens em desenvolvimento que ainda não chegaram"} à aprovação, com o IPI pela regra</span></div>${corpo}</section>`; };
+  /* update 25 (Q1, Q2, Q3): quadro «Envio para a Prexx», sempre visível para a Mariana e o master. Três passos guiados: baixar a planilha,
+     abrir o rascunho no Gmail de quem clica (Para a Bruna e a Maria; Cópia o Italo) e marcar «Pendente aprovação Prexx». Nada é enviado sozinho.
+     Os passos feitos ficam na aba (sessionStorage), pela lista de IDs; com 0 itens, o quadro diz onde os itens estão. */
+  const IC = {
+    down: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11m0 0 4.5-4.5M12 15l-4.5-4.5M5 19h14"/></svg>',
+    mail: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3.5 6.5 8.5 6.5 8.5-6.5"/></svg>',
+    clock: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>',
+    seta: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14m-5-5 5 5-5 5"/></svg>' };
+  const pxChave = q => "psd-px-" + q.ids.join(",");
+  const pxLer = q => { try { return JSON.parse(sessionStorage.getItem(pxChave(q)) || "{}"); } catch (e) { return {}; } };
+  const pxGravar = (q, o) => { try { sessionStorage.setItem(pxChave(q), JSON.stringify(o)); } catch (e) { } };
+  const nomeMail = m => String(m).split("@")[0].split(/[._]/).filter(Boolean).map(x => x[0].toUpperCase() + x.slice(1)).join(" ");
+  const dia = s => { const m = String(s || "").match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? `${m[3]}/${m[2]}/${m[1]}` : ""; };
+  let pxChega = false;
+  function quadroPrexx(q) {
+    const it = n => n === 1 ? "item" : "itens";
+    const copia = q.cc.length ? ", com o Italo em cópia" : d.master ? ". Para ter cópia, cadastre o seu e-mail em Configurações › Usuários" : "";
+    const quem = `<span class="quem">Sai do <b>seu Gmail</b>, para a Bruna e a Maria (Prexx)${copia}. Nada é enviado sozinho.</span>`;
+    const H = q.historico || [];
+    const hist = `<details class="ap-px-hist"${H.length ? " open" : ""}><summary>Últimos envios</summary>${H.length ? `<ul>${H.map((e, i) => {
+        const st = [[e.pxok, "Aprovado Prexx", "var(--ap-ok)"], [e.pxp, "Pendente aprovação Prexx", "var(--ap-esp)"], [e.voltou, "Voltou para a lista", "var(--ap-fraco)"]]
+          .filter(x => x[0]).map(([n, t, c]) => `<span class="st" style="--c:${c}"><i></i>${t} (${nf(n)})</span>`).join("");
+        const desf = i === 0 && e.pxp === e.itens ? `<button type="button" data-pxdesf="${e.id}" ${ocupado ? "disabled" : ""}>Desfazer</button>` : "<span></span>";
+        return `<li><b>${dia(e.em)}</b><span>${nf(e.itens)} ${it(e.itens)}</span><span class="sts">${st}</span>
+          <a href="/api/ipi/aprovador/prexx/envio/${e.id}.xlsx" download>Baixar a planilha</a>${desf}</li>`; }).join("")}</ul>` : '<p class="nada">Nenhum envio registrado ainda.</p>'}</details>`;
+    if (!q.n) {
+      const c = q.caminho, ult = H[0];
+      const txt = ult && ult.pxp ? `<b>Nada novo para enviar.</b> ${nf(ult.pxp)} ${it(ult.pxp)} do envio de ${dia(ult.em)} ${ult.pxp === 1 ? "espera" : "esperam"} a resposta da Prexx; quando ela aprovar, marque «Aprovado Prexx» na lista.`
+        : `<b>Nenhum item aprovado ainda.</b> O envio fica disponível quando o Gabriel Gusmão aprovar, depois das assinaturas da Mariana e do Gabriel Santos.`;
+      return `<section class="ap-px vazio" aria-labelledby="ap-pxt"><div class="ap-px-num"><h3 id="ap-pxt">Envio para a Prexx</h3><span class="n">0<small>itens</small></span>
+        <span class="de">aprovados esperando o envio</span>${quem}</div>
+        <div class="ap-px-falta"><p>${txt}</p>
+          <div class="ap-px-cam" aria-label="Onde os itens estão agora"><span style="--c:var(--ap-fraco)"><i></i>${nf(c.etapa1)} ${c.etapa1 === 1 ? "espera" : "esperam"} Mariana e Gabriel Santos</span>${IC.seta}<span style="--c:var(--ap-esp)"><i></i>${nf(c.etapa2)} ${c.etapa2 === 1 ? "espera" : "esperam"} Gabriel Gusmão</span>${IC.seta}<span style="--c:var(--ap-ok)"><i></i>0 aprovados</span></div>
+          ${c.ressalva ? `<span class="ap-px-dica">${nf(c.ressalva)} ${it(c.ressalva)} com outro IPI pedido ${c.ressalva === 1 ? "voltou" : "voltaram"} para o Italo.</span>` : ""}</div>${hist}</section>`;
+    }
+    const s = pxLer(q), feito = k => !!s[k], atual = ["arq", "mail", "marca"].find(k => !s[k]);
+    const h = new Date(), nome = `${h.getFullYear()}${String(h.getMonth() + 1).padStart(2, "0")}${String(h.getDate()).padStart(2, "0")} - APROVACAOIPI PREXX.xlsx`;
+    const passo = (k, i, t, ds, extra, bt) => `<li class="${feito(k) ? "feito" : atual === k ? "atual" : ""}"><span class="bo" aria-hidden="true"><b>${i}</b>${OK}</span>
+      <div class="tx"><b>${t}</b><span>${ds}</span>${extra || ""}</div><div class="ac">${bt}</div></li>`;
+    const arq = feito("arq") ? `<div class="ap-px-arq${pxChega ? " chega" : ""}"><span class="xl">XLS</span><span style="min-width:0"><b>${esc(nome)}</b><small>${nf(q.n)} ${it(q.n)}, na pasta Downloads. Arraste para o rascunho.</small></span></div>` : "";
+    const m = s.mail;
+    const mail = m ? `<dl class="ap-px-mail"><dt>Para</dt><dd>${esc(m.para.map(nomeMail).join(", "))} (Prexx)</dd><dt>Cópia</dt><dd>${m.cc.length ? esc(m.cc.join(", ")) : "ninguém"}</dd><dt>Assunto</dt><dd>${esc(m.assunto)}</dd></dl>` : "";
+    const dis = ocupado ? "disabled" : "";
+    pxChega = false;
+    return `<section class="ap-px" aria-labelledby="ap-pxt"><div class="ap-px-num"><h3 id="ap-pxt">Envio para a Prexx</h3><span class="n">${nf(q.n)}<small>${it(q.n)}</small></span>
+      <span class="de">${q.n === 1 ? "aprovado esperando" : "aprovados esperando"} o envio</span>
+      <div class="por">${G.filter(g => q.por[String(g.v)]).map(g => `<span style="--c:${g.cor}"><i></i>${nf(q.por[String(g.v)])} a ${nf(g.v, 1)}%</span>`).join("")}</div>${quem}</div>
+      <ol class="ap-px-pas">
+        ${passo("arq", 1, "Baixar a planilha", `${q.n === 1 ? "O item aprovado" : `Os ${nf(q.n)} itens aprovados`}, no modelo de IPI.`, arq,
+          `<button type="button" class="ap-btn ${atual === "arq" ? "prim" : ""}" data-pxp="arq" ${dis}>${IC.down}${feito("arq") ? "Baixar de novo" : "Baixar a planilha"}</button>`)}
+        ${passo("mail", 2, "Abrir o rascunho no Gmail", "Arraste a planilha para o rascunho, revise e envie.", mail,
+          `<button type="button" class="ap-btn ${atual === "mail" ? "prim" : ""}" data-pxp="mail" ${dis}>${IC.mail}${feito("mail") ? "Abrir de novo" : "Abrir o rascunho"}</button>`)}
+        ${passo("marca", 3, "Marcar como enviado", `Depois de enviar o e-mail, ${q.n === 1 ? "o item vai" : `os ${nf(q.n)} itens vão`} para «Pendente aprovação Prexx».`, "",
+          `<button type="button" class="ap-btn ${atual === "marca" ? "prim" : ""}" data-pxp="marca" ${dis}>${IC.clock}Marcar ${nf(q.n)} ${it(q.n)}</button>`)}
+      </ol>${hist}</section>`;
+  }
+  async function pxPasso(p) {
+    const q = d.prexx_quadro, s = pxLer(q);
+    if (p === "arq") {
+      const a = document.createElement("a"); a.href = "/api/ipi/aprovador/prexx.xlsx?ids=" + encodeURIComponent(q.ids.join(",")); a.download = ""; document.body.appendChild(a); a.click(); a.remove();
+      s.arq = 1; pxGravar(q, s); pxChega = !matchMedia("(prefers-reduced-motion: reduce)").matches; return desenhar();
+    }
+    if (p === "mail") {
+      const w = window.open("", "_blank");
+      let r; try { r = await agir({ ids: q.ids }, "/api/ipi/aprovador/prexx"); } catch (er) { if (w) w.close(); return falhou(er); }
+      if (w) w.location = r.gmail; else window.open(r.gmail, "_blank");
+      s.mail = { para: r.para, cc: r.cc, assunto: r.assunto }; pxGravar(q, s); return desenhar();
+    }
+    if (p === "marca") {
+      let r; try { r = await agir({ ids: q.ids }, "/api/ipi/aprovador/prexx/marcar"); } catch (er) { return falhou(er); }
+      try { sessionStorage.removeItem(pxChave(q)); } catch (e) { }
+      q.ids.forEach(i => sel.delete(i)); await carregar();
+      avisar(`${nf(r.n)} ${r.n === 1 ? "item marcado" : "itens marcados"} como «Pendente aprovação Prexx»`, () => pxDesfazer(r.id, q, s));
+    }
+  }
+  async function pxDesfazer(eid, q, s) {
+    ocupado = true;
+    try { const r = await fetch(`/api/ipi/aprovador/prexx/envio/${eid}`, { method: "DELETE" }); const j = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(j.error || `Não foi possível desfazer (${r.status}).`); } finally { ocupado = false; }
+    if (q && s) pxGravar(q, s);          /* volta com os passos 1 e 2 já feitos */
+  }
   /* update 20: caixa de três estados (nenhum, alguns, todos) */
   const caixa = (L, attr, rot) => { const n = L.filter(r => sel.has(r.id)).length, est = !n ? "" : n === L.length ? "checked" : "data-meio";
     return `<input type="checkbox" ${attr} ${est === "checked" ? "checked" : ""} ${est === "data-meio" ? "data-meio" : ""} aria-label="${rot}" ${L.length ? "" : "disabled"}>`; };
@@ -88,9 +186,7 @@
     const etapas = [et("ass", "Mariana e Gabriel Santos", "var(--ap-fraco)"), et("et2", "Gabriel Gusmão", "var(--ap-esp)"), et("rec", "Recentemente aprovados", "var(--ap-ok)"),
       ...(px ? [et("pxp", "Pendente aprovação Prexx", "var(--ap-esp)"), et("pxok", "Aprovado Prexx", "var(--ap-ok)")] : [])];
     const novos = d.novos ? `<p class="ap-novos" role="status"><i></i>${nf(d.novos)} ${d.novos === 1 ? "item novo" : "itens novos"} desde a sua última visita</p>` : "";
-    const prexx = px && d.prexx_pendentes ? `<div class="ap-pxbox"><div><b>${nf(d.prexx_pendentes)} ${d.prexx_pendentes === 1 ? "item aprovado espera" : "itens aprovados esperam"} o envio para a Prexx</b>
-        <span>Baixa a planilha e abre um rascunho no seu Gmail, com a Bruna e a Maria em cópia. Nada é enviado sozinho.</span></div>
-        <button type="button" class="ap-btn prim" data-prexx ${ocupado ? "disabled" : ""}>Enviar para a Prexx</button></div>` : "";
+    const prexx = px && d.prexx_quadro ? quadroPrexx(d.prexx_quadro) : "";
     /* update 20: faixa de seleção no topo da lista; fica presa no alto ao rolar */
     const pa = visiveis.filter(faltaSua).length, pp = visiveis.filter(podePrexx).length;
     const resumo = [pa ? `${nf(pa)} para assinar` : "", pp ? `${nf(pp)} ${pp === 1 ? "aprovado" : "aprovados"} para a Prexx` : ""].filter(Boolean).join(" e ");
@@ -101,7 +197,7 @@
       <div class="ap-filtro"><label><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>
         <input id="busca" type="search" autocomplete="off" placeholder="Procurar código, ID ou veículo" value="${esc(busca)}" aria-label="Procurar"></label>
         ${chip("", "Todos", d.itens.length)}${eu() ? chip("sua", d.master ? `Falta ${curto(eu())}` : "Falta a sua", n) : ""}${chip("um", "1 de 2", conta("um"))}${chip("res", "Outro IPI pedido", conta("res"))}</div>
-      ${topo}${G.map(grupo).join("")}${proximos()}`;
+      <div class="ap-lista">${topo}${G.map(grupo).join("")}</div>${proximos()}`;          /* update 25: a faixa «Selecionar todos» fica presa só na lista (não sobre os próximos) */
     el.querySelectorAll("input[data-meio]").forEach(i => { i.indeterminate = true; });
     doca();
     ultimo = null;
@@ -165,6 +261,8 @@
     const t = e.target.closest("button,input[type=checkbox]"); if (!t || !d || t.closest("#themebtn")) return;
     if (t.closest("#ap-dlg")) return;
     if (t.dataset.como) { como = t.dataset.como; sel.clear(); try { localStorage.setItem("psd-ipi-como", como); } catch (er) { } return desenhar(); }
+    if (t.dataset.pf !== undefined) { prF = t.dataset.pf; prN = {}; return desenhar(); }          /* update 25: próximos cadastros */
+    if (t.dataset.prmais) { prN[t.dataset.prmais] = (prN[t.dataset.prmais] || 8) + 20; return desenhar(); }
     if (t.dataset.f !== undefined) { f = f === t.dataset.f ? "" : t.dataset.f; return desenhar(); }
     if (t.dataset.sel) { sel.has(t.dataset.sel) ? sel.delete(t.dataset.sel) : sel.add(t.dataset.sel); return desenhar(); }
     if (t.hasAttribute("data-tudo")) return alterna(visiveis);
@@ -185,18 +283,8 @@
         try { const j = await agir({ acao: "assinar", ids }); ids.forEach(i => sel.delete(i)); ultimo = new Set(ids.map(i => i + eu())); await carregar();
           avisar(`${nf(j.n)} ${j.n === 1 ? "item assinado" : "itens assinados"}`, () => agir({ acao: "desfazer", ids })); } catch (er) { falhou(er); } };
       dlg.showModal(); return; }
-    if (t.hasAttribute("data-prexx")) {          /* update 19: planilha + rascunho no Gmail; marcar «Pendente Prexx» só quando ela confirmar */
-      const w = window.open("", "_blank");
-      let r; try { r = await agir({}, "/api/ipi/aprovador/prexx"); } catch (er) { if (w) w.close(); return falhou(er); }
-      const dl = document.createElement("a"); dl.href = r.xlsx; dl.download = ""; document.body.appendChild(dl); dl.click(); dl.remove();
-      if (w) w.location = r.gmail; else window.open(r.gmail, "_blank");
-      const it = r.itens === 1 ? "item" : "itens";
-      dlg.innerHTML = `<h3>Rascunho para a Prexx aberto</h3><p>A planilha com ${nf(r.itens)} ${it} foi baixada e o Gmail abriu um rascunho com a Bruna e a Maria em cópia. Arraste a planilha, revise o texto e envie quando quiser.</p>
-        <p>Marcar ${r.itens === 1 ? "o item" : `os ${nf(r.itens)} itens`} como «Pendente aprovação Prexx»?</p>
-        <div class="bt"><button type="button" class="ap-btn" data-volta>Agora não</button><button type="button" class="ap-btn prim" data-ok>Marcar ${nf(r.itens)} ${it}</button></div>`;
-      dlg.onclick = async ev => { if (ev.target.closest("[data-volta]")) return dlg.close(); if (!ev.target.closest("[data-ok]")) return;
-        dlg.close(); try { await marcarPrexx(r.ids, "pend"); } catch (er) { falhou(er); } };
-      dlg.showModal(); return; }
+    if (t.dataset.pxp) return pxPasso(t.dataset.pxp);          /* update 25: os três passos do quadro da Prexx */
+    if (t.dataset.pxdesf) { try { await pxDesfazer(Number(t.dataset.pxdesf)); await carregar(); avisar("Envio desfeito; os itens voltaram para «IPI aprovado»"); } catch (er) { falhou(er); } return; }
     if (t.dataset.outro) { const r = d.itens.find(x => x.id === t.dataset.outro), alt = val(r) === 10.4 ? 2.6 : 10.4;
       const op = g => `<label style="--c:${g.cor}"><input type="radio" name="v" value="${g.v}" ${g.v === alt ? "checked" : ""}><span><b>${nf(g.v, 1)}%</b><br><span>${g.t}</span></span></label>`;
       dlg.innerHTML = `<h3>Outro IPI para ${esc(r.code)}</h3><p>${esc([r.make, r.vehicle].filter(Boolean).join(" "))}, hoje ${nf(val(r), 1)}%. O item volta para o Italo.</p><div class="ops">${G.map(op).join("")}</div>

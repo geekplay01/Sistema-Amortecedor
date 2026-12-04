@@ -9,7 +9,7 @@ from flask import request, session, redirect, url_for, render_template, jsonify
 from werkzeug.security import generate_password_hash, check_password_hash
 import database as db
 
-OPEN_PREFIXES = ("/login", "/setup", "/logout", "/cadastro", "/convite/", "/static/", "/vendor/", "/favicon.ico", "/api/auth/me", "/sw.js")
+OPEN_PREFIXES = ("/login", "/setup", "/logout", "/cadastro", "/convite/", "/ipi/", "/static/", "/vendor/", "/favicon.ico", "/api/auth/me", "/sw.js")          # update 25: /ipi/<usuário> = link pessoal da aprovação de IPI
 BOOT = secrets.token_hex(8)          # update 16: muda a cada vez que o app abre — sessão de antes do reinício não vale (todos entram de novo)
 _FAILS = {}      # ip -> [timestamps] (bloqueio simples contra tentativas em sequência)
 
@@ -361,6 +361,12 @@ def init_app(app):
             except ValueError as e: err = str(e)
             except LookupError: return render_template("login.html", mode="convite_ruim", next="/"), 410
         return render_template("login.html", mode="convite", error=err, next="/", usuario=v["username"])
+
+    @app.get("/ipi/<usuario>")
+    def ipi_pessoal(usuario):
+        """Update 25 · Q4: link pessoal da aprovação de IPI. Já entrou: abre a tela. Não entrou: login com o usuário preenchido e, depois, a tela."""
+        if not enabled() or current_user(): return redirect("/aprovacao-ipi")
+        return redirect(url_for("login", u=usuario.strip()[:60], next="/aprovacao-ipi"))
 
     @app.route("/logout")
     def logout(): session.clear(); return redirect(url_for("login"))

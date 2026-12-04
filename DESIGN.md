@@ -320,6 +320,22 @@ Um cartão (`.psd-banc`): cabeçalho com o código, a descrição e os dados do 
   «Pendente aprovação Prexx (n)», «Aprovado Prexx (n)» e «Limpar». Esc limpa; trocar «Como …» limpa. Assinar em lote confirma com a conta por IPI
   («2 a 10,4% e 1 a 2,6%») e o aviso tem «Desfazer»; o aviso sobe acima da doca (`.ap-aviso.sobe`). Celular (≤ 900 px): doca na largura toda,
   «✕» no canto, rótulos curtos («Pendente Prexx»), «Assinar» ocupa a linha. Movimento reduzido: sem mola, rolagem nem brilho.
+  **Update 25 (04/12/2026, /ui-ux-pro-max + /frontend-design, maquete aprovada):**
+  - **Quadro `.ap-px` «Envio para a Prexx»** no lugar de `.ap-pxbox`, sempre visível para a Mariana e o master, logo abaixo das etapas. Duas colunas
+    (≤ 900 px: uma). À esquerda `.ap-px-num`: rótulo, o número em Barlow 52 px (cinza `--ap-fraco` quando 0), «aprovados esperando o envio», pílulas
+    por IPI (bolinha na cor do grupo) e, embaixo, quem envia e para quem. À direita, a lista ordenada `.ap-px-pas` com os **3 passos**: bola numerada
+    (atual = borda verde; feito = verde cheio com ✓), título, uma linha de apoio e o botão do passo (o atual é `prim`; ícones em SVG na linha, 16 px).
+    Feito o passo 1, aparece a ficha do arquivo `.ap-px-arq` (selo «XLS» verde #1D6F42, nome e «na pasta Downloads»; chega com uma mola curta, o único
+    movimento do quadro, nada com movimento reduzido); feito o 2, o resumo `.ap-px-mail` (Para, Cópia, Assunto). Os passos feitos ficam na aba (sessionStorage).
+  - **Com 0 itens** (`.ap-px.vazio`): a frase do motivo e o caminho `.ap-px-cam` em pílulas com seta (esperam Mariana e Gabriel Santos → esperam
+    Gabriel Gusmão → aprovados), mais a linha laranja de outro IPI pedido. Depois de um envio, a frase diz quantos esperam a resposta da Prexx.
+  - **Últimos envios** `details.ap-px-hist` (aberto quando há envio): data, itens, situação em bolinhas (Aprovado Prexx verde, Pendente laranja, Voltou
+    cinza), «Baixar a planilha» (link azul) e «Desfazer» (texto laranja) só no último, enquanto todos estão pendentes.
+  - **Próximos cadastros `.ap-pr`** no lugar de `details.ap-prox`: aberto, título e linha de apoio; chips `.ap-pr-ch` (Todos, Em cotação, Pedido
+    confirmado, com o número) ; grupos por IPI (`.ap-pr-gh`, número de 30 px na cor do grupo); linha `.ap-pr-l` = IPI, código e ID, veículo, motivo da
+    regra (`.rg`; «padrão, conferir» com bolinha laranja `.conf`), situação em pílula. 8 por grupo e «Mostrar mais 20 de N». Celular: IPI, código e
+    situação; veículo; motivo.
+  - A faixa «Selecionar todos» fica dentro de `.ap-lista` (com os grupos), para não ficar presa sobre os próximos.
 ### 6.4h Seleção em lote no app todo (update 20, mesmo padrão da tela dos aprovadores, nas cores do app)
 `PSDTW.seltopo({n, total, rotulo, resumo})` + `PSDTW.meio(el)` e `PSDTW.doca({n, botoes, aoClicar, aoLimpar})` em `tw.js`; CSS `.psd-seltopo`,
 `.psd-doca` em `marca.css`. **Onde:** Monitoramento de IPI e Envio de amostra (as outras caixas do app — «Conferida», «Enviar»,
@@ -371,6 +387,14 @@ Um cartão (`.psd-banc`): cabeçalho com o código, a descrição e os dados do 
     senha» (sem o campo de usuário, «Olá, fulano…»); o link sem validade mostra «Este convite não vale mais», sem formulário, com «Ir para entrar».
   - Em Sistema, o rótulo do endereço diz «(automático)» ou «(escolhido)», e «Usar o automático» aparece ao lado de «Trocar o endereço» quando há IP escolhido.
   Ao abrir qualquer tela, o administrador vê o aviso «N pedidos de acesso» (toast `info`, fixo, uma vez por sessão do navegador) com o link para Usuários.
+- **Update 25 (04/12/2026, maquete aprovada):**
+  - A mensagem `.psd-cv-msg` mostra o texto como o WhatsApp: quebras de linha, `*negrito*` em negrito, links em azul na sua linha (até 16rem, rola).
+  - «Copiar e-mail formatado» (contorno, ícone `mail`) depois de «Copiar mensagem». O cartão do e-mail: faixa azul-marinho #202D56 com «PERFECT» em
+    branco (texto, não imagem: o Gmail não busca imagem na rede da empresa) e «Shock Data»; as quatro cores da marca em quatro células de 4 px; corpo
+    branco com «Olá, fulano!» (20 px), o texto, o botão azul-marinho «Criar minha senha» (raio 10 px), a validade, a tabela Usuário / Próximos acessos
+    e o endereço para copiar em cinza. Tudo em tabela com estilo na tag (é o que sobrevive ao colar).
+  - Na lista de Usuários, cada «Aprovador IPI» ganha embaixo do nome a faixa `.psd-ulk` (fundo `--hover`, borda `--line`, raio 10 px): ícone `link`,
+    «Link da aprovação», o endereço `/ipi/<usuário>` em link azul e os botões pequenos «Copiar link» e «Enviar no WhatsApp». A coluna Usuário quebra linha.
 
 ### 6.4k Compra de amostras (update 23, /frontend-design, maquete aprovada; `telas/amostras.js`, `.am-*` em marca.css)
 - **Abas em segmentos** `.am-seg` (fundo do cartão, raio 12 px, botão ativo `--b600` com a contagem em pílula `.n`), não os botões soltos de antes.
@@ -502,6 +526,21 @@ reage ao cursor como um mostrador de ensaio. Vale para todo gráfico de barras o
 
 Trocar o tema repinta **na hora, sem animação** (`update("none")` — a onda fotografa a tela logo depois): as cores dos eixos são lidas do token a cada
 desenho e o cache de opções do Chart.js é limpo. Gráfico leva `aria-label` (`titulo`); barra segmentada, anel e rosca têm nome acessível com todos os valores.
+
+### 6.7 Planilhas Excel (update 25 · Q7/Q8, maquete aprovada em 04/12/2026; `xlsx_estilo.py`)
+Um padrão só para todo «Baixar Excel» (`exporter.build`, Anomalias, Equivalências, Dados avulsos), em `xlsx_estilo.folha(wb, nome, cab, linhas, faixa, grupos, congela)`:
+- **Faixa de título** nas linhas 1–2 (azul-marinho #202D56, texto branco, Segoe UI): «Tela › Aba» e a linha «Gerado em dd/mm/aaaa às HH:MM por fulano.
+  Filtros: ….  N linhas.» (`subtitulo`). Opcional: a **linha de grupos** de colunas em cores suaves (Identificação #E8EDF6, Fiscal #FCEBD9, Medidas
+  #E2F2E7, Embalagem #EFE9FA, Aplicações #DDF0F8, Cross #FBE4E9, Comercial #FFF4CC).
+- **Cabeçalho** #E8EDF6 em negrito azul-marinho com borda de baixo; **zebra** #F6F8FC; linhas finas #DDE3EC; sem linhas de grade.
+- Formatos pelo nome da coluna: IPI `0.0` centralizado, R$ `#,##0.00`, kg `0.000`, % `0.0`, inteiros `#,##0`; datas ISO viram dd/mm/aaaa. Código PERFECT em
+  negrito azul-marinho. Texto com várias linhas quebra na célula (altura até 12 linhas). Larguras automáticas até 52.
+- Congela até o cabeçalho (e as colunas pedidas: Código e Descrição no catálogo), **filtro** no cabeçalho, impressão paisagem ajustada à largura,
+  título repetido em cada página e «Página N de M» no rodapé; aba azul-marinho.
+- Última aba **«Filtros aplicados»** (Campo / Valor, aba cinza).
+- **Planilhas de IPI** (`ipi._xlsx`: aprovação, Prexx, envio) só ganham o estilo: o cabeçalho continua na **linha 1** e as colunas não mudam (modelo IPI.xlsx).
+  O **F-008** da Validação não muda. O teste de ensaio do Damping (`damping.test_workbook`) mantém o layout e ganha faixa, cabeçalho e zebra.
+- **Produtos e códigos / Pesquisa**: abas Produtos (46 colunas em 7 grupos; cross um código por linha na célula), Aplicações, Cross (e «DES e R-D» na Pesquisa).
 
 ## 7. Movimento
 

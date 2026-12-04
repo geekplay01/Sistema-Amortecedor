@@ -58,6 +58,8 @@ CREATE TABLE IF NOT EXISTS ipi_eventos(id INTEGER PRIMARY KEY, rd_id TEXT, code 
 CREATE TABLE IF NOT EXISTS ipi_status(rd_id TEXT PRIMARY KEY, estado TEXT NOT NULL, em TEXT NOT NULL, por TEXT);
 CREATE TABLE IF NOT EXISTS ipi_meta(chave TEXT PRIMARY KEY, valor TEXT);
 CREATE TABLE IF NOT EXISTS ipi_vistos(usuario TEXT PRIMARY KEY COLLATE NOCASE, anterior TEXT, atual TEXT);
+-- update 25: cada envio para a Prexx (passo 3 do quadro: «Marcar como enviado») com os IDs que foram na planilha
+CREATE TABLE IF NOT EXISTS ipi_prexx_envios(id INTEGER PRIMARY KEY, em TEXT NOT NULL, por TEXT, ids TEXT NOT NULL, itens INTEGER NOT NULL);
 """
 
 def ensure():
@@ -378,16 +380,14 @@ def _xlsx(linhas, titulo, extra=None):
     """Planilha no modelo IPI.xlsx: aba «AprovacaoIPI - dd-mm-aa», as 16 colunas (IPI do servidor ou, sem ele, o sugerido), um item (ID) por linha;
     extra = (cabeçalho, função) para uma 17ª coluna. → Workbook."""
     from openpyxl import Workbook
-    from openpyxl.styles import Font
-    refs = _refs({l["code"] for l in linhas})
-    wb = Workbook(); ws = wb.active; ws.title = titulo; ws.append(COLUNAS + ([extra[0]] if extra else []))
-    for c in ws[1]: c.font = Font(bold=True)
+    import xlsx_estilo as X
+    refs = _refs({l["code"] for l in linhas}); rows = []
     for l in linhas:
         rf = refs.get(l["code"], {})
-        ws.append([int(l["id"]) if str(l["id"]).isdigit() else l["id"], l["code"], atual(l), l.get("family"), l.get("make"), l.get("vehicle"), l.get("application_text"),
-                   l.get("brand"), l.get("description"), l.get("year_from"), l.get("year_to"), *[", ".join(rf.get(k, [])) or None for k in REFS], *([extra[1](l)] if extra else [])])
-    for col, w in zip("ABCDEFGHIJKLMNOPQ", [8, 12, 6, 24, 16, 20, 28, 12, 40, 11, 11, 30, 18, 18, 18, 18, 24]): ws.column_dimensions[col].width = w
-    ws.freeze_panes = "A2"
+        rows.append([int(l["id"]) if str(l["id"]).isdigit() else l["id"], l["code"], atual(l), l.get("family"), l.get("make"), l.get("vehicle"), l.get("application_text"),
+                     l.get("brand"), l.get("description"), l.get("year_from"), l.get("year_to"), *[", ".join(rf.get(k, [])) or None for k in REFS], *([extra[1](l)] if extra else [])])
+    wb = Workbook(); wb.remove(wb.active)
+    X.folha(wb, titulo, COLUNAS + ([extra[0]] if extra else []), rows)          # update 25 · Q8: só o estilo; cabeçalho na linha 1 e as mesmas colunas (a Prexx lê assim)
     return wb
 
 def planilha(eid):
@@ -427,13 +427,66 @@ def prexx_planilha(ids=None):
     bio = io.BytesIO(); _xlsx(L, f"AprovacaoIPI - {hoje:%d-%m-%y}").save(bio); bio.seek(0)
     return bio, f"{hoje:%Y%m%d} - APROVACAOIPI PREXX.xlsx"
 
+def _copia_master():
+    """Update 25 · Q3: o Italo em cópia do e-mail da Prexx = o e-mail cadastrado do(s) administrador(es) em Configurações › Usuários (nada fixo no código)."""
+    try: return [r["email"] for r in q("SELECT email FROM users WHERE role='admin' AND trim(coalesce(email,''))<>'' ORDER BY id")]
+    except Exception: return []
+
 def prexx_preparar(ids=None, agora=None):
-    """→ {ids, itens, gmail, xlsx}: rascunho no Gmail de quem clica (Prexx em cópia) e a planilha para arrastar; marcar «Pendente Prexx» é outro passo."""
+    """→ {ids, itens, gmail, xlsx, para, cc}: rascunho no Gmail de quem clica e a planilha para arrastar; marcar «Pendente Prexx» é o passo 3.
+    Update 25 · Q3: Para a Bruna e a Maria (Prexx); Cópia o Italo (e-mail do administrador)."""
     L = prexx_itens(ids)
     if not L: raise ValueError("Nenhum item aprovado esperando o envio para a Prexx.")
-    hoje = agora or datetime.datetime.now(); sel = [l["id"] for l in L]
-    return {"ids": sel, "itens": len(L), "xlsx": "/api/ipi/aprovador/prexx.xlsx?ids=" + ",".join(sel),
-            "gmail": _gmail((), PREXX_CC, f"Aprovação de IPI - Amortecedores PERFECT - {hoje:%d/%m/%Y}", TEXTO_PREXX.format(saudacao=_saudacao(hoje)))}
+    hoje = agora or datetime.datetime.now(); sel = [l["id"] for l in L]; cc = _copia_master()
+    return {"ids": sel, "itens": len(L), "xlsx": "/api/ipi/aprovador/prexx.xlsx?ids=" + ",".join(sel), "para": list(PREXX_CC), "cc": cc,
+            "assunto": f"Aprovação de IPI - Amortecedores PERFECT - {hoje:%d/%m/%Y}",
+            "gmail": _gmail(PREXX_CC, cc, f"Aprovação de IPI - Amortecedores PERFECT - {hoje:%d/%m/%Y}", TEXTO_PREXX.format(saudacao=_saudacao(hoje)))}
+
+def prexx_marcar(ids, por=None):
+    """Passo 3 do quadro: os itens aprovados vão para «Pendente aprovação Prexx» e o envio entra no histórico. → {id, n, ids}."""
+    import database as db
+    sel = [l["id"] for l in prexx_itens(set(map(str, ids or [])) or None)]
+    if not sel: raise ValueError("Nenhum item aprovado esperando o envio para a Prexx.")
+    r = acao(None, "prexx", sel, estado="pend", por=por, admin=True)
+    if not r["n"]: raise ValueError("Nenhum item aprovado esperando o envio para a Prexx.")
+    with db.session() as c:
+        eid = c.execute("INSERT INTO ipi_prexx_envios(em,por,ids,itens) VALUES(?,?,?,?)", (_agora(), por, json.dumps(r["ids"]), r["n"])).lastrowid
+    return {"id": eid, **r}
+
+def prexx_desfazer(eid, por=None):
+    """Desfaz o passo 3: os itens do envio que ainda estão «Pendente aprovação Prexx» voltam a «IPI aprovado» e o envio sai do histórico."""
+    import database as db
+    e = q1("SELECT * FROM ipi_prexx_envios WHERE id=?", (int(eid),))
+    if not e: raise ValueError("Envio não encontrado.")
+    pend = {r["rd_id"] for r in q("SELECT rd_id FROM ipi_prexx WHERE estado='pend'")}
+    volta = [i for i in json.loads(e["ids"]) if i in pend]
+    n = acao(None, "prexx", volta, estado=None, por=por, admin=True)["n"] if volta else 0
+    with db.session() as c: c.execute("DELETE FROM ipi_prexx_envios WHERE id=?", (e["id"],))
+    return {"n": n}
+
+def prexx_envio_planilha(eid):
+    """A planilha de um envio do histórico (os mesmos IDs, com o IPI de agora), no modelo IPI.xlsx. → (BytesIO, nome)."""
+    import io
+    e = q1("SELECT * FROM ipi_prexx_envios WHERE id=?", (int(eid),))
+    if not e: raise ValueError("Envio não encontrado.")
+    ids = set(json.loads(e["ids"])); L = sorted([l for l in _itens()[0] if l["id"] in ids], key=lambda x: x["code"])
+    if not L: raise ValueError("Os itens deste envio não estão mais na lista.")
+    d = datetime.datetime.strptime(e["em"][:10], "%Y-%m-%d")
+    bio = io.BytesIO(); _xlsx(L, f"AprovacaoIPI - {d:%d-%m-%y}").save(bio); bio.seek(0)
+    return bio, f"{d:%Y%m%d} - APROVACAOIPI PREXX.xlsx"
+
+def prexx_quadro(itens=None):
+    """Update 25 · Q1: o quadro «Envio para a Prexx», sempre visível para a Mariana e o master. → {n, ids, por, caminho, para, cc, historico}.
+    caminho = onde os itens estão quando ainda não há aprovado (1ª etapa, 2ª etapa, outro IPI pedido)."""
+    itens = itens if itens is not None else _itens()[0]
+    L = [l for l in itens if l["sit"] == "aprovado"]; c = collections.Counter(l["sit"] for l in itens)
+    sit = {l["id"]: l["sit"] for l in itens}
+    hist = []
+    for e in q("SELECT * FROM ipi_prexx_envios ORDER BY id DESC LIMIT 6"):
+        ids = json.loads(e["ids"]); k = collections.Counter(sit.get(i, "fora") for i in ids)
+        hist.append({"id": e["id"], "em": e["em"], "por": e["por"], "itens": e["itens"], "pxp": k["pxp"], "pxok": k["pxok"], "voltou": k["aprovado"] + sum(v for s, v in k.items() if s not in ("pxp", "pxok", "aprovado"))})
+    return {"n": len(L), "ids": [l["id"] for l in L], "por": {"10.4": sum(1 for l in L if atual(l) == LEVE), "2.6": sum(1 for l in L if atual(l) == PESADO)},
+            "caminho": {"etapa1": c["liberado"] + c["um"], "etapa2": c["etapa2"], "ressalva": c["ressalva"]}, "para": list(PREXX_CC), "cc": _copia_master(), "historico": hist}
 
 def _refs(codes):
     out = collections.defaultdict(lambda: collections.defaultdict(list)); codes = [c for c in codes if c]
@@ -540,9 +593,21 @@ def ve(k, l, master=False):
     if l["sit"] == "etapa2": return k in CHAVES
     return False
 
+PROX_CAMPOS = ("id", "code", "status", "make", "vehicle", "description", "application_text", "brand", "year_from", "year_to", "ipi", "sug", "regra")
+
+def proximos(ativas=None, na_lista=None):
+    """Update 25 · Q6: próximos cadastros da tela dos aprovadores = DES em EM COTAÇÃO ou PEDIDO CONFIRMADO que ainda não chegaram à lista,
+    com o IPI pela regra (sug) e o motivo (regra). Só consulta: os três aprovadores veem; ninguém assina aqui. Ordem: IPI, status, código."""
+    if ativas is None or na_lista is None:
+        itens, ativas = _itens(); na_lista = {l["id"] for l in itens}
+    L = [l for l in ativas if (l.get("status") or "").upper().strip() in FUTUROS and l["id"] not in na_lista]
+    L.sort(key=lambda l: (-(l.get("sug") or 0), FUTUROS.index((l["status"] or "").upper().strip()), l["code"]))
+    return [{k: l.get(k) for k in PROX_CAMPOS} for l in L]
+
 def aprovador(k, master=False, usuario=None):
-    """Dados da tela /aprovacao-ipi para o aprovador k (ou o master): itens que vê, números, novos desde a visita anterior e a Prexx (só Mariana e master)."""
-    itens, _ = _itens()
+    """Dados da tela /aprovacao-ipi para o aprovador k (ou o master): itens que vê, números, novos desde a visita anterior e a Prexx (só Mariana e master).
+    Update 25: + os próximos cadastros (proximos)."""
+    itens, ativas = _itens()
     px = master or k == PREXX
     vis = []
     for l in itens:
@@ -560,4 +625,5 @@ def aprovador(k, master=False, usuario=None):
     refs = _refs({l["code"] for l in vis})
     for l in vis: l["refs"] = {k2: (refs.get(l["code"], {}).get(k2) or [])[:3] for k2 in REFS}
     return {"itens": vis, "kpi": kpi, "aprovadores": _aprovadores(itens), "prexx": px, "novos": len(novos), "anterior": ant,
-            "prexx_pendentes": sum(1 for l in vis if l["sit"] == "aprovado") if px else 0}
+            "prexx_pendentes": sum(1 for l in vis if l["sit"] == "aprovado") if px else 0, "prexx_quadro": prexx_quadro(itens) if px else None,
+            "proximos": proximos(ativas, {l["id"] for l in itens})}

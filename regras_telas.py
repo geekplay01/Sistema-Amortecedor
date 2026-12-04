@@ -177,21 +177,29 @@ def lista():
             "<b>Avisar</b>: «Liberar para aprovação» e os botões «Avisar» abrem um rascunho no Gmail para os aprovadores da etapa, com a lista dos itens e o link da tela deles. "
             "Nada é enviado sozinho. Na tela deles aparece «N itens novos desde a sua última visita».",
             "<b>Recentemente aprovados</b>: os aprovados pelo Gabriel Gusmão no mês corrente; na virada do mês passam para <b>Já aprovados</b>.",
-            "<b>Prexx</b> (só você e a Mariana veem): com o IPI aprovado, «Enviar para a Prexx» baixa a planilha dos itens e abre um rascunho no Gmail dela, com a Bruna e a Maria (Prexx) "
-            "em cópia; depois os itens podem ser marcados como <b>Pendente aprovação Prexx</b> e, quando a Prexx aprova, <b>Aprovado Prexx</b>.",
+            "<b>Prexx</b> (só você e a Mariana veem): o quadro «Envio para a Prexx» fica sempre na tela dela, com o número de itens aprovados esperando o envio. "
+            "Três passos: <b>1.</b> baixar a planilha (modelo de IPI); <b>2.</b> abrir o rascunho no Gmail de quem clica, Para a Bruna e a Maria (Prexx) e Cópia você "
+            "(o e-mail de administrador cadastrado em Configurações › Usuários); <b>3.</b> depois de enviar, marcar os itens como <b>Pendente aprovação Prexx</b> "
+            "(tem «Desfazer»). Nada é enviado sozinho. Quando a Prexx aprova, marque <b>Aprovado Prexx</b> na lista. Com 0 itens, o quadro diz onde os itens estão "
+            "(esperando Mariana e Gabriel Santos, esperando Gabriel Gusmão). «Últimos envios» guarda os 6 últimos, com a situação de cada um e a planilha para baixar de novo.",
             "<b>Sugestão de IPI</b> (10,4 = leve e passeio; 2,6 = utilitário e pesado), nesta ordem: família Linha pesada; linha do catálogo (Leve; Pick-up e utilitários ou Pesada); "
             "Fraga (caminhões e ônibus); palavras da aplicação (pick-up, furgão, cargo, van, caminhão, cabine, ônibus; «exceto …» não conta); o IPI que o mesmo veículo já teve no servidor "
             "(sem o próprio código; «misto» quando teve os dois); senão 10,4 para conferir.",
             "<b>Anomalias</b> (fora os já aprovados): IPI do servidor diferente da sugestão; IPI do Protheus (BI03) diferente do servidor; veículo com os dois IPIs; "
             "Pedido confirmado ou Finalizando CIT sem IPI; IPI diferente de 10,4 e 2,6; e-mail de aprovação antigo confirmado há mais de 7 dias sem resposta.",
-            "<b>Próximos cadastros</b>: os itens em andamento ainda sem negociação finalizada (Em cotação e Pedido confirmado), com a sugestão; só aqui. Na tela dos aprovadores, por enquanto, "
-            "aparece «ainda não há itens».",
+            "<b>Próximos cadastros</b>: os itens em andamento ainda sem negociação finalizada (Em cotação e Pedido confirmado), com a sugestão. Na tela dos aprovadores "
+            "(os três veem, só para consulta) aparecem no fim, separados por IPI (pela regra), com o motivo («padrão, conferir» em laranja), o filtro Em cotação / Pedido confirmado "
+            "e «Mostrar mais»; a busca do topo vale também ali.",
             "<b>Aprovadores</b> (perfil «Aprovador IPI»; logins mariana, gabriel.santos e gabriel.gusmao): veem só a tela deles, com os itens da etapa deles. O login identifica quem assina: "
             "o e-mail, a parte antes do @ ou um nome que comece por «mariana», «gabriel.santos» ou «gabriel.gusmao» («gabriel» sozinho não assina). A sessão deles dura 7 dias (celular); "
             "a dos demais, 12 horas. Com o acesso pela rede ligado, o sistema não fecha sozinho ao fechar a aba.",
             "<b>Contas dos aprovadores</b>: as três contas nascem sozinhas na primeira abertura com login ligado, sem senha. Em Configurações › Usuários, "
             "o «Convite» de cada um gera um link de uso único (vale 7 dias) para mandar por WhatsApp, e-mail ou copiar: o link abre direto em «Crie a sua senha». "
-            "O link usa o IP atual deste computador e só abre na rede da empresa; se o computador trocar de rede, envie o convite de novo.",
+            "O link usa o IP atual deste computador e só abre na rede da empresa; se o computador trocar de rede, envie o convite de novo. "
+            "A mensagem sai formatada para o WhatsApp (negrito, cada link na sua linha, passos numerados); «Copiar e-mail formatado» copia um cartão com o botão "
+            "«Criar minha senha» para colar no rascunho do Gmail.",
+            "<b>Link pessoal</b>: cada aprovador tem o seu, <b>/ipi/&lt;usuário&gt;</b> (em Configurações › Usuários, com «Copiar link» e «Enviar no WhatsApp», e no convite). "
+            "Quem já entrou cai direto na aprovação; quem não entrou vai ao login com o usuário preenchido e, depois, à aprovação.",
             "<b>Na tela dos aprovadores</b>: «Selecionar todos» no topo (preso ao rolar), caixa por grupo de IPI e caixa em cada item em que a pessoa pode agir "
             "(falta a assinatura dela; para a Mariana, também os aprovados e os pendentes da Prexx). Ao marcar, a barra sobe de baixo com o número e «Assinar N», "
             "«Pendente aprovação Prexx» e «Aprovado Prexx». Assinar em lote pede confirmação e tem «Desfazer»."]),

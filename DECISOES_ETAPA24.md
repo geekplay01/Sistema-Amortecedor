@@ -529,3 +529,52 @@ Pedido: «o gorro de natal está bugado e o ícone de fixar também; revise todo
 - [x] Celular 375 px: página inicial rolava 63 px de lado (hero e números) → coluna `minmax(0,1fr)`; abas do Monitoramento de IPI cortavam o texto →
   rolam dentro da pílula; topo da tela dos aprovadores (modo master) rolava 188 px → «Ver como» desce de linha.
 - [x] Auditoria automática (iframe, 30 telas): 1440 claro, 375 claro e 375 escuro.
+
+## Update 25 (04/12/2026) — envio para a Prexx, link pessoal, convite formatado, próximos cadastros e planilhas
+Pedido: a Mariana não achou o envio do e-mail para a Prexx com a planilha; link só do subsistema de IPI por usuário; convite com link clicável e
+estilizado no WhatsApp e no e-mail; no subsistema de IPI, os itens em desenvolvimento com o IPI pela regra; planilhas Excel revisadas em design.
+Causa do «não existe»: `.ap-pxbox` só aparece com item «IPI aprovado» (no banco real: 13 liberados, 0 assinaturas válidas, 0 aprovados).
+Decisões (grilling, todas «sim»):
+- Q1 quadro da Prexx sempre visível (Mariana e master): número esperando, últimos envios; com 0, o motivo. Sai do Gmail dela.
+- Q2 envio guiado em 3 passos: baixar a planilha → abrir o rascunho → marcar «Pendente aprovação Prexx». Nada é enviado sozinho.
+- Q3 Para: Bruna e Maria (Prexx); Cópia: Italo.
+- Q4 link pessoal `/ipi/<usuário>` (logado → aprovação; senão entrada com o usuário preenchido) em Configurações › Usuários e no convite dos aprovadores.
+- Q5 WhatsApp com negrito e link em linha própria; e-mail com texto limpo + «Copiar e-mail formatado» (cartão HTML com «Criar minha senha»).
+- Q6 «Próximos cadastros» na tela dos aprovadores: DES em Em cotação e Pedido confirmado com o IPI pela regra e o motivo; só consulta.
+  (Cópia do banco: 377 itens, 287 Em cotação e 90 Pedido confirmado; 327 a 10,4 e 50 a 2,6; 189 caem em «padrão, conferir».)
+- Q7 padrão único das planilhas (faixa de título, cabeçalho, zebra, formatos, larguras, filtro, impressão, aba de filtros).
+- Q8 planilhas de IPI: só estilo (cabeçalho na linha 1, mesmas colunas); F-008 não muda.
+- Q9 maquete antes de implementar: `maquetes/update25/` (5 abas).
+- [x] Maquete pronta (04/12/2026). As 5 abas aprovadas («Sim para todos», rodada 2 · Q8).
+
+### Planilha de Produtos e códigos (rodada 2, «Sim para todos»)
+Pedido: «a planilha precisa listar tudo, tudo mesmo, IPI, aplicações, cross, deixe num formato bonito».
+- Q1 quatro abas: **Produtos** (uma linha por produto, todos os campos, e uma coluna por marca do cross: OEM, COFAP, NAKATA, MONROE,
+  CORVEN, ISAPA, KAYABA, «Outros concorrentes» com a marca antes do código, Fornecedor), **Aplicações** (uma por veículo),
+  **Cross** (uma por referência: código PERFECT, tipo, marca, código) e **Filtros aplicados**.
+- Q2 IPI do Protheus (`bi03`) ao lado do NCM, no grupo Fiscal.
+- Q3 respeita o filtro da tela (sem filtro = os 914); a faixa do título diz os filtros.
+- Q4 Aplicações repete código, descrição, IPI, linha e sistema ao lado de montadora, modelo, versão, aplicação, anos, eixo e lado.
+- Q5 Produtos no padrão + linha de grupos de colunas em cores suaves (Identificação, Fiscal, Medidas, Embalagem, Aplicações, Cross, Comercial),
+  Código e Descrição congelados ao rolar para a direita, códigos do cross um por linha na célula (altura até 12 linhas).
+- Q6 a Pesquisa de amortecedores usa o mesmo construtor e mantém a aba «DES e R-D».
+- Q7 6ª aba na maquete + `.xlsx` real gerado da cópia do banco (`maquetes/update25/PerfectAmortecedores - Produtos e códigos - 04-12.xlsx`):
+  Produtos 914 × 46 colunas, Aplicações 963, Cross 5.870. `features` fica de fora (só repete o Sistema).
+- [x] 6ª aba e planilha real prontas (04/12/2026). [x] Formato aprovado («Approve, implement», 04/12/2026).
+
+### Implementação do update 25 (04/12/2026) — checkpoint
+- [x] Planilhas: `xlsx_estilo.py` ligado em `exporter.build` (todas as telas, com quem gerou e os filtros), Anomalias, Equivalências, Dados avulsos,
+  Damping (`test_workbook`, mesmo layout) e IPI (`ipi._xlsx`, só estilo). `exporter._catalogo` em Produtos e códigos e na Pesquisa. Testes leem o
+  cabeçalho pelo `freeze_panes` (`tests/xl.py`).
+- [x] Prexx: `ipi.prexx_quadro`, `prexx_marcar`, `prexx_desfazer`, `prexx_envio_planilha`, `_copia_master` (Cópia = e-mail do administrador cadastrado;
+  nada fixo no código), tabela `ipi_prexx_envios`; rotas `POST …/prexx/marcar`, `DELETE …/prexx/envio/<id>`, `GET …/prexx/envio/<id>.xlsx`.
+  Front: quadro `.ap-px` em `aprovacao_ipi.js` (3 passos, estado vazio com o caminho, últimos envios, desfazer). Saiu o diálogo antigo.
+- [x] Link pessoal: rota `/ipi/<usuário>` em `auth.py` (aberta no portão); faixa `.psd-ulk` em Usuários; ícone lucide `link`.
+- [x] Convite: `app._convite_msg` (WhatsApp), `_convite_txt_email`, `_convite_html` (cartão), `_link_pessoal`; «Copiar e-mail formatado».
+- [x] Próximos: `ipi.proximos` (EM COTAÇÃO / PEDIDO CONFIRMADO, IPI da regra); `.ap-pr` com filtros e «Mostrar mais»; a faixa «Selecionar todos»
+  ficou dentro de `.ap-lista`.
+- [x] Documentos: REGRAS_DE_NEGOCIO.md, DESIGN.md (6.4d, 6.4j, 6.7), regras_telas.py.
+- [x] Cópia (5055): quadro com 2 aprovados → passos 1–2 (planilha 200, rascunho Para Bruna e Maria) → «Marcar 2 itens» → estado vazio com o
+  histórico → «Desfazer» devolve os 2; próximos 377 (287 / 90), filtro e «Mostrar mais»; celular 375 claro sem rolagem lateral; Usuários com o link
+  dos 3 aprovadores; convite com a mensagem formatada e o cartão HTML.
+- [ ] Usuário: cadastrar o e-mail do administrador em Configurações › Usuários (é a Cópia do e-mail da Prexx); aprovar commit e reinício do app real.

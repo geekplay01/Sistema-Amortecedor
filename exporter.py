@@ -1,30 +1,26 @@
 """Exportação XLSX de todos os módulos (sempre TODAS as linhas do filtro atual, não só a página)."""
 import io, datetime
 from openpyxl import Workbook
-from openpyxl.styles import Font, PatternFill, Alignment
-from openpyxl.utils import get_column_letter
 import queries as Q, equivalence, damping, database as db
+import xlsx_estilo as X
 
-def _sheet(wb, title, head, rows, widths=None):
-    ws = wb.create_sheet(title[:31]); ws.append(head)
-    for r in rows: ws.append(["" if v is None else v for v in r])
-    for c in ws[1]: c.font = Font(bold=True, color="FFFFFF"); c.fill = PatternFill("solid", fgColor="243242"); c.alignment = Alignment(vertical="center", wrap_text=True)
-    for i in range(1, len(head) + 1): ws.column_dimensions[get_column_letter(i)].width = (widths or [])[i - 1] if widths and i <= len(widths) else 18
-    ws.freeze_panes = "A2"
-    if rows: ws.auto_filter.ref = ws.dimensions
-    return ws
+def _sheet(wb, title, head, rows, widths=None, opts=None, tela=None, ftxt=None, usuario=None):
+    """Uma aba no padrão do update 25 (xlsx_estilo). Com `tela`, a faixa de título diz a tela, quem gerou, os filtros (`ftxt`) e o nº de linhas;
+    sem ela, o cabeçalho fica na linha 1. `widths` ficou só por compatibilidade: a largura agora vem do conteúdo. opts: {grupos, congela}."""
+    o = opts or {}
+    faixa = (f"{tela} › {title}", X.subtitulo(usuario, ftxt, len(rows))) if tela else None
+    return X.folha(wb, title, head, rows, faixa=faixa, grupos=o.get("grupos"), congela=o.get("congela", 0))
 
-def _finish(wb, filtros):
-    ws = wb.create_sheet("Filtros aplicados")
-    for k, v in [("Gerado em", datetime.datetime.now().strftime("%d/%m/%Y %H:%M"))] + [(k, v or "—") for k, v in filtros.items()]: ws.append([k, v])
-    ws.column_dimensions["A"].width = 22; ws.column_dimensions["B"].width = 80
-    for c in ws["A"]: c.font = Font(bold=True)
+def _finish(wb, filtros, tela=None):
+    """Aba «Filtros aplicados» no mesmo padrão e o arquivo pronto (BytesIO)."""
+    X.filtros(wb, f"{tela or filtros.get('Módulo') or 'PERFECT Shock Data'} › Filtros aplicados",
+              [("Gerado em", datetime.datetime.now().strftime("%d/%m/%Y %H:%M"))] + [(k, v or "—") for k, v in filtros.items()])
     bio = io.BytesIO(); wb.save(bio); bio.seek(0); return bio
 
-def _codes():
-    out = {}
-    for r in Q.q("SELECT product_id,code_type,group_concat(DISTINCT code) c FROM codes GROUP BY product_id,code_type"): out[(r["product_id"], r["code_type"])] = r["c"].replace(",", "; ")
-    return out
+def ftexto(filtros):
+    """Os filtros escolhidos numa frase curta para a faixa do título («Sistema: FORCE GAS; Busca: AMD01»); nenhum → None."""
+    return "; ".join(f"{k}: {v}" for k, v in filtros.items() if v not in (None, "", "—")) or None
+
 from loaders import SYSTEM_LABEL as SYS          # FORCE GAS / FORCE OIL
 
 def _extras():
@@ -40,59 +36,18 @@ def _extras():
     return inm, fob, est
 
 def _products(a):
-    import re
-    rows = Q.products({**a, "all": 1})["rows"]; cd = _codes(); inm, fob, est = _extras()
-    def e(r): return est.get(re.sub(r"[^A-Z0-9]", "", (r["perfect_code"] or "").upper()), [None, None])
-    return [("Produtos", ["Pos. catálogo", "Código PERFECT", "Descrição", "Grupo", "Linha", "Híbrido ou elétrico", "Família", "Família Inmetro", "Sistema", "Ø haste (mm)", "Lançamento", "EAN", "Peso (kg)", "Lmin (mm)", "Lmax (mm)", "Aplicações",
-                          "Códigos OEM", "Códigos fornecedor", "Códigos concorrente", "FOB menor (US$)", "Fornecedor do FOB", "Estoque disponível", "Estoque reservado", "Pendências abertas"],
-             [[r["catalog_position"], r["perfect_code"], r["description"], r["catalog_group"], r["catalog_line"], HYB.get(r["hybrid"], "Não informado"), r["family"], inm.get(r["id"]), SYS.get(r["system_type"]), r["rod_diameter_mm"], "Sim" if r["is_launch"] == "S" else "", r["ean"], r["weight_kg"], r["lmin_mm"], r["lmax_mm"], r["apps"],
-               cd.get((r["id"], "oem")), cd.get((r["id"], "fornecedor")), cd.get((r["id"], "concorrente")), *fob.get(r["id"], (None, None)), *e(r), r["pend"]] for r in rows],
-             [11, 16, 38, 18, 24, 12, 16, 22, 12, 11, 11, 16, 10, 10, 10, 11, 30, 30, 30, 12, 14, 12, 12, 11])], len(rows)
+    """Produtos e códigos (update 25): tudo de cada produto filtrado na tela, em três abas (Produtos, Aplicações, Cross). Ver `_catalogo`."""
+    rows = Q.products({**a, "all": 1})["rows"]
+    return _catalogo(rows), len(rows)
 HYB = {"S": "Sim", "N": "Não"}
 
 def _pesquisa(a):
-    """Pesquisa de amortecedores (etapa 24 · Q1): todos os dados do produto, inclusive caixa e medidas da caixa (C x L x A, mm, da CaixasAMD),
-    mais as abas «Aplicações» (uma linha por veículo dos produtos filtrados) e «DES e R-D» (os itens que a busca achou, como na tela)."""
-    import re, rd as R
-    from loaders import box_base
+    """Pesquisa de amortecedores (etapa 24 · Q1; update 25 · Q6): a mesma planilha de Produtos e códigos (Produtos, Aplicações, Cross)
+    mais a aba «DES e R-D» (os itens que a busca achou, como na tela)."""
+    import rd as R
     o = a.get("origem") or ""; so_rd = o in ("des", "rd")
-    rows = [] if so_rd else Q.products({**a, "all": 1})["rows"]; ids = [r["id"] for r in rows]
-    cd = _codes(); inm, fob, est = _extras()
-    det = {}
-    for i in range(0, len(ids), 500):
-        ch = ids[i:i + 500]
-        for r in Q.q(f"""SELECT p.id,p.package_code,p.ncm,p.description_en,p.description_es,p.inmetro_number,d.stroke_mm,d.body_length_mm,d.tube_diameter_mm,
-                          d.upper_mount,d.upper_mount_dims,d.lower_mount,d.lower_mount_dims FROM products p LEFT JOIN dimensions d ON d.product_id=p.id WHERE p.id IN ({','.join('?' * len(ch))})""", ch):
-            det[r["id"]] = r
-    caixas = {b["code"]: b for b in Q.q("SELECT code,length_mm,width_mm,height_mm,raw_dims FROM packaging_boxes")}
-    def medida(cx):
-        if not cx: return None
-        b = caixas.get(str(cx).strip().upper()) or caixas.get(box_base(cx))
-        if not b: return None
-        n = lambda v: f"{v:g}" if isinstance(v, (int, float)) else str(v)
-        return " x ".join(n(v) for v in (b["length_mm"], b["width_mm"], b["height_mm"])) if b["length_mm"] is not None else b["raw_dims"]
-    def e(r): return est.get(re.sub(r"[^A-Z0-9]", "", (r["perfect_code"] or "").upper()), [None, None])
-    def fix(t, dims): return " ".join(x for x in (t, f"({dims})" if dims else "") if x) or None
-    head = ["Pos. catálogo", "Código PERFECT", "Descrição", "Descrição (inglês)", "Descrição (espanhol)", "Grupo", "Linha", "Híbrido ou elétrico", "Família", "Família Inmetro", "Nº Inmetro", "Sistema",
-            "Lmin (mm)", "Lmax (mm)", "Curso (mm)", "Comprimento do corpo (mm)", "Ø haste (mm)", "Ø tubo (mm)", "Fixação superior", "Fixação inferior", "Caixa", "Medidas da caixa (C x L x A, mm)",
-            "EAN", "NCM", "Peso (kg)", "Lançamento", "Aplicações", "Códigos OEM", "Códigos fornecedor", "Códigos concorrente", "FOB menor (US$)", "Fornecedor do FOB", "Estoque disponível", "Estoque reservado", "Pendências abertas"]
-    data = []
-    for r in rows:
-        x = det.get(r["id"], {})
-        data.append([r["catalog_position"], r["perfect_code"], r["description"], x.get("description_en"), x.get("description_es"), r["catalog_group"], r["catalog_line"], HYB.get(r["hybrid"], "Não informado"), r["family"], inm.get(r["id"]), x.get("inmetro_number"),
-                     SYS.get(r["system_type"]), r["lmin_mm"], r["lmax_mm"], x.get("stroke_mm"), x.get("body_length_mm"), r["rod_diameter_mm"], x.get("tube_diameter_mm"), fix(x.get("upper_mount"), x.get("upper_mount_dims")), fix(x.get("lower_mount"), x.get("lower_mount_dims")),
-                     x.get("package_code"), medida(x.get("package_code")), r["ean"], x.get("ncm"), r["weight_kg"], "Sim" if r["is_launch"] == "S" else "", r["apps"],
-                     cd.get((r["id"], "oem")), cd.get((r["id"], "fornecedor")), cd.get((r["id"], "concorrente")), *fob.get(r["id"], (None, None)), *e(r), r["pend"]])
-    sheets = [("Produtos", head, data, [11, 16, 38, 30, 30, 18, 24, 12, 16, 22, 16, 12, 10, 10, 10, 14, 11, 11, 24, 24, 10, 18, 16, 12, 10, 11, 11, 30, 30, 30, 12, 14, 12, 12, 11])]
-    apps = []
-    for i in range(0, len(ids), 500):
-        ch = ids[i:i + 500]
-        apps += Q.q(f"""SELECT p.perfect_code,a.make,a.model,a.version,a.application_text,a.year_from,a.year_to,a.axle,a.side FROM applications a JOIN products p ON p.id=a.product_id
-                        WHERE a.product_id IN ({','.join('?' * len(ch))})""", ch)
-    pos = {r["perfect_code"]: n for n, r in enumerate(rows)}
-    apps.sort(key=lambda x: (pos.get(x["perfect_code"], 0), x["make"] or "", x["model"] or "", x["year_from"] or 0))
-    sheets.append(("Aplicações", ["Código PERFECT", "Montadora", "Modelo", "Versão", "Aplicação", "Ano inicial", "Ano final", "Eixo", "Lado"],
-                   [[x["perfect_code"], x["make"], x["model"], x["version"], x["application_text"], x["year_from"], x["year_to"], x["axle"], x["side"]] for x in apps], [16, 16, 22, 14, 40, 11, 11, 11, 11]))
+    rows = [] if so_rd else Q.products({**a, "all": 1})["rows"]
+    sheets = _catalogo(rows)
     want = ["des", "rd"] if o == "" else [] if o == "catalogo" else [o]; f = {k: a[k] for k in ("q", "make", "model", "year") if a.get(k)}
     rdl = []
     if want and (o or f):          # como na tela: sem busca nem veículo, a lista de DES / R-D não aparece
@@ -101,6 +56,76 @@ def _pesquisa(a):
                 rdl.append(["DESENVOLVIMENTO" if k == "des" else "REDESENVOLVIMENTO", r["code"], r["description"], r["makes"], r["vehicles"], r["statuses"], r["suppliers"], "Sim" if r["product_id"] else ""])
     sheets.append(("DES e R-D", ["Tipo", "Código", "Descrição", "Montadoras", "Veículos", "Status", "Fornecedores", "No catálogo"], rdl, [20, 16, 36, 20, 34, 28, 18, 11]))
     return sheets, len(rows) + len(rdl)
+
+CROSS = ["COFAP", "NAKATA", "MONROE", "CORVEN", "ISAPA", "KAYABA"]          # marcas com coluna própria; as demais vão em «Outros concorrentes»
+GRUPOS_PROD = [("Identificação", 12), ("Fiscal", 5), ("Medidas", 9), ("Embalagem", 3), ("Aplicações", 3), ("Cross", 9), ("Comercial", 5)]
+
+def _catalogo(rows):
+    """Update 25 (Produtos e códigos e Pesquisa): tudo de cada produto. Aba Produtos (uma linha por produto, todos os campos, IPI do Protheus
+    ao lado do NCM e uma coluna por marca do cross), aba Aplicações (uma linha por veículo, repetindo código, descrição, IPI, linha e sistema)
+    e aba Cross (uma linha por referência). `rows` vem de Q.products (já filtrado como na tela)."""
+    import re
+    from loaders import box_base
+    ids = [r["id"] for r in rows]; inm, fob, est = _extras()
+    ph = lambda ch: ",".join("?" * len(ch))
+    det, cods, apps = {}, {}, []
+    for i in range(0, len(ids), 500):
+        ch = ids[i:i + 500]
+        for r in Q.q(f"""SELECT p.id,p.package_code,p.package_note,p.ncm,p.description_en,p.description_es,p.inmetro_number,p.catalog_subgroup,
+                          d.stroke_mm,d.body_length_mm,d.tube_diameter_mm,d.upper_mount,d.upper_mount_dims,d.lower_mount,d.lower_mount_dims
+                          FROM products p LEFT JOIN dimensions d ON d.product_id=p.id WHERE p.id IN ({ph(ch)})""", ch): det[r["id"]] = r
+        for r in Q.q(f"SELECT DISTINCT product_id,code_type,upper(trim(coalesce(brand,''))) brand,trim(code) code FROM codes WHERE product_id IN ({ph(ch)}) AND trim(coalesce(code,''))<>''", ch):
+            cods.setdefault(r["product_id"], []).append(r)
+        apps += Q.q(f"SELECT product_id,make,model,version,application_text,year_from,year_to,axle,side FROM applications WHERE product_id IN ({ph(ch)})", ch)
+    try: ipi = {(r["code"] or "").strip().upper(): r["ipi"] for r in Q.q("SELECT code,ipi FROM bi03")}
+    except Exception: ipi = {}          # BI03 ainda não carregado: IPI em branco
+    caixas = {b["code"]: b for b in Q.q("SELECT code,length_mm,width_mm,height_mm,raw_dims FROM packaging_boxes")}
+    def medida(cx):
+        b = caixas.get(str(cx).strip().upper()) or caixas.get(box_base(cx)) if cx else None
+        if not b: return None
+        n = lambda v: f"{v:g}" if isinstance(v, (int, float)) else str(v)
+        return " x ".join(n(v) for v in (b["length_mm"], b["width_mm"], b["height_mm"])) if b["length_mm"] is not None else b["raw_dims"]
+    fix = lambda t, dims: " ".join(x for x in (t, f"({dims})" if dims else "") if x) or None
+    e = lambda r: est.get(re.sub(r"[^A-Z0-9]", "", (r["perfect_code"] or "").upper()), [None, None])
+    anos = lambda x: "–".join(str(y) for y in (x["year_from"], x["year_to"]) if y) if x["year_from"] or x["year_to"] else ""
+    por_prod = {}
+    for x in apps: por_prod.setdefault(x["product_id"], []).append(x)
+    ordem = lambda x: (x["make"] or "", x["model"] or "", x["year_from"] or 0)
+    def cross(pid):
+        cs = cods.get(pid, []); m = {}
+        for c in cs:
+            if c["code_type"] == "oem": k = "OEM"
+            elif c["code_type"] == "fornecedor": k = "Fornecedor"
+            elif c["brand"] in CROSS: k = c["brand"]
+            else: k = "Outros"
+            m.setdefault(k, set()).add(c["code"] if k not in ("Outros", "Fornecedor") else f"{c['brand'] or 'sem marca'} {c['code']}")
+        return {k: "\n".join(sorted(v)) for k, v in m.items()}
+    head = ["Código PERFECT", "Descrição", "Pos. catálogo", "Grupo", "Subgrupo", "Linha", "Família", "Sistema", "Híbrido ou elétrico", "Lançamento", "Descrição (inglês)", "Descrição (espanhol)",
+            "NCM", "IPI (%)", "EAN", "Nº Inmetro", "Família Inmetro",
+            "Lmin (mm)", "Lmax (mm)", "Curso (mm)", "Comprimento do corpo (mm)", "Ø haste (mm)", "Ø tubo (mm)", "Fixação superior", "Fixação inferior", "Peso (kg)",
+            "Caixa", "Medidas da caixa (C x L x A, mm)", "Observação da caixa",
+            "Nº de aplicações", "Montadoras", "Veículos (montadora, modelo e anos)",
+            "OEM", *CROSS, "Outros concorrentes", "Fornecedor",
+            "FOB menor (US$)", "Fornecedor do FOB", "Estoque disponível", "Estoque reservado", "Pendências abertas"]
+    data, cross_rows, app_rows = [], [], []
+    for r in rows:
+        x = det.get(r["id"], {}); cr = cross(r["id"]); ap = sorted(por_prod.get(r["id"], []), key=ordem); ip = ipi.get((r["perfect_code"] or "").strip().upper())
+        data.append([r["perfect_code"], r["description"], r["catalog_position"], r["catalog_group"], x.get("catalog_subgroup"), r["catalog_line"], r["family"], SYS.get(r["system_type"]), HYB.get(r["hybrid"], "Não informado"), "Sim" if r["is_launch"] == "S" else "",
+                     x.get("description_en"), x.get("description_es"),
+                     x.get("ncm"), ip, r["ean"], x.get("inmetro_number"), inm.get(r["id"]),
+                     r["lmin_mm"], r["lmax_mm"], x.get("stroke_mm"), x.get("body_length_mm"), r["rod_diameter_mm"], x.get("tube_diameter_mm"), fix(x.get("upper_mount"), x.get("upper_mount_dims")), fix(x.get("lower_mount"), x.get("lower_mount_dims")), r["weight_kg"],
+                     x.get("package_code"), medida(x.get("package_code")), x.get("package_note"),
+                     len(ap), "\n".join(sorted({a["make"] for a in ap if a["make"]})), "\n".join(dict.fromkeys(" ".join(s for s in (a["make"], a["model"], anos(a)) if s) for a in ap)),
+                     cr.get("OEM"), *[cr.get(b) for b in CROSS], cr.get("Outros"), cr.get("Fornecedor"),
+                     *fob.get(r["id"], (None, None)), *e(r), r["pend"]])
+        for a in ap:
+            app_rows.append([r["perfect_code"], r["description"], ip, r["catalog_line"], SYS.get(r["system_type"]), a["make"], a["model"], a["version"], a["application_text"], a["year_from"], a["year_to"], a["axle"], a["side"]])
+        T = {"oem": (0, "OEM"), "concorrente": (1, "Concorrente"), "fornecedor": (2, "Fornecedor")}
+        for c in sorted(cods.get(r["id"], []), key=lambda c: (T.get(c["code_type"], (9,))[0], c["brand"], c["code"])):
+            cross_rows.append([r["perfect_code"], r["description"], T.get(c["code_type"], (9, c["code_type"]))[1], "" if c["brand"] in ("", "OEM") else c["brand"], c["code"]])
+    return [("Produtos", head, data, None, {"grupos": GRUPOS_PROD, "congela": 2}),
+            ("Aplicações", ["Código PERFECT", "Descrição", "IPI (%)", "Linha", "Sistema", "Montadora", "Modelo", "Versão", "Aplicação", "Ano inicial", "Ano final", "Eixo", "Lado"], app_rows, None, {"congela": 2}),
+            ("Cross", ["Código PERFECT", "Descrição", "Tipo", "Marca", "Código"], cross_rows, None, {"congela": 1})]
 
 def _selecao(a):
     """Etapa 24 · Q2: o que está selecionado na Pesquisa (código buscado; montadora, modelo e ano) para o nome do arquivo."""
@@ -383,11 +408,13 @@ def _validacao(a):
 BUILD["validacao"] = _validacao
 from queries import q1
 
-def build(name, args):
+def build(name, args, usuario=None):
+    """Planilha da tela `name` com os filtros `args`; `usuario` vai na faixa do título («Gerado em … por …»)."""
     if name not in BUILD: raise ValueError("Módulo sem exportação.")
     a = {k: v for k, v in args.items() if v}; sheets, n = BUILD[name](a); wb = Workbook(); wb.remove(wb.active)
-    for s in sheets: _sheet(wb, *s)
-    bio = _finish(wb, {"Módulo": LABELS.get(name, name), **{FLABEL.get(k, k): _fv(k, v) for k, v in a.items() if k != "all"}})
+    tela = LABELS.get(name, name); fl = {FLABEL.get(k, k): _fv(k, v) for k, v in a.items() if k not in ("all", "today")}
+    for s in sheets: _sheet(wb, *s, tela=tela, ftxt=ftexto(fl), usuario=usuario)
+    bio = _finish(wb, {"Módulo": tela, **fl}, tela=tela)
     flt = dict(a)
     if name == "comparacao" and a.get("ids"):   # nomes mais claros: códigos em vez de ids
         flt["ids"] = " x ".join(r["perfect_code"] for r in Q.q("SELECT perfect_code FROM products WHERE id IN (%s)" % ",".join("?" * len(a["ids"].split(","))), [int(i) for i in a["ids"].split(",") if i.isdigit()]))[:40]

@@ -1,7 +1,7 @@
 """Teste de integração ponta a ponta (sem rede e sem senha): servidor SQL de mentira → pipeline → app Flask.
 Rodar (na pasta do projeto):   python -m unittest tests.test_integration -v
 Roda SOZINHO (usa um banco temporário). Não misture com outros módulos de teste no mesmo processo."""
-import os, sys, json, time, shutil, sqlite3, tempfile, unittest
+import os, sys, json, time, shutil, sqlite3, tempfile, unittest, urllib.parse
 from unittest import mock
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(HERE)
 sys.path.insert(0, ROOT); sys.path.insert(0, HERE)
@@ -11,6 +11,7 @@ os.environ.update(PSD_DB=DB, PSD_AUTH="off", PSD_SCHEDULER="off", DEV_DB_USER="p
 import seed_db; seed_db.build(DB)          # banco sintético: o teste não depende (nem expõe) dos dados reais da empresa
 import app as A, database as db, fake_server, data_pipeline as dp, goals, price_search, auth, kinds, statuses
 seed_db.guard(db)
+import xl          # update 25: planilhas com a faixa de título acima do cabeçalho
 DES, RD = kinds.DES, kinds.RD
 import drawings
 drawings.DIR = os.path.join(TMP, "drawings"); drawings.TMP = os.path.join(TMP, "uploads"); auth.AVATAR_DIR = os.path.join(TMP, "avatars")      # os testes não tocam nos arquivos reais do projeto
@@ -166,7 +167,7 @@ class Fluxo(unittest.TestCase):
         rod = fc["rod"][0]; self.assertEqual(C.get(f"/api/products?rod={rod['v']}").json["total"], rod["n"])
         import openpyxl, io
         r = C.get("/api/export/produtos.xlsx?system=gas&launch=S"); wb = openpyxl.load_workbook(io.BytesIO(r.data)); ws = wb["Produtos"]
-        head = [c.value for c in ws[1]]; self.assertIn("Ø haste (mm)", head); self.assertEqual({row[head.index("Sistema")] for row in ws.iter_rows(min_row=2, values_only=True)}, {"FORCE GAS"})
+        head = xl.head(ws); self.assertIn("Ø haste (mm)", head); self.assertEqual({row[head.index("Sistema")] for row in xl.linhas(ws)}, {"FORCE GAS"})
         self.assertIn("FORCE GAS", r.headers.get("Content-Disposition", "") + str([c.value for c in wb["Filtros aplicados"]["B"]]))
         for x in ("lados", "envio", "desenvolvimento", "redesenvolvimento", "brands", "desenhos"): self.assertEqual(C.get(f"/api/export/{x}.xlsx").status_code, 200, x)
 
@@ -308,6 +309,12 @@ class Fluxo(unittest.TestCase):
             self.assertEqual(A.app.test_client().post(f"/api/admin/users/{gid}/convite").status_code, 401)                                                          # só o administrador gera
             cv = c2.post(f"/api/admin/users/{gid}/convite").json; tok = cv["path"].split("/")[-1]
             self.assertTrue(cv["url"].startswith(A._celular()["endereco"] + "/convite/")); self.assertIn("vale até", cv["texto"]); self.assertIn("gabriel.santos", cv["texto"])
+            # update 25 · Q4/Q5: WhatsApp com *negrito* e cada link na sua linha; o aprovador recebe o link pessoal /ipi/<usuário>; e-mail sem asteriscos + cartão HTML
+            self.assertIn("\n" + cv["url"] + "\n", cv["texto"]); self.assertIn("*1. Crie a sua senha*", cv["texto"]); self.assertEqual(cv["proximo"], A._celular()["endereco"] + "/ipi/gabriel.santos")
+            self.assertIn("\n" + cv["proximo"] + "\n", cv["texto"]); self.assertNotIn("*", cv["texto_email"]); self.assertIn(urllib.parse.quote("1. Crie a sua senha"), cv["gmail"])
+            self.assertIn(f'href="{cv["url"]}"', cv["html"]); self.assertIn("Criar minha senha", cv["html"]); self.assertIn("abre direto a aprovação de IPI", cv["html"])
+            self.assertEqual(A.app.test_client().get("/ipi/gabriel.santos").headers["Location"], "/login?u=gabriel.santos&next=/aprovacao-ipi")            # não entrou: login com o usuário
+            self.assertEqual(c2.get("/ipi/gabriel.santos").headers["Location"], "/aprovacao-ipi")                                                              # já entrou: a tela
             self.assertTrue(cv["whatsapp"].startswith("https://wa.me/5511987654321?text=")); self.assertIn("to=gabriel%40exemplo.com", cv["gmail"])
             us = {u["username"]: u for u in c2.get("/api/admin/users").json["users"]}; self.assertEqual(us["gabriel.santos"]["telefone"], "11987654321"); self.assertTrue(us["gabriel.santos"]["convite_ate"])
             um = lambda sql: (lambda k: (k.execute(sql).fetchone()[0], k.close())[0])(sqlite3.connect(DB)); self.assertNotIn(tok, str(um("SELECT group_concat(token_hash) FROM convites")))                                  # só o hash fica no banco
@@ -442,7 +449,12 @@ class Fluxo(unittest.TestCase):
             self.assertEqual(c2.get("/api/rd/des").status_code, 403); self.assertEqual(c2.get("/aprovacao-ipi").status_code, 200)
             self.assertEqual(post(c2, "/api/ipi/status", acao="liberar", ids=ids).status_code, 403); self.assertEqual(c2.post("/api/ipi/envio").status_code, 403)
             ap = c2.get("/api/ipi/aprovador").json
-            self.assertEqual((ap["voce"]["chave"], ap["voce"]["etapa"], ap["prexx"], ap["proximos"]), ("gabriel", 1, False, []))
+            self.assertEqual((ap["voce"]["chave"], ap["voce"]["etapa"], ap["prexx"]), ("gabriel", 1, False))
+            # update 25 · Q6: próximos cadastros = DES em cotação ou com pedido confirmado, fora da lista, com o IPI pela regra (os três veem)
+            PX = ap["proximos"]; self.assertTrue(PX, "o banco sintético deveria ter DES em cotação ou com pedido confirmado")
+            self.assertTrue(all(r["status"] in ("EM COTAÇÃO", "PEDIDO CONFIRMADO") and r["sug"] in (10.4, 2.6) and r["regra"] and r["id"] not in ids for r in PX))
+            self.assertEqual({r["id"] for r in PX}, {r["id"] for r in d["proximos"] if r["status"] in ("EM COTAÇÃO", "PEDIDO CONFIRMADO")})
+            self.assertEqual(len(c5.get("/api/ipi/aprovador").json["proximos"]), len(PX))
             self.assertEqual(sorted(l["id"] for l in ap["itens"]), sorted(ids)); self.assertEqual(ap["novos"], 6)          # só o que foi liberado; tudo novo na 1ª visita
             c2.get("/aprovacao-ipi"); self.assertEqual(c2.get("/api/ipi/aprovador").json["novos"], 0)                       # na visita seguinte, nada novo
             x2 = c2.get("/api/ipi/aprovador/planilha.xlsx"); wb2 = openpyxl.load_workbook(_io.BytesIO(x2.data))
@@ -464,11 +476,24 @@ class Fluxo(unittest.TestCase):
             self.assertEqual(sorted(l["id"] for l in c4.get("/api/ipi?lista=recentes").json["itens"]), sorted(ids[:4]))
             # Prexx: só a Mariana (e o master); os Gabriels veem só «IPI aprovado»
             ap3 = c3.get("/api/ipi/aprovador").json; self.assertEqual((ap3["prexx"], ap3["prexx_pendentes"], ap3["kpi"]["recentes"]), (True, 4, 4))
+            # update 25: o quadro da Prexx (sempre visível para ela), Para a Bruna e a Maria, Cópia o e-mail do administrador; passo 3 com histórico e desfazer
+            q = ap3["prexx_quadro"]; self.assertEqual((q["n"], sorted(q["ids"]), q["historico"], q["por"]["10.4"] + q["por"]["2.6"]), (4, sorted(ids[:4]), [], 4))
+            self.assertIsNone(c2.get("/api/ipi/aprovador").json["prexx_quadro"])
             self.assertEqual(c2.post("/api/ipi/aprovador/prexx", json={}).status_code, 403)
-            p = c3.post("/api/ipi/aprovador/prexx", json={}).json
-            self.assertEqual(p["itens"], 4); self.assertIn("to=&", p["gmail"]); self.assertIn("bruna.quirino%40prexx.com.br", p["gmail"]); self.assertIn("maria.rodrigues%40prexx.com.br", p["gmail"])
+            p = c3.post("/api/ipi/aprovador/prexx", json={"ids": q["ids"]}).json
+            self.assertEqual((p["itens"], p["cc"]), (4, [])); self.assertIn("to=bruna.quirino%40prexx.com.br%2Cmaria.rodrigues%40prexx.com.br&cc=&", p["gmail"])
+            con = sqlite3.connect(DB); con.execute("UPDATE users SET email='adm@teste.invalid' WHERE username='adm_teste_ipi'"); con.commit(); con.close()
+            p = c3.post("/api/ipi/aprovador/prexx", json={"ids": q["ids"]}).json; self.assertEqual(p["cc"], ["adm@teste.invalid"]); self.assertIn("cc=adm%40teste.invalid&", p["gmail"])
             x3 = c3.get(p["xlsx"]); self.assertEqual(x3.status_code, 200); self.assertEqual(openpyxl.load_workbook(_io.BytesIO(x3.data)).active.max_row, 5)
-            self.assertEqual(acao(c3, acao="prexx", ids=p["ids"], estado="pend").json["n"], 4); self.assertEqual(acao(c3, acao="prexx", ids=p["ids"][:1], estado="ok").json["n"], 1)
+            marca = lambda cl: cl.post("/api/ipi/aprovador/prexx/marcar", json={"ids": q["ids"]})
+            self.assertEqual(marca(c2).status_code, 403); m = marca(c3).json; self.assertEqual(m["n"], 4); self.assertEqual(marca(c3).status_code, 400)          # marcar de novo: nada aprovado
+            h = c3.get("/api/ipi/aprovador").json["prexx_quadro"]; self.assertEqual((h["n"], len(h["historico"]), h["historico"][0]["pxp"], h["historico"][0]["itens"]), (0, 1, 4, 4))
+            self.assertEqual(h["caminho"], {"etapa1": 1, "etapa2": 0, "ressalva": 1})
+            self.assertEqual(c3.get(f"/api/ipi/aprovador/prexx/envio/{m['id']}.xlsx").status_code, 200); self.assertEqual(c2.get(f"/api/ipi/aprovador/prexx/envio/{m['id']}.xlsx").status_code, 403)
+            self.assertEqual(c3.delete(f"/api/ipi/aprovador/prexx/envio/{m['id']}").json["n"], 4)                             # desfazer: voltam a «IPI aprovado»
+            h = c3.get("/api/ipi/aprovador").json["prexx_quadro"]; self.assertEqual((h["n"], h["historico"]), (4, []))
+            self.assertEqual(marca(c3).json["n"], 4); self.assertEqual(acao(c3, acao="prexx", ids=p["ids"][:1], estado="ok").json["n"], 1)
+            h = c3.get("/api/ipi/aprovador").json["prexx_quadro"]["historico"][0]; self.assertEqual((h["pxp"], h["pxok"], h["voltou"]), (3, 1, 0))
             K3 = c3.get("/api/ipi/aprovador").json["kpi"]; self.assertEqual((K3["pxp"], K3["pxok"], K3["aprovado"]), (3, 1, 0))
             K2b = c2.get("/api/ipi/aprovador").json["kpi"]; self.assertEqual((K2b["pxp"], K2b["pxok"], K2b["aprovado"]), (0, 0, 4))
             # o IPI do servidor mudou: a assinatura perde a validade
@@ -488,7 +513,7 @@ class Fluxo(unittest.TestCase):
             it = next(l for l in c4.get("/api/ipi/aprovador").json["itens"] if l["id"] == ids[4]); self.assertEqual((it["sit"], it["pedido"]), ("liberado", None))
         finally:
             os.environ["PSD_AUTH"] = "off"
-            c = sqlite3.connect(DB); c.execute(f"DELETE FROM users WHERE username IN ({','.join('?' * len(U))})", [u[0] for u in U])
+            c = sqlite3.connect(DB); c.execute(f"DELETE FROM users WHERE username IN ({','.join('?' * len(U))})", [u[0] for u in U]); c.execute("DELETE FROM ipi_prexx_envios")
             if extra_antes is not None: c.execute("UPDATE rd_projects SET extra=? WHERE id=?", (extra_antes, rid))
             c.commit(); c.close()
 
@@ -607,7 +632,7 @@ class Fluxo(unittest.TestCase):
         self.assertEqual(len(f), s["missing"]); self.assertTrue(all(r["missing"] and r["code"] and r["key"] not in com for r in f))
         alvo = f[0]["code"]; self.assertIn(alvo, [r["code"] for r in C.get(f"/api/drawings?kind=desenho&where=falta&q={alvo}").json["rows"]])
         def linhas(qs):
-            r = C.get("/api/export/desenhos.xlsx?" + qs); self.assertEqual(r.status_code, 200, qs); return load_workbook(io.BytesIO(r.data)).worksheets[0].max_row - 1
+            r = C.get("/api/export/desenhos.xlsx?" + qs); self.assertEqual(r.status_code, 200, qs); return xl.n(load_workbook(io.BytesIO(r.data)).worksheets[0])
         self.assertEqual(linhas("kind=desenho&where=falta"), s["missing"])
         red = [c for c in C.get("/api/drawings?kind=desenho&origin=REDESENVOLVIMENTO&all=1").json["rows"] if c["code"]]; self.assertTrue(red)
         self.assertEqual(linhas("kind=desenho&origin=REDESENVOLVIMENTO"), sum(c["n_files"] for c in red))       # todas as revisões dos códigos filtrados
@@ -632,7 +657,7 @@ class Fluxo(unittest.TestCase):
         self.assertEqual(r["rows"][0]["points_filled"], 1); self.assertEqual(r["rows"][0]["points_total"], 4)
         tudo = C.get("/api/damping/tests").json; self.assertEqual(sum(tudo["counts"][k] for k in ids), tudo["counts"]["all"])
         def linhas(qs):
-            r = C.get("/api/export/damping.xlsx?" + qs); self.assertEqual(r.status_code, 200, qs); wb = load_workbook(io.BytesIO(r.data)); return [ws.max_row - 1 for ws in wb.worksheets[:2]]
+            r = C.get("/api/export/damping.xlsx?" + qs); self.assertEqual(r.status_code, 200, qs); wb = load_workbook(io.BytesIO(r.data)); return [xl.n(ws) for ws in wb.worksheets[:2]]
         self.assertEqual(linhas("q=T22"), [3, 12]); self.assertEqual(linhas("q=T22&res=DISAPPROVED"), [1, 4])
         self.assertEqual([p["drawing"] for p in C.get("/api/damping/prefill?code=T22C").json], [500.0] * 4)
         C.delete(f"/api/damping/tests/{ids['INCOMPLETO']}")
@@ -658,7 +683,7 @@ class Fluxo(unittest.TestCase):
         d = C.get("/api/applications").json; self.assertGreater(d["stats"]["axle:dianteiro"], 0); self.assertGreaterEqual(d["stats"]["axle:sem"], 1)
         self.assertEqual(d["stats"]["axle:dianteiro"] + d["stats"]["axle:traseiro"] + d["stats"]["axle:sem"], d["total"])
         self.assertEqual(d["kpis"]["makes"] >= 1 and d["kpis"]["products"] <= d["total"], True)
-        r = C.get("/api/export/aplicacoes.xlsx?axle=sem"); self.assertEqual(load_workbook(io.BytesIO(r.data)).worksheets[0].max_row - 1, d["stats"]["axle:sem"])
+        r = C.get("/api/export/aplicacoes.xlsx?axle=sem"); self.assertEqual(xl.n(load_workbook(io.BytesIO(r.data)).worksheets[0]), d["stats"]["axle:sem"])
         if not C.get("/api/equivalences").json["total"]: C.post("/api/equivalences/generate")
         e = C.get("/api/equivalences").json; self.assertGreater(e["total"], 0)
         for grp, par in (("status_counts", "status"), ("conf_counts", "confidence"), ("diff_counts", "diff")):
@@ -667,7 +692,7 @@ class Fluxo(unittest.TestCase):
         crit = [k.split(":", 1)[1] for k, n in e["facets"].items() if k.startswith("crit:") and n][:2]; self.assertTrue(crit)
         junto = C.get("/api/equivalences?crit=" + "|".join(crit)).json["total"]
         self.assertEqual(junto, C.get("/api/equivalences?" + "&".join("crit=" + c for c in crit)).json["total"])
-        r = C.get("/api/equivalences/export.xlsx?crit=" + "|".join(crit)); self.assertEqual(load_workbook(io.BytesIO(r.data)).worksheets[0].max_row - 1, junto)
+        r = C.get("/api/equivalences/export.xlsx?crit=" + "|".join(crit)); self.assertEqual(xl.n(load_workbook(io.BytesIO(r.data)).worksheets[0]), junto)
         ids = [str(x) for x in range(1, 7)]; self.assertLessEqual(len(C.get("/api/compare?ids=" + ",".join(ids)).json), 4)
 
     def test_24_dashboard_brands_atalhos(self):
@@ -700,9 +725,9 @@ class Fluxo(unittest.TestCase):
         tot = C.get("/api/brands/PERFECT/items").json
         self.assertEqual(sum(tot["counts"]["brand"].values()) + s["fora_base"], s["total"]); self.assertEqual(tot["counts"]["brand"]["PERFECT"], tot["total"]); self.assertGreater(tot["total"], 0)
         r = C.get("/api/export/brands.xlsx?brand=OUTROS"); self.assertEqual(r.status_code, 200)
-        wb = load_workbook(io.BytesIO(r.data)); ws = wb.worksheets[0]; self.assertEqual(ws.max_row - 1, s["unclassified"])
+        wb = load_workbook(io.BytesIO(r.data)); ws = wb.worksheets[0]; self.assertEqual(xl.n(ws), s["unclassified"])
         r = C.get("/api/export/brands.xlsx?brand=PERFECT&scope=catalog"); n = C.get("/api/brands/PERFECT/items?scope=catalog").json["total"]
-        self.assertEqual(load_workbook(io.BytesIO(r.data)).worksheets[0].max_row - 1, n)
+        self.assertEqual(xl.n(load_workbook(io.BytesIO(r.data)).worksheets[0]), n)
 
     def test_25_dados_pendencias_fontes(self):
         """Pendências: status, tipo e campo são atalhos (cada grupo ignora o próprio filtro e respeita os outros); status=todas = sem filtro de status;
@@ -731,14 +756,14 @@ class Fluxo(unittest.TestCase):
         self.assertEqual(d["counts"]["status"], {"todas": 5, "aberta": 3, "resolvida": 1, "ignorada": 1}); self.assertEqual(d["counts"]["kind"], {"conflito": 3, "campo_ausente": 2})
         self.assertEqual(C.get("/api/pendencies?q=T25&status=todas").json["total"], 5)
         r = C.get("/api/export/pendencias.xlsx?q=T25&status=aberta&kind=conflito"); self.assertEqual(r.status_code, 200)
-        self.assertEqual(load_workbook(io.BytesIO(r.data)).worksheets[0].max_row - 1, 2)
+        self.assertEqual(xl.n(load_workbook(io.BytesIO(r.data)).worksheets[0]), 2)
         i = next(x["id"] for x in C.get("/api/pendencies?q=T25&status=aberta&field=ean").json["rows"])
         self.assertEqual(C.post(f"/api/pendencies/{i}", json={"status": "resolvida"}).status_code, 200)
         self.assertEqual(C.get("/api/pendencies?q=T25").json["counts"]["status"]["aberta"], 2)
         h = C.get("/api/history").json; n = {s: sum(1 for b in h["batches"] if b["status"] == s) for s in {b["status"] for b in h["batches"]}}
         self.assertEqual(h["counts"], {"todas": len(h["batches"]), **n}); self.assertGreaterEqual(n["simulado"], 1); self.assertGreaterEqual(n["ok"], 1)
         for s in n:
-            r = C.get(f"/api/export/fontes.xlsx?status={s}"); self.assertEqual(load_workbook(io.BytesIO(r.data)).worksheets[0].max_row - 1, n[s], s)
+            r = C.get(f"/api/export/fontes.xlsx?status={s}"); self.assertEqual(xl.n(load_workbook(io.BytesIO(r.data)).worksheets[0]), n[s], s)
         j = next(x["id"] for x in C.get("/api/pendencies?q=T25&status=aberta&field=family").json["rows"])          # «Usar o da planilha» (etapa D)
         self.assertEqual(C.post(f"/api/pendencies/{j}/apply").json, {"field": "family", "value": "B", "old": "A"})
         self.assertEqual(C.post(f"/api/pendencies/{j}/apply").status_code, 400)
@@ -766,8 +791,8 @@ class Fluxo(unittest.TestCase):
                          [{"code": "AMDT26", "description": "T26 AMORTECEDOR", "application": "FIAT - UNO T26 - DIANT. LD/LE - 2010/2014"}, {"code": "AMDNADA", "description": None, "application": ""}])
         e = C.get("/api/anomalies?tab=ean&q=T26").json; self.assertEqual([(x["current"], x["imported"], x["source"]) for x in e["rows"]], [("789", "790", "T26.xlsx")])
         self.assertEqual((f["counts"]["familia"], f["counts"]["ean"]), (1, 1))
-        wb = load_workbook(io.BytesIO(C.get("/api/anomalies/export.xlsx?q=T26").data)); self.assertEqual([ws.max_row - 1 for ws in wb.worksheets[:2]], [1, 1])
-        self.assertEqual([c.value for c in wb.worksheets[0][2]][:3], ["AMDT26", "T26 AMORTECEDOR", "FIAT - UNO T26 - DIANT. LD/LE - 2010/2014"])
+        wb = load_workbook(io.BytesIO(C.get("/api/anomalies/export.xlsx?q=T26").data)); self.assertEqual([xl.n(ws) for ws in wb.worksheets[:2]], [1, 1])
+        self.assertEqual(xl.linhas(wb.worksheets[0])[0][:3], ["AMDT26", "T26 AMORTECEDOR", "FIAT - UNO T26 - DIANT. LD/LE - 2010/2014"])
         self.assertIn("Anomalias", C.get("/anomalias").get_data(as_text=True))
 
     def test_27_excel_pesquisa_inmetro_fob_estoque(self):
@@ -782,8 +807,8 @@ class Fluxo(unittest.TestCase):
         finally: con.close()
         for slug in ("pesquisa", "produtos"):
             ws = load_workbook(io.BytesIO(C.get(f"/api/export/{slug}.xlsx?q=AMDT26").data)).worksheets[0]
-            head = [c.value for c in ws[1]]; row = dict(zip(head, [c.value for c in ws[2]]))
-            self.assertEqual(ws.max_row, 2, slug); self.assertEqual(row["Código PERFECT"], "AMDT26")
+            row = xl.dicts(ws)[0]
+            self.assertEqual(xl.n(ws), 1, slug); self.assertEqual(row["Código PERFECT"], "AMDT26")
             self.assertEqual(row["Família Inmetro"], "CONVENCIONAL; ESTRUTURAL"); self.assertEqual((row["FOB menor (US$)"], row["Fornecedor do FOB"]), (12.5, "ZS"))
             self.assertEqual((row["Estoque disponível"], row["Estoque reservado"]), (42, 5))
 
@@ -802,10 +827,10 @@ class Fluxo(unittest.TestCase):
         nome = lambda r: unquote((re.search(r"filename\*=UTF-8''([^;]+)", r.headers["Content-Disposition"]) or re.search(r"filename=\"?([^\";]+)", r.headers["Content-Disposition"])).group(1))
         dia = datetime.date.today().strftime("%d-%m")
         r = C.get("/api/export/pesquisa.xlsx?q=AMDT26"); wb = load_workbook(io.BytesIO(r.data)); ws = wb["Produtos"]
-        row = dict(zip([c.value for c in ws[1]], [c.value for c in ws[2]]))
+        row = xl.dicts(ws)[0]
         self.assertEqual((row["Caixa"], row["Medidas da caixa (C x L x A, mm)"]), ("PP913M", "425 x 85 x 60"))
         for k in ("Curso (mm)", "Ø tubo (mm)", "Fixação superior", "NCM", "Descrição (inglês)", "Nº Inmetro"): self.assertIn(k, row)
-        self.assertEqual(wb.sheetnames[:3], ["Produtos", "Aplicações", "DES e R-D"])
+        self.assertEqual(wb.sheetnames[:4], ["Produtos", "Aplicações", "Cross", "DES e R-D"])
         self.assertEqual(nome(r), f"PerfectAmortecedores - Pesquisa de amortecedores - AMDT26 - {dia}.xlsx")
         self.assertEqual(nome(C.get("/api/export/pesquisa.xlsx?make=Fiat&model=Toro&year=2020")), f"PerfectAmortecedores - Pesquisa de amortecedores - FIAT TORO 2020 - {dia}.xlsx")
         self.assertEqual(nome(C.get("/api/export/pesquisa.xlsx")), f"PerfectAmortecedores - Pesquisa de amortecedores - {dia}.xlsx")
@@ -826,7 +851,7 @@ class Fluxo(unittest.TestCase):
         finally: con.close()
         d = C.get("/api/garantias").json; self.assertTrue(d["available"]); self.assertEqual((d["total"], d["kpis"]["pecas"]), (1, 2))
         self.assertEqual(C.get("/api/garantias?tipo=todos").json["total"], 2); self.assertEqual(C.get("/api/garantias?tipo=todos&fornecedor=E-WIN").json["kpis"]["pecas"], 4)
-        wb = load_workbook(io.BytesIO(C.get("/api/export/garantia.xlsx?tipo=todos").data)); self.assertEqual(wb.worksheets[0].max_row - 1, 2); self.assertEqual(wb.worksheets[0].title, "Ocorrências")
+        wb = load_workbook(io.BytesIO(C.get("/api/export/garantia.xlsx?tipo=todos").data)); self.assertEqual(xl.n(wb.worksheets[0]), 2); self.assertEqual(wb.worksheets[0].title, "Ocorrências")
 
     def test_29_estoque_atalhos(self):
         """C2–C4: cada atalho de situação/classe = total da lista; resumo do Q10 na rota de vendas; Excel do Estoque com os filtros."""
@@ -841,7 +866,7 @@ class Fluxo(unittest.TestCase):
         for k, n in d["counts"]["situacao"].items(): self.assertEqual(C.get(f"/api/estoque?situacao={k}").json["total"], n, k)
         for k, n in d["counts"]["classe"].items(): self.assertEqual(C.get(f"/api/estoque?classe={k}").json["total"], n, k)
         self.assertEqual(C.get("/api/estoque?q=ZZT29").json["rows"][0]["situacao"], "sem_giro")
-        self.assertEqual(load_workbook(io.BytesIO(C.get("/api/export/estoque.xlsx?q=ZZT29").data)).worksheets[0].max_row - 1, 1)
+        self.assertEqual(xl.n(load_workbook(io.BytesIO(C.get("/api/export/estoque.xlsx?q=ZZT29").data)).worksheets[0]), 1)
         o = C.get("/api/vendas/resumo").json
         if o.get("available") and not o.get("sem_data"): self.assertIn("fechado", o["resumo"]); self.assertIn("parcial", o["resumo"])
         self.assertEqual(len(d["meses"]), 6); self.assertEqual(C.get("/api/estoque?falta=1").json["total"], d["counts"]["falta"])      # projeção (A1)
@@ -908,7 +933,7 @@ class Fluxo(unittest.TestCase):
         for k in ("curva", "origem"):
             for v, n in t["counts"][k].items(): self.assertEqual(C.get(f"/api/cobertura?tab=desenvolvimento&{k}={v}").json["total"], n, (k, v))
         self.assertEqual(C.get("/api/cobertura?tab=desenvolvimento&lancamento=1").json["total"], t["counts"]["lancamento"])
-        wb = load_workbook(io.BytesIO(C.get("/api/export/cobertura.xlsx?q=T32").data)); self.assertEqual(wb.sheetnames[:2], ["Catálogo", "Desenvolvimento"]); self.assertEqual(wb["Catálogo"].max_row - 1, 2)
+        wb = load_workbook(io.BytesIO(C.get("/api/export/cobertura.xlsx?q=T32").data)); self.assertEqual(wb.sheetnames[:2], ["Catálogo", "Desenvolvimento"]); self.assertEqual(xl.n(wb["Catálogo"]), 2)
         self.assertIn("/cobertura", C.get("/dashboard").get_data(as_text=True))                     # está no menu
 
     def test_34_cobertura_cofap(self):
@@ -944,7 +969,7 @@ class Fluxo(unittest.TestCase):
         self.assertEqual(r["T34NAO2"]["classes"], ["Caminhões"]); self.assertEqual(r["T34-CAT"]["curva"], "")
         for k in ("situacao", "classif", "curva"):
             for v, n in d["counts"][k].items(): self.assertEqual(C.get(f"/api/cobertura?tab=cofap&q=T34&{k}={v}").json["total"], n, (k, v))
-        wb = load_workbook(io.BytesIO(C.get("/api/export/cobertura.xlsx?tab=cofap&q=T34&situacao=nao").data)); self.assertEqual(wb.sheetnames[0], "COFAP"); self.assertEqual(wb["COFAP"].max_row - 1, 4)
+        wb = load_workbook(io.BytesIO(C.get("/api/export/cobertura.xlsx?tab=cofap&q=T34&situacao=nao").data)); self.assertEqual(wb.sheetnames[0], "COFAP"); self.assertEqual(xl.n(wb["COFAP"]), 4)
 
     def test_35_corrigir_nosso_codigo_na_cobertura(self):
         """Etapa 19 · Q7: corrigir o «Nosso código» na célula vale sobre o CrossCatalogo/servidor, aparece em Anomalias e o «Desfazer» volta ao que era."""

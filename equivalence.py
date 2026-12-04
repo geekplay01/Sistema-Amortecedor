@@ -118,22 +118,15 @@ def export_xlsx(**f):
     """Planilha com TODAS as sugestões do filtro atual (não só a página). Códigos como texto."""
     import io, datetime
     from openpyxl import Workbook
-    from openpyxl.styles import Font, PatternFill, Alignment
-    from openpyxl.utils import get_column_letter
-    rows = listing(all_rows=True, **f)["rows"]; wb = Workbook(); ws = wb.active; ws.title = "Equivalências"
+    import xlsx_estilo as X
+    rows = listing(all_rows=True, **f)["rows"]; wb = Workbook(); wb.remove(wb.active)
     head = ["Produto A", "Descrição A", "Produto B", "Descrição B", "Similaridade (%)", "Confiança", "Status", "Critérios atendidos", "Diferenças", "Dados ausentes", "Fontes"]
-    ws.append(head)
-    for r in rows: ws.append([r["a_code"], r["a_desc"], r["b_code"], r["b_desc"], r["score"], r["confidence"], r["status"], "; ".join(r["criteria"]), "; ".join(r["differences"]), "; ".join(r["missing"]), r["sources"]])
-    for c in ws[1]: c.font = Font(bold=True, color="FFFFFF"); c.fill = PatternFill("solid", fgColor="243242"); c.alignment = Alignment(vertical="center", wrap_text=True)
-    for i, w in enumerate([14, 36, 14, 36, 12, 11, 11, 60, 50, 50, 40], 1): ws.column_dimensions[get_column_letter(i)].width = w
-    for row in ws.iter_rows(min_row=2):
-        for c in row[:4] + row[7:]: c.number_format = "@"
-        for c in row[7:10]: c.alignment = Alignment(wrap_text=True, vertical="top")
-    ws.freeze_panes = "A2"; ws.auto_filter.ref = ws.dimensions
-    n = wb.create_sheet("Filtros aplicados")
-    for k, v in [("Gerado em", datetime.datetime.now().strftime("%d/%m/%Y %H:%M")), ("Registros", len(rows)), ("Status", f.get("status") or "todos"), ("Confiança", f.get("conf") or "todas"),
-                 ("Código PERFECT", f.get("qtxt") or "—"), ("Critérios (todos)", ", ".join(f.get("crit") or []) or "—"), ("Diferenças exigidas", ", ".join(f.get("dif") or []) or "—"), ("Dados ausentes exigidos", ", ".join(f.get("miss") or []) or "—"), ("Diferenças", {"sem": "sem diferenças", "com": "com diferenças"}.get(f.get("diff"), "—")),
-                 ("Pontuação mínima", f.get("minscore") or "—"), ("Aviso", "A pontuação mede similaridade dos dados e NÃO comprova intercambialidade. Nenhuma sugestão é aprovada automaticamente.")]: n.append([k, v])
-    n.column_dimensions["A"].width = 20; n.column_dimensions["B"].width = 90
-    for c in n["A"]: c.font = Font(bold=True)
+    fl = [("Status", f.get("status") or "todos"), ("Confiança", f.get("conf") or "todas"),
+          ("Código PERFECT", f.get("qtxt") or "—"), ("Critérios (todos)", ", ".join(f.get("crit") or []) or "—"), ("Diferenças exigidas", ", ".join(f.get("dif") or []) or "—"), ("Dados ausentes exigidos", ", ".join(f.get("miss") or []) or "—"), ("Diferenças", {"sem": "sem diferenças", "com": "com diferenças"}.get(f.get("diff"), "—")),
+          ("Pontuação mínima", f.get("minscore") or "—")]
+    ftxt = "; ".join(f"{k}: {v}" for k, v in fl if v not in ("—", "todos", "todas")) or None
+    X.folha(wb, "Equivalências", head, [[r["a_code"], r["a_desc"], r["b_code"], r["b_desc"], r["score"], r["confidence"], r["status"], "; ".join(r["criteria"]), "; ".join(r["differences"]), "; ".join(r["missing"]), r["sources"]] for r in rows],
+            faixa=("Equivalências", X.subtitulo(None, ftxt, len(rows))), congela=1)          # update 25: padrão das planilhas (códigos seguem como texto)
+    X.filtros(wb, "Equivalências › Filtros aplicados", [("Gerado em", datetime.datetime.now().strftime("%d/%m/%Y %H:%M")), ("Registros", len(rows)), *fl,
+              ("Aviso", "A pontuação mede similaridade dos dados e NÃO comprova intercambialidade. Nenhuma sugestão é aprovada automaticamente.")])
     bio = io.BytesIO(); wb.save(bio); bio.seek(0); return bio, len(rows)

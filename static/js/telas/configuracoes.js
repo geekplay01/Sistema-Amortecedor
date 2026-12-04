@@ -18,6 +18,16 @@
   const copiar = async t => { try { await navigator.clipboard.writeText(t); return true; } catch (e) {          /* http pelo IP da rede não é «seguro»: sem clipboard API */
     const a = Object.assign(document.createElement("textarea"), { value: t }); a.style.cssText = "position:fixed;opacity:0"; document.body.appendChild(a); a.select();
     let ok = false; try { ok = document.execCommand("copy"); } catch (er) { ok = false; } a.remove(); return ok; } };
+  /* update 25 · Q5: o e-mail formatado vai para a área de transferência como HTML (cola com o botão «Criar minha senha» no rascunho do Gmail).
+     Sem a clipboard API (http pela rede), seleciona uma cópia dentro do diálogo aberto (fora dele o modal deixa tudo inerte) e usa o copiar do navegador. */
+  const copiarHtml = async (html, txt, dentro) => {
+    try { await navigator.clipboard.write([new ClipboardItem({ "text/html": new Blob([html], { type: "text/html" }), "text/plain": new Blob([txt], { type: "text/plain" }) })]); return true; }
+    catch (e) { const a = document.createElement("div"); a.contentEditable = "true"; a.innerHTML = html; a.style.cssText = "position:fixed;left:-9999px;top:0"; (dentro || document.body).appendChild(a);
+      const g = getSelection(), r = document.createRange(); r.selectNodeContents(a); g.removeAllRanges(); g.addRange(r);
+      let ok = false; try { ok = document.execCommand("copy"); } catch (er) { ok = false; } g.removeAllRanges(); a.remove(); return ok; } };
+  /* update 25 · Q5: prévia da mensagem como o WhatsApp mostra (*negrito*, cada link na sua linha) */
+  const zap = t => esc(t).replace(/\*([^*\n]+)\*/g, "<b>$1</b>").replace(/(https?:\/\/\S+)/g, '<span class="lk">$1</span>');
+  const waLink = (tel, texto) => `https://wa.me/${(t => t && t.length <= 11 ? "55" + t : t)(String(tel || "").replace(/\D/g, ""))}?text=${encodeURIComponent(texto)}`;
   const ddmm = s => s ? `${s.slice(8, 10)}/${s.slice(5, 7)}` : "";
   const fone = t => { const d = String(t || "").replace(/\D/g, "").replace(/^55(?=\d{10,11}$)/, ""); return d.length === 11 ? `(${d.slice(0, 2)}) ${d.slice(2, 7)}-${d.slice(7)}` : d.length === 10 ? `(${d.slice(0, 2)}) ${d.slice(2, 6)}-${d.slice(6)}` : d; };
   const convite = (lista, i = 0, aoFechar) => { const u = lista[i], d = Object.assign(document.createElement("dialog"), { className: "psd-confirm psd-convite" });
@@ -25,18 +35,18 @@
     let fim = aoFechar; d.addEventListener("close", () => { d.remove(); if (fim) fim(); }); d.addEventListener("click", e => { if (e.target === d) d.close(); });
     document.body.appendChild(d); d.showModal();
     post(`/api/admin/users/${u.id}/convite`).then(r => { const c = r.celular, prox = lista[i + 1];
-      const wa = () => `https://wa.me/${(t => t && t.length <= 11 ? "55" + t : t)(String(r.telefone || "").replace(/\D/g, ""))}?text=${encodeURIComponent(r.texto)}`;
-      const gm = () => `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(r.email || "")}&su=${encodeURIComponent("Seu acesso ao PERFECT Shock Data")}&body=${encodeURIComponent(r.texto)}`;
+      const wa = () => waLink(r.telefone, r.texto);
+      const gm = () => `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(r.email || "")}&su=${encodeURIComponent("Seu acesso ao PERFECT Shock Data")}&body=${encodeURIComponent(r.texto_email || r.texto)}`;
       const av = [!c.ativo ? `<p class="psd-cv-av erro">${TW.ico("circle-alert", "sm")}<span>O acesso pela rede está desligado: o link só abre neste computador. Ligue «Abrir o app pelo celular» em Sistema e feche e abra o app.</span></p>` : "",
         c.anterior ? `<p class="psd-cv-av">${TW.ico("triangle-alert", "sm")}<span>O IP deste computador mudou. Os convites enviados${c.anterior.em ? ` até ${ddmm(c.anterior.em)}` : ""} usavam ${esc(c.anterior.ip)} e não abrem mais: envie de novo.</span></p>` : "",
         c.manual_ausente ? `<p class="psd-cv-av">${TW.ico("triangle-alert", "sm")}<span>Este computador não está com o IP escolhido (${esc(c.manual)}): o convite usa o atual, ${esc(c.ip)}.</span></p>` : ""].join("");
       d.querySelector("#cvc").innerHTML = `<p class="psd-cv-sub">Link de uso único, vale até <b>${ddmm(r.ate)}</b>. Abre direto em «Crie a sua senha»; um convite novo cancela este.</p>${av}
         <div class="psd-qr"><img src="/api/sistema/qr.svg?d=${encodeURIComponent(r.path)}" alt="QR code do convite de ${esc(u.username)}" width="132" height="132">
-          <div class="psd-qr-tx"><span class="psd-rot">Mensagem</span><p class="psd-cv-msg">${esc(r.texto)}</p></div></div>
+          <div class="psd-qr-tx"><span class="psd-rot">Mensagem</span><p class="psd-cv-msg">${zap(r.texto)}</p></div></div>
         <div class="psd-cv-ct"><label>Celular<input name="telefone" inputmode="tel" autocomplete="off" placeholder="(11) 98765-4321" value="${esc(fone(r.telefone))}"></label>
           <label>E-mail<input name="email" type="email" autocomplete="off" placeholder="nome@perfectbrasil.com.br" value="${esc(r.email || "")}"></label><small id="cvm" role="status">Opcional: preenche o destinatário e fica salvo.</small></div>
         <div class="psd-cv-env"><a class="psd-btn prim" id="cvwa" target="_blank" rel="noopener">${TW.ico("message-circle", "sm")}WhatsApp</a><a class="psd-btn" id="cvgm" target="_blank" rel="noopener">${TW.ico("mail", "sm")}E-mail</a>
-          <button type="button" class="psd-btn" id="cvcp">${TW.ico("copy", "sm")}Copiar mensagem</button></div>
+          <button type="button" class="psd-btn" id="cvcp">${TW.ico("copy", "sm")}Copiar mensagem</button>${r.html ? `<button type="button" class="psd-btn" id="cvhtml">${TW.ico("mail", "sm")}Copiar e-mail formatado</button>` : ""}</div>
         <div class="psd-cv-pe"><a class="psd-cv-qr" href="/api/sistema/qr.png?d=${encodeURIComponent(r.path)}&nome=${encodeURIComponent(u.username)}" download>Baixar QR code</a><span class="sp"></span>
           <button type="button" class="psd-btn" data-fx>${prox ? "Fechar" : "Pronto"}</button>${prox ? `<button type="button" class="psd-btn prim" id="cvpx">Próximo: ${esc(prox.username)} (${i + 2} de ${lista.length})</button>` : ""}</div>`;
       const liga = () => { d.querySelector("#cvwa").href = wa(); d.querySelector("#cvgm").href = gm(); }; liga();
@@ -45,6 +55,8 @@
           r[inp.name] = inp.name === "telefone" ? inp.value.replace(/\D/g, "") : inp.value.trim(); liga(); m.className = "ok"; m.textContent = inp.name === "telefone" ? "Celular salvo." : "E-mail salvo."; }
         catch (er) { m.className = "erro"; m.textContent = er.message; } });
       d.querySelector("#cvcp").onclick = async e => { const b = e.currentTarget, ok = await copiar(r.texto); PSDTW.toast(ok ? "Mensagem copiada: cole no WhatsApp, no e-mail ou onde preferir." : "Não deu para copiar: selecione a mensagem e copie.", { tom: ok ? undefined : "aviso" }); b.blur(); };
+      const ch = d.querySelector("#cvhtml"); if (ch) ch.onclick = async e => { const b = e.currentTarget, ok = await copiarHtml(r.html, r.texto_email || r.texto, d);
+        PSDTW.toast(ok ? "E-mail formatado copiado: no rascunho do Gmail, apague o texto e cole com Ctrl+V." : "Não deu para copiar o e-mail formatado: use «E-mail» ou «Copiar mensagem».", { tom: ok ? undefined : "aviso" }); b.blur(); };
       d.querySelector("[data-fx]").onclick = () => d.close();
       const px = d.querySelector("#cvpx"); if (px) px.onclick = () => { const f = fim; fim = null; d.close(); convite(lista, i + 1, f); };
     }).catch(er => { d.querySelector("#cvc").innerHTML = `<p class="psd-cv-av erro">${TW.ico("circle-alert", "sm")}<span>${esc(er.message)}</span></p><div class="psd-cv-pe"><span class="sp"></span><button type="button" class="psd-btn" data-fx>Fechar</button></div>`;
@@ -135,7 +147,13 @@
       aparencia: () => card("Aparência", sub("Escolha o modo de cor. Fica gravado neste navegador.") + `<div id="thm" class="inline-flex rounded-lg border border-line p-1">${[["light", "Claro"], ["dark", "Escuro"]].map(([t, l]) => `<button type="button" data-t="${t}" class="rounded-md px-4 py-1.5 text-sm font-semibold">${l}</button>`).join("")}</div>`),
       /* update 20: pedidos de acesso (perfil «pendente», vindos do «Criar acesso» do login) no topo; senha provisória (a pessoa cria a dela no 1º acesso);
          convite com QR code; vários usuários de uma vez */
-      usuarios: async () => { const d = await J("/api/admin/users"), pend = d.users.filter(u => u.role === "pendente").length;
+      usuarios: async () => { const [d, sis] = await Promise.all([J("/api/admin/users"), J("/api/sistema").catch(() => null)]), pend = d.users.filter(u => u.role === "pendente").length;
+        /* update 25 · Q4: o link pessoal da aprovação de IPI (/ipi/<usuário>) na linha de cada aprovador, para copiar ou mandar no WhatsApp */
+        const end = sis && sis.celular ? sis.celular.endereco : location.origin;
+        const linkIpi = u => { if (u.role !== "aprovador_ipi") return ""; const lk = `${end}/ipi/${encodeURIComponent(u.username)}`;
+          const msg = `*Aprovação de IPI · PERFECT Shock Data*\nOlá, ${u.username}! Este é o seu link da aprovação de IPI:\n${lk}\n\nUsuário: *${u.username}*\nAbra no computador ou no celular conectado ao Wi-Fi da empresa.`;
+          return `<span class="psd-ulk">${TW.ico("link", "sm")}<span class="r">Link da aprovação</span><a href="${esc(lk)}" target="_blank" rel="noopener">${esc(lk)}</a>
+            <button type="button" class="${mini}" data-lkcp="${esc(lk)}">${TW.ico("copy", "sm")}Copiar link</button><a class="${mini}" href="${esc(waLink(u.telefone, msg))}" target="_blank" rel="noopener">${TW.ico("message-circle", "sm")}Enviar no WhatsApp</a></span>`; };
         const PERF = [["admin", "Administrador"], ["user", "Usuário"], ["aprovador_ipi", "Aprovador IPI"]];
         /* update 24: «convite até dd/mm» enquanto o link vale; sem senha e sem convite = «sem senha: envie o convite» */
         const estado = u => u.role === "pendente" ? badge("pediu acesso", "amber") : u.convite_ate && (u.sem_senha || u.trocar_senha) ? badge(`convite até ${ddmm(u.convite_ate)}`, "blue")
@@ -143,8 +161,8 @@
         const contato = u => [u.telefone ? fone(u.telefone) : "", u.email || ""].filter(Boolean).map(esc).join(", ");
         const perfis = (sel, attr) => `<select ${attr} class="rounded-lg border border-line bg-card px-2 py-1 text-sm text-ink">${sel === "pendente" ? '<option value="pendente" selected>Aguardando liberação</option>' : ""}${PERF.map(([v, t]) => `<option value="${v}" ${sel === v ? "selected" : ""}>${t}</option>`).join("")}</select>`;
         return (pend ? notice(`<b>${nf(pend)} ${pend === 1 ? "pedido de acesso" : "pedidos de acesso"}</b> pelo «Criar acesso» da tela de entrada. Escolha o perfil para liberar, ou remova.`, "amber") : "")
-          + card("Usuários", sub("Administradores podem alterar metas, regras, backups e usuários. Sempre existe ao menos um administrador.") + TW.table([{ h: "Usuário" }, { h: "Perfil" }, { h: "Último acesso" }, { h: "" }],
-            d.users.map(u => [`<span class="flex flex-wrap items-center gap-1.5"><b>${esc(u.username)}</b>${u.id === d.me ? badge("você", "blue") : ""}${estado(u)}</span>${contato(u) ? `<small class="block text-xs text-mute">${contato(u)}</small>` : ""}`, perfis(u.role, `data-role="${u.id}"`),
+          + card("Usuários", sub("Administradores podem alterar metas, regras, backups e usuários. Sempre existe ao menos um administrador.") + TW.table([{ h: "Usuário", nw: false }, { h: "Perfil" }, { h: "Último acesso" }, { h: "" }],
+            d.users.map(u => [`<span class="flex flex-wrap items-center gap-1.5"><b>${esc(u.username)}</b>${u.id === d.me ? badge("você", "blue") : ""}${estado(u)}</span>${contato(u) ? `<small class="block text-xs text-mute">${contato(u)}</small>` : ""}${linkIpi(u)}`, perfis(u.role, `data-role="${u.id}"`),
               u.last_login ? TW.dmy(u.last_login) : "—", `<span class="flex gap-1">${u.role === "pendente" ? "" : `<button type="button" class="${mini}" data-rp="${u.id}" data-n="${esc(u.username)}">${u.id === d.me ? "Trocar senha" : "Senha provisória"}</button>`}
                 ${u.id === d.me || u.role === "pendente" ? "" : `<button type="button" class="${mini}" data-cv="${u.id}" data-n="${esc(u.username)}">Convite</button>`}${u.id === d.me ? "" : `<button type="button" class="${mini}" data-du="${u.id}" data-n="${esc(u.username)}">Remover</button>`}</span>`]), { h: "max-h-[50vh]" })
             + `<div class="mt-2">${aviso("um")}</div>`)
@@ -202,6 +220,7 @@
           if (e.target.closest("#fnmais")) { $("#fnl").insertAdjacentHTML("beforeend", linhaNova()); $$("#fnl [name=username]").pop().focus(); return; }
           if (e.target.closest("[data-tira]")) { const l = e.target.closest(".psd-unovo"); if ($$("#fnl .psd-unovo").length > 1) l.remove(); else l.querySelector("[name=username]").value = ""; return; }
           if (cv) return convite([{ id: +cv.dataset.cv, username: cv.dataset.n }], 0, show);
+          const lk = e.target.closest("[data-lkcp]"); if (lk) { const ok = await copiar(lk.dataset.lkcp); PSDTW.toast(ok ? "Link copiado." : "Não deu para copiar: selecione o link e copie.", { tom: ok ? undefined : "aviso" }); return; }
           if (rp) { const eu = rp.textContent.startsWith("Trocar");
             const pw = await PSDTW.confirmar({ titulo: eu ? "Trocar a sua senha" : `Senha provisória de ${rp.dataset.n}`, texto: eu ? "" : "Passe a senha à pessoa: no primeiro acesso ela cria a dela.",
               campo: { tipo: "password", rotulo: eu ? "Nova senha (mínimo 8 caracteres)" : "Senha provisória (mínimo 6 caracteres)", min: eu ? 8 : 6 }, botao: "Salvar senha", icone: "settings" });
