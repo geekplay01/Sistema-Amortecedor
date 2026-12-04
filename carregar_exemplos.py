@@ -13,8 +13,5 @@ if __name__ == "__main__":
         df, _ = importer.read_table(p, None if sh in (None, "(csv)") else sh)
         s = loaders.run(p, sh, importer.suggest_mapping(df.columns), None, os.path.basename(p), True)
         print(f"{f}: {s['label']} | {s['rows']} linhas | {s['counts']}")
-    import damping, glob
-    g = glob.glob(os.path.join(B, "DAMPING*"))
-    if g: print("damping:", damping.load_rules(g[0], os.path.basename(g[0])))
     import equivalence; print("equivalências:", equivalence.generate())
     print(db.stats())

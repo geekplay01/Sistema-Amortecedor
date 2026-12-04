@@ -31,14 +31,7 @@ def identify(name):
 def folder_files():
     return [(f, os.path.join(FOLDER, f)) for f in sorted(os.listdir(FOLDER)) if os.path.isfile(os.path.join(FOLDER, f))] if os.path.isdir(FOLDER) else []
 
-def _damping(path, name, confirm):
-    import damping
-    rules, _ = damping.parse_rules(path)
-    cur = [(r["table_name"], r["seq"], r["velocity"], r["tolerance"]) for r in queries.q("SELECT table_name,seq,velocity,tolerance FROM damping_rules ORDER BY table_name,seq")]
-    new = sorted((n, s, float(v), float(t)) for n, s, v, t in rules); old = sorted((n, s, float(v), float(t)) for n, s, v, t in cur)
-    if new == old: return {"rows": len(rules), "counts": {"new": 0, "updated": 0, "present": len(rules)}, "messages": [], "label": "Regra de damping force"}
-    if confirm: damping.load_rules(path, name)
-    return {"rows": len(rules), "counts": {"new": 0, "updated": len(rules), "present": 0}, "messages": ["Regra diferente da cadastrada: será recarregada por completo."], "label": "Regra de damping force"}
+AVISO_DAMPING = "A regra de damping force fica no código desde o update 23 (Regras de negócio, seção 13). A planilha foi ignorada."
 
 def _nova(conn, name, path, confirm):
     """Planilha de nome desconhecido: cada aba vira uma fonte. Tipo conhecido (pelas colunas) -> carrega como esse tipo; senão guarda como dados avulsos."""
@@ -77,11 +70,12 @@ def run(files, confirm=False):
         else: items.append((100 + len(items), name, "(nova)", name, path))   # planilha nova: reconhece o tipo pelas colunas ou guarda como dados avulsos
     items.sort(key=lambda t: t[0])
     backup = queries.backup_create("pre_atualizacao") if confirm and os.path.exists(db.DB_PATH) else None
-    conn = db.conn(); post = []
+    conn = db.conn()
     conn.execute("BEGIN")       # transação externa: sem ela, o RELEASE de cada SAVEPOINT fazia commit e a VERIFICAÇÃO gravava no banco (corrigido 17/11/2026)
     try:
         for _, official, sheet, name, path in items:
-            if sheet == "damping": post.append((official, name, path)); continue
+            if sheet == "damping":
+                results.append({"file": name, "status": "ignorado", "label": "Regra de damping force", "rows": 0, "counts": {}, "messages": [AVISO_DAMPING]}); continue
             if sheet == "(nova)":
                 results += _nova(conn, name, path, confirm); continue
             conn.execute("SAVEPOINT f")
@@ -99,9 +93,6 @@ def run(files, confirm=False):
     except Exception:
         conn.rollback(); raise
     finally: conn.close()
-    for official, name, path in post:
-        try: r = _damping(path, official, confirm); r.update(file=name, status="ok"); results.append(r)
-        except Exception as e: results.append({"file": name, "status": "erro", "label": "Regra de damping force", "rows": 0, "counts": {}, "messages": [str(e)]})
     if confirm:
         import shipments; shipments.sync()
     new_products = sum(r["counts"].get("new", 0) for r in results if r.get("label") == loaders.LABEL["catalogo"])

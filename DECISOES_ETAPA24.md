@@ -458,4 +458,36 @@ reprovadas e o desenho ficou; Rev.02 com damping A/A à mão saiu DISAPPROVED na
 - [x] F-008 gerado com o Excel e conferido no PDF: as 4 imagens dentro das áreas (fornecedor termina 5 px antes da borda); DampingForce com X verde
   em APPROVED e 1ª folha com X vermelho em DISAPPROVED.
 - [x] Cópia (5055): botão Rev.nn abre o diálogo, 150 barrado, troca para Rev.02 com aviso, servidor recusa 150 e «x»; textos de ajuda fora da tela.
-- [ ] Commit, à espera do usuário.
+- [x] Testes 9/9 (160 s, banco real intacto). Aprovado em 03/12/2026: commit 3ac9422 e app real reiniciado. Falta o push (usuário).
+
+## Update 23 — pasta do redesenvolvimento no G:, ficha na Validação, ícones no menu, Compra de amostras, curva do damping (04/12/2026)
+
+pedido (/mattpocock-skills:grilling + /frontend-design): ao concluir a validação, salvar no G: em «ControleRedesenvolvimento - <fornecedor>» com
+«nº seguinte - item»; botão novo com animação e caixa de mensagem; etiqueta da ficha nos itens em validação; ícones nos grupos do menu sem «1.»;
+Compra de amostras reimaginada; damping com gráfico de curva e regra só no código; 3D em Aplicações só pesquisa. Grill Q1–Q15 aprovado
+(«Não precisa usar essa parte de Kit ainda, somente ZS, EWIN E XGM; o RESTANTE SIM» e «Sim, aprovo tudo» com a maquete `maquetes/update23`):
+- Q1 copia ao aprovar **e** ao reprovar; reprovada na subpasta REPROVA da pasta do item.
+- Q2 só ZS, E-WIN e XGM (nome sem hífen/espaço). A numeração conta onde estão as pastas numeradas: E-WIN tem a subpasta «Controle-redesenvolvimento - EWIN».
+- Q3 nº = maior existente + 1, formato «81- AMD2442»; repetidos existentes ficam. Q4 item que já tem pasta usa a mais recente (maior nº).
+- Q5 copia xlsx e pdf e, aprovado, o desenho do fornecedor com o nome RED/DES; mesmo nome = substitui.
+- Q6 G: fora → F-008 sai igual, a mensagem avisa e aparece «Copiar para a pasta». Q7 caminho fixo no código (`validacao.G_REAL`), documentado em
+  REGRAS §13 e nas Regras da tela; cópia/teste (`PSD_DB`) grava em `<pasta da cópia>\redesenvolvimento`, `PSD_REDES_DIR` troca a raiz.
+- Q8 botões «Aprovar/Reprovar, gerar F-008 e salvar na pasta», faixa do destino antes do clique, progresso em etapas com a pasta animada e caixa de
+  mensagem com «Abrir pasta». Q15 outro fornecedor: aviso antes, botão só «Aprovar e gerar F-008», nada copiado.
+- Q9 `PSD.fcod` nas listas da Validação e da aba R-D e no topo da bancada; a linha e «Abrir» continuam abrindo a validação.
+- Q10 ícones dos grupos: gauge, eye, lightbulb, caixa-amortecedor, layers, ship, database; menu recolhido igual.
+- Q11 Compra de amostras: segmentos com contagem, sugestões em linha-cartão, kanban arrastável (Enter abre, ←/→ muda a etapa), painel lateral; nada saiu.
+- Q12 regra do damping só no código (`damping.REGRA`, `LIMITE`, `AJUSTE`), sem envio de planilha (`POST /api/damping/rules` → 405; a planilha na
+  Atualização de dados é ignorada com aviso), tela com os componentes do app. Q13 curva força × velocidade ao vivo, fora do F-008.
+- Q14 **3D em Aplicações: só ideia, para maturar.** Achados: skills de Three.js no ecossistema (find-skills) e modelos CC0 de carro (Kenney Car Kit);
+  posição do amortecedor no carro como esquema (dianteiro/traseiro, LD/LE). Nada instalado nem baixado.
+- Arquivos: `validacao.py` (pasta_destino, copiar_para_pasta, abrir_pasta, nome_desenho), `app.py` (rotas /pasta, MENU com ícone, sem upload da regra),
+  `damping.py`, `updater.py`, `carregar_exemplos.py`, `templates/page.html`, `static/js/telas/validacao.js`, `static/js/telas/damping.js`,
+  `static/js/telas/amostras.js` (reescrita), `static/js/tw.js` (`curvaDamping`), `static/css/marca.css`, `static/icons/lucide` (folder*, file,
+  grip-vertical) + `static/img/icones.svg`, `regras_telas.py`, `REGRAS_DE_NEGOCIO.md` §9/§12/§13, `DESIGN.md` 6.1/6.4c/6.4k/6.6,
+  `tests/test_validacao.py`, `tests/test_integration.py`.
+- [x] Cópia (5055, G: falso no temporário): faixa do destino, reprovar com PDF real → REPROVA, mensagem com 2 arquivos «novo», concluída com «Salvo em…»;
+  «Copiar para a pasta» na validação 4; curvas Pf/Py ao vivo (revisão de teste apagada). «Abrir pasta» não clicado (abriria o Explorer).
+- [x] Amostras (5055): kanban com totais por etapa, arrastar e ←/→ gravam a etapa (e voltam), painel abre com prefill/D-código/busca de preço,
+  pedido novo salvo com 2 cotações (a escolhida certa) e excluído com confirmação; 1024, 1440, escuro e celular conferidos.
+- [ ] Testes completos e graphify. Reiniciar o app real e commit, à espera do usuário.

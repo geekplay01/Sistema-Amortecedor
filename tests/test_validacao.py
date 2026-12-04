@@ -56,8 +56,10 @@ class Bancada(unittest.TestCase):
         import database as db, data_pipeline as dp, validacao as V, drawings
         self.tmp = tempfile.mkdtemp(prefix="psd_val_"); self.db = db
         self.ps = [mock.patch.object(db, "DB_PATH", os.path.join(self.tmp, "app.db")), mock.patch.object(V, "DIR", os.path.join(self.tmp, "validacoes")),
-                   mock.patch.object(drawings, "DIR", os.path.join(self.tmp, "drawings")), mock.patch.object(drawings, "TMP", os.path.join(self.tmp, "uploads"))]
+                   mock.patch.object(drawings, "DIR", os.path.join(self.tmp, "drawings")), mock.patch.object(drawings, "TMP", os.path.join(self.tmp, "uploads")),
+                   mock.patch.object(V, "G_RAIZ", os.path.join(self.tmp, "redes"))]          # update 23: nunca o G: real
         for p in self.ps: p.start()
+        os.makedirs(os.path.join(self.tmp, "redes", "ControleRedesenvolvimento - ZS", "80- AMD9000"))          # só ZS: E-WIN sem pasta = G: fora do ar
         db.init_db(); c = db.conn(); c.executescript(dp.SCHEMA); c.commit(); c.close()
         with db.session() as c:
             c.execute("INSERT INTO products(perfect_code,description,family,catalog_position) VALUES('AMD0100','AMORTECEDOR DIANT. LD','ESTRUTURAL',1)")
@@ -131,6 +133,13 @@ class Bancada(unittest.TestCase):
         finally: c.close()
         self.assertEqual(tuple(f), ("RED - AMD0100 - ZS - DQ41746 - REV.00.png", "Validação", "REDESENVOLVIMENTO", "AMD0100"))
         self.assertEqual(v["drawing_file_id"] is not None, True)
+        # update 23: cópia para a pasta do ZS no G: (nº 81 = maior + 1), com o F-008 e o desenho aprovado; copiar de novo substitui
+        pg = v["pasta_g"]; dst = os.path.join(V.G_RAIZ, "ControleRedesenvolvimento - ZS", "81- AMD0100")
+        self.assertEqual((pg["ok"], pg["caminho"], pg["nova"]), (True, dst, True))
+        self.assertEqual(pg["arquivos"], [{"nome": v["xlsx"], "novo": True}, {"nome": "RED - AMD0100 - ZS - DQ41746 - REV.00.png", "novo": True}])
+        self.assertEqual(sorted(os.listdir(dst)), sorted(x["nome"] for x in pg["arquivos"]))
+        de_novo = V.copiar_para_pasta(vid); self.assertEqual((de_novo["caminho"], [x["novo"] for x in de_novo["arquivos"]]), (dst, [False, False]))
+        self.assertEqual(V.obter(vid)["dados"]["pasta_g"]["caminho"], dst)
         # concluída: só leitura; nova validação abre outra
         with self.assertRaises(ValueError): V.salvar(vid, {"supplier": "X"})
         with self.assertRaises(ValueError): V.gerar(vid, "reprovada", pdf=False)
@@ -263,6 +272,7 @@ class Bancada(unittest.TestCase):
         d["damping_manual"] = {"pf": {"v": "A"}}; self.assertEqual(V.decisao_damping(V.obter(vid), d), "aprovada")
         V.salvar(vid, {"damping_manual": {"pf": "R"}})
         v = V.gerar(vid, "aprovada", by="teste", pdf=False); self.assertTrue(v["drawing_file_id"]); self.assertEqual(v["desenho_retirado"], [])
+        self.assertEqual((v["status"], v["pasta_g"]["ok"], "não existe" in v["pasta_g"]["erro"]), ("aprovada", False, True))          # sem a pasta do EWIN: conclui mesmo assim
         wb = openpyxl.load_workbook(V.arquivo_gerado(vid, "xlsx")[0]); ws, dm = wb.worksheets[0], wb.worksheets[1]
         self.assertEqual((ws["S50"].value, dm["R41"].value, dm["R43"].value, wb["Dados"]["B25"].value), ("X", None, "X", 3))          # medidas aprovadas, damping reprovado
         # imagens inteiras dentro da área (largura de coluna como o Excel: 13 → 91 px; antes 96)
@@ -288,6 +298,28 @@ class Bancada(unittest.TestCase):
         finally: c.close()
         a = V.obter(vid); self.assertIsNone(a["drawing_file_id"]); self.assertEqual((a["dados"]["desenho_retirado"]["pela_revisao"], a["dados"]["desenho_retirado"]["por"]), (4, "teste"))
         self.assertTrue(any(f.startswith("fornecedor_original") for f in os.listdir(os.path.join(V.DIR, str(vid)))))          # o original continua na validação
+
+    def test_pasta_do_redesenvolvimento(self):
+        """Update 23: só ZS, E-WIN e XGM têm pasta; nº = maior + 1 onde ficam as numeradas (EWIN numa subpasta); o item que já tem pasta usa a mais recente;
+        reprovar vai para REPROVA; o nome compara sem hífen e espaço; G: fora do ar vira erro, sem exceção."""
+        import validacao as V
+        R = V.G_RAIZ
+        for p in ("ControleRedesenvolvimento - ZS/20 - AMD3125", "ControleRedesenvolvimento - ZS/12- AMD0100", "ControleRedesenvolvimento - ZS/78- AMD0100",
+                  "ControleRedesenvolvimento - EWIN/Controle-redesenvolvimento - EWIN/115- AMD0001", "ControleRedesenvolvimento - EWIN/Part 1",
+                  "ControleRedesenvolvimento - XGM/52- AMD7"):
+            os.makedirs(os.path.join(R, *p.split("/")))
+        d = V.pasta_destino({"code": "AMD2442", "supplier": "ZS"})
+        self.assertEqual((d["pasta"], d["numero"], d["nova"], d["trecho"]), ("81- AMD2442", 81, True, ["redes", "ControleRedesenvolvimento - ZS", "81- AMD2442"]))
+        self.assertEqual(V.pasta_destino({"code": "AMD3125", "supplier": "ZS"})["pasta"], "20 - AMD3125")
+        d = V.pasta_destino({"code": "AMD0100", "supplier": "ZS"}); self.assertEqual((d["pasta"], d["nova"]), ("78- AMD0100", False))          # a mais recente
+        d = V.pasta_destino({"code": "AMD0100", "supplier": "ZS"}, "reprovada"); self.assertEqual(d["caminho"], os.path.join(R, "ControleRedesenvolvimento - ZS", "78- AMD0100", "REPROVA"))
+        d = V.pasta_destino({"code": "AMD0200", "supplier": "E-WIN"})
+        self.assertEqual(d["caminho"], os.path.join(R, "ControleRedesenvolvimento - EWIN", "Controle-redesenvolvimento - EWIN", "116- AMD0200"))
+        self.assertEqual(V.pasta_destino({"code": "AMD0200", "supplier": "xgm"})["pasta"], "53- AMD0200")
+        self.assertEqual(V.pasta_destino({"code": "AMD0200", "supplier": "BROKIT"}), {"sem_pasta": True, "fornecedor": "BROKIT"})
+        self.assertFalse(os.path.exists(os.path.join(R, "ControleRedesenvolvimento - ZS", "81- AMD2442")))          # a prévia não cria nada
+        with mock.patch.object(V, "G_RAIZ", os.path.join(self.tmp, "nao_existe")): self.assertIn("erro", V.pasta_destino({"code": "AMD1", "supplier": "ZS"}))
+        with self.assertRaises(ValueError): V.copiar_para_pasta(V.criar("rd", "AMD0100"))          # em andamento: nada a copiar
 
     def test_par_pela_aplicacao_lista_com_pares_e_sem_duplicar(self):
         """Próximo update (26/11/2026): item fora do catálogo acha o par pela aplicação (mesma montadora, veículo, aplicação, anos e eixo; lado oposto;

@@ -10,7 +10,7 @@
   <div class="nav-busca px-4 pb-2 pt-2"><input class="nav-search" id="navsearch" type="search" placeholder="Filtrar menu…" aria-label="Filtrar menu"></div>
   <nav id="psd-nav" class="flex-1 overflow-y-auto px-3 pb-3" aria-label="Menu principal">
     <section class="gx mt-1" data-g="Painel executivo">
-      <div class="nav-title">Painel executivo</div>
+      <div class="nav-title"><span class="gi">{{ ico("gauge") }}</span><span>Painel executivo</span></div>
       <div class="flex flex-col gap-1">{% for s,l,i,e in primary %}
         <a href="/{{ s }}" data-nav data-slug="{{ s }}" class="psd-pn nav-item big{{ ' is-cur' if s==cur[0] else '' }}"{% if s==cur[0] %} aria-current="page"{% endif %}>
           <span class="nav-ibox">{{ ico(i) }}</span><span class="flex-1 truncate">{{ l }}</span><span class="nav-badge" data-badge="{{ s }}" hidden></span></a>{% endfor %}
@@ -18,9 +18,9 @@
     </section>
     <div class="nav-sep"></div>
     <a href="/" data-nav class="psd-sn nav-item">{{ ico("house", "sm") }}<span>Início</span></a>
-    {% for title, items in menu %}
+    {% for title, gico, items in menu %}
     <section class="gx mt-1{{ ' has-cur' if cur[0] in items|map(attribute=0)|list else '' }}" data-g="{{ title }}">
-      <button class="gx-h nav-title" type="button" aria-expanded="true"><span>{{ title }}</span>{{ ico("chevron-down", "sm") }}</button>
+      <button class="gx-h nav-title" type="button" aria-expanded="true"><span class="gi">{{ ico(gico) }}</span><span>{{ title }}</span><span class="ch">{{ ico("chevron-down", "sm") }}</span></button>
       <div class="gx-w"><div class="gx-b flex flex-col gap-px">{% for s,l,i,e in items %}
         <a href="/{{ s }}" data-nav data-slug="{{ s }}" class="psd-sn nav-item{{ ' is-cur' if s==cur[0] else '' }}"{% if s==cur[0] %} aria-current="page"{% endif %}>{{ ico(i, "sm") }}<span class="flex-1 truncate">{{ l }}</span><span class="nav-badge" data-badge="{{ s }}" hidden></span></a>{% endfor %}
       </div></div>

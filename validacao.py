@@ -15,6 +15,11 @@ from queries import q, q1
 
 DIR = os.path.join(db.DATA_DIR, "validacoes")          # ao lado do banco (cópia de teste ≠ pasta real)
 MODELOS = os.path.join(db.BASE, "bases_exemplo", "VALIDATION")
+# update 23: ao concluir, o F-008 (e o desenho aprovado) também vai para a pasta de controle do fornecedor no G:. Com o banco de teste (PSD_DB numa cópia),
+# a raiz fica ao lado do banco, como DIR; PSD_REDES_DIR troca a raiz de propósito.
+G_REAL = r"G:\Drives compartilhados\DESENVOLVIMENTO\EQUIPE\ITALO CUELLAS\Amortecedores\Redesenvolvimento"
+G_RAIZ = os.environ.get("PSD_REDES_DIR") or (G_REAL if os.path.normcase(db.DATA_DIR) == os.path.normcase(os.path.join(db.BASE, "data")) else os.path.join(db.DATA_DIR, "redesenvolvimento"))
+G_FORNECEDORES = ("ZS", "EWIN", "XGM")          # só estes têm pasta de controle; a comparação ignora hífen e espaço (E-WIN = EWIN)
 KINDS = {"rd": "REDESENVOLVIMENTO", "des": "DESENVOLVIMENTO"}
 STATUS = {"andamento": "Em andamento", "aprovada": "Aprovada", "reprovada": "Reprovada"}
 LINHA0, NLINHAS = 10, 25                  # T. Validação: linhas 10 a 34
@@ -722,9 +727,11 @@ def gerar(vid, decisao, by=None, pdf=True):
         try: retirados = tirar_desenhos_anteriores(v, by)
         except Exception as e: aviso = ((aviso + " ") if aviso else "") + f"O desenho da aprovação anterior não saiu de Desenhos ({e})."
     _gravar(vid, status=decisao, concluida_em=_agora(), xlsx=base + ".xlsx", pdf=pdf_nome, aviso=aviso, drawing_file_id=fid, by_user=by or v.get("by_user"))
+    try: pg = copiar_para_pasta(vid)          # update 23: cópia para a pasta de controle do fornecedor no G:
+    except Exception as e: pg = {"erro": f"A cópia para a pasta falhou ({e})."}
     try: pp_ = preparar_par(vid, by)          # item com lados: o outro lado fica pronto para concluir (ajuste 3)
     except Exception: pp_ = None
-    out = obter(vid); out["par_preparado"] = pp_; out["desenho_retirado"] = retirados
+    out = obter(vid); out["par_preparado"] = pp_; out["desenho_retirado"] = retirados; out["pasta_g"] = pg
     return out
 
 def tirar_desenhos_anteriores(v, by=None):
@@ -857,8 +864,7 @@ def subir_desenho(v):
     import drawings, uuid
     orig = next(iter(glob.glob(os.path.join(DIR, str(v["id"]), "fornecedor_original.*"))), None)
     if not orig: raise ValueError("arquivo original do fornecedor não encontrado")
-    ext = os.path.splitext(orig)[1].lower(); pre = "RED" if v["kind"] == "rd" else "DES"
-    nome = f"{pre} - {_seguro(v['code'])} - {_seguro(v['supplier'])} - {_seguro(v['supplier_code'])} - REV.00{ext}"
+    nome = nome_desenho(v, os.path.splitext(orig)[1].lower())
     tmp = os.path.join(drawings.TMP, "val_" + uuid.uuid4().hex); os.makedirs(tmp, exist_ok=True)
     try:
         cp = os.path.join(tmp, drawings._safe(nome)); shutil.copy2(orig, cp)
@@ -871,6 +877,73 @@ def subir_desenho(v):
         row = q1("SELECT id FROM drawing_files WHERE sha256=? AND source='Validação' ORDER BY id DESC", (it["sha"],))
         return row["id"] if row else None
     finally: shutil.rmtree(tmp, ignore_errors=True)
+
+def nome_desenho(v, ext):
+    return f"{'RED' if v['kind'] == 'rd' else 'DES'} - {_seguro(v['code'])} - {_seguro(v['supplier'])} - {_seguro(v['supplier_code'])} - REV.00{ext}"
+
+# ---------- update 23: pasta de controle do fornecedor no G: ----------
+_NUM = re.compile(r"^\s*(\d+)\s*-\s*(.*?)\s*$")          # «81- AMD2442» e «20 - AMD3125»
+
+def _numeradas(p):
+    """[(nº, nome da pasta, resto do nome)] das pastas «NN- …» dentro de p."""
+    try: nomes = os.listdir(p)
+    except OSError: return []
+    return [(int(m.group(1)), n, m.group(2)) for n in nomes for m in [_NUM.match(n)] if m and os.path.isdir(os.path.join(p, n))]
+
+def pasta_destino(v, decisao=None):
+    """Para onde o F-008 vai no G:, sem criar nada. Fornecedor fora de G_FORNECEDORES → {sem_pasta}; pasta de controle que não abre → {erro}.
+    Senão {pasta, numero, nova, caminho, trecho}: a pasta mais recente do item, se houver, ou «<maior nº + 1>- <código>»; reprovar acrescenta REPROVA."""
+    f = _chave(v.get("supplier"))
+    if f not in G_FORNECEDORES: return {"sem_pasta": True, "fornecedor": v.get("supplier") or ""}
+    alvo = _chave("ControleRedesenvolvimento" + f)
+    try: ctl = next((os.path.join(G_RAIZ, n) for n in os.listdir(G_RAIZ) if _chave(n) == alvo and os.path.isdir(os.path.join(G_RAIZ, n))), None)
+    except OSError: return {"fornecedor": f, "erro": f"A pasta do redesenvolvimento não abriu ({G_RAIZ}). Confira se o G: está conectado."}
+    if not ctl: return {"fornecedor": f, "erro": f"A pasta «ControleRedesenvolvimento - {f}» não existe em {G_RAIZ}."}
+    # as pastas numeradas ficam na própria pasta de controle (ZS, XGM) ou numa subpasta dela (EWIN: «Controle-redesenvolvimento - EWIN»): vale a que tem mais
+    try: subs = [os.path.join(ctl, n) for n in sorted(os.listdir(ctl)) if not _NUM.match(n) and os.path.isdir(os.path.join(ctl, n))]
+    except OSError: subs = []
+    base = max([ctl] + subs, key=lambda p: len(_numeradas(p)))
+    nums, k = _numeradas(base), _chave(v["code"])
+    meus = [x for x in nums if x[2].split() and _chave(x[2].split()[0]) == k]
+    if meus: n, nome, _ = max(meus); nova = False
+    else: n = max([x[0] for x in nums], default=0) + 1; nome = f"{n}- {_seguro(v['code'])}"; nova = True
+    cam = os.path.join(base, nome)
+    if (decisao or v.get("status")) == "reprovada": cam = os.path.join(cam, "REPROVA")
+    trecho = [os.path.basename(G_RAIZ.rstrip("\\/"))] + os.path.relpath(cam, G_RAIZ).split(os.sep)
+    return {"fornecedor": f, "pasta": nome, "numero": n, "nova": nova, "caminho": cam, "trecho": trecho}
+
+def destino(vid, decisao=None): return pasta_destino(_row(vid), decisao)
+
+def copiar_para_pasta(vid):
+    """Copia o F-008 (xlsx e pdf) e, na aprovação, o desenho do fornecedor (com o nome que vai para Desenhos) para a pasta do item no G:. Arquivo de mesmo nome
+    é substituído. O resultado fica em dados["pasta_g"]; falha no G: vira «erro» no resultado (a conclusão já está gravada)."""
+    v = _row(vid)
+    if v["status"] not in ("aprovada", "reprovada"): raise ValueError("Conclua a validação antes de copiar para a pasta.")
+    res = {**pasta_destino(v), "em": _agora(), "arquivos": [], "ok": False}
+    if not res.get("sem_pasta") and not res.get("erro"):
+        arqs = [(os.path.join(DIR, str(vid), v[t]), v[t]) for t in ("xlsx", "pdf") if v.get(t)]
+        if v["status"] == "aprovada":
+            orig = next(iter(glob.glob(os.path.join(DIR, str(vid), "fornecedor_original.*"))), None)
+            if orig: arqs.append((orig, nome_desenho(v, os.path.splitext(orig)[1].lower())))
+        arqs = [(s, n) for s, n in arqs if os.path.isfile(s)]
+        if not arqs: res["erro"] = "Os arquivos do F-008 desta validação não estão no app: nada foi copiado."
+        else:
+            try:
+                os.makedirs(res["caminho"], exist_ok=True)
+                for src, nome in arqs:
+                    alvo = os.path.join(res["caminho"], nome); novo = not os.path.exists(alvo)
+                    shutil.copy2(src, alvo); res["arquivos"].append({"nome": nome, "novo": novo})
+                res["ok"] = True
+            except OSError as e: res["erro"] = f"Não deu para gravar em {res['caminho']} ({e.strerror or e})."
+    d = v["dados"]; d["pasta_g"] = res; _gravar(vid, dados=d)
+    return res
+
+def abrir_pasta(vid):
+    """Abre no Explorer a pasta do G: para onde a validação copiou os arquivos (só dentro de G_RAIZ)."""
+    cam = (_row(vid)["dados"].get("pasta_g") or {}).get("caminho")
+    if not cam or not os.path.isdir(cam): raise ValueError("A pasta não foi encontrada. Use «Copiar para a pasta» de novo.")
+    if not os.path.normcase(os.path.abspath(cam)).startswith(os.path.normcase(os.path.abspath(G_RAIZ)) + os.sep): raise ValueError("Pasta fora do redesenvolvimento.")
+    os.startfile(cam)
 
 def arquivo_gerado(vid, tipo):
     v = _row(vid); nome = v.get(tipo) if tipo in ("xlsx", "pdf") else None
@@ -889,7 +962,7 @@ def nova(vid, by=None):
     ja = q1("SELECT id FROM validacoes WHERE coalesce(serie,id)=? AND status='andamento'", (s,))
     if ja: return ja["id"]
     ult = q1("SELECT MAX(coalesce(revisao,0)) r FROM validacoes WHERE coalesce(serie,id)=?", (s,))["r"] or 0
-    d = copy.deepcopy(v["dados"]); d.pop("origem_par", None); d["revisao_de"] = {"id": vid, "revisao": int(v.get("revisao") or 0), "status": v["status"]}
+    d = copy.deepcopy(v["dados"]); d.pop("origem_par", None); d.pop("pasta_g", None); d["revisao_de"] = {"id": vid, "revisao": int(v.get("revisao") or 0), "status": v["status"]}
     with db.session() as c:
         nid = c.execute("""INSERT INTO validacoes(kind,code,supplier,supplier_code,family,received_at,dados,perfect_name,supplier_name,by_user,revisao,serie)
                            VALUES(?,?,?,?,?,?,?,?,?,?,?,?)""",

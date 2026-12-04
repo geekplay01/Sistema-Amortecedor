@@ -97,6 +97,10 @@ Menu lateral azul-marinho · barra do topo (título do app, sincronização, tem
   uma linha fina e os contadores viram um ponto laranja. O ícone anima só ele (0,32 s): fixar = o alfinete desce e fica em pé; desfixar = sobe e fica
   inclinado 40°. Só no computador (≥ 768 px); no celular continua o ☰. **Saíram** as bolinhas e a linha vertical dos grupos 1 a 4 (a numeração já dá a
   ordem) e a faixa «vem de / alimenta» (`.relbar`) de todas as telas.
+- **Ícones nos títulos dos grupos (update 23, maquete aprovada):** a numeração «1 · …» saiu; cada título leva o ícone do grupo (`.gi`, 15 px, à
+  esquerda) e a seta de abrir à direita (`.ch`). Painel executivo `gauge` · Visão geral `eye` · Desenvolvimento `lightbulb` · Amostras
+  `caixa-amortecedor` · Catálogo `layers` · Compras `ship` · Dados `database`. O ícone do grupo **não gira** com o grupo fechado (só a seta). `app.MENU`
+  guarda (título, ícone, telas). O menu recolhido (`psd-mini`) não mudou: os títulos continuam a linha fina.
 - **Ícone da aba (update 5, ajustado em 26/11/2026 a pedido do usuário):** um só em todas as páginas e no login — o logo `static/img/ShockAbsorberData.ico`
   (P colorido com o amortecedor), servido em `/favicon.ico` e ligado só por ele (`base.html`, `login.html`). O `favicon.svg` fica no projeto, mas não é
   ligado: antes os dois se alternavam de uma tela para outra. Para trocar o ícone, troque esse arquivo e suba o `?v=` do link.
@@ -207,6 +211,17 @@ Um cartão (`.psd-banc`): cabeçalho com o código, a descrição e os dados do 
   Em tela cheia o bloco vai para o `<body>` (fora do recorte do cartão) e Esc volta (Esc fecha antes o campo aberto).
 - **Revisão**: tabela de damping, faixa de três números (A, R em vermelho quando houver, conferidas em laranja enquanto faltar), duas ações (Aprovar = principal;
   Reprovar = contorno vermelho, não preenchido) e os arquivos do F-008. Concluída, a bancada fica só leitura.
+- **Pasta do redesenvolvimento (update 23, maquete aprovada):** acima dos botões, a faixa `.psd-vdest` diz para onde o F-008 vai antes do clique — ícone
+  de pasta, «Vai para», o caminho em trechos separados por › (`.cam`) e o selo «pasta nova» (azul) ou «pasta do item» (cinza); variações `.sem` (fornecedor
+  fora de ZS/E-WIN/XGM: aviso neutro, sem cópia), `.erro` (G: fora: laranja, «o F-008 é gerado mesmo assim») e `.feito` (concluída: «Salvo em …» com
+  «Abrir pasta»). Os botões ganharam o rótulo longo «Aprovar, gerar F-008 e salvar na pasta» (ícone `folder-check`) só quando há pasta.
+  Ao concluir, o painel `.psd-vsalva` substitui os botões: a pasta animada (`.psd-vpasta`: abre e os arquivos caem nela quando a cópia volta, `psd-cai`;
+  vermelha ao reprovar) e as **etapas em sequência** («Gerar o F-008 em Excel», «Gerar o PDF», «Salvar na pasta 81- AMD… › REPROVA»; sem pasta, só as duas
+  primeiras), cada uma com o seu estado (em andamento, feita, erro). Depois, a caixa de mensagem `dialog.psd-vmsg` (sobe 12 px,
+  `psd-sobe`): ícone em círculo verde (aprovada) ou vermelho (`.rep`), título, o caminho, a lista dos arquivos com «novo» ou «substituído» e os botões
+  «Abrir pasta» (principal) e «Fechar»; G: fora vira `.av` (laranja) com «Tentar de novo». Com «reduzir movimento», sem a queda nem a subida.
+- **Etiqueta da ficha (update 23):** o código no topo da bancada e nas listas da tela Validação e da aba R-D usa `PSD.fcod` (maior no topo,
+  `.psd-banc-top .id .psd-fcod`). A linha da lista continua abrindo a validação (`tr:has([data-vrow])` com cursor de mão); só a etiqueta abre a ficha.
 - Abaixo de 1100 px as colunas viram uma (no passo 3 os desenhos continuam lado a lado até 767 px).
 
 ### 6.4e Acesso master e FOB editável (update 11)
@@ -337,6 +352,24 @@ Um cartão (`.psd-banc`): cabeçalho com o código, a descrição e os dados do 
 - Configurações › Usuários: selos de estado («pediu acesso» âmbar, «sem senha: defina a provisória» vermelho, «cria a senha no 1º acesso» cinza);
   pedidos de acesso no topo (aviso âmbar); «Novos usuários» com linhas usuário + perfil (`.psd-unovo`), «Outra pessoa» e uma senha provisória só.
   Ao abrir qualquer tela, o administrador vê o aviso «N pedidos de acesso» (toast `info`, fixo, uma vez por sessão do navegador) com o link para Usuários.
+
+### 6.4k Compra de amostras (update 23, /frontend-design, maquete aprovada; `telas/amostras.js`, `.am-*` em marca.css)
+- **Abas em segmentos** `.am-seg` (fundo do cartão, raio 12 px, botão ativo `--b600` com a contagem em pílula `.n`), não os botões soltos de antes.
+- **Sugestões em linha-cartão** `.am-sugs` / `.am-sug`, uma superfície com divisórias (não um cartão por item): código `PSD.fcodrd` + selo DES/R-D ·
+  descrição em uma linha (cortada, com `title`) e veículos em cinza, com o status em pontos (`.am-pt`: laranja = pendente compras, azul = status do
+  servidor) · referências em pílulas `.am-ref` (marca em Barlow cinza, ícone `external-link`) · preço achado em Barlow 500 19 px com a fonte embaixo ·
+  «Criar pedido» (principal) à direita. Abaixo de 1000 px de largura da lista (container query) vira duas linhas; no celular, uma coluna.
+- **Kanban** `.am-kb`: colunas `--thead` com o nome, o **total em R$** da etapa (cotação escolhida) e a contagem; cartão `.am-card` compacto — etiqueta
+  do código e o fornecedor em pílula de cor (`.am-for`: ZS `--chart-1`, E-WIN verde, XGM violeta, outros cinza; é identidade, não alerta), aplicação em
+  até 2 linhas, «SC …, mês», preço escolhido em Barlow 500 com «n cotações», etiquetas `.am-tag` (lado; Enviar laranja; Pend. fornecedor vermelho;
+  envio verde/laranja; rastreio; Projeto PERFECT). Detalhes (código da amostra, envio, credit note, pesos, melhor preço) ficam no `title`.
+  **Arrastar** muda a etapa (coluna de destino com borda tracejada azul `.sobre`; cartão arrastado a 45 %); **teclado**: Tab chega no cartão (anel de foco
+  3 px), Enter abre, ← → muda a etapa e o foco volta ao cartão. Toast «AMD… foi para «etapa»». Clique na etiqueta abre a ficha; no resto do cartão, o pedido.
+- **Painel lateral** `.am-pl` (560 px, desliza da direita 0,28 s, fundo `.am-plfundo` escurecido; no celular ocupa a tela): cabeçalho com a etiqueta do
+  código e «Pedido de amostra»/«Nova amostra»; grupos Item · Pedido · Cotações · Envio e peso · Observações (`fieldset` com divisória); campos em
+  2 colunas (1 no celular); cotação `.am-cot` com «Escolhida» em pílula verde (uma só); rodapé fixo com Excluir (contorno vermelho, à esquerda),
+  Cancelar e «Salvar pedido» (principal). Esc, Cancelar ou clique no fundo fecham e devolvem o foco. Substitui o diálogo antigo (`dlg`) só nesta tela.
+
 ### 6.5 Retorno e estados
 - Carregando: `PSDTW.esqueleto(linhas, kpis)` no lugar do conteúdo (preferir a texto «Carregando…»); `carregando()` para blocos pequenos.
 - Vazio: `PSDTW.empty(texto)` — frase curta com o que fazer.
@@ -440,6 +473,13 @@ reage ao cursor como um mostrador de ensaio. Vale para todo gráfico de barras o
   Nas outras telas continua a barra segmentada. **Update 7, dinâmica:** mouse ou teclado numa fatia ou na linha dela → a fatia engrossa (12 → 18 px), as
   outras e as outras linhas se apagam e o centro troca o total pela parte («142, FORCE OIL, 15,5%»); a linha é o link (`href` da parte: Produtos
   filtrado pelo sistema, com «abrir» ao passar) e a fatia também abre. Sem foco, o centro volta ao total. Os botões «Ver …» embaixo saíram.
+
+- **Curva do damping — força × velocidade (update 23, maquete aprovada):** `PSDTW.curvaDamping(el, {vel, faixa, ref, med, …})`, na tela Damping force
+  (uma por ensaio, ao lado da tabela a partir de 1280 px, `.psd-dm`) e no passo 4 da Validação (Pf e Py, `.psd-vdcurvas`). Eixo x linear 0–0,8 m/s, y em
+  N a partir de 0; faixa mín–máx em `--chart-1` a 15 % (área, sem borda), DRAWING/PERFECT em linha de 2 px `--chart-1`, FOUND/fornecedor em pontos de
+  5 px com anel da cor do cartão — **verde `--ok` dentro, vermelho `--pf-red` fora** (a cor é o resultado, não a série; o visor escreve «dentro»/«fora»).
+  Visor `.psd-vis` acima (velocidade, referência, faixa e medido do ponto sob o mouse; sem mouse, o último ponto com valor) e legenda `.psd-dmleg`
+  embaixo. Passar o mouse num ponto destaca a linha da tabela (`tr.lido`). Atualiza a cada valor digitado (`atualizar()`), sem animação. Não vai para o F-008.
 
 Trocar o tema repinta **na hora, sem animação** (`update("none")` — a onda fotografa a tela logo depois): as cores dos eixos são lidas do token a cada
 desenho e o cache de opções do Chart.js é limpo. Gráfico leva `aria-label` (`titulo`); barra segmentada, anel e rosca têm nome acessível com todos os valores.

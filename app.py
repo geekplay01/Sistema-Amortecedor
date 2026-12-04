@@ -67,19 +67,19 @@ CARDS = [  # chave, rótulo, destino, dica — produtos, DES e R-D ficam só na 
 ]
 
 PRIMARY = ["metas", "pedidos-aberto", "vendas", "estoque", "garantia"]     # menu fixo da sidebar (Metas & Validação · Pedidos em Aberto · Vendas (Curva A) · Estoque · Garantia)
-# Menu na ordem do FLUXO do produto: desenvolve → compra amostra → entra no catálogo → compra/importa → vende (a numeração dos grupos mostra a ordem)
-MENU = [("Visão geral", ["dashboard", "brands"]),
-        ("1 · Desenvolvimento", ["desenvolvimento", "redesenvolvimento", "validacao", "desenhos", "damping", "monitoramento-ipi"]),
-        ("2 · Amostras", ["amostras", "envio"]),
-        ("3 · Catálogo", ["pesquisa", "produtos", "aplicacoes", "lados", "comparacao", "cobertura", "anomalias"]),
-        ("4 · Compras", ["fob"]),
-        ("Dados", ["atualizacao", "importacao", "fontes", "pendencias"])]
+# Menu na ordem do FLUXO do produto: desenvolve → compra amostra → entra no catálogo → compra/importa → vende. Update 23: cada grupo tem ícone (sem número)
+MENU = [("Visão geral", "eye", ["dashboard", "brands"]),
+        ("Desenvolvimento", "lightbulb", ["desenvolvimento", "redesenvolvimento", "validacao", "desenhos", "damping", "monitoramento-ipi"]),
+        ("Amostras", "caixa-amortecedor", ["amostras", "envio"]),
+        ("Catálogo", "layers", ["pesquisa", "produtos", "aplicacoes", "lados", "comparacao", "cobertura", "anomalias"]),
+        ("Compras", "ship", ["fob"]),
+        ("Dados", "database", ["atualizacao", "importacao", "fontes", "pendencias"])]
 _NAMES = {"pesquisa": "Pesquisa de amortecedores", "aplicacoes": "Aplicações veiculares", "comparacao": "Comparação técnica", "desenvolvimento": "Desenvolvimento", "redesenvolvimento": "Redesenvolvimento"}
 
 @app.context_processor
 def inject():
     byslug = {p[0]: p for p in PAGES}
-    return {"pages": PAGES, "primary": [byslug[s] for s in PRIMARY], "tw_local": os.path.exists(os.path.join(app.root_path, "static", "vendor", "tailwind.js")), "menu": [(t, [byslug[s] for s in ss if s in byslug]) for t, ss in MENU],
+    return {"pages": PAGES, "primary": [byslug[s] for s in PRIMARY], "tw_local": os.path.exists(os.path.join(app.root_path, "static", "vendor", "tailwind.js")), "menu": [(t, g, [byslug[s] for s in ss if s in byslug]) for t, g, ss in MENU],
             "cfg_page": byslug.get("configuracoes"), "status_defs": statuses.public(), "regras_slugs": regras_telas.slugs()}
 
 @app.get("/api/regras-telas")
@@ -472,17 +472,8 @@ def api_bk_dl(name):
     return send_from_directory(queries.BK, name, as_attachment=True)
 
 # ---- Damping force ----
-@app.get("/api/damping/rules")
+@app.get("/api/damping/rules")          # update 23: a regra fica no código (damping.REGRA); não há mais envio da planilha
 def api_dr(): return jsonify(damping.rules())
-@app.post("/api/damping/rules")
-def api_dr_up():
-    f = request.files.get("file")
-    if not f or not f.filename.lower().endswith(".xlsx"): return jsonify(error="Envie a planilha da regra (.xlsx)."), 400
-    os.makedirs(UPLOADS, exist_ok=True); p = os.path.join(UPLOADS, uuid.uuid4().hex + "__regra.xlsx"); f.save(p)
-    try: n, par = damping.load_rules(p, os.path.basename(f.filename))
-    except Exception as e: return jsonify(error=str(e)), 400
-    finally: os.remove(p)
-    return jsonify(points=n, **par)
 @app.get("/api/damping/tests")
 def api_dt(): return jsonify(damping.listing(request.args.get("q"), request.args.get("res")))
 @app.get("/api/damping/tests/<int:i>")
@@ -576,6 +567,15 @@ def api_val_nova(vid): return jsonify(id=validacao.nova(vid, _quem()))
 @app.post("/api/validacao/<int:vid>/preparar-par")          # próximo update: validação concluída antes da correção do par pela aplicação
 @_val
 def api_val_preparar_par(vid): return jsonify(validacao.preparar_par(vid, _quem()) or {})
+@app.get("/api/validacao/<int:vid>/pasta")          # update 23: para onde o F-008 vai no G: (aparece antes do clique)
+@_val
+def api_val_pasta(vid): return jsonify(validacao.destino(vid))
+@app.post("/api/validacao/<int:vid>/pasta/copiar")
+@_val
+def api_val_pasta_copiar(vid): return jsonify(validacao.copiar_para_pasta(vid))
+@app.post("/api/validacao/<int:vid>/pasta/abrir")
+@_val
+def api_val_pasta_abrir(vid): validacao.abrir_pasta(vid); return jsonify(ok=True)
 @app.get("/api/validacao/<int:vid>/arquivo/<tipo>")
 @_val
 def api_val_arquivo(vid, tipo):

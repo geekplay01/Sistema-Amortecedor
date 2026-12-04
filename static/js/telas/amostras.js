@@ -1,37 +1,38 @@
-/* Tela · Compra de amostras — visual Tailwind (etapa 16). Duas abas (na URL: tab=pendentes|pedidos):
-   · Sugestões de compra: DES/R-D com «Pendente compras», sem amostra comprada e fora do catálogo (purchases.pending); menor preço na web e «Criar pedido».
-   · Pedidos de amostra: kanban por etapa (queries.samples); atalhos «Para enviar» / «Pendente fornecedor» (flag), fornecedor, mês e lado.
-   Filtros na URL e lembrados (PSDTW.filtros); Excel com os filtros da aba. O formulário do pedido (diálogo) segue o estilo antigo. */
+/* Tela · Compra de amostras (update 23 · Q11: reimaginada). Duas abas (na URL: tab=pendentes|pedidos), em segmentos com a contagem:
+   · Sugestões de compra: DES/R-D com «Pendente compras», sem amostra comprada e fora do catálogo (purchases.pending), uma linha-cartão por item
+     com a referência cruzada, o menor preço na web e «Criar pedido» à direita.
+   · Pedidos de amostra: kanban por etapa (queries.samples), cartões compactos com o fornecedor em cor e o total em R$ de cada etapa.
+     Arrastar o cartão muda a etapa; no teclado, Enter abre e ←/→ muda a etapa. Atalhos «Para enviar» / «Pendente fornecedor», fornecedor, mês e lado.
+   O pedido abre num painel lateral (Item, Pedido, Cotações, Envio e peso, Observações). Filtros na URL e lembrados (PSDTW.filtros). */
 (function () {
-  const { $, $$, esc, J, post, qs, root, fail, dlg, dwBlocks, dwFill, NEW } = PSD;
-  const TW = window.PSDTW, { nf, brl, badge, kpi, notice, empty } = TW;
+  const { $, $$, esc, J, post, qs, root, fail, dwBlocks, dwFill, NEW } = PSD;
+  const TW = window.PSDTW, { nf, brl, badge, kpi, notice, empty, ico } = TW;
   const ABA = { pendentes: ["q"], pedidos: ["q", "supplier", "month", "side", "flag"] };
   const SDL = { direito: "LD", esquerdo: "LE", ambos: "LD/LE" };
-  const campo = "rounded-lg border border-line bg-card px-3 py-2 text-sm text-ink outline-none focus:border-blue-500";
-  const botao = "rounded-lg border border-line bg-card px-3 py-1.5 text-sm font-semibold text-ink hover:bg-slate-500/10";
-  const chip = (attrs, label, on, n, forte = false) => `<button type="button" ${attrs} aria-pressed="${on}" class="rounded-full border px-3 py-1.5 text-xs font-semibold ${on ? "border-blue-500 bg-blue-500 text-white" : forte ? "border-amber-500 bg-amber-500/10 text-ink hover:bg-amber-500/20" : "border-line bg-card text-ink hover:bg-slate-500/10"}">${label}${n != null ? ` ${nf(n)}` : ""}</button>`;
-  const selectF = (name, rotulo, opts, cur) => `<select name="${name}" class="${campo} max-w-[13rem]" title="${esc(rotulo)}"><option value="">${esc(rotulo)}</option>${opts.map(([v, l]) => `<option value="${esc(v)}" ${String(v) === String(cur ?? "") ? "selected" : ""}>${esc(l)}</option>`).join("")}</select>`;
   const usd = v => "US$ " + Number(v || 0).toLocaleString("pt-BR", { maximumFractionDigits: 2 });
-  const pager = (pg, pages) => pages > 1 ? `<button type="button" data-p="${pg - 1}" class="${botao}" ${pg < 2 ? "disabled" : ""}>‹</button> Página ${pg} de ${pages} <button type="button" data-p="${pg + 1}" class="${botao}" ${pg >= pages ? "disabled" : ""}>›</button>` : "";
+  const pager = (pg, pages) => pages > 1 ? `<button type="button" data-p="${pg - 1}" class="psd-btn" ${pg < 2 ? "disabled" : ""} aria-label="Página anterior">‹</button> Página ${pg} de ${pages} <button type="button" data-p="${pg + 1}" class="psd-btn" ${pg >= pages ? "disabled" : ""} aria-label="Próxima página">›</button>` : "";
   const mlUrl = (brand, code) => "https://lista.mercadolivre.com.br/" + encodeURIComponent(`${brand && brand !== "OEM" ? brand + " " : ""}${code} amortecedor`.trim().toLowerCase().replace(/\s+/g, "-")) + "_OrderId_PRICE*ASC_ITEM*CONDITION_2230284";
   const topRefs = cross => { const com = (cross || []).filter(c => c.brand && !["OEM", "PERFECT"].includes(c.brand)); return (com.length ? com : cross || []).slice(0, 2); };
-  const link = (href, t) => `<a class="text-xs font-semibold text-blue-600" href="${esc(href)}" target="_blank" rel="noopener">${t}</a>`;
+  const link = (href, t) => `<a class="am-lk" href="${esc(href)}" target="_blank" rel="noopener">${t}</a>`;
+  /* fornecedor em cor: ZS, E-WIN e XGM (hífen e espaço não contam); os demais em cinza com o nome */
+  const FORN = { ZS: "zs", EWIN: "ew", XGM: "xg" }, fornCls = f => FORN[String(f || "").toUpperCase().replace(/[\s-]/g, "")] || "no";
+  const escolhida = r => r.quotes.find(q => q.chosen && q.price != null);
 
   async function amostras() {
     const F = TW.filtros("amostras", ["tab", ...new Set([...ABA.pendentes, ...ABA.pedidos])]);
-    let data = null, pend = null, rows = [], pg = 1, timer, nPend = null;
+    let data = null, rows = [], pg = 1, timer, nPend = null, arrasto = null;
     const aba = () => F.get().tab === "pedidos" ? "pedidos" : "pendentes", filtrosDa = () => { const s = F.get(); return Object.fromEntries(ABA[aba()].filter(k => s[k]).map(k => [k, s[k]])); };
     root.innerHTML = `<div class="flex flex-col gap-5">
-      <div id="atab" class="flex flex-wrap items-center gap-2"></div>
+      <div id="atab" class="am-cab"></div>
       <div id="ak" class="grid grid-cols-2 gap-4 lg:grid-cols-4"></div>
       <div id="af"></div>
       <div id="ameta" class="text-sm text-mute"></div>
       <div id="abody"></div><div id="ap" class="flex items-center justify-center gap-3 text-sm text-mute"></div>
     </div>`;
-    const meta = async () => data || (data = await J("/api/samples?" + qs(filtrosDa())));     // etapas e fornecedores (formulário) mesmo vindo da aba de sugestões
+    const meta = async () => data || (data = await J("/api/samples?" + qs(filtrosDa())));     /* etapas e fornecedores (formulário) mesmo vindo da aba de sugestões */
 
-    const desenharAbas = () => { const a = aba(), b = (k, l, n) => `<button type="button" data-tab="${k}" aria-pressed="${a === k}" class="rounded-lg border px-4 py-2 text-sm font-semibold ${a === k ? "border-blue-500 bg-blue-500 text-white" : "border-line bg-card text-ink hover:bg-slate-500/10"}">${l}${n != null ? ` ${nf(n)}` : ""}</button>`;
-      $("#atab").innerHTML = b("pendentes", "Sugestões de compra", nPend) + b("pedidos", "Pedidos de amostra", data && aba() === "pedidos" ? data.totals.n : null); };
+    const desenharAbas = () => { const a = aba(), b = (k, l, n) => `<button type="button" role="tab" data-tab="${k}" aria-selected="${a === k}" aria-pressed="${a === k}">${l}${n != null ? `<span class="n">${nf(n)}</span>` : ""}</button>`;
+      $("#atab").innerHTML = `<div class="am-seg" role="tablist" aria-label="Compra de amostras">${b("pendentes", "Sugestões de compra", nPend) + b("pedidos", "Pedidos de amostra", data && aba() === "pedidos" ? data.totals.n : null)}</div>`; };
     /* barra (etapa 19 · Q6): Sugestões = busca; Pedidos = Fornecedor, Mês e Lado à vista + atalhos «Para enviar» e «Pendente fornecedor» */
     const SIDEL = { direito: "Direito (LD)", esquerdo: "Esquerdo (LE)", ambos: "Ambos (LD/LE)" }, FLAGL = { enviar: "Para enviar", pendente_fornecedor: "Pendente fornecedor" };
     const desenharFiltros = () => {
@@ -48,66 +49,69 @@
           atalhos: [{ k: "flag", v: "enviar", l: FLAGL.enviar, n: s.flag && s.flag !== "enviar" ? null : t.to_send, on: s.flag === "enviar", forte: true },
                     { k: "flag", v: "pendente_fornecedor", l: FLAGL.pendente_fornecedor, n: s.flag && s.flag !== "pendente_fornecedor" ? null : t.pending_supplier, on: s.flag === "pendente_fornecedor", forte: true }],
           etiquetas: TW.etiquetas(s, { supplier: "Fornecedor", month: "Mês", side: "Lado", flag: "Atalho", q: "Busca" }, (k, v) => k === "side" ? SIDEL[v] : k === "flag" ? FLAGL[v] : v),
-          acoes: `<button type="button" id="anew" class="psd-btn">+ Nova amostra</button>` + excel("amostras")
+          acoes: `<button type="button" id="anew" class="psd-btn">${ico("plus", "sm")}Nova amostra</button>` + excel("amostras")
         });
       }
     };
     const metaLinha = (total, rotulo) => { const n = Object.keys(filtrosDa()).length;
       $("#ameta").innerHTML = `<b class="text-ink">${nf(total)}</b> ${rotulo}${n ? `, ${n} filtro(s) ativo(s)` : ""}`; };
 
-    // ---------- Sugestões de compra ----------
+    /* ---------- Sugestões de compra: uma linha-cartão por item ---------- */
     const carregarPendentes = async () => {
-      const s = filtrosDa(), d = await J("/api/purchases/pending?" + qs({ ...s, page: pg })), sm = d.summary, pages = Math.max(1, Math.ceil(d.total / d.size)); pend = d; rows = d.rows;
+      const s = filtrosDa(), d = await J("/api/purchases/pending?" + qs({ ...s, page: pg })), sm = d.summary, pages = Math.max(1, Math.ceil(d.total / d.size)); rows = d.rows;
       if (!s.q) nPend = sm.total; desenharAbas();
       $("#ak").innerHTML = kpi("Sugestões de compra", nf(sm.total), "sem amostra comprada", "amber") + kpi("Com referência cruzada", nf(sm.com_referencia), "dá para cotar já", "green") +
         kpi("Sem referência", nf(sm.total - sm.com_referencia), "buscar a referência antes de cotar", "slate") + kpi("Marcadas «Pendente compras»", nf(sm.pend_compras), "sub status do servidor ou marcação manual", "blue");
       desenharFiltros(); metaLinha(d.total, "sugestão(ões)");
-      $("#abody").innerHTML = TW.table([{ h: "Código" }, { h: "Descrição / veículos", nw: false }, { h: "Status", nw: false }, { h: "Referência cruzada (abre a consulta)", nw: false }, { h: "Menor preço", nw: false }, { h: "" }], d.rows.map((r, i) => {
+      $("#abody").innerHTML = d.rows.length ? `<div class="am-sugs">${d.rows.map((r, i) => {
         const k = r.suggestion === "DESENVOLVIMENTO" ? "des" : "rd", refs = topRefs(r.cross);
-        const cr = r.cross.slice(0, 6).map(c => `<a class="mb-1 mr-1 inline-flex items-center gap-1 rounded-full bg-slate-500/15 px-2 py-0.5 text-xs text-ink hover:bg-slate-500/20" target="_blank" rel="noopener" href="${mlUrl(c.brand, c.code)}" title="Abrir a consulta no Mercado Livre, do menor preço"><b>${esc(c.brand || "")}</b> ${esc(c.code)} ↗</a>`).join("") +
-          (r.cross.length > 6 ? `<span class="text-xs text-mute" title="${esc(r.cross.slice(6).map(c => (c.brand || "") + " " + c.code).join(", "))}">+${r.cross.length - 6}</span>` : "");
-        return [`${PSD.fcodrd(k, r.code)}<div class="mt-1">${badge(k === "des" ? "DES" : "R-D", k === "des" ? "blue" : "green")}</div>`,
-          `<span class="block max-w-[22rem] truncate" title="${esc(r.description || "")}">${esc(r.description || "")}</span><span class="block max-w-[22rem] truncate text-xs text-mute" title="${esc(r.vehicles || "")}">${esc(r.vehicles || "")}</span>`,
-          `<span class="text-xs">${esc(r.statuses || "–")}</span>${r.pend_compras ? `<div class="mt-1">${badge("pendente compras", "amber")}</div>` : ""}${r.state === "cotacao" ? `<div class="mt-1">${badge("em cotação", "blue")}</div>` : ""}`,
-          `<div class="max-w-[24rem]">${cr || '<span class="text-mute">sem referência cruzada</span>'}</div>`, `<div id="pc-${i}" class="min-w-[9rem]">${refs.length ? '<span class="text-mute">–</span>' : '<span class="text-mute">sem referência</span>'}</div>`,
-          `${refs.length ? `<button type="button" class="${botao}" data-bp="${i}">Buscar menor preço</button> ` : ""}<button type="button" class="rounded-lg bg-blue-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-blue-700" data-np="${i}">Criar pedido</button>`]; }), { h: "max-h-[65vh]" });
+        const cr = r.cross.slice(0, 6).map(c => `<a class="am-ref" target="_blank" rel="noopener" href="${mlUrl(c.brand, c.code)}" title="Abrir a consulta no Mercado Livre, do menor preço">${c.brand ? `<b>${esc(c.brand)}</b>` : ""}${esc(c.code)}${ico("external-link", "sm")}</a>`).join("") +
+          (r.cross.length > 6 ? `<span class="am-mais" title="${esc(r.cross.slice(6).map(c => (c.brand || "") + " " + c.code).join(", "))}">+${r.cross.length - 6}</span>` : "");
+        const pts = [r.pend_compras ? `<span class="am-pt"><i></i>Pendente compras</span>` : "", r.statuses ? `<span class="am-pt az"><i></i>${esc(r.statuses)}</span>` : "", r.state === "cotacao" ? `<span class="am-pt az"><i></i>Em cotação</span>` : ""].join("");
+        return `<div class="am-sug">
+          <div class="cod">${PSD.fcodrd(k, r.code)}${badge(k === "des" ? "DES" : "R-D", k === "des" ? "blue" : "green")}</div>
+          <div class="de"><b title="${esc(r.description || "")}">${esc(r.description || "")}</b><small title="${esc(r.vehicles || "")}">${esc(r.vehicles || "")}</small>${pts ? `<div class="st">${pts}</div>` : ""}</div>
+          <div class="am-refs">${cr || '<span class="text-mute text-sm">sem referência cruzada</span>'}</div>
+          <div class="am-preco"><div id="pc-${i}">${refs.length ? "" : '<span class="text-mute text-sm">sem referência</span>'}</div>${refs.length ? `<button type="button" class="psd-btn" data-bp="${i}">${ico("search", "sm")}<span>Buscar menor preço</span></button>` : ""}</div>
+          <div class="ac"><button type="button" class="psd-btn prim" data-np="${i}">${ico("plus", "sm")}Criar pedido</button></div></div>`; }).join("")}</div>`
+        : empty("Nenhuma sugestão de compra com esses filtros.");
       $("#ap").innerHTML = pager(pg, pages);
     };
-    const menorPreco = async (i, btn) => {     // nunca quebra: se a busca falhar, mostra o link da consulta
-      const r = rows[i], refs = topRefs(r.cross), cell = $("#pc-" + i), lk = refs[0] ? mlUrl(refs[0].brand, refs[0].code) : null; btn.disabled = true; cell.innerHTML = '<span class="text-mute">buscando…</span>';
+    const menorPreco = async (i, btn) => {     /* nunca quebra: se a busca falhar, mostra o link da consulta */
+      const r = rows[i], refs = topRefs(r.cross), cell = $("#pc-" + i), lk = refs[0] ? mlUrl(refs[0].brand, refs[0].code) : null; btn.disabled = true; cell.innerHTML = '<span class="text-mute text-sm">buscando…</span>';
       try {
         const d = await post("/api/prices/search", { refs: refs.map(x => ({ brand: x.brand, code: x.code })), limit: 3, strict: true }); r._best = d.best;
-        cell.innerHTML = d.best ? `<a class="font-semibold text-blue-600" href="${esc(d.best.url || lk)}" target="_blank" rel="noopener" title="${esc(d.best.title)}">${brl(d.best.price)} ↗</a>${d.best.pair ? " " + badge("par/kit", "amber") : ""}<span class="block text-xs text-mute">${esc(d.best.ref || "")}, ${esc(d.best.source)}${d.best.seller ? ", " + esc(d.best.seller) : ""}</span>${link(d.refs[0].links.mercado_livre, "ver consulta ↗")}`
-          : `<span class="block text-mute">sem resposta automática</span>${link(d.refs[0].links.mercado_livre, "abrir consulta no Mercado Livre ↗")}`;
-      } catch (e) { cell.innerHTML = `<span class="block text-mute">busca indisponível</span>${lk ? link(lk, "abrir consulta ↗") : ""}`; }
-      btn.disabled = false; btn.textContent = "Buscar de novo";
+        cell.innerHTML = d.best ? `<small>Menor preço na web</small><a class="am-vl" href="${esc(d.best.url || lk)}" target="_blank" rel="noopener" title="${esc(d.best.title)}">${brl(d.best.price)}</a>${d.best.pair ? " " + badge("par/kit", "amber") : ""}<small>${esc(d.best.ref || "")}, ${esc(d.best.source)}${d.best.seller ? ", " + esc(d.best.seller) : ""}</small>${link(d.refs[0].links.mercado_livre, "ver consulta")}`
+          : `<small>sem resposta automática</small>${link(d.refs[0].links.mercado_livre, "abrir consulta no Mercado Livre")}`;
+      } catch (e) { cell.innerHTML = `<small>busca indisponível</small>${lk ? link(lk, "abrir consulta") : ""}`; }
+      btn.disabled = false; $("span", btn).textContent = "Buscar de novo";
     };
 
-    // ---------- Pedidos de amostra (kanban) ----------
-    const cartao = (r, i, n) => {
-      const ch = r.quotes.find(q => q.chosen && q.price != null), mut = t => `<div class="text-xs text-mute">${t}</div>`;
-      const det = [r.ship_code ? esc(r.ship_code) : "", r.credit_note && r.credit_note !== "-" ? "Credit note " + esc(r.credit_note) : "", r.net_weight != null ? "Líq. " + nf(r.net_weight, 2) + " kg" : "", r.gross_weight != null ? "Bruto " + nf(r.gross_weight, 2) + " kg" : ""].filter(Boolean).join(", ");
-      const envio = r.ship_status ? `<a href="/envio?q=${encodeURIComponent(r.perfect_code || "")}&status=todos" title="Envio de amostra">${badge({ pendente_projeto: "Pendente projeto", enviada: "Enviada" + (r.ship_ex ? ` (${r.ship_ex})` : ""), finalizada: "Envio finalizado" }[r.ship_status] || r.ship_status, r.ship_status === "enviada" ? "green" : r.ship_status === "pendente_projeto" ? "amber" : "slate")}</a>` : "";
-      return `<div class="flex flex-col gap-1 rounded-xl border border-line bg-card p-3 text-sm shadow-sm">
-        <div class="flex items-start justify-between gap-2"><b>${r.product_id ? `${PSD.fcod(r.product_id, r.perfect_code)}` : esc(r.perfect_code || "(sem código)")}</b><span class="text-xs text-mute">${esc(r.sc_number ? "SC " + r.sc_number : "")}</span></div>
-        ${r.application ? `<div>${esc(r.application)}</div>` : ""}${mut([r.sample_code, r.supplier, r.month].filter(Boolean).map(esc).join(", "))}
-        ${ch || r.quotes.length > 1 ? `<div>${ch ? `<b>${brl(ch.price)}</b>` : ""}${r.quotes.length > 1 ? ` <span class="text-xs text-mute">(${r.quotes.length} cotações)</span>` : ""}</div>` : ""}
-        ${r.best_price != null || r.price_usd != null ? mut(`${r.best_price != null ? `Melhor preço <b class="text-ink">${brl(r.best_price)}</b>` : ""}${r.price_usd != null ? `, <b class="text-ink">${usd(r.price_usd)}</b>` : ""}`) : ""}${det ? mut(det) : ""}
-        ${r.quotes.some(x => x.link) ? `<div class="flex flex-wrap gap-2">${r.quotes.filter(x => x.link).map((x, k) => /^https?:/i.test(x.link) ? link(x.link, `link ${k + 1} ↗`) : `<span class="text-xs text-mute">${esc(x.link)}</span>`).join("")}</div>` : ""}
-        <div class="flex flex-wrap items-center gap-1">${r.side ? badge(SDL[r.side], "slate") : ""}${r.to_send ? badge("Enviar", "amber") : ""}${r.pending_supplier ? badge("Pendente fornecedor", "red") : ""}${r.tracking && r.tracking !== "-" ? badge(r.tracking, "slate") : ""}${envio}${r.perfect_code ? `<span data-dw="${esc(r.perfect_code)}" data-dwk="projeto" data-chip="1"></span>` : ""}</div>
-        <div class="mt-1 flex items-center justify-between gap-1"><button type="button" class="${botao} px-2" data-mv="${r.id}" data-d="-1" ${i === 0 ? "disabled" : ""} title="Etapa anterior">◀</button><button type="button" class="${botao}" data-ed="${r.id}">Editar</button><button type="button" class="${botao} px-2" data-mv="${r.id}" data-d="1" ${i === n - 1 ? "disabled" : ""} title="Próxima etapa">▶</button></div></div>`;
+    /* ---------- Pedidos de amostra: kanban arrastável ---------- */
+    const cartao = (r, etapa) => {
+      const ch = escolhida(r);
+      const det = [r.sample_code ? "Amostra " + esc(r.sample_code) : "", r.ship_code ? esc(r.ship_code) : "", r.credit_note && r.credit_note !== "-" ? "Credit note " + esc(r.credit_note) : "", r.net_weight != null ? "Líq. " + nf(r.net_weight, 2) + " kg" : "", r.gross_weight != null ? "Bruto " + nf(r.gross_weight, 2) + " kg" : "",
+        r.best_price != null ? "Melhor preço " + brl(r.best_price) : "", r.price_usd != null ? usd(r.price_usd) : ""].filter(Boolean).join(", ");
+      const envio = r.ship_status ? `<a class="am-tag ${r.ship_status === "enviada" ? "ok" : r.ship_status === "pendente_projeto" ? "env" : ""}" href="/envio?q=${encodeURIComponent(r.perfect_code || "")}&status=todos" title="Envio de amostra">${esc({ pendente_projeto: "Pendente projeto", enviada: "Enviada" + (r.ship_ex ? ` (${r.ship_ex})` : ""), finalizada: "Envio finalizado" }[r.ship_status] || r.ship_status)}</a>` : "";
+      const sub = [r.sc_number && r.sc_number !== "-" ? "SC " + esc(r.sc_number) : "", r.month && r.month !== "-" ? esc(r.month) : ""].filter(Boolean).join(", ");
+      return `<article class="am-card" draggable="true" tabindex="0" data-id="${r.id}" aria-label="${esc(r.perfect_code || r.sample_code || "sem código")}, ${esc(etapa)}. Enter abre, setas mudam a etapa" ${det ? `title="${det.replace(/"/g, "&quot;")}"` : ""}>
+        <div class="l1">${r.product_id ? PSD.fcod(r.product_id, r.perfect_code) : `<b>${esc(r.perfect_code || "(sem código)")}</b>`}<span class="am-for ${fornCls(r.supplier)}">${esc(r.supplier || "sem fornecedor")}</span></div>
+        ${r.application ? `<div class="ap">${esc(r.application)}</div>` : ""}${sub ? `<div class="am-sub">${sub}</div>` : ""}
+        <div class="l3"><span class="pr">${ch ? brl(ch.price) : '<span class="sem">sem preço</span>'}${r.quotes.length > 1 ? `<small>${r.quotes.length} cotações</small>` : ""}</span></div>
+        <div class="fl">${r.side ? `<span class="am-tag">${SDL[r.side]}</span>` : ""}${r.to_send ? '<span class="am-tag env">Enviar</span>' : ""}${r.pending_supplier ? '<span class="am-tag pf">Pend. fornecedor</span>' : ""}${r.tracking && r.tracking !== "-" ? `<span class="am-tag" title="Código de rastreio">${esc(r.tracking)}</span>` : ""}${envio}${r.perfect_code ? `<span data-dw="${esc(r.perfect_code)}" data-dwk="projeto" data-chip="1"></span>` : ""}</div></article>`;
     };
     const carregarPedidos = async () => {
       const s = filtrosDa(); data = await J("/api/samples?" + qs(s)); const t = data.totals; desenharAbas(); desenharFiltros();
       $("#ak").innerHTML = kpi("Amostras", nf(t.n), `${nf(t.to_send)} para enviar`, "blue") + kpi("Total (preço escolhido)", brl(t.chosen), `menor cotação ${brl(t.best)}`, "green") +
         kpi("Melhor preço (planilha)", brl(t.best_sheet), usd(t.usd), "slate") + kpi("Pendente fornecedor", nf(t.pending_supplier), "aguardando resposta", "red");
       metaLinha(t.n, "pedido(s) de amostra"); $("#ap").innerHTML = "";
-      const n = data.stages.length;
-      $("#abody").innerHTML = t.n ? `<div class="overflow-x-auto pb-2"><div class="grid gap-3" style="grid-template-columns:repeat(${n},minmax(15rem,1fr))">${data.stages.map(([k, l], i) => { const rs = data.rows.filter(r => r.stage === k);
-        return `<section class="flex flex-col gap-2 rounded-2xl border border-line p-3"><h4 class="m-0 flex items-center justify-between text-sm font-semibold text-ink">${esc(l)} ${badge(nf(rs.length), rs.length ? "blue" : "slate")}</h4>${rs.map(r => cartao(r, i, n)).join("") || '<div class="py-4 text-center text-xs text-mute">–</div>'}</section>`; }).join("")}</div></div>`
+      $("#abody").innerHTML = t.n ? `<div class="am-kb" style="grid-template-columns:repeat(${data.stages.length},minmax(232px,1fr))">${data.stages.map(([k, l]) => { const rs = data.rows.filter(r => r.stage === k), tot = rs.reduce((a, r) => a + ((escolhida(r) || {}).price || 0), 0);
+        return `<section class="am-col" data-st="${k}" aria-label="${esc(l)}"><h4><span>${esc(l)}<small class="tot">${rs.length ? brl(tot) : "vazia"}</small></span><span class="n">${nf(rs.length)}</span></h4>${rs.map(r => cartao(r, l)).join("")}</section>`; }).join("")}</div>`
         : empty("Nenhum pedido de amostra com esses filtros.");
       dwFill($("#abody"));
     };
+    const mudarEtapa = async (id, st) => { const r = data.rows.find(x => x.id == id); if (!r || !st || r.stage === st) return false;
+      try { await post("/api/samples", { ...r, stage: st }); await carregar(); TW.toast(`${r.perfect_code || "Pedido"} foi para «${(data.stages.find(s => s[0] === st) || [, st])[1]}».`); return true; } catch (er) { PSDTW.erro(er); return false; } };
 
     const carregar = async () => {
       $("#abody").innerHTML = PSDTW.carregando("Carregando amostras…"); $("#ap").innerHTML = "";
@@ -121,70 +125,93 @@
       limpar: () => { F.set(Object.fromEntries(ABA[aba()].map(k => [k, ""]))); desenharFiltros(); aplicar(true); } });
     $("#af").addEventListener("click", e => { if (e.target.closest("#anew")) form({ stage: "cotacao", quotes: [{ price: "", link: "", chosen: 1 }] }); });
     $("#ap").addEventListener("click", e => { const b = e.target.closest("[data-p]"); if (b && !b.disabled) { pg = +b.dataset.p; carregar(); scrollTo(0, 0); } });
-    $("#abody").addEventListener("click", async e => {
-      const bp = e.target.closest("[data-bp]"), np = e.target.closest("[data-np]"), mv = e.target.closest("[data-mv]"), ed = e.target.closest("[data-ed]");
+    const body = $("#abody");
+    body.addEventListener("click", e => {
+      const bp = e.target.closest("[data-bp]"), np = e.target.closest("[data-np]"), card = e.target.closest(".am-card");
       if (bp) menorPreco(+bp.dataset.bp, bp);
       if (np) { const r = rows[+np.dataset.np], q = r._best ? [{ price: r._best.price, link: r._best.url, chosen: 1 }] : [{ price: "", link: "", chosen: 1 }];
         form({ autoSearch: false, stage: "cotacao", perfect_code: r.code, quotes: q, notes: r.cross.length ? "Referência cruzada: " + r.cross.slice(0, 8).map(c => (c.brand || "") + " " + c.code).join(", ") : "" }); }
-      if (mv) { const r = data.rows.find(x => x.id == mv.dataset.mv), ks = data.stages.map(s => s[0]); try { await post("/api/samples", { ...r, stage: ks[ks.indexOf(r.stage) + +mv.dataset.d] }); carregar(); } catch (er) { PSDTW.erro(er); } }
-      if (ed) form(data.rows.find(x => x.id == ed.dataset.ed));
+      if (card && !e.target.closest("a")) form(data.rows.find(x => x.id == card.dataset.id));      /* o código abre a ficha; o resto do cartão, o pedido */
     });
+    body.addEventListener("keydown", async e => {
+      const card = e.target.closest(".am-card"); if (!card || e.target !== card) return;
+      const r = data.rows.find(x => x.id == card.dataset.id), ks = data.stages.map(s => s[0]), i = ks.indexOf(r.stage);
+      if (e.key === "Enter") { e.preventDefault(); form(r); return; }
+      const d = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0; if (!d || !ks[i + d]) return;
+      e.preventDefault(); if (await mudarEtapa(r.id, ks[i + d])) { const c = $(`.am-card[data-id="${r.id}"]`); if (c) c.focus(); }
+    });
+    body.addEventListener("dragstart", e => { const c = e.target.closest(".am-card"); if (!c) return; arrasto = c.dataset.id; c.classList.add("arrasta"); e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", arrasto); });
+    body.addEventListener("dragend", () => { arrasto = null; $$(".am-card.arrasta", body).forEach(c => c.classList.remove("arrasta")); $$(".am-col.sobre", body).forEach(c => c.classList.remove("sobre")); });
+    body.addEventListener("dragover", e => { const col = e.target.closest(".am-col"); if (!col || arrasto == null) return; e.preventDefault(); e.dataTransfer.dropEffect = "move"; $$(".am-col", body).forEach(c => c.classList.toggle("sobre", c === col)); });
+    body.addEventListener("drop", e => { const col = e.target.closest(".am-col"); if (!col || arrasto == null) return; e.preventDefault(); const id = arrasto; arrasto = null; col.classList.remove("sobre"); mudarEtapa(id, col.dataset.st); });
 
-    // ---------- formulário do pedido (diálogo; estilo antigo) ----------
+    /* ---------- painel lateral do pedido (substitui o diálogo antigo; todos os campos e comportamentos mantidos) ---------- */
+    const velho = document.getElementById("am-pl"); if (velho) velho.remove(); const velhoF = document.getElementById("am-plf"); if (velhoF) velhoF.remove();
+    document.body.insertAdjacentHTML("beforeend", '<div id="am-plf" class="am-plfundo"></div><form id="am-pl" class="am-pl" role="dialog" aria-modal="true" aria-labelledby="am-plt" aria-hidden="true" autocomplete="off"></form>');
+    const pl = $("#am-pl"), fundo = $("#am-plf"); let volta = null;
+    const fechar = () => { pl.classList.remove("on"); fundo.classList.remove("on"); pl.setAttribute("aria-hidden", "true"); setTimeout(() => { if (!pl.classList.contains("on")) pl.innerHTML = ""; }, 300); if (volta && volta.isConnected) volta.focus(); };
+    fundo.onclick = fechar; pl.addEventListener("keydown", e => { if (e.key === "Escape") { e.preventDefault(); fechar(); } });
+
     async function form(o) {
-      const md = await meta();
+      const md = await meta(); volta = document.activeElement;
       const q = (o.quotes && o.quotes.length) ? o.quotes : [{ price: "", link: "", chosen: 1 }];
-      const fld = (n, l, ex = "") => `<label>${l}<input name="${n}" value="${esc(o[n] ?? "")}" ${ex}></label>`;
-      dlg.innerHTML = `<form id="sform"><div class="dh"><h2>${o.id ? "Editar amostra" : "Nova amostra"}</h2><button type="button" class="btn ghost" data-close>Fechar</button></div>
-        <div class="fgrid">${fld("perfect_code", "Código PERFECT", 'list="pl" autocomplete="off"')}<datalist id="pl"></datalist>${fld("sample_code", "Código da amostra")}${fld("sc_number", "Nº SC")}${fld("ship_code", "Código de envio")}
-        <label>Aplicação<input name="application" value="${esc(o.application ?? "")}" list="al" autocomplete="off"></label><datalist id="al"></datalist>
-        <label>Lado<select name="side">${[["", "—"], ["direito", "Direito (LD)"], ["esquerdo", "Esquerdo (LE)"], ["ambos", "Ambos (LD/LE)"]].map(([k, l]) => `<option value="${k}" ${(o.side || "") === k ? "selected" : ""}>${l}</option>`).join("")}</select></label>${fld("supplier", "Fornecedor", 'list="sl"')}<datalist id="sl">${md.suppliers.map(s => `<option value="${esc(s)}">`).join("")}</datalist>${fld("month", "Mês")}${fld("tracking", "Cód. rastreio")}
-        ${fld("net_weight", "Peso líq. (kg)")}${fld("gross_weight", "Peso bruto (kg)")}${fld("credit_note", "Credit note")}
-        <label>Etapa<select name="stage">${md.stages.map(([k, l]) => `<option value="${k}" ${o.stage === k ? "selected" : ""}>${l}</option>`).join("")}</select></label></div>
-        <div class="checks"><label><input type="checkbox" name="to_send" ${o.to_send ? "checked" : ""}> Enviar</label><label><input type="checkbox" name="pending_supplier" ${o.pending_supplier ? "checked" : ""}> Pendente fornecedor</label></div>
-        <h4>Cotações <button type="button" class="btn ghost" id="aq2">+ cotação</button></h4><div id="qs"></div>
-        <label>Observações<textarea name="notes" rows="2">${esc(o.notes || "")}</textarea></label>
-        <div class="acts"><button class="btn" type="submit">Salvar</button>${o.id ? '<button type="button" class="btn ghost" id="del">Excluir</button>' : ""}</div></form>`;
-      $(".fgrid", dlg).insertAdjacentHTML("afterend", '<div id="xref"></div><div id="xproj" data-dwblock="" data-dwkind="projeto"></div><div id="psearch"></div>');
-      const qrow = x => `<div class="qrow"><input class="qp" placeholder="Preço" value="${x.price ?? ""}"><input class="ql" placeholder="Link / contato" value="${esc(x.link || "")}"><label><input type="radio" name="ch" ${x.chosen ? "checked" : ""}> escolhida</label><button type="button" class="btn ghost" data-rq>×</button></div>`;
-      $("#qs").innerHTML = q.map(qrow).join("");
-      $("#aq2").onclick = () => $("#qs").insertAdjacentHTML("beforeend", qrow({ price: "", link: "", chosen: 0 }));
-      $("#qs").onclick = e => { if (e.target.closest("[data-rq]")) e.target.closest(".qrow").remove(); };
-      // Ao preencher o código PERFECT: "D-" + código no código de envio, e aplicação/lado importados de Desenvolvimento (ou do catálogo).
-      const addQuote = r => { $$(".qrow", dlg).forEach(x => { if (!$(".qp", x).value && !$(".ql", x).value) x.remove(); }); $$(".qrow input[type=radio]", dlg).forEach(x => x.checked = false); $("#qs").insertAdjacentHTML("beforeend", qrow({ price: r.price, link: r.url, chosen: 1 })); };
-      const ps = NEW.priceSearch($("#psearch"), { refs: [], onUse: addQuote }); let autoDone = false;
-      const pc = $("[name=perfect_code]", dlg), ship = $("[name=ship_code]", dlg), ap = $("[name=application]", dlg), sd = $("[name=side]", dlg);
-      const hint = document.createElement("small"); hint.className = "muted"; ap.parentElement.appendChild(hint);
-      let auto = { ship: o.ship_code || "", app: o.application || "", side: o.side || "" }, seq = 0;   // só sobrescreve o que ainda é automático (ou vazio)
+      const fld = (n, l, ex = "", cls = "") => `<label class="${cls}">${l}<input name="${n}" value="${esc(o[n] ?? "")}" ${ex}></label>`;
+      const sel = (n, l, opts, cur) => `<label>${l}<select name="${n}">${opts.map(([k, t]) => `<option value="${esc(k)}" ${String(cur ?? "") === String(k) ? "selected" : ""}>${esc(t)}</option>`).join("")}</select></label>`;
+      const chk = (n, l) => `<label class="ck"><input type="checkbox" name="${n}" ${o[n] ? "checked" : ""}> ${l}</label>`;
+      pl.innerHTML = `<header>${o.perfect_code ? (o.product_id ? PSD.fcod(o.product_id, o.perfect_code) : `<b>${esc(o.perfect_code)}</b>`) : ""}<h3 id="am-plt">${o.id ? "Pedido de amostra" : "Nova amostra"}</h3><button type="button" class="psd-btn x" data-fx aria-label="Fechar">${ico("x", "sm")}</button></header>
+        <div class="corpo">
+          <fieldset><legend>Item</legend><div class="gr">${fld("perfect_code", "Código PERFECT", 'list="pl" autocomplete="off"')}<datalist id="pl"></datalist>
+            ${sel("side", "Lado", [["", "—"], ["direito", "Direito (LD)"], ["esquerdo", "Esquerdo (LE)"], ["ambos", "Ambos (LD/LE)"]], o.side || "")}
+            <label class="lg">Aplicação<input name="application" value="${esc(o.application ?? "")}" list="al" autocomplete="off"><small class="dica" id="am-hint"></small></label><datalist id="al"></datalist></div>
+            <div id="xref"></div><div id="xproj" data-dwblock="" data-dwkind="projeto"></div></fieldset>
+          <fieldset><legend>Pedido</legend><div class="gr">${sel("stage", "Etapa", md.stages, o.stage)}${fld("supplier", "Fornecedor", 'list="sl"')}<datalist id="sl">${md.suppliers.map(s => `<option value="${esc(s)}">`).join("")}</datalist>
+            ${fld("sc_number", "Nº SC")}${fld("month", "Mês")}${fld("sample_code", "Código da amostra")}${fld("ship_code", "Código de envio")}</div>
+            <div class="cks">${chk("to_send", "Enviar")}${chk("pending_supplier", "Pendente fornecedor")}</div></fieldset>
+          <fieldset><legend>Cotações</legend><div id="qs"></div>
+            <div class="cks"><button type="button" class="psd-btn" id="aq2">${ico("plus", "sm")}Cotação</button></div><div id="psearch"></div></fieldset>
+          <fieldset><legend>Envio e peso</legend><div class="gr">${fld("tracking", "Cód. rastreio")}${fld("credit_note", "Credit note")}${fld("net_weight", "Peso líquido (kg)", 'inputmode="decimal"')}${fld("gross_weight", "Peso bruto (kg)", 'inputmode="decimal"')}</div></fieldset>
+          <fieldset class="fim"><legend>Observações</legend><textarea name="notes" rows="3" aria-label="Observações">${esc(o.notes || "")}</textarea></fieldset></div>
+        <footer>${o.id ? `<button type="button" class="psd-btn psd-vrepr" id="del">${ico("trash-2", "sm")}Excluir</button>` : ""}<span class="sp"></span><button type="button" class="psd-btn" data-fx>Cancelar</button><button type="submit" class="psd-btn prim">Salvar pedido</button></footer>`;
+      const qrow = x => `<div class="am-cot"><input class="qp" placeholder="Preço" aria-label="Preço" inputmode="decimal" value="${esc(x.price ?? "")}"><input class="ql" placeholder="Link ou contato" aria-label="Link ou contato" value="${esc(x.link || "")}"><button type="button" class="esc" aria-pressed="${!!x.chosen}">${x.chosen ? "Escolhida" : "Escolher"}</button><button type="button" class="psd-btn" data-rq aria-label="Tirar esta cotação">${ico("trash-2", "sm")}</button></div>`;
+      const marcar = b => $$(".am-cot .esc", pl).forEach(x => { const on = x === b; x.setAttribute("aria-pressed", on); x.textContent = on ? "Escolhida" : "Escolher"; });
+      $("#qs", pl).innerHTML = q.map(qrow).join("");
+      $("#aq2", pl).onclick = () => $("#qs", pl).insertAdjacentHTML("beforeend", qrow({ price: "", link: "", chosen: 0 }));
+      $("#qs", pl).onclick = e => { if (e.target.closest("[data-rq]")) e.target.closest(".am-cot").remove(); const b = e.target.closest(".esc"); if (b) marcar(b); };
+      /* Ao preencher o código PERFECT: "D-" + código no código de envio, e aplicação/lado importados de Desenvolvimento (ou do catálogo). */
+      const addQuote = r => { $$(".am-cot", pl).forEach(x => { if (!$(".qp", x).value && !$(".ql", x).value) x.remove(); }); $("#qs", pl).insertAdjacentHTML("beforeend", qrow({ price: r.price, link: r.url, chosen: 1 })); marcar($$(".am-cot .esc", pl).pop()); };
+      const ps = NEW.priceSearch($("#psearch", pl), { refs: [], onUse: addQuote }); let autoDone = false;
+      const pc = $("[name=perfect_code]", pl), ship = $("[name=ship_code]", pl), ap = $("[name=application]", pl), sd = $("[name=side]", pl), hint = $("#am-hint", pl);
+      let auto = { ship: o.ship_code || "", app: o.application || "", side: o.side || "" }, seq = 0;   /* só sobrescreve o que ainda é automático (ou vazio) */
       const setIf = (el, key, val) => { if (val != null && (!el.value || el.value === auto[key])) { el.value = val; auto[key] = val; } };
       const fill = async () => {
         const code = pc.value.trim().toUpperCase().replace(/^D-/, ""), my = ++seq;
         if (!code) return;
-        setIf(ship, "ship", "D-" + code);                     // imediato, sem esperar o servidor
+        setIf(ship, "ship", "D-" + code);                     /* imediato, sem esperar o servidor */
         if (code.length < 4) return;
         try {
           const d = await J("/api/samples/prefill?code=" + encodeURIComponent(code)); if (my !== seq) return;
-          $("#al").innerHTML = d.options.map(x => `<option value="${esc(x.text)}">${esc(x.source)}</option>`).join("");
+          $("#al", pl).innerHTML = d.options.map(x => `<option value="${esc(x.text)}">${esc(x.source)}</option>`).join("");
           setIf(ap, "app", d.application); setIf(sd, "side", d.side);
           const com = (d.cross || []).filter(c => c.brand && !["OEM", "PERFECT"].includes(c.brand)), oth = (d.cross || []).filter(c => !com.includes(c)); ps.setRefs([...com, ...oth].map(c => ({ brand: c.brand, code: c.code })));
           if (o.autoSearch && !autoDone) { autoDone = true; ps.search(); }
-          const xp = $("#xproj"); xp.dataset.dwblock = d.code || code; xp.innerHTML = ""; dwBlocks(dlg);   // Projeto PERFECT do item
-          $("#xref").innerHTML = (d.problem ? `<div class="notice">${esc(d.problem)}</div>` : "") + (d.pending && d.pending.length ? `<div class="notice">Este código está <b>pendente de compra</b> em ${d.pending.map(x => x === "DESENVOLVIMENTO" ? "Desenvolvimento" : "Redesenvolvimento").join(" e ")}${d.state === "sem" ? " e ainda <b>não tem pedido de amostra</b>" : d.state === "andamento" ? " (já há pedido em andamento)" : " (já foi comprado)"}.</div>` : "")
-            + (d.cross && d.cross.length ? `<div class="xref"><b>Referência cruzada — o que cotar:</b> ${d.cross.map(c => `<span class="xchip"><b>${esc(c.brand || "")}</b> ${esc(c.code)}</span>`).join("")}</div>` : "");
+          const xp = $("#xproj", pl); xp.dataset.dwblock = d.code || code; xp.innerHTML = ""; dwBlocks(pl);   /* Projeto PERFECT do item */
+          $("#xref", pl).innerHTML = (d.problem ? `<div class="notice">${esc(d.problem)}</div>` : "") + (d.pending && d.pending.length ? `<div class="notice">Este código está <b>pendente de compra</b> em ${d.pending.map(x => x === "DESENVOLVIMENTO" ? "Desenvolvimento" : "Redesenvolvimento").join(" e ")}${d.state === "sem" ? " e ainda <b>não tem pedido de amostra</b>" : d.state === "andamento" ? " (já há pedido em andamento)" : " (já foi comprado)"}.</div>` : "")
+            + (d.cross && d.cross.length ? `<div class="xref"><b>Referência cruzada, o que cotar:</b> ${d.cross.map(c => `<span class="xchip"><b>${esc(c.brand || "")}</b> ${esc(c.code)}</span>`).join("")}</div>` : "");
           hint.textContent = d.application ? `Aplicação importada de ${d.source === "Catálogo" ? "Catálogo" : "Desenvolvimento"}${d.options.length > 1 ? ` (${d.options.length} opções na lista)` : ""}.` : (d.in_catalog ? "Sem aplicação cadastrada para este código." : "Código não encontrado em Desenvolvimento nem no catálogo.");
         } catch (e) { hint.textContent = ""; }
       };
       let tt; pc.addEventListener("input", async () => {
         clearTimeout(tt); tt = setTimeout(fill, 200);
-        if (pc.value.length < 3) return; const d = await J("/api/samples/codes?q=" + encodeURIComponent(pc.value)); /* só códigos PERFECT em desenvolvimento */ $("#pl").innerHTML = d.rows.map(r => `<option value="${esc(r.perfect_code)}">${esc(r.description || "")}</option>`).join(""); });
+        if (pc.value.length < 3) return; const d = await J("/api/samples/codes?q=" + encodeURIComponent(pc.value)); /* só códigos PERFECT em desenvolvimento */ $("#pl", pl).innerHTML = d.rows.map(r => `<option value="${esc(r.perfect_code)}">${esc(r.description || "")}</option>`).join(""); });
       pc.addEventListener("change", fill); if (o.perfect_code) fill();
-      $("#sform").onsubmit = async e => { e.preventDefault(); const v = Object.fromEntries(new FormData(e.target));
-        const body = { ...v, id: o.id, to_send: !!v.to_send, pending_supplier: !!v.pending_supplier, quotes: $$(".qrow", dlg).map(r => ({ price: $(".qp", r).value, link: $(".ql", r).value, chosen: $("input[type=radio]", r).checked })) };
-        try { await post("/api/samples", body); PSDTW.toast(`Pedido de amostra ${v.perfect_code || v.sample_code || ""} ${o.id ? "atualizado" : "incluído"}.`); dlg.close(); data = null; nPend = null; if (aba() === "pedidos") desenharFiltros(); carregar(); } catch (er) { PSDTW.erro(er); } };
-      const del = $("#del"); if (del) del.onclick = async () => { const nome = [o.perfect_code || o.sample_code, o.supplier, o.sc_number && "SC " + o.sc_number].filter(Boolean).join(", ");
+      pl.onclick = e => { if (e.target.closest("[data-fx]")) fechar(); };
+      pl.onsubmit = async e => { e.preventDefault(); const v = Object.fromEntries(new FormData(pl));
+        const body = { ...v, id: o.id, to_send: !!v.to_send, pending_supplier: !!v.pending_supplier, quotes: $$(".am-cot", pl).map(r => ({ price: $(".qp", r).value, link: $(".ql", r).value, chosen: $(".esc", r).getAttribute("aria-pressed") === "true" })) };
+        try { await post("/api/samples", body); PSDTW.toast(`Pedido de amostra ${v.perfect_code || v.sample_code || ""} ${o.id ? "atualizado" : "incluído"}.`); volta = null; fechar(); data = null; nPend = null; if (aba() === "pedidos") desenharFiltros(); carregar(); } catch (er) { PSDTW.erro(er); } };
+      const del = $("#del", pl); if (del) del.onclick = async () => { const nome = [o.perfect_code || o.sample_code, o.supplier, o.sc_number && "SC " + o.sc_number].filter(Boolean).join(", ");
         if (!await PSDTW.confirmar({ titulo: "Excluir este pedido de amostra?", texto: nome, nota: "Não dá para desfazer: o pedido e as cotações saem do banco.", botao: "Excluir", perigo: true })) return;
-        try { await J("/api/samples/" + o.id, { method: "DELETE" }); PSDTW.toast(`Pedido de amostra ${nome} excluído.`); dlg.close(); data = null; carregar(); } catch (er) { PSDTW.erro(er); } };
-      dlg.showModal();
+        try { await J("/api/samples/" + o.id, { method: "DELETE" }); PSDTW.toast(`Pedido de amostra ${nome} excluído.`); volta = null; fechar(); data = null; carregar(); } catch (er) { PSDTW.erro(er); } };
+      pl.setAttribute("aria-hidden", "false"); fundo.classList.add("on"); setTimeout(() => pl.classList.add("on"), 16); setTimeout(() => pc.focus(), 60);
     }
 
     desenharAbas(); desenharFiltros(); await carregar();

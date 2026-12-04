@@ -279,6 +279,44 @@ window.PSDTW = (() => {
     if (instr && alvo) _visor(g, cfg, alvo);
     return g;
   };
+  /* update 23: curva força × velocidade do damping (tela Damping force e passo 4 da Validação). Faixa mín–máx sombreada, linha de referência
+     (Drawing ou PERFECT) e os pontos medidos em verde (dentro) ou vermelho (fora); na Validação a medida também é linha. Com o mouse, o visor lê a
+     velocidade e o.lendo(i) recebe o índice (a tela acende a linha da tabela). o = { vel, faixa(i) → [mín, máx], ref(i), med(i), nRef, nMed, nFaixa,
+     linhaMed, titulo, lendo }. Devolve { atualizar() }: relê ref/med/faixa (a curva acompanha a digitação). */
+  const curvaDamping = (el, o) => {
+    if (el._curva) { el._curva.destroy(); el._curva = null; }
+    if (!window.Chart) { el.innerHTML = notice("Gráfico indisponível: static/vendor/chart.umd.js não foi carregado.", "amber"); return { atualizar() { } }; }
+    tema();
+    el.innerHTML = `<div class="psd-vis" aria-live="off"></div><div class="psd-ch-q" style="position:relative;height:${o.altura || 230}px"><canvas role="img" aria-label="${esc(o.titulo || "Curva força por velocidade")}"></canvas></div>
+      <div class="psd-dmleg"><span><i class="fx"></i>${esc(o.nFaixa || "Faixa mín–máx")}</span><span><i class="ln"></i>${esc(o.nRef)}</span>${o.linhaMed ? `<span><i class="ln c2"></i>${esc(o.nMed)}</span>` : ""}<span><i class="pt"></i>${esc(o.nMed)} dentro</span><span><i class="pt fora"></i>fora</span></div>`;
+    const cv = el.querySelector("canvas"), vis = el.querySelector(".psd-vis"), cor = n => () => cssv(n);
+    const dentro = i => { const [lo, hi] = o.faixa(i), m = o.med(i); return m == null || lo == null ? null : lo <= m && m <= hi; };
+    const serie = f => o.vel.map((x, i) => ({ x, y: f(i) ?? null }));
+    const dados = () => [serie(i => o.faixa(i)[1]), serie(i => o.faixa(i)[0]), serie(o.ref), serie(o.med)];
+    const corPt = x => dentro(x.dataIndex) === false ? cssv("--pf-red") : cssv("--ok"), d0 = dados(), cv0 = { tension: .3, cubicInterpolationMode: "monotone" };
+    let at = null;
+    const ler = i => { at = i; if (o.lendo) o.lendo(i);
+      const ult = o.vel.reduce((k, _x, j) => o.ref(j) != null || o.med(j) != null ? j : k, o.vel.length - 1), k = i ?? ult, [lo, hi] = o.faixa(k), dn = dentro(k), f = v => v == null ? "–" : nf(v);
+      vis.innerHTML = `<span class="m">${nf(o.vel[k], 3)} m/s</span><span class="k"><i style="background:${cssv("--chart-1")}"></i><span>${esc(o.nRef)}</span><b>${f(o.ref(k))}</b></span>`
+        + `<span class="k"><span>faixa</span><b>${lo == null ? "–" : `${f(lo)}–${f(hi)}`}</b></span>`
+        + `<span class="k"><i style="background:${dn === false ? cssv("--pf-red") : cssv("--ok")}"></i><span>${esc(o.nMed)}</span><b>${f(o.med(k))}</b>${dn == null ? "" : `<span class="u">${dn ? "dentro" : "fora"}</span>`}</span>`; };
+    const g = new window.Chart(cv, { type: "line", data: { datasets: [
+        { label: "máx", data: d0[0], borderWidth: 0, pointRadius: 0, pointHitRadius: 0, fill: "+1", backgroundColor: () => _alfa(cssv("--chart-1"), .15), ...cv0 },
+        { label: "mín", data: d0[1], borderWidth: 0, pointRadius: 0, pointHitRadius: 0, fill: false, ...cv0 },
+        { label: o.nRef, data: d0[2], borderColor: cor("--chart-1"), borderWidth: 2, pointRadius: 0, pointHitRadius: 10, ...cv0 },
+        { label: o.nMed, data: d0[3], borderColor: o.linhaMed ? cor("--chart-2") : "transparent", borderWidth: o.linhaMed ? 2 : 0, showLine: !!o.linhaMed, ...cv0,
+          pointRadius: 5, pointHoverRadius: 7, pointBorderWidth: 2, pointBorderColor: cor("--card"), pointBackgroundColor: corPt, pointHoverBackgroundColor: corPt, pointHitRadius: 10 }] },
+      options: { animation: false, maintainAspectRatio: false, interaction: { mode: "index", intersect: false }, plugins: { legend: { display: false }, tooltip: { enabled: false } },
+        scales: { x: { type: "linear", min: 0, max: 0.8, grid: { display: false }, border: { display: false }, ticks: { color: cor("--mut"), stepSize: 0.1, callback: v => nf(v, 1) }, title: { display: true, text: "velocidade (m/s)", color: cor("--mut") } },
+                  y: { beginAtZero: true, grid: { color: cor("--chart-grid") }, border: { display: false }, ticks: { color: cor("--mut"), maxTicksLimit: 5, callback: v => curto(v) }, title: { display: true, text: "força (N)", color: cor("--mut") } } },
+        onHover: (e, els) => { const i = e.type === "mouseout" || !els.length ? null : els[0].index; if (i !== at) ler(i); } } });
+    el._curva = g;
+    cv.addEventListener("mouseleave", () => ler(null));
+    const tm = () => { if (!cv.isConnected) return document.removeEventListener("psd-theme", tm); tema(); g.update("none"); ler(at); };
+    document.addEventListener("psd-theme", tm);
+    ler(null);
+    return { atualizar() { const d = dados(); g.data.datasets.forEach((ds, j) => { ds.data = d[j]; }); g.update("none"); ler(at); } };
+  };
   /* ---------- barra segmentada alta (no lugar da rosca) e medidor (no lugar da meia-rosca): HTML, sem Chart.js ----------
      segmentos(el, [{ l, v, cor, txt }], { legenda: [{ l, cor }] (padrão: as partes), fmt }) — 28 px, vão de 2 px, a fatia de cada parte escrita dentro só se couber;
      a que não couber vai para a legenda ao lado do nome. Cor por token ("--chart-1"). */
@@ -593,5 +631,5 @@ window.PSDTW = (() => {
     _doca.querySelector(".psd-dbt").innerHTML = (o.botoes || "") + `<button type="button" class="psd-btn psd-dlimpa" data-docalimpa>${X}<span>Limpar</span></button>`;
     document.body.classList.add("psd-com-doca"); };
   document.addEventListener("keydown", e => { if (e.key === "Escape" && _doca && !_doca.classList.contains("sai") && !document.querySelector("dialog[open]") && _docaO.aoLimpar) _docaO.aoLimpar(); });
-  return { seltopo, meio, doca, esc, nf, brl, brl0, dmy, badge, kpi, card, notice, empty, table, input, select, btn, csv, nome, filtros, ico, stripes, toast, confirmar, erro, editarCodigos, fobRD, enviar, carregando, esqueleto, grafico, CORES, curto, segmentos, medidor, rosca, anel, legenda, barra, pintarBarra, ligarBarra, botao, ops, etiquetas, zonaPlanilha, ligarPlanilha, UFN };
+  return { seltopo, meio, doca, esc, nf, brl, brl0, dmy, badge, kpi, card, notice, empty, table, input, select, btn, csv, nome, filtros, ico, stripes, toast, confirmar, erro, editarCodigos, fobRD, enviar, carregando, esqueleto, grafico, curvaDamping, CORES, curto, segmentos, medidor, rosca, anel, legenda, barra, pintarBarra, ligarBarra, botao, ops, etiquetas, zonaPlanilha, ligarPlanilha, UFN };
 })();

@@ -97,8 +97,10 @@ def lista():
                                        "<b>Seleção em lote</b>: marque os envios (ou «Selecionar todos», que vale para a página aberta); a barra de ações sobe de baixo com o número e "
                                        "«Marcar como enviada…», «Finalizar» e «Voltar p/ pendente projeto». Esc ou «Limpar» desmarcam."]),
         ("damping", "Damping force", [
-            "Faixa = DRAWING × (1 ± tolerância); se DRAWING for menor que o limite da regra carregada, o mínimo ganha e o máximo perde o ajuste. Ponto aprovado se mín ≤ FOUND ≤ máx.",
-            "Ensaio <b>reprovado</b> se algum ponto reprovou; <b>aprovado</b> só se todo ponto com DRAWING foi aprovado; senão <b>incompleto</b>. Os valores da regra em uso aparecem na própria tela."]),
+            "Faixa = DRAWING × (1 ± tolerância); se DRAWING for menor que 1.000 N, o mínimo ganha e o máximo perde 30 N. Ponto aprovado se mín ≤ FOUND ≤ máx.",
+            "Regra fixa (padrão do app, Pf e Py): velocidades 0,079 / 0,157 / 0,314 / 0,52 / 0,75 m/s com tolerâncias 30 / 25 / 15 / 15 / 15 %. Ela não muda pela tela nem por planilha: só no código.",
+            "Ensaio <b>reprovado</b> se algum ponto reprovou; <b>aprovado</b> só se todo ponto com DRAWING foi aprovado; senão <b>incompleto</b>.",
+            "<b>Gráfico força × velocidade</b> de cada tabela: faixa mín–máx, linha do DRAWING e o FOUND em verde (dentro) ou vermelho (fora). Acompanha a digitação; passar o mouse num ponto destaca a linha da tabela. O gráfico não vai para o F-008."]),
         ("estoque", "Estoque", [
             "Itens do catálogo (CatalogoAMD). Estoque = <b>ESTOQUE_ANALISE_REPOSICAO</b>, total PRIVATE + FECT (PA + MP). «Contar no estoque» (Mais filtros) troca para só PA ou só MP.",
             "Venda média = peças dos <b>12 meses fechados</b> ÷ 12 (o mês atual fica de fora). A caminho = pedidos em aberto, sem os «Parado — verificar saldo».",
@@ -144,6 +146,12 @@ def lista():
             "«F-008 - Validation Test - Rev.00 - <código> - <fornecedor> - <código do fornecedor> - REV.nn» (nn = revisão da validação) em xlsx e pdf (o pdf pelo Excel do PC) em <code>data\\validacoes</code>. "
             "Só Aprovar sobe o desenho original do fornecedor para Desenhos («RED - … - REV.00», fonte «Validação»), como a revisão vigente. Reprovar não sobe nada e, se uma "
             "revisão anterior do mesmo item foi aprovada, tira de Desenhos o desenho que ela mandou (o original continua na pasta da validação; a revisão aprovada mostra quando saiu).",
+            "<b>Pasta do redesenvolvimento</b> (ZS, E-WIN e XGM): ao concluir, o F-008 (xlsx e pdf) e, na aprovação, o desenho do fornecedor são copiados para "
+            "<code>G:\\Drives compartilhados\\DESENVOLVIMENTO\\EQUIPE\\ITALO CUELLAS\\Amortecedores\\Redesenvolvimento</code>, na pasta «ControleRedesenvolvimento - <fornecedor>», "
+            "dentro da pasta do item «<nº>- <código>» (o número é o maior que já existe + 1; item que já tem pasta usa a dele). Reprovada vai na subpasta REPROVA. "
+            "Antes do clique, a faixa acima dos botões mostra o caminho e se a pasta é nova; os botões dizem «Aprovar, gerar F-008 e salvar na pasta» e «Reprovar, gerar F-008 e salvar na pasta». "
+            "Ao concluir, o progresso mostra as etapas e a caixa de mensagem lista os arquivos, com «Abrir pasta». Outro fornecedor: só «Aprovar e gerar F-008», sem cópia. "
+            "Se o G: não abrir, o F-008 sai igual e a validação concluída mostra «Copiar para a pasta» para tentar de novo.",
             "<b>Conclusão do F-008</b>: a 1ª aba recebe o X de APPROVED ou DISAPPROVED pelo botão (Aprovar ou Reprovar). A aba de damping conclui pelo Ap do próprio damping "
             "(Pf e Py, com o Ap à mão valendo): algum R = DISAPPROVED, sem R e com algum A = APPROVED; sem valores de damping, segue o botão. O X fica verde no APPROVED e vermelho no DISAPPROVED.",
             "Aba de damping do F-008: arraste sobre a tabela de damping de cada desenho e use «Manter só a seleção»; sem recorte, vai o desenho inteiro. "
@@ -188,8 +196,12 @@ def lista():
             "«Pendente aprovação Prexx» e «Aprovado Prexx». Assinar em lote pede confirmação e tem «Desfazer»."]),
         ("amostras", "Compra de amostras", [
             "<b>Sugestões</b>: itens PERFECT em DESENVOLVIMENTO marcados PENDENTE COMPRAS, sem amostra comprada, fora do catálogo e com status diferente de ITEM RECEBIDO (só Amortecedor). "
-            "Redesenvolvimento não tem sugestão: para comprar amostra de um item já desenvolvido, use «+ Nova amostra». Cada referência abre a consulta do menor preço.",
-            "<b>Pedidos de amostra</b> por etapa (◀ ▶ muda a etapa); ao chegar em «Chegou», o item entra no Envio de amostra como «Pendente projeto»."]),
+            "Redesenvolvimento não tem sugestão: para comprar amostra de um item já desenvolvido, use «Nova amostra». Cada referência abre a consulta do menor preço.",
+            "<b>Sugestões</b> em linhas: código e DES/R-D, descrição e veículos com o status, a referência cruzada (cada uma abre a consulta do menor preço no Mercado Livre), «Buscar menor preço» e «Criar pedido», que já leva o preço achado e a referência cruzada para o pedido.",
+            "<b>Pedidos de amostra</b> em quadro por etapa, com o total em R$ (cotação escolhida) de cada etapa. Arraste o cartão para outra etapa, ou com o cartão em foco use ← →; Enter abre o pedido. "
+            "Ao chegar em «Chegou», o item entra no Envio de amostra como «Pendente projeto». Cor do fornecedor: ZS azul, E-WIN verde, XGM violeta; os outros em cinza.",
+            "<b>Pedido</b> (painel ao lado): Item, Pedido, Cotações, Envio e peso, Observações. O código PERFECT preenche «D-código» no código de envio e traz aplicação e lado de Desenvolvimento (ou do catálogo); "
+            "«Escolhida» marca a cotação que vale no total. Esc ou Cancelar fecham sem gravar; Excluir pede confirmação."]),
         ("pesquisa", "Pesquisa de amortecedores", [
             "Aceita código PERFECT, OEM ou de concorrente (com ou sem ponto/hífen: 16.470 = 16470) ou uma aplicação (ex.: strada 2012 dianteiro). Procura no catálogo e nos itens em DESENVOLVIMENTO e REDESENVOLVIMENTO."]),
         ("produtos", "Produtos e códigos", [

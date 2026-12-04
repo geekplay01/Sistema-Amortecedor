@@ -33,6 +33,11 @@
     if (regra === "faixa") return pv.every((c, i) => { const t = TOLD[i], h = fv[i], lo = c < 1000 ? c * (1 - t) + 30 : c * (1 - t), hi = c < 1000 ? c * (1 + t) - 30 : c * (1 + t); return lo <= h && h <= hi; }) ? "A" : "R";
     if (!pv.slice(1).every(Boolean)) return "";
     return Math.abs(fv[0] - pv[0]) <= Math.abs(pv[0] * TOLR[0]) + 0.03 && [1, 2, 3, 4].every(i => Math.abs(fv[i] - pv[i]) / pv[i] <= TOLR[i]) ? "A" : "R"; };
+  /* update 23: a faixa da curva do damping, a mesma conta do Ap acima (faixa: ±30 N abaixo de 1000 N; relativa: |f − p| ≤ p × tol, + 0,03 na 1ª velocidade) */
+  const VELN = [0.079, 0.157, 0.314, 0.52, 0.75];
+  const faixaDamp = (c, i, regra) => { if (!c) return [null, null];
+    if (regra === "faixa") { const t = TOLD[i]; return c < 1000 ? [c * (1 - t) + 30, c * (1 + t) - 30] : [c * (1 - t), c * (1 + t)]; }
+    const d = Math.abs(c * TOLR[i]) + (i === 0 ? 0.03 : 0); return [c - d, c + d]; };
   const usada = l => String(l.p || "").trim() || String(l.f || "").trim();
   const conta = ls => { const u = ls.filter(usada); return { linhas: u.length, conferidas: u.filter(l => l.conferida).length, A: u.filter(l => ap(l) === "A").length, R: u.filter(l => ap(l) === "R").length }; };
   const apTag = a => a ? `<span class="psd-ap ${a}">${a}</span>` : '<span class="text-mute">–</span>';
@@ -72,7 +77,7 @@
 
     const topo = () => `<div class="psd-banc-top">
         ${o.voltar ? `<a class="psd-vvolta" href="${o.voltar}">${ico("chevron-right", "sm")}<span>Voltar à lista</span></a>` : ""}
-        <span class="id">${esc(v.code)}</span>${ro() ? `<span class="psd-vrevn" title="Revisão do teste (último REV do nome do F-008)">Rev.${String(v.revisao || 0).padStart(2, "0")}</span>`
+        <span class="id">${PSD.fcod(null, v.code)}</span>${ro() ? `<span class="psd-vrevn" title="Revisão do teste (último REV do nome do F-008)">Rev.${String(v.revisao || 0).padStart(2, "0")}</span>`
           : `<button type="button" class="psd-vrevn" data-rev title="Trocar o número da revisão (vai no F-008)">Rev.${String(v.revisao || 0).padStart(2, "0")}${ico("pencil", "sm")}</button>`}<span class="desc">${esc([v.info.description, v.info.vehicle].filter(Boolean).join(", "))}</span>
         <dl class="psd-par"><div><dt>Fornecedor</dt><dd>${esc(v.supplier || "–")}</dd></div><div><dt>Cód. fornecedor</dt><dd>${esc(v.supplier_code || "–")}</dd></div>
           <div><dt>Família</dt><dd>${esc(FAM(v.family) || "–")}</dd></div><div><dt>Tipo</dt><dd>${esc(FAM(v.kind_label))}</dd></div>
@@ -452,18 +457,57 @@
     /* update 12: Ap do damping (por linha Pf/Py) também pode ser decidido à mão */
     const dampCel = g => { const dm = v.dados.damping, x = ((v.dados.damping_manual || {})[g]) || {}, m = manual(x.v), auto = apDamp(dm.p[g], dm.f[g], v.damping_regra);
       return apBtn(`d${g}`, m || auto, auto, m, x.por, x.em, ro()); };
+    /* update 23: pasta de controle do fornecedor no G: (só ZS, E-WIN e XGM). O destino aparece antes do clique; ao concluir, progresso e caixa de mensagem */
+    let pastaG = null;
+    const calma = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const esperar = ms => new Promise(r => setTimeout(r, calma() ? 0 : ms));
+    const camHtml = t => (t || []).map((p, i, a) => i < a.length - 1 ? `<span>${esc(p)}</span>${ico("chevron-right", "sm")}` : `<b>${esc(p)}</b>`).join("");
+    const semPasta = f => `${ico("folder-x", "sm")}<span><b>${esc(f || "Este fornecedor")}</b> não tem pasta de controle no G:. O F-008 fica só no app.</span>`;
+    const destCls = d => "psd-vdest" + (d && d.sem_pasta ? " sem" : d && d.erro ? " erro" : "");
+    const destHtml = d => !d ? `${ico("folder", "sm")}<span>Procurando a pasta do fornecedor no G:…</span>`
+      : d.sem_pasta ? semPasta(d.fornecedor)
+      : d.erro ? `${ico("triangle-alert", "sm")}<span>${esc(d.erro)} O F-008 é gerado mesmo assim; depois use «Copiar para a pasta».</span>`
+      : `${ico("folder", "sm")}<span>Vai para</span><span class="cam">${camHtml(d.trecho)}</span><span class="fim"><span class="text-xs">ao reprovar, na subpasta REPROVA</span>${badge(d.nova ? "pasta nova" : "pasta do item", d.nova ? "blue" : "slate")}</span>`;
+    const rotDec = (dec, d) => (dec === "aprovada" ? "Aprovar" : "Reprovar") + (d && !d.sem_pasta ? ", gerar F-008 e salvar na pasta" : " e gerar F-008");
+    const G_FORN = ["ZS", "EWIN", "XGM"], chaveF = s => String(s || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+    const feitoPasta = () => { const g = v.dados.pasta_g;
+      if (g && g.ok) return `<div class="psd-vdest feito">${ico("folder-check", "sm")}<span>Salvo em</span><span class="cam">${camHtml(g.trecho)}</span><span class="fim"><button type="button" class="psd-btn sm" data-gabre>${ico("folder-open", "sm")}Abrir pasta</button></span></div>`;
+      if ((g && g.sem_pasta) || !G_FORN.includes(chaveF(v.supplier))) return `<div class="psd-vdest sem">${semPasta(v.supplier)}</div>`;
+      return `<div class="psd-vdest${g ? " erro" : ""}">${ico(g ? "triangle-alert" : "folder", "sm")}<span>${g && g.erro ? esc(g.erro) : "Esta validação ainda não foi para a pasta do fornecedor no G:."}</span><span class="fim"><button type="button" class="psd-btn sm prim" data-gcopia>${ico("folder", "sm")}Copiar para a pasta</button></span></div>`; };
+    /* caixa de mensagem do fim: caminho, arquivos (novo/substituído) e «Abrir pasta»; G: fora do ar = aviso e «Tentar de novo». Resolve ao fechar. */
+    const msgPasta = (g, ok, texto, nota) => new Promise(res => {
+      const d = document.createElement("dialog"), foi = g && g.ok, av = g && !g.ok && !g.sem_pasta, est = ok ? "aprovado" : "reprovado";
+      d.className = "psd-confirm psd-vmsg" + (ok ? "" : " rep") + (av ? " av" : "");
+      const partes = foi ? g.caminho.split(/[\\/]/) : [];
+      d.innerHTML = `<div class="c-body"><span class="c-ico">${ico(av ? "triangle-alert" : foi ? (ok ? "folder-check" : "folder-x") : ok ? "circle-check" : "circle-alert", "lg")}</span><div class="min-w-0 flex-1">
+          <h3>${av ? "F-008 gerado, mas não foi para a pasta" : foi ? `F-008 ${est} e salvo na pasta` : `F-008 ${est}`}</h3><p>${texto}</p>
+          ${foi ? `<div class="cam">${esc(partes.slice(0, -1).join("\\") + "\\")}<b>${esc(partes[partes.length - 1])}</b></div>
+            <ul>${(g.arquivos || []).map(a => `<li>${ico("file", "sm")}<span>${esc(a.nome)}</span><em>${a.novo ? "novo" : "substituído"}</em></li>`).join("")}</ul>` : ""}
+          ${nota ? `<p class="c-note">${esc(nota)}</p>` : ""}</div></div>
+        <div class="c-acts"><button type="button" class="psd-btn" data-f>Fechar</button>${foi ? `<button type="button" class="psd-btn prim" data-gabre>${ico("folder-open", "sm")}Abrir pasta</button>` : av ? `<button type="button" class="psd-btn prim" data-gde-novo>${ico("refresh-cw", "sm")}Tentar de novo</button>` : ""}</div>`;
+      const fim = () => { d.close(); d.remove(); res(); };
+      d.addEventListener("cancel", e => { e.preventDefault(); fim(); });
+      d.addEventListener("click", async e => { if (e.target === d || e.target.closest("[data-f]")) return fim();
+        if (e.target.closest("[data-gabre]")) { try { await JS(`/${vid}/pasta/abrir`, "POST"); fim(); } catch (x) { TW.erro(x); } return; }
+        const b = e.target.closest("[data-gde-novo]"); if (!b) return; b.disabled = true;
+        try { const g2 = await JS(`/${vid}/pasta/copiar`, "POST"); v.dados.pasta_g = g2; fim(); await msgPasta(g2, ok, g2.ok ? "Agora os arquivos estão na pasta do fornecedor." : texto, nota); } catch (x) { TW.erro(x); b.disabled = false; } });
+      document.body.appendChild(d); d.showModal(); d.querySelector(foi || av ? ".c-acts .prim" : "[data-f]").focus();
+    });
     const passo4 = () => { const c = conta(v.dados.linhas), dm = v.dados.damping, dis = ro() ? "disabled" : "", falta = c.linhas - c.conferidas;
       const lin = (g, lado, rot) => `<tr><td>${rot}</td>${[0, 1, 2, 3, 4].map(j => `<td><input class="r" data-dg="${g}" data-dl="${lado}" data-dj="${j}" value="${esc(dm[lado][g][j] || "")}" ${dis} aria-label="${rot} ${VEL[j]} m/s"></td>`).join("")}${lado === "p" ? `<td class="c" rowspan="2" data-dap="${g}">${dampCel(g)}</td>` : ""}</tr>`;
       return `<div class="psd-vrev"><section><h3>Damping force</h3>
           <div class="psd-vtab-w"><table class="psd-vtab"><thead><tr><th>F (N)</th>${VEL.map(x => `<th class="r">${x}</th>`).join("")}<th class="c">Ap</th></tr></thead>
           <tbody>${lin("pf", "p", "Pf PERFECT")}${lin("pf", "f", "Pf fornecedor")}${lin("py", "p", "Py PERFECT")}${lin("py", "f", "Py fornecedor")}</tbody></table></div>
-          <p class="psd-vdica">Valores nominais em N, por velocidade (m/s).</p></section>
+          <p class="psd-vdica">Valores nominais em N, por velocidade (m/s).</p>
+          <div class="psd-vdcurvas">${["pf", "py"].map(g => `<div class="psd-dm-ch"><h4>${g === "pf" ? "Pf" : "Py"}</h4><div data-dcurva="${g}"></div></div>`).join("")}</div></section>
         <section><h3>Conclusão</h3>
           <div class="psd-est psd-vconta"><button type="button" tabindex="-1"><span class="t">Aprovadas (A)</span><span class="n">${nf(c.A)}</span></button><button type="button" tabindex="-1" class="${c.R ? "red" : ""}"><span class="t">Reprovadas (R)</span><span class="n">${nf(c.R)}</span></button>
             <button type="button" tabindex="-1" class="${falta ? "amb" : ""}"><span class="t">Conferidas</span><span class="n">${nf(c.conferidas)}</span><span class="l">de ${nf(c.linhas)}</span></button></div>
           ${ro() ? "" : falta ? notice(`Faltam ${nf(falta)} linha(s) para conferir no passo 3.`, "amber") : ""}
           ${!ro() && v.dados.origem_par ? notice(`O outro lado, <b>${esc(v.dados.origem_par.code)} (${esc(v.dados.origem_par.lado)})</b>, foi ${v.dados.origem_par.decisao === "aprovada" ? "aprovado" : "reprovado"}. Conclua este lado com a mesma decisão, ou com outra se o desenho deste lado for diferente.`, "blue") : ""}
-          ${ro() ? "" : `<div class="psd-vdecide"><button type="button" class="psd-btn ${(v.dados.origem_par || {}).decisao === "reprovada" ? "" : "prim"}" data-dec="aprovada" ${falta || !c.linhas ? "disabled" : ""}>${ico("circle-check", "sm")}Aprovar e gerar F-008</button><button type="button" class="psd-btn psd-vrepr${(v.dados.origem_par || {}).decisao === "reprovada" ? " forte" : ""}" data-dec="reprovada" ${falta || !c.linhas ? "disabled" : ""}>Reprovar e gerar F-008</button></div>`}
+          ${ro() ? feitoPasta() : `<div class="${destCls(pastaG)}" data-vdest>${destHtml(pastaG)}</div>
+          <div class="psd-vdecide"><button type="button" class="psd-btn ${(v.dados.origem_par || {}).decisao === "reprovada" ? "" : "prim"}" data-dec="aprovada" ${falta || !c.linhas ? "disabled" : ""}>${ico(pastaG && !pastaG.sem_pasta ? "folder-check" : "circle-check", "sm")}<span>${rotDec("aprovada", pastaG)}</span></button><button type="button" class="psd-btn psd-vrepr${(v.dados.origem_par || {}).decisao === "reprovada" ? " forte" : ""}" data-dec="reprovada" ${falta || !c.linhas ? "disabled" : ""}><span>${rotDec("reprovada", pastaG)}</span></button></div>
+          <div class="psd-vsalva" hidden role="status" aria-live="polite"><div class="psd-vpasta" aria-hidden="true"><div class="fundo"></div><i class="arq"></i><i class="arq"></i><i class="arq"></i><div class="tampa"></div><span class="selo">${ico("check", "sm")}</span></div><ol></ol></div>`}
           ${ro() && v.par && v.par.validacao && v.par.validacao.status === "andamento" ? `<div class="psd-vaviso">${ico("arrow-left-right", "sm")}<span>O outro lado, <b>${esc(v.par.code)} (${esc(v.par.lado)})</b>, está pronto para concluir.</span><button type="button" class="psd-btn sm prim" data-irpar="${v.par.validacao.id}">Abrir ${esc(v.par.code)}</button></div>` : ""}
           ${ro() && v.par && !v.par.validacao ? `<div class="psd-vaviso">${ico("arrow-left-right", "sm")}<span>O outro lado, <b>${esc(v.par.code)} (${esc(v.par.lado)})</b>${v.par.fonte === "aplicação" ? ", achado pela aplicação," : ""} ainda não tem validação.</span><button type="button" class="psd-btn sm prim" data-prepar>Preparar o par (${esc(v.par.code)} ${esc(v.par.lado)})</button></div>` : ""}
           <div class="psd-varq">
@@ -519,7 +563,13 @@
       c.querySelectorAll("[data-recx]").forEach(b => b.addEventListener("click", () => { saiCheia(); salvar({ recorte: { [b.dataset.recx]: null } }, true); }));
       /* damping: Enter vai para o valor ao lado (no fim da linha, o 1º da linha de baixo), Shift+Enter volta; colar vários números preenche a linha; «1155±365» guarda 1155 */
       const cels = [...c.querySelectorAll("[data-dg]")];
-      const grava = i => { const dm = v.dados.damping; dm[i.dataset.dl][i.dataset.dg][+i.dataset.dj] = i.value;
+      /* update 23: curva força × velocidade de Pf e Py — linha PERFECT com a faixa de tolerância da regra da família e a linha do fornecedor */
+      const curvas = {};
+      c.querySelectorAll("[data-dcurva]").forEach(el => { const g = el.dataset.dcurva, dm = () => v.dados.damping;
+        curvas[g] = TW.curvaDamping(el, { vel: VELN, titulo: `Curva força por velocidade, ${g === "pf" ? "Pf" : "Py"}`, nRef: "PERFECT", nMed: "Fornecedor", nFaixa: "Faixa de tolerância", linhaMed: true, altura: 210,
+          ref: i => numv(dm().p[g][i]), med: i => numv(dm().f[g][i]), faixa: i => faixaDamp(numv(dm().p[g][i]), i, v.damping_regra),
+          lendo: i => c.querySelectorAll(`[data-dg="${g}"]`).forEach(x => x.parentElement.classList.toggle("lido", +x.dataset.dj === i)) }); });
+      const grava = i => { const dm = v.dados.damping; dm[i.dataset.dl][i.dataset.dg][+i.dataset.dj] = i.value; if (curvas[i.dataset.dg]) curvas[i.dataset.dg].atualizar();
         c.querySelector(`[data-dap="${i.dataset.dg}"]`).innerHTML = dampCel(i.dataset.dg); clearTimeout(timer); timer = setTimeout(() => salvar({ damping: dm }), 700); };
       /* update 12: Ap do damping à mão (grava na hora e redesenha o passo: a conta A/R da conclusão não muda, mas o selo sim) */
       if (!ro()) c.querySelector(".psd-vrev").addEventListener("click", e => { const b = e.target.closest('[data-apm^="d"]'); if (!b) return; e.preventDefault();
@@ -534,12 +584,48 @@
         i.addEventListener("paste", e => { const t = (e.clipboardData || window.clipboardData).getData("text"); const vals = t.split(/[\s;\t]+/).map(x => x.split("±")[0].trim()).filter(Boolean);
           if (vals.length < 2) return; e.preventDefault(); vals.forEach((x, n) => { const alvo = cels[k + n]; if (alvo && alvo.dataset.dl === i.dataset.dl && alvo.dataset.dg === i.dataset.dg) { alvo.value = x; grava(alvo); } }); });
       });
-      c.querySelectorAll("[data-dec]").forEach(b => b.addEventListener("click", async () => { const ok = b.dataset.dec === "aprovada";
+      /* update 23: o destino no G: aparece antes do clique (os botões dizem «e salvar na pasta» só quando há pasta) */
+      const dv = c.querySelector("[data-vdest]");
+      if (dv && !pastaG) J(`/api/validacao/${vid}/pasta`).then(d => { pastaG = d; if (!dv.isConnected) return; dv.className = destCls(d); dv.innerHTML = destHtml(d);
+          c.querySelectorAll("[data-dec]").forEach(b => { b.querySelector("span").textContent = rotDec(b.dataset.dec, d); const i = b.querySelector("use"); if (i && !d.sem_pasta) i.setAttribute("href", i.getAttribute("href").replace(/#i-.*/, "#i-folder-check")); }); })
+        .catch(() => { if (dv.isConnected) { dv.className = "psd-vdest erro"; dv.innerHTML = destHtml({ erro: "Não deu para ver a pasta do fornecedor no G:." }); } });
+      const ab = c.querySelector("[data-gabre]");
+      if (ab) ab.addEventListener("click", async () => { try { await JS(`/${vid}/pasta/abrir`, "POST"); } catch (e) { TW.erro(e); } });
+      const cp = c.querySelector("[data-gcopia]");
+      if (cp) cp.addEventListener("click", async () => { cp.disabled = true; cp.innerHTML = `${ico("loader-circle", "sm psd-gira")}Copiando…`;
+        try { const g = await JS(`/${vid}/pasta/copiar`, "POST"); v.dados.pasta_g = g; corpo();
+          await msgPasta(g, v.status === "aprovada", g.ok ? `${esc(v.code)} Rev.${String(v.revisao || 0).padStart(2, "0")}, fornecedor ${esc(v.supplier || "")}.` : `${esc(g.erro || "A cópia falhou.")} O F-008 continua no app.`); corpo(); }
+        catch (e) { TW.erro(e); corpo(); } });
+      c.querySelectorAll("[data-dec]").forEach(b => b.addEventListener("click", async () => { const ok = b.dataset.dec === "aprovada", dg = pastaG, vai = dg && !dg.sem_pasta && !dg.erro;
         if (!(await TW.confirmar({ titulo: ok ? "Aprovar o desenho e gerar o F-008?" : "Reprovar o desenho e gerar o F-008?", texto: `${v.nome_f008}.xlsx e .pdf`, botao: ok ? "Aprovar e gerar" : "Reprovar e gerar", perigo: !ok, icone: ok ? "circle-check" : "",
-          nota: ok ? "O desenho do fornecedor vai para Desenhos. A validação fica fechada para edição."
-            : `A validação fica fechada para edição; para validar de novo, abra uma nova revisão.${v.revisoes.some(r => r.id < v.id && r.status === "aprovada") ? " O desenho que uma revisão anterior aprovada mandou para Desenhos sai de lá." : ""}` }))) return;
-        b.disabled = true; b.innerHTML = `${ico("loader-circle", "sm psd-gira")}Gerando o F-008…`;
-        try { clearTimeout(timer); v = await JS(`/${vid}/concluir`, "POST", { decisao: b.dataset.dec }); redesenharTopo(); corpo(); TW.toast(v.aviso || (ok ? "F-008 gerado e desenho enviado para Desenhos." : "F-008 gerado com a reprovação." + ((v.desenho_retirado || []).length ? " O desenho da aprovação anterior saiu de Desenhos." : "")), { tom: v.aviso ? "aviso" : "ok", titulo: ok ? "Validação aprovada" : "Validação reprovada" });
+          nota: (ok ? "O desenho do fornecedor vai para Desenhos. A validação fica fechada para edição."
+            : `A validação fica fechada para edição; para validar de novo, abra uma nova revisão.${v.revisoes.some(r => r.id < v.id && r.status === "aprovada") ? " O desenho que uma revisão anterior aprovada mandou para Desenhos sai de lá." : ""}`)
+            + (vai ? ` Os arquivos vão para a pasta ${dg.pasta}${ok ? "" : "\\REPROVA"} no G:.` : "") }))) return;
+        clearTimeout(timer);
+        /* progresso: os botões dão lugar às etapas; a pasta abre e os arquivos caem nela quando a cópia volta do servidor */
+        const box = c.querySelector(".psd-vsalva"), ol = box.querySelector("ol"), pasta = box.querySelector(".psd-vpasta");
+        const passos = ["Gerar o F-008 em Excel", "Gerar o PDF", ...(dg && !dg.sem_pasta ? [`Salvar na pasta ${dg.pasta || "do fornecedor"}${ok ? "" : " › REPROVA"}`] : [])];
+        ol.innerHTML = passos.map(t => `<li><span class="st">${ico("check", "sm")}</span><span>${esc(t)}</span></li>`).join("");
+        pasta.className = "psd-vpasta" + (ok ? "" : " rep"); c.querySelector(".psd-vdecide").hidden = true; if (dv) dv.hidden = true; box.hidden = false;
+        const lis = [...ol.children], marca = (i, st) => { lis[i].classList.remove("vai"); lis[i].classList.add(st); if (st === "erro") lis[i].querySelector(".st").innerHTML = ico("x", "sm"); };
+        lis[0].classList.add("vai"); const t1 = setTimeout(() => { marca(0, "ok"); lis[1].classList.add("vai"); }, 900);
+        let r;
+        try { r = await JS(`/${vid}/concluir`, "POST", { decisao: b.dataset.dec }); }
+        catch (e) { clearTimeout(t1); TW.erro(e); corpo(); return; }
+        clearTimeout(t1); if (!lis[0].classList.contains("ok")) marca(0, "ok"); marca(1, r.pdf ? "ok" : "erro");
+        const g = r.pasta_g || {};
+        if (lis[2]) { lis[2].classList.add("vai"); pasta.classList.add("abre"); await esperar(260);
+          if (g.ok) { for (const a of [...pasta.querySelectorAll(".arq")].slice(0, Math.max(1, Math.min(3, (g.arquivos || []).length)))) { a.classList.remove("cai"); void a.offsetWidth; a.classList.add("cai"); await esperar(330); } await esperar(200); }
+          else await esperar(500);
+          pasta.classList.remove("abre"); marca(2, g.ok ? "ok" : "erro"); }
+        if (!lis[2] || g.ok) pasta.classList.add("ok");
+        await esperar(450);
+        v = r;
+        const desenho = ok ? (r.drawing_file_id ? " O desenho do fornecedor também foi para Desenhos." : "") : (r.desenho_retirado || []).length ? " O desenho da aprovação anterior saiu de Desenhos." : "";
+        await msgPasta(g, ok, g.ok ? `${esc(r.code)} Rev.${String(r.revisao || 0).padStart(2, "0")}, fornecedor ${esc(r.supplier || "")}.${desenho}`
+          : g.sem_pasta ? `${esc(r.supplier || "Este fornecedor")} não tem pasta de controle no G:, então nada foi copiado. Os arquivos estão no app.${desenho}`
+          : `${esc(g.erro || "A cópia para a pasta falhou.")} O F-008 está no app; quando o G: voltar, use «Copiar para a pasta» aqui na etapa 4.${desenho}`, r.aviso || "");
+        try { redesenharTopo(); corpo();
           const pp = v.par_preparado;          // item com lados: oferece o outro lado, já preenchido
           if (pp && pp.ja) { TW.toast(`${pp.code} (${pp.lado}) já tem validação ${pp.ja.status === "aprovada" ? "aprovada" : "reprovada"}${pp.ja.em ? " em " + dmy(pp.ja.em) : ""}: não foi mexida. Para validar de novo, abra a Rev.${String(pp.ja.revisao + 1).padStart(2, "0")} nela.`, { tom: "aviso", titulo: "Par já validado" }); return; }
           if (pp && await TW.confirmar({ titulo: `Validar também ${pp.code} (${pp.lado})?`, icone: "arrow-left-right", botao: `Abrir ${pp.code}`, cancelar: "Agora não",
@@ -614,7 +700,7 @@
           : `<b class="text-ink">${nf(d.total)}</b> item(ns)${ver ? `: ${nf(d.pendentes)} pendente(s) de validação no servidor${d.pares ? ` e ${nf(d.pares)} par(es) LD/LE deles` : ""}` : ` em andamento, os ${nf(d.pendentes)} pendentes de validação primeiro`}`;
         $("#vlista").innerHTML = TW.table([{ h: "Código" }, { h: "Descrição" }, { h: "Veículo(s)" }, { h: "Fornecedor" }, { h: "Validação no app" }, { h: "" }, { h: "Sub status do servidor", nw: false }],
           d.rows.map(r => { const x = r.validacao, subs = [...new Map((r.subs || []).map(s => [s.v, s])).values()];
-            return [`${PSD.fcodrd("rd", r.code)}${r.par_de ? ` <span title="O outro lado (LD/LE) de ${esc(r.par_de)}, que está pendente no servidor">${badge("par de " + r.par_de, "blue")}</span>` : ""}`, `<span class="block max-w-[16rem] truncate" title="${esc(r.description || "")}">${esc(r.description || "")}</span>`,
+            return [`${PSD.fcod(null, r.code)}${r.par_de ? ` <span title="O outro lado (LD/LE) de ${esc(r.par_de)}, que está pendente no servidor">${badge("par de " + r.par_de, "blue")}</span>` : ""}`, `<span class="block max-w-[16rem] truncate" title="${esc(r.description || "")}">${esc(r.description || "")}</span>`,
               `<span class="block max-w-[12rem] truncate" title="${esc(r.vehicles || "")}">${esc((r.vehicles || "–").replace(/ · /g, ", "))}</span>`, esc((r.suppliers || "–").replace(/ · /g, ", ")),
               x ? badge(x.status === "andamento" ? `Em andamento, ${nf(x.conferidas)} de ${nf(x.linhas)}` : x.status_label, ST[x.status][1]) : badge("Não iniciada", "slate"),
               x && x.status === "andamento" ? `<button type="button" class="psd-btn sm" data-abrir="${x.id}">Continuar</button>` : x ? `<button type="button" class="psd-btn sm" data-abrir="${x.id}">Abrir</button>` : `<button type="button" class="psd-btn sm prim" data-iniciar="${esc(r.code)}">Iniciar validação</button>`,
@@ -649,7 +735,7 @@
       const ativos = Object.keys(s).length;
       $("#vmeta").innerHTML = `<b class="text-ink">${nf(d.total)}</b> validação(ões)${ativos ? `, ${ativos} filtro(s) ativo(s)` : ""}`;
       $("#vlista").innerHTML = d.rows.length || ativos ? TW.table([{ h: "Código" }, { h: "Descrição" }, { h: "Fornecedor" }, { h: "Cód. fornecedor" }, { h: "Família" }, { h: "Medidas", r: true }, { h: "Situação" }, { h: "Atualizada" }, { h: "Arquivos" }],
-        d.rows.map(r => [`<a class="font-semibold text-blue-600" href="/validacao?v=${r.id}">${esc(r.code)}</a>${r.revisao || r.n_revisoes > 1 ? ` <span class="psd-vrevn" title="${nf(r.n_revisoes)} revisão(ões)">Rev.${String(r.revisao).padStart(2, "0")}</span>` : ""}`, `<span class="block max-w-[18rem] truncate" title="${esc(r.description || "")}">${esc(r.description || "–")}</span>`,
+        d.rows.map(r => [`${PSD.fcod(null, r.code)}<span data-vrow="${r.id}" hidden></span>${r.revisao || r.n_revisoes > 1 ? ` <span class="psd-vrevn" title="${nf(r.n_revisoes)} revisão(ões)">Rev.${String(r.revisao).padStart(2, "0")}</span>` : ""}`, `<span class="block max-w-[18rem] truncate" title="${esc(r.description || "")}">${esc(r.description || "–")}</span>`,
           esc(r.supplier || "–"), esc(r.supplier_code || "–"), esc(FAM(r.family) || "–"), r.conta.linhas ? `${nf(r.conta.conferidas)} de ${nf(r.conta.linhas)}` : '<span class="text-mute">–</span>', badge(r.status_label, ST[r.status][1]), dmy(r.updated_at),
           r.xlsx || r.pdf ? `<span class="inline-flex gap-1.5">${r.xlsx ? `<a class="psd-vfile" href="/api/validacao/${r.id}/arquivo/xlsx">xlsx</a>` : ""}${r.pdf ? `<a class="psd-vfile" href="/api/validacao/${r.id}/arquivo/pdf">pdf</a>` : ""}</span>` : '<span class="text-mute">–</span>']), { h: "max-h-[65vh]" })
         : empty(`Nenhuma validação ainda. Comece pelos itens pendentes em <a class="font-semibold text-blue-600" href="/redesenvolvimento?aba=validar">Redesenvolvimento, aba «Validar itens»</a>.`);
@@ -657,6 +743,9 @@
     const carregar = async () => { try { d = await _J("/api/validacao?" + new URLSearchParams(F.get())); desenhar(); } catch (e) { fail(e); } };
     const aplicar = (patch, logo) => { F.set(patch); clearTimeout(timer); timer = setTimeout(carregar, logo ? 0 : 250); };
     TW.ligarBarra($("#vbar"), { set: (k, x) => aplicar({ [k]: x }, true), busca: t => aplicar({ q: t }, true), limpar: () => { F.clear(); carregar(); } });
+    /* update 23: o código é a etiqueta da ficha; a linha (fora da etiqueta e dos arquivos) abre a validação */
+    $("#vlista").addEventListener("click", e => { if (e.target.closest("a,button")) return; const m = e.target.closest("tr") && e.target.closest("tr").querySelector("[data-vrow]");
+      if (m) location.href = "/validacao?v=" + m.dataset.vrow; });
     $("#vest").addEventListener("click", e => { if (e.target.closest("[data-pend]")) { location.href = "/redesenvolvimento?aba=validar"; return; }
       const b = e.target.closest("[data-est]"); if (b) aplicar({ status: F.get().status === b.dataset.est ? "" : b.dataset.est }, true); });
     carregar();

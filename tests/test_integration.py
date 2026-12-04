@@ -575,18 +575,15 @@ class Fluxo(unittest.TestCase):
         """Damping: cada resultado (aprovado/reprovado/incompleto) é um atalho que bate com a lista; o Excel segue os filtros; excluir apaga os pontos."""
         import io
         from openpyxl import load_workbook
-        con = sqlite3.connect(DB)
-        try:
-            con.execute("DELETE FROM damping_rules"); con.execute("DELETE FROM damping_params")
-            con.executemany("INSERT INTO damping_rules(table_name,seq,velocity,tolerance) VALUES(?,?,?,?)", [("Pf", 0, .05, .2), ("Pf", 1, .3, .15), ("Py", 0, .05, .2), ("Py", 1, .3, .15)])
-            con.executemany("INSERT INTO damping_params(key,value) VALUES(?,?)", [("threshold", 1000), ("offset", 30)]); con.commit()
-        finally: con.close()
-        def ensaio(code, found):              # 4 pontos com DRAWING 500 N: faixa 430–570 N na 1ª velocidade (abaixo do limite → ajuste de 30 N)
-            pts = [{"table": t, "velocity": v, "drawing": "500", "found": f} for (t, v), f in zip([("Pf", .05), ("Pf", .3), ("Py", .05), ("Py", .3)], found)]
+        # update 23: a regra fica no código (damping.REGRA), sem planilha nem envio
+        self.assertEqual(C.post("/api/damping/rules").status_code, 405)
+        r = C.get("/api/damping/rules").json; self.assertEqual((r["threshold"], r["offset"], [x["tolerance"] for x in r["tables"]["Pf"]]), (1000, 30, [.3, .25, .15, .15, .15]))
+        def ensaio(code, found):              # 4 pontos com DRAWING 500 N: faixa 380–620 N na 1ª velocidade (tol. 30 %, abaixo do limite → ajuste de 30 N)
+            pts = [{"table": t, "velocity": v, "drawing": "500", "found": f} for (t, v), f in zip([("Pf", .079), ("Pf", .157), ("Py", .079), ("Py", .157)], found)]
             r = C.post("/api/damping/tests", json={"perfect_code": code, "label": "lote T22", "points": pts}); self.assertEqual(r.status_code, 200, r.json); return r.json["id"]
         ids = {"APPROVED": ensaio("T22A", ["500"] * 4), "DISAPPROVED": ensaio("T22B", ["500", "500", "1000", "500"]), "INCOMPLETO": ensaio("T22C", ["500", "", "", ""])}
         t = C.get(f"/api/damping/tests/{ids['APPROVED']}").json; p = t["points"][0]
-        self.assertEqual((round(p["min"]), round(p["max"]), p["result"]), (430, 570, "APPROVED"))
+        self.assertEqual((round(p["min"]), round(p["max"]), p["result"]), (380, 620, "APPROVED"))
         d = C.get("/api/damping/tests?q=T22").json; self.assertEqual(d["total"], 3); self.assertEqual(d["counts"], {"APPROVED": 1, "DISAPPROVED": 1, "INCOMPLETO": 1, "all": 3})
         for res, i in ids.items():
             r = C.get(f"/api/damping/tests?q=T22&res={res}").json; self.assertEqual([x["id"] for x in r["rows"]], [i], res); self.assertEqual(r["counts"], d["counts"])
