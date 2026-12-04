@@ -490,4 +490,42 @@ Compra de amostras reimaginada; damping com gráfico de curva e regra só no có
   «Copiar para a pasta» na validação 4; curvas Pf/Py ao vivo (revisão de teste apagada). «Abrir pasta» não clicado (abriria o Explorer).
 - [x] Amostras (5055): kanban com totais por etapa, arrastar e ←/→ gravam a etapa (e voltam), painel abre com prefill/D-código/busca de preço,
   pedido novo salvo com 2 cotações (a escolhida certa) e excluído com confirmação; 1024, 1440, escuro e celular conferidos.
-- [ ] Testes completos e graphify. Reiniciar o app real e commit, à espera do usuário.
+- [x] Testes completos e graphify; app real reiniciado e commit e7bfdce (04/12/2026).
+
+## Update 24 (04/12/2026) — login por convite: WhatsApp, e-mail e endereço automático
+- Pedido: enviar o acesso por WhatsApp ou e-mail; o link `http://192.168.11.107:5000/login?u=Stephani` não abriu no navegador.
+- Causa: o endereço era fixo (192.168.11.107, o IP do Wi-Fi em 03/12). Em 04/12 o notebook estava com 192.168.0.179 (outra rede; o DNS da
+  empresa ainda dava 192.168.1.86 para PRI01NOT103.perfect.local). O app atendia a rede (0.0.0.0:5000), o firewall do domínio está desligado e a conta
+  Stephani existia com a provisória: só o IP estava errado.
+- Grill (aprovado «Sim, aprovo tudo»):
+  - Q1 endereço automático (IP atual), com aviso quando mudar; «Trocar o endereço» fica como ajuste.
+  - Q2 convite de uso único, 7 dias, abre em «Crie a sua senha».
+  - Q3 WhatsApp, e-mail (Gmail) e «Copiar mensagem», sem envio automático. Q4 celular e e-mail opcionais por conta.
+  - Q5 texto aprovado (Wi-Fi da empresa, link, «vale até», usuário).
+  - Q6 o convite aparece depois de criar, em cada linha e nos aprovadores de IPI.
+  - Q7 nada do que existe deixa de funcionar: provisória e `/login?u=` continuam.
+- Arquivos:
+  - `auth.py`: tabela `convites` (hash), `criar_convite`, `convite_valido`, `usar_convite`, `set_contato`, colunas `telefone`/`email`, rota
+    `/convite/<token>`, provisória opcional.
+  - `app.py`: `_ip_atual`, `_celular` automático com `anterior`/`manual_ausente`, `{"ip": "auto"}`, `POST /api/admin/users/<id>/convite`,
+    `_convite_msg`.
+  - `rules.py`: sem o IP padrão.
+  - Front e estilo: `templates/login.html` (modos convite e convite_ruim), `static/js/telas/configuracoes.js`, `static/css/marca.css`
+    (`.psd-cv-*`), ícones lucide message-circle, mail e copy.
+  - Documentos e testes: `REGRAS_DE_NEGOCIO.md` §13, `regras_telas.py`, `DESIGN.md` 6.4j, `tests/test_integration.py` (test_10).
+- [x] Cópia (5055): criar usuário sem provisória abre o convite com o IP 192.168.0.179; celular e e-mail salvos preenchem WhatsApp e Gmail;
+  «Copiar mensagem» funciona; selo «convite até 11/12» e contato na lista; o link cria a senha e entra; reaberto → «Este convite não vale mais»
+  (410); celular 375 px sem rolagem lateral; Sistema mostra «(automático)».
+- [ ] Usuário: reiniciar o app real, mandar o convite novo da Stephani (o link antigo com 192.168.11.107 não serve) e, com a TI, reservar o IP
+  ou o nome do PC no DHCP/DNS para os links não mudarem com a rede.
+
+### Revisão visual antes do commit (04/12/2026)
+Pedido: «o gorro de natal está bugado e o ícone de fixar também; revise todo o design».
+- [x] Alfinete: sumira do sprite na reconstrução do update 23 → `static/icons/lucide/pin.svg` + sprite refeito; `test_12a` confere todo ícone usado.
+- [x] Menu recolhido: `.nav-top` com 64 px (o alfinete ficava fora da faixa).
+- [x] Gorro do menu (`app.js`): medido de novo no `load` do logo, `ResizeObserver`, abrir/fechar o menu e troca de classe no `<html>`; escondido enquanto o
+  logo não tem tamanho. Gorro da entrada (`festas.js`): refeito quando o logo e as fontes chegam.
+- [x] `items-baseline` sem estilo offline → `tools/tw_fallback.py`.
+- [x] Celular 375 px: página inicial rolava 63 px de lado (hero e números) → coluna `minmax(0,1fr)`; abas do Monitoramento de IPI cortavam o texto →
+  rolam dentro da pílula; topo da tela dos aprovadores (modo master) rolava 188 px → «Ver como» desce de linha.
+- [x] Auditoria automática (iframe, 30 telas): 1440 claro, 375 claro e 375 escuro.

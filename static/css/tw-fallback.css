@@ -91,6 +91,7 @@
 .inline-flex{display:inline-flex}
 .inset-x-0{left:0;right:0}
 .inset-y-0{top:0;bottom:0}
+.items-baseline{align-items:baseline}
 .items-center{align-items:center}
 .items-end{align-items:flex-end}
 .justify-between{justify-content:space-between}

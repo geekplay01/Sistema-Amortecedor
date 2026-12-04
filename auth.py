@@ -9,7 +9,7 @@ from flask import request, session, redirect, url_for, render_template, jsonify
 from werkzeug.security import generate_password_hash, check_password_hash
 import database as db
 
-OPEN_PREFIXES = ("/login", "/setup", "/logout", "/cadastro", "/static/", "/vendor/", "/favicon.ico", "/api/auth/me", "/sw.js")
+OPEN_PREFIXES = ("/login", "/setup", "/logout", "/cadastro", "/convite/", "/static/", "/vendor/", "/favicon.ico", "/api/auth/me", "/sw.js")
 BOOT = secrets.token_hex(8)          # update 16: muda a cada vez que o app abre — sessão de antes do reinício não vale (todos entram de novo)
 _FAILS = {}      # ip -> [timestamps] (bloqueio simples contra tentativas em sequência)
 
@@ -23,6 +23,10 @@ def _ensure():
         if "avatar" not in cols: c.execute("ALTER TABLE users ADD COLUMN avatar TEXT")
         if "trocar_senha" not in cols: c.execute("ALTER TABLE users ADD COLUMN trocar_senha INTEGER NOT NULL DEFAULT 0")          # update 20: senha provisória, trocar no 1º acesso
         if "sem_senha" not in cols: c.execute("ALTER TABLE users ADD COLUMN sem_senha INTEGER NOT NULL DEFAULT 0")          # update 20: conta criada pelo sistema; o administrador define a provisória
+        if "telefone" not in cols: c.execute("ALTER TABLE users ADD COLUMN telefone TEXT")          # update 24: contato opcional (preenche o WhatsApp do convite)
+        if "email" not in cols: c.execute("ALTER TABLE users ADD COLUMN email TEXT")          # update 24: contato opcional (preenche o Gmail do convite)
+        # update 24: convite de primeiro acesso, uso único, 7 dias; guarda só o hash do token (o link em si não fica no banco)
+        c.execute("CREATE TABLE IF NOT EXISTS convites(id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL, token_hash TEXT UNIQUE NOT NULL, criado_em TEXT NOT NULL, expira_em TEXT NOT NULL, usado_em TEXT, por TEXT)")
         c.commit()
     finally: c.close()
 
@@ -40,15 +44,17 @@ def secret_key():
 PROVISORIA_MIN = 6          # update 20: a senha provisória (que o administrador passa) pode ter 6 caracteres; a definitiva, 8
 
 def create_user(username, password, role="admin", trocar=False):
-    """trocar=True: senha provisória (mínimo 6); a pessoa cria a dela no primeiro acesso."""
+    """trocar=True: senha provisória (mínimo 6); a pessoa cria a dela no primeiro acesso.
+    Update 24: trocar=True sem senha = conta sem senha (não entra) até a pessoa usar o convite."""
     username = (username or "").strip()
     if len(username) < 3: raise ValueError("O usuário precisa ter ao menos 3 caracteres.")
     if not re.fullmatch(r"[\w.\-@]+", username): raise ValueError("Use apenas letras, números, ponto, hífen, sublinhado ou @ no usuário.")
-    mn = PROVISORIA_MIN if trocar else 8
-    if len(password or "") < mn: raise ValueError(f"A senha precisa ter ao menos {mn} caracteres.")
+    mn = PROVISORIA_MIN if trocar else 8; sem = trocar and not password
+    if not sem and len(password or "") < mn: raise ValueError(f"A senha precisa ter ao menos {mn} caracteres.")
     _ensure(); c = db.conn()
     try:
-        c.execute("INSERT INTO users(username,pw_hash,role,trocar_senha) VALUES(?,?,?,?)", (username, generate_password_hash(password), role, 1 if trocar else 0)); c.commit()
+        c.execute("INSERT INTO users(username,pw_hash,role,trocar_senha,sem_senha) VALUES(?,?,?,?,?)",
+                  (username, generate_password_hash(secrets.token_hex(32) if sem else password), role, 1 if trocar else 0, 1 if sem else 0)); c.commit()
     except Exception as e:
         if "UNIQUE" in str(e): raise ValueError("Esse usuário já existe.")
         raise
@@ -72,10 +78,71 @@ def change_password(username, old, new):
     finally: c.close()
 
 def set_own_password(uid, new):
-    """Update 20: a troca obrigatória do primeiro acesso (a pessoa já entrou com a senha provisória)."""
+    """Update 20: a troca obrigatória do primeiro acesso (a pessoa já entrou com a senha provisória). Update 24: também a do convite; os convites abertos da pessoa deixam de valer."""
     if len(new or "") < 8: raise ValueError("A nova senha precisa ter ao menos 8 caracteres.")
     c = db.conn()
-    try: c.execute("UPDATE users SET pw_hash=?, trocar_senha=0, sem_senha=0 WHERE id=?", (generate_password_hash(new), uid)); c.commit()
+    try:
+        c.execute("UPDATE users SET pw_hash=?, trocar_senha=0, sem_senha=0 WHERE id=?", (generate_password_hash(new), uid))
+        c.execute("DELETE FROM convites WHERE user_id=? AND usado_em IS NULL", (uid,)); c.commit()
+    finally: c.close()
+
+# ---- update 24: convite de primeiro acesso (link de uso único, 7 dias) ----
+CONVITE_DIAS = 7
+
+def _hash_token(t): import hashlib; return hashlib.sha256((t or "").encode()).hexdigest()
+
+def criar_convite(uid, por=None):
+    """Gera o link da pessoa: cancela o convite anterior (ainda não usado) e devolve (token, expira_em ISO). Não vale para pedido de acesso nem para conta inexistente."""
+    import datetime as dt
+    r = _row(uid)
+    if not r: raise ValueError("Usuário não encontrado.")
+    if r["role"] == "pendente": raise ValueError("Libere o pedido de acesso antes: a pessoa já escolheu a senha dela.")
+    t = secrets.token_urlsafe(24); agora = dt.datetime.now().replace(microsecond=0); ate = agora + dt.timedelta(days=CONVITE_DIAS)
+    c = db.conn()
+    try:
+        c.execute("DELETE FROM convites WHERE user_id=? AND usado_em IS NULL", (uid,))
+        c.execute("INSERT INTO convites(user_id,token_hash,criado_em,expira_em,por) VALUES(?,?,?,?,?)", (uid, _hash_token(t), agora.isoformat(), ate.isoformat(), por)); c.commit()
+    finally: c.close()
+    return t, ate.isoformat()
+
+def convite_valido(token):
+    """A conta do convite, se o link ainda vale (não usado, no prazo, conta existente e liberada); senão None."""
+    import datetime as dt
+    if not token or len(token) > 100: return None
+    _ensure(); c = db.conn()
+    try:
+        r = c.execute("SELECT v.id cid, u.id, u.username, u.role FROM convites v JOIN users u ON u.id=v.user_id WHERE v.token_hash=? AND v.usado_em IS NULL AND v.expira_em>?",
+                      (_hash_token(token), dt.datetime.now().replace(microsecond=0).isoformat())).fetchone()
+        return dict(r) if r and r["role"] != "pendente" else None
+    finally: c.close()
+
+def usar_convite(token, senha):
+    """A pessoa cria a senha pelo convite: grava a senha, marca o convite como usado e devolve o usuário para entrar."""
+    import datetime as dt
+    v = convite_valido(token)
+    if not v: raise LookupError("convite")
+    if len(senha or "") < 8: raise ValueError("A nova senha precisa ter ao menos 8 caracteres.")
+    c = db.conn()
+    try: c.execute("UPDATE convites SET usado_em=? WHERE id=?", (dt.datetime.now().replace(microsecond=0).isoformat(), v["cid"])); c.commit()          # antes da senha: set_own_password apaga os convites não usados
+    finally: c.close()
+    set_own_password(v["id"], senha)
+    return check(v["username"], senha)
+
+def set_contato(uid, telefone=None, email=None):
+    """Update 24: celular e e-mail opcionais (vazio apaga). Celular: só números, DDD + número (10 ou 11 dígitos) ou com o 55 na frente."""
+    if not _row(uid): raise ValueError("Usuário não encontrado.")
+    sets = {}
+    if telefone is not None:
+        d = re.sub(r"\D", "", str(telefone))
+        if d and not (len(d) in (10, 11) or (d.startswith("55") and len(d) in (12, 13))): raise ValueError("Celular inválido: use DDD e número, como (11) 98765-4321.")
+        sets["telefone"] = d or None
+    if email is not None:
+        e = str(email).strip()
+        if e and not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", e): raise ValueError("E-mail inválido.")
+        sets["email"] = e or None
+    if not sets: return
+    c = db.conn()
+    try: c.execute(f"UPDATE users SET {', '.join(k + '=?' for k in sets)} WHERE id=?", (*sets.values(), uid)); c.commit()
     finally: c.close()
 
 def _row(uid):
@@ -135,9 +202,11 @@ def clear_avatar(uid):
 
 # ---- administração de usuários ----
 def list_users():
-    _ensure(); c = db.conn()
+    import datetime as dt
+    _ensure(); c = db.conn(); agora = dt.datetime.now().replace(microsecond=0).isoformat()
     try: return [dict(r) | {"avatar": bool(r["avatar"]), "trocar_senha": bool(r["trocar_senha"]), "sem_senha": bool(r["sem_senha"])}
-                 for r in c.execute("SELECT id,username,role,avatar,created_at,last_login,trocar_senha,sem_senha FROM users ORDER BY role='pendente' DESC, username")]
+                 for r in c.execute("SELECT id,username,role,avatar,created_at,last_login,trocar_senha,sem_senha,telefone,email,"          # update 24: contato e o prazo do convite aberto
+                                    "(SELECT max(expira_em) FROM convites v WHERE v.user_id=users.id AND v.usado_em IS NULL AND v.expira_em>?) convite_ate FROM users ORDER BY role='pendente' DESC, username", (agora,))]
     finally: c.close()
 
 def _admins():
@@ -191,7 +260,7 @@ def admin_delete(uid, by_id):
     if uid == by_id: raise ValueError("Você não pode remover a si mesmo.")
     if r["role"] == "admin" and _admins() <= 1: raise ValueError("Precisa existir ao menos um administrador.")
     clear_avatar(uid); c = db.conn()
-    try: c.execute("DELETE FROM users WHERE id=?", (uid,)); c.commit()
+    try: c.execute("DELETE FROM convites WHERE user_id=?", (uid,)); c.execute("DELETE FROM users WHERE id=?", (uid,)); c.commit()
     finally: c.close()
 def is_admin(): return (current_user() or {}).get("role") == "admin" or not enabled()
 
@@ -275,6 +344,24 @@ def init_app(app):
             except ValueError as e: err = str(e)
         return render_template("login.html", mode="trocar", error=err, next=nxt, usuario=u["username"])
 
+    @app.route("/convite/<token>", methods=["GET", "POST"])
+    def convite(token):
+        """Update 24: o link do convite (uso único, 7 dias) abre direto em «Crie a sua senha»; salvou, já entra. Sem senha provisória."""
+        ip = request.remote_addr or "?"
+        if _blocked(ip): return render_template("login.html", mode="convite_ruim", error="Muitas tentativas. Aguarde alguns minutos.", next="/"), 429
+        v = convite_valido(token)
+        if not v:
+            _FAILS.setdefault(ip, []).append(time.time())          # link inventado ou vencido conta como tentativa
+            return render_template("login.html", mode="convite_ruim", next="/"), 410
+        err = None
+        if request.method == "POST":
+            try:
+                if request.form.get("password") != request.form.get("password2"): raise ValueError("As senhas não conferem.")
+                u = usar_convite(token, request.form.get("password")); _FAILS.pop(ip, None); _entrar(u); return redirect("/")
+            except ValueError as e: err = str(e)
+            except LookupError: return render_template("login.html", mode="convite_ruim", next="/"), 410
+        return render_template("login.html", mode="convite", error=err, next="/", usuario=v["username"])
+
     @app.route("/logout")
     def logout(): session.clear(); return redirect(url_for("login"))
 
@@ -324,7 +411,8 @@ def init_app(app):
 
     @app.post("/api/admin/users")
     def adm_user_new():
-        """Update 20: um ou vários de uma vez ({usuarios: [{username, role}], password}); a senha é provisória (mínimo 6) e cada um cria a sua no 1º acesso."""
+        """Update 20: um ou vários de uma vez ({usuarios: [{username, role}], password}); a senha é provisória (mínimo 6) e cada um cria a sua no 1º acesso.
+        Update 24: a senha provisória é opcional; sem ela a conta fica sem senha até a pessoa usar o convite. Devolve os ids para abrir os convites."""
         _need_admin(); b = request.get_json(force=True) or {}
         lista = b.get("usuarios") if isinstance(b.get("usuarios"), list) else [{"username": b.get("username"), "role": b.get("role")}]
         lista = [x for x in lista if (x.get("username") or "").strip()]
@@ -335,12 +423,14 @@ def init_app(app):
             try: create_user(x.get("username"), b.get("password"), role, trocar=True); criados.append(x["username"].strip())
             except ValueError as e: erros.append(f"{(x.get('username') or '').strip()}: {e}")
         if not criados: return jsonify(error="; ".join(erros)), 400
-        return jsonify(ok=True, criados=criados, erros=erros)
+        ids = {u["username"].lower(): u["id"] for u in list_users()}
+        return jsonify(ok=True, criados=criados, erros=erros, ids=[ids[n.lower()] for n in criados if n.lower() in ids])
 
     @app.put("/api/admin/users/<int:uid>")
     def adm_user_set(uid):
         me_ = _need_admin(); b = request.get_json(force=True) or {}
         try:
+            if "telefone" in b or "email" in b: set_contato(uid, b.get("telefone"), b.get("email"))          # update 24
             if b.get("role"): admin_set_role(uid, b["role"])
             if b.get("password"): admin_reset_password(uid, b["password"], (me_ or {}).get("id"))
         except ValueError as e: return jsonify(error=str(e)), 400

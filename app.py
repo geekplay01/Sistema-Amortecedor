@@ -934,17 +934,37 @@ def _enderecos():
     except OSError: ips = []
     return sorted({i for i in ips if not i.startswith("127.")})
 
+def _ip_atual(locais=None):
+    """Update 24: o IP que o PC usa agora na rede (o da rota de saída: Wi-Fi ou cabo). Um socket UDP «conectado» não envia nada; só escolhe a interface.
+    Sem rede: o primeiro IP que não seja 169.254 (endereço automático do Windows quando não há DHCP)."""
+    import socket
+    try:
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s: s.connect(("10.254.254.254", 1)); ip = s.getsockname()[0]
+        if ip and not ip.startswith(("127.", "0.", "169.254.")): return ip
+    except OSError: pass
+    for i in (locais if locais is not None else _enderecos()):
+        if not i.startswith("169.254."): return i
+    return "127.0.0.1"
+
 def _celular():
-    host = app.config.get("HOST_ATIVO") or "127.0.0.1"; porta = app.config.get("PORTA_ATIVA") or 5000; ip = rules.endereco_celular(); locais = _enderecos()
+    """Update 24: o endereço é automático (o IP atual do PC). O IP escolhido à mão só vale enquanto o PC estiver com ele.
+    «anterior»: o endereço usado no último convite, quando é outro (os links enviados com ele não abrem mais)."""
+    host = app.config.get("HOST_ATIVO") or "127.0.0.1"; porta = app.config.get("PORTA_ATIVA") or 5000; locais = _enderecos()
+    manual = rules.endereco_celular(); atual = _ip_atual(locais)
+    ip = manual if manual and manual in locais else atual
+    ult = (rules._setting("endereco_convites") or "").split("|")
+    anterior = {"ip": ult[0], "em": ult[1] if len(ult) > 1 else ""} if ult[0] and ult[0] != ip else None
     return {"ligado": rules.acesso_celular(), "ativo": host not in ("127.0.0.1", "localhost", "::1"),
             "enderecos": [f"http://{i}:{porta}" for i in locais],
-            "ip": ip, "endereco": f"http://{ip}:{porta}", "presente": ip in locais, "ips": locais}          # update 20: um endereço só, fixo; «presente» = o PC ainda tem esse IP
+            "ip": ip, "endereco": f"http://{ip}:{porta}", "presente": ip in locais, "ips": [i for i in locais if not i.startswith("169.254.")],
+            "auto": not manual, "manual": manual or None, "manual_ausente": bool(manual) and manual not in locais, "anterior": anterior}
 
 @app.put("/api/sistema/celular")
 def api_sistema_celular():
     admin_only(); b = request.get_json(force=True) or {}; quem = (auth.current_user() or {}).get("username")
     if "ligado" in b: rules.set_setting("acesso_celular", "1" if str(b.get("ligado")).strip().lower() in ("1", "true", "sim", "on") else "0", quem)
-    if b.get("ip"):          # update 20: troca o endereço fixo (só um IPv4 da rede local)
+    if b.get("ip") == "auto": rules.set_setting("endereco_celular", "", quem)          # update 24: volta ao automático (o IP atual do PC)
+    elif b.get("ip"):          # update 20: troca o endereço (só um IPv4 da rede local); update 24: vale enquanto o PC estiver com ele
         ip = str(b["ip"]).strip()
         if not re.fullmatch(r"(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)", ip) or ip.startswith("127."): return jsonify(error="Endereço inválido: use um IP da rede, como 192.168.11.107."), 400
         rules.set_setting("endereco_celular", ip, quem)
@@ -955,6 +975,27 @@ def _qr_url():
     d = request.args.get("d") or "/"
     if not d.startswith("/") or d.startswith("//"): d = "/"
     return _celular()["endereco"] + d
+
+def _convite_msg(usuario, url, ate):
+    """Update 24 (Q5): o texto do convite, igual no WhatsApp, no e-mail e no «Copiar mensagem»."""
+    d = datetime.datetime.fromisoformat(ate)
+    return (f"Olá, {usuario}! Seu acesso ao PERFECT Shock Data está pronto. Abra este link no computador ou celular conectado ao Wi-Fi da empresa e crie a sua senha: "
+            f"{url} (vale até {d:%d/%m}). Depois, entre com o usuário {usuario} e a senha que você criou.")
+
+@app.post("/api/admin/users/<int:uid>/convite")
+def api_convite(uid):
+    """Update 24: gera o link de uso único da pessoa (cancela o anterior) e devolve a mensagem pronta, o WhatsApp e o rascunho do Gmail. Nada é enviado sozinho."""
+    admin_only(); import urllib.parse
+    u = next((x for x in auth.list_users() if x["id"] == uid), None)
+    if not u: return jsonify(error="Usuário não encontrado."), 404
+    try: tok, ate = auth.criar_convite(uid, (auth.current_user() or {}).get("username"))
+    except ValueError as e: return jsonify(error=str(e)), 400
+    c = _celular(); path = "/convite/" + tok; url = c["endereco"] + path; texto = _convite_msg(u["username"], url, ate)
+    rules.set_setting("endereco_convites", f"{c['ip']}|{datetime.date.today().isoformat()}", (auth.current_user() or {}).get("username"))          # para avisar quando o IP mudar
+    tel = u.get("telefone") or ""; tel = ("55" + tel) if tel and len(tel) in (10, 11) else tel
+    wa = f"https://wa.me/{tel}?text=" + urllib.parse.quote(texto)
+    return jsonify(ok=True, usuario=u["username"], path=path, url=url, ate=ate, texto=texto, whatsapp=wa, telefone=u.get("telefone"), email=u.get("email"),
+                   gmail=ipi._gmail([u["email"]] if u.get("email") else [], [], "Seu acesso ao PERFECT Shock Data", texto), celular=c)          # c de antes de gravar: «anterior» = o IP dos convites de antes
 
 @app.get("/api/sistema/qr.svg")
 def api_sistema_qr_svg():

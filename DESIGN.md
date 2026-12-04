@@ -101,6 +101,10 @@ Menu lateral azul-marinho · barra do topo (título do app, sincronização, tem
   esquerda) e a seta de abrir à direita (`.ch`). Painel executivo `gauge` · Visão geral `eye` · Desenvolvimento `lightbulb` · Amostras
   `caixa-amortecedor` · Catálogo `layers` · Compras `ship` · Dados `database`. O ícone do grupo **não gira** com o grupo fechado (só a seta). `app.MENU`
   guarda (título, ícone, telas). O menu recolhido (`psd-mini`) não mudou: os títulos continuam a linha fina.
+- **Revisão visual (04/12/2026):** o alfinete tem fonte própria (`static/icons/lucide/pin.svg`); a reconstrução do sprite do update 23 o tinha perdido, e o
+  teste `test_12a` agora acusa qualquer ícone usado que falte no sprite. No menu recolhido o topo (`.nav-top`) fica nos 64 px da faixa, com o alfinete
+  dentro dela. O gorro do menu é medido de novo quando o logo carrega, o menu abre/fecha ou a janela muda (antes ficava solto ao abrir com o menu
+  recolhido); na tela de entrada, de novo quando o logo e as fontes chegam.
 - **Ícone da aba (update 5, ajustado em 26/11/2026 a pedido do usuário):** um só em todas as páginas e no login — o logo `static/img/ShockAbsorberData.ico`
   (P colorido com o amortecedor), servido em `/favicon.ico` e ligado só por ele (`base.html`, `login.html`). O `favicon.svg` fica no projeto, mas não é
   ligado: antes os dois se alternavam de uma tela para outra. Para trocar o ícone, troque esse arquivo e suba o `?v=` do link.
@@ -238,6 +242,9 @@ Um cartão (`.psd-banc`): cabeçalho com o código, a descrição e os dados do 
 - Tabelas: primeira coluna fixa e o resto rola de lado. Nas telas de consulta (Pedidos em Aberto, Vendas, página do item, Monitoramento de IPI e Metas)
   cada linha vira um **cartão** (primeira coluna como título; rótulo da coluna, `data-l`, em cima de cada valor).
 - Validação, Damping, Desenhos e Atualização de dados: aviso `.psd-mobaviso` «só para consulta» e sem edição.
+- Nada rola de lado na página (revisão de 04/12/2026): a página inicial vira uma coluna `minmax(0,1fr)` com os números em 2 colunas iguais; abas
+  `.psd-seg` que não cabem rolam de lado dentro da pílula, sem cortar o texto; no topo da tela dos aprovadores o «Ver como» desce para a linha de baixo e a
+  última etapa sozinha ocupa a linha inteira. Tudo em `@media (max-width:900px)`: o computador não muda.
 - «Adicionar à tela inicial»: `static/manifest.json`, ícones `app-192/512` (e versões com fundo azul-marinho para ícone recortado) e `apple-touch-icon`.
 
 ### 6.4g Tela de entrada e de primeiro acesso (update 15, /frontend-design + /ui-ux-pro-max; aprovada em 01/12/2026)
@@ -351,6 +358,18 @@ Um cartão (`.psd-banc`): cabeçalho com o código, a descrição e os dados do 
   O mesmo bloco aparece no **Convite** (diálogo `.psd-confirm.psd-convite`, 520 px).
 - Configurações › Usuários: selos de estado («pediu acesso» âmbar, «sem senha: defina a provisória» vermelho, «cria a senha no 1º acesso» cinza);
   pedidos de acesso no topo (aviso âmbar); «Novos usuários» com linhas usuário + perfil (`.psd-unovo`), «Outra pessoa» e uma senha provisória só.
+- **Update 24: convite que se envia** (`.psd-convite`, 560 px; estilos `.psd-cv-*` em marca.css):
+  - Ordem de cima para baixo: título «Convite de fulano»; linha cinza «Link de uso único, vale até **dd/mm**…»; avisos; QR de 132 px ao lado da
+    **mensagem** (`.psd-cv-msg`, caixa cinza clara, seleciona tudo com um clique); Celular e E-mail lado a lado (`.psd-cv-ct`, opcionais, salvam ao
+    sair do campo, com a linha de estado verde/vermelha embaixo).
+  - Envio em uma linha (`.psd-cv-env`): **WhatsApp** é o primário (`prim`, ícone `message-circle`); E-mail (`mail`) e «Copiar mensagem» (`copy`) em
+    contorno. Sem a marca verde do WhatsApp: o app não usa cor de terceiros.
+  - Rodapé com divisória (`.psd-cv-pe`): «Baixar QR code» em link azul à esquerda; «Pronto» (ou «Fechar» + primário «Próximo: fulano (2 de 3)») à direita.
+  - Avisos `.psd-cv-av` em faixa: âmbar (IP mudou, IP escolhido ausente) e vermelho `.erro` (acesso pela rede desligado).
+  - Até 520 px: contato em uma coluna e botões de envio em largura total.
+  - A lista mostra o selo azul «convite até dd/mm» e o contato em cinza embaixo do nome. Na tela de entrada, o modo «convite» é igual a «Crie a sua
+    senha» (sem o campo de usuário, «Olá, fulano…»); o link sem validade mostra «Este convite não vale mais», sem formulário, com «Ir para entrar».
+  - Em Sistema, o rótulo do endereço diz «(automático)» ou «(escolhido)», e «Usar o automático» aparece ao lado de «Trocar o endereço» quando há IP escolhido.
   Ao abrir qualquer tela, o administrador vê o aviso «N pedidos de acesso» (toast `info`, fixo, uma vez por sessão do navegador) com o link para Usuários.
 
 ### 6.4k Compra de amostras (update 23, /frontend-design, maquete aprovada; `telas/amostras.js`, `.am-*` em marca.css)

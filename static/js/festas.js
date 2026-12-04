@@ -71,6 +71,9 @@
   if (!f) return;
   painel.dataset.festa = festa;
   deco.innerHTML = f.deco();
+  /* 04/12/2026: o gorro era medido antes do logo carregar (altura 0) e pousava fora do P; mede de novo quando o logo e as fontes chegam */
+  if (festa === "natal") { const lg = painel.querySelector(".lg-logo"), refaz = () => { deco.innerHTML = f.deco(); };
+    if (lg && !lg.complete) lg.addEventListener("load", refaz); if (document.fonts && document.fonts.ready) document.fonts.ready.then(refaz); }
   if (frase) { frase.textContent = f.frase; frase.hidden = false; }
 
   /* ---------- animação curta no canvas ---------- */

@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{{ {'setup': 'Criar administrador', 'cadastro': 'Criar acesso', 'trocar': 'Crie a sua senha'}.get(mode, 'Entrar') }} · PERFECT Shock Data</title>
+<title>{{ {'setup': 'Criar administrador', 'cadastro': 'Criar acesso', 'trocar': 'Crie a sua senha', 'convite': 'Crie a sua senha', 'convite_ruim': 'Convite'}.get(mode, 'Entrar') }} · PERFECT Shock Data</title>
 <script>try{var t=localStorage.getItem("psd-theme");document.documentElement.setAttribute("data-theme",t||"light")}catch(e){}</script>
 <link rel="icon" type="image/x-icon" href="/favicon.ico?v=3">
 <link rel="manifest" href="{{ url_for('static', filename='manifest.json') }}"><meta name="theme-color" content="#202D56">
@@ -67,24 +67,26 @@
   <main class="lg-form">
     <div class="lg-caixa">
       {# update 20: «cadastro» (pedido de acesso, liberado pelo administrador) e «trocar» (troca obrigatória da senha provisória no primeiro acesso) #}
-      {% set TIT = {'setup': 'Primeiro acesso', 'cadastro': 'Criar acesso', 'trocar': 'Crie a sua senha', 'login': 'Entrar'} %}
-      {% set BTN = {'setup': 'Criar administrador', 'cadastro': 'Pedir acesso', 'trocar': 'Salvar senha e entrar', 'login': 'Entrar'} %}
+      {# update 24: «convite» (link de uso único: cria a senha e já entra) e «convite_ruim» (link usado, vencido ou trocado por um novo) #}
+      {% set TIT = {'setup': 'Primeiro acesso', 'cadastro': 'Criar acesso', 'trocar': 'Crie a sua senha', 'convite': 'Crie a sua senha', 'convite_ruim': 'Este convite não vale mais', 'login': 'Entrar'} %}
+      {% set BTN = {'setup': 'Criar administrador', 'cadastro': 'Pedir acesso', 'trocar': 'Salvar senha e entrar', 'convite': 'Salvar senha e entrar', 'login': 'Entrar'} %}
       <h1>{{ TIT[mode] }}</h1>
-      <p class="lg-sub">{% if mode == 'setup' %}Crie o administrador do sistema. Não existe senha padrão.{% elif mode == 'cadastro' %}Escolha um usuário e uma senha. O acesso vale depois que o administrador liberar.{% elif mode == 'trocar' %}Olá, {{ usuario }}. A senha que você recebeu é provisória: crie a sua para continuar.{% else %}Use o seu usuário e a sua senha.{% endif %}</p>
+      <p class="lg-sub">{% if mode == 'setup' %}Crie o administrador do sistema. Não existe senha padrão.{% elif mode == 'cadastro' %}Escolha um usuário e uma senha. O acesso vale depois que o administrador liberar.{% elif mode == 'trocar' %}Olá, {{ usuario }}. A senha que você recebeu é provisória: crie a sua para continuar.{% elif mode == 'convite' %}Olá, {{ usuario }}. Crie a sua senha para entrar. Nas próximas vezes, entre com o usuário {{ usuario }} e esta senha.{% elif mode == 'convite_ruim' %}O link já foi usado, venceu (vale 7 dias) ou foi trocado por um convite mais novo. Se você já criou a sua senha, é só entrar. Se não, peça um convite novo ao administrador.{% else %}Use o seu usuário e a sua senha.{% endif %}</p>
       {% if error %}<div class="lg-erro" role="alert">{{ error }}</div>{% endif %}
       {% if ok %}<div class="lg-ok" role="status">{{ ok }}</div>{% endif %}
-      {% if not (mode == 'cadastro' and ok) %}
+      {% if not (mode == 'cadastro' and ok) and mode != 'convite_ruim' %}
       <form method="post" autocomplete="on">
         <input type="hidden" name="next" value="{{ next }}">
-        {% if mode != 'trocar' %}<label>Usuário<input name="username" required minlength="3" {% if not usuario %}autofocus{% endif %} value="{{ usuario or '' }}" autocomplete="username" autocapitalize="none" spellcheck="false"></label>{% endif %}
-        {% set nova = mode in ('setup', 'cadastro', 'trocar') %}
-        <label>{{ 'Nova senha' if mode == 'trocar' else 'Senha' }}<input name="password" type="password" required minlength="{{ 8 if nova else 1 }}" {% if usuario or mode == 'trocar' %}autofocus{% endif %} autocomplete="{{ 'new-password' if nova else 'current-password' }}"></label>
+        {% if mode == 'convite' %}<input type="text" name="username" value="{{ usuario }}" autocomplete="username" hidden>{% endif %}
+        {% if mode not in ('trocar', 'convite') %}<label>Usuário<input name="username" required minlength="3" {% if not usuario %}autofocus{% endif %} value="{{ usuario or '' }}" autocomplete="username" autocapitalize="none" spellcheck="false"></label>{% endif %}
+        {% set nova = mode in ('setup', 'cadastro', 'trocar', 'convite') %}
+        <label>{{ 'Nova senha' if mode in ('trocar', 'convite') else 'Senha' }}<input name="password" type="password" required minlength="{{ 8 if nova else 1 }}" {% if usuario or mode == 'trocar' %}autofocus{% endif %} autocomplete="{{ 'new-password' if nova else 'current-password' }}"></label>
         {% if nova %}<label>Repita a senha<input name="password2" type="password" required minlength="8" autocomplete="new-password"></label><small class="lg-dica">Mínimo de 8 caracteres.</small>{% endif %}
         <button type="submit">{{ BTN[mode] }}</button>
       </form>
       {% endif %}
       {% if mode == 'login' %}<p class="lg-alt">Ainda não tem acesso? <a href="/cadastro">Criar acesso</a></p>
-      {% elif mode == 'cadastro' %}<p class="lg-alt"><a href="/login">Voltar para entrar</a></p>
+      {% elif mode in ('cadastro', 'convite_ruim') %}<p class="lg-alt"><a href="/login">{{ 'Ir para entrar' if mode == 'convite_ruim' else 'Voltar para entrar' }}</a></p>
       {% elif mode == 'trocar' %}<p class="lg-alt"><a href="/logout">Sair</a></p>{% endif %}
     </div>
   </main>

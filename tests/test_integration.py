@@ -2,6 +2,7 @@
 Rodar (na pasta do projeto):   python -m unittest tests.test_integration -v
 Roda SOZINHO (usa um banco temporário). Não misture com outros módulos de teste no mesmo processo."""
 import os, sys, json, time, shutil, sqlite3, tempfile, unittest
+from unittest import mock
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(HERE)
 sys.path.insert(0, ROOT); sys.path.insert(0, HERE)
 TMP = tempfile.mkdtemp(prefix="psd_int_"); DB = os.path.join(TMP, "app.db"); SERVER = os.path.join(TMP, "server.db")
@@ -300,16 +301,44 @@ class Fluxo(unittest.TestCase):
             self.assertIn("incorretos", A.app.test_client().post("/login", data={"username": "mariana", "password": ""}).get_data(as_text=True))
             self.assertTrue(c2.put(f"/api/admin/users/{us['mariana']['id']}", json={"password": "123456"}).json["ok"])
             m = A.app.test_client(); self.assertEqual(m.post("/login", data={"username": "mariana", "password": "123456"}).headers["Location"].split("?")[0], "/trocar-senha")
-            for n in ("bia", "caio", "edu.pedido", *A.auth.APROVADORES_IPI): c2.delete(f"/api/admin/users/{next(u['id'] for u in c2.get('/api/admin/users').json['users'] if u['username'] == n)}")
-            # QR code do acesso pelo celular: endereço fixo (192.168.11.107), caminho só do próprio app; o IP muda só por Configurações
+            # update 24: convite de uso único (7 dias) — abre «Crie a sua senha», entra sem senha provisória; contato opcional preenche WhatsApp e Gmail
+            gid = next(u["id"] for u in c2.get("/api/admin/users").json["users"] if u["username"] == "gabriel.santos")
+            self.assertEqual(c2.put(f"/api/admin/users/{gid}", json={"telefone": "123"}).status_code, 400); self.assertEqual(c2.put(f"/api/admin/users/{gid}", json={"email": "sem-arroba"}).status_code, 400)
+            self.assertTrue(c2.put(f"/api/admin/users/{gid}", json={"telefone": "(11) 98765-4321", "email": "gabriel@exemplo.com"}).json["ok"])
+            self.assertEqual(A.app.test_client().post(f"/api/admin/users/{gid}/convite").status_code, 401)                                                          # só o administrador gera
+            cv = c2.post(f"/api/admin/users/{gid}/convite").json; tok = cv["path"].split("/")[-1]
+            self.assertTrue(cv["url"].startswith(A._celular()["endereco"] + "/convite/")); self.assertIn("vale até", cv["texto"]); self.assertIn("gabriel.santos", cv["texto"])
+            self.assertTrue(cv["whatsapp"].startswith("https://wa.me/5511987654321?text=")); self.assertIn("to=gabriel%40exemplo.com", cv["gmail"])
+            us = {u["username"]: u for u in c2.get("/api/admin/users").json["users"]}; self.assertEqual(us["gabriel.santos"]["telefone"], "11987654321"); self.assertTrue(us["gabriel.santos"]["convite_ate"])
+            um = lambda sql: (lambda k: (k.execute(sql).fetchone()[0], k.close())[0])(sqlite3.connect(DB)); self.assertNotIn(tok, str(um("SELECT group_concat(token_hash) FROM convites")))                                  # só o hash fica no banco
+            tok2 = c2.post(f"/api/admin/users/{gid}/convite").json["path"].split("/")[-1]                                                                          # o novo cancela o anterior
+            g = A.app.test_client(); self.assertEqual(g.get(f"/convite/{tok}").status_code, 410); self.assertIn("não vale mais", g.get("/convite/inventado").get_data(as_text=True))
+            h = g.get(f"/convite/{tok2}"); self.assertEqual(h.status_code, 200); self.assertIn("Olá, gabriel.santos", h.get_data(as_text=True))
+            self.assertIn("ao menos 8", g.post(f"/convite/{tok2}", data={"password": "curta", "password2": "curta"}).get_data(as_text=True))
+            self.assertIn("conferem", g.post(f"/convite/{tok2}", data={"password": "senha-do-gabi1", "password2": "outra-coisa-12"}).get_data(as_text=True))
+            self.assertEqual(g.post(f"/convite/{tok2}", data={"password": "senha-do-gabi1", "password2": "senha-do-gabi1"}).headers["Location"], "/")
+            self.assertEqual(g.get("/").headers["Location"], "/aprovacao-ipi"); self.assertTrue(A.auth.check("gabriel.santos", "senha-do-gabi1"))                 # entrou (aprovador vai para a tela dele)
+            self.assertEqual(A.app.test_client().get(f"/convite/{tok2}").status_code, 410)                                                                           # uso único
+            self.assertIsNone(next(u for u in c2.get("/api/admin/users").json["users"] if u["username"] == "gabriel.santos")["convite_ate"])
+            r = c2.post("/api/admin/users", json={"usuarios": [{"username": "fabi", "role": "user"}], "password": ""}).json                                     # sem senha provisória: só o convite
+            self.assertEqual(len(r["ids"]), 1); self.assertTrue(next(u for u in c2.get("/api/admin/users").json["users"] if u["username"] == "fabi")["sem_senha"])
+            A.app.test_client().post("/cadastro", data={"username": "gui.pend", "password": "senha-do-gui1", "password2": "senha-do-gui1"})                          # pedido de acesso: sem convite (já escolheu a senha)
+            gp = next(u["id"] for u in c2.get("/api/admin/users").json["users"] if u["username"] == "gui.pend"); self.assertIn("Libere", c2.post(f"/api/admin/users/{gp}/convite").json["error"])
+            for n in ("bia", "caio", "edu.pedido", "fabi", "gui.pend", *A.auth.APROVADORES_IPI): c2.delete(f"/api/admin/users/{next(u['id'] for u in c2.get('/api/admin/users').json['users'] if u['username'] == n)}")
+            self.assertEqual(um("SELECT count(*) FROM convites WHERE usado_em IS NULL"), 0)                                  # remover a conta leva os convites
+            # QR code do acesso pelo celular: caminho só do próprio app. Update 24: endereço automático (IP atual do PC); o escolhido só vale se o PC estiver com ele
             q = c2.get("/api/sistema/qr.svg?d=/login?u=mariana"); self.assertEqual(q.mimetype, "image/svg+xml"); self.assertIn(b"<svg", q.data)
             q = c2.get("/api/sistema/qr.png?nome=mariana"); self.assertEqual(q.mimetype, "image/png"); self.assertIn("QR mariana.png", q.headers["Content-Disposition"])
             for d in ("//evil.com", "http://evil.com", "evil"):
                 with A.app.test_request_context("/", query_string={"d": d}): self.assertEqual(A._qr_url(), A._celular()["endereco"] + "/", d)                     # nunca leva para fora do app
-            self.assertTrue(c2.get("/api/sistema").json["celular"]["endereco"].startswith("http://192.168.11.107:"))
+            cel = c2.get("/api/sistema").json["celular"]; self.assertTrue(cel["auto"]); self.assertEqual(cel["endereco"], f"http://{A._ip_atual()}:5000"); self.assertFalse(cel["ip"].startswith("169.254."))
             for ip in ("10.0.0", "127.0.0.1", "abc", "300.1.1.1"): self.assertEqual(c2.put("/api/sistema/celular", json={"ip": ip}).status_code, 400, ip)
-            self.assertIn("192.168.11.200", c2.put("/api/sistema/celular", json={"ip": "192.168.11.200"}).json["endereco"]); self.assertIn("192.168.11.200", c2.get("/api/sistema").json["celular"]["endereco"])
-            c2.put("/api/sistema/celular", json={"ip": "192.168.11.107"})
+            r = c2.put("/api/sistema/celular", json={"ip": "192.168.250.250"}).json                                                       # um IP que o PC não tem: fica gravado, mas o app usa o atual e avisa
+            self.assertEqual((r["manual"], r["manual_ausente"], r["auto"]), ("192.168.250.250", True, False)); self.assertEqual(r["ip"], A._ip_atual())
+            with mock.patch.object(A, "_enderecos", return_value=["192.168.250.250"]), mock.patch.object(A, "_ip_atual", return_value="192.168.0.9"):
+                self.assertEqual(A._celular()["endereco"], "http://192.168.250.250:5000")                                                    # com o PC nesse IP, vale o escolhido
+                A.rules.set_setting("endereco_convites", "192.168.11.107|2026-12-03"); self.assertEqual(A._celular()["anterior"], {"ip": "192.168.11.107", "em": "2026-12-03"})   # IP dos convites mudou
+            self.assertTrue(c2.put("/api/sistema/celular", json={"ip": "auto"}).json["auto"])
             self.assertEqual(c2.get("/logout").status_code, 302); self.assertEqual(c2.get("/api/dashboard").status_code, 401)
             self.assertEqual(c2.get("/favicon.ico").status_code, 200)
             self.assertNotIn("senha-forte", sqlite3.connect(DB).execute("SELECT pw_hash FROM users").fetchone()[0])                                                      # só o hash
@@ -337,6 +366,19 @@ class Fluxo(unittest.TestCase):
         html = C.get("/dashboard").get_data(as_text=True); self.assertIn('href="/favicon.ico?v=3"', html); self.assertNotIn("favicon.svg", html)          # um ícone só: o ShockAbsorberData.ico
         self.assertNotIn('id="psd-fechar"', html)                                  # update 5: «Fechar o sistema» saiu da barra do topo (fica em Configurações › Sistema)
         s = C.get("/api/sistema").json; self.assertRegex(s["aberto_em"], r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d$"); self.assertTrue(s["endereco"]); self.assertNotIn("Pedidos de compra", html)
+
+    def test_12a_todo_icone_usado_existe_no_sprite(self):
+        """04/12/2026: o tools/icones.py do update 23 refez o sprite só com static/icons e o «pin» (alfinete do menu) sumiu sem erro nenhum."""
+        import re, glob
+        raiz = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        sprite = set(re.findall(r'id="i-([\w-]+)"', open(os.path.join(raiz, "static", "img", "icones.svg"), encoding="utf-8").read()))
+        usados = {}
+        for f in glob.glob(os.path.join(raiz, "templates", "*.html")) + glob.glob(os.path.join(raiz, "static", "js", "**", "*.js"), recursive=True) + [os.path.join(raiz, "app.py")]:
+            for n in re.findall(r'\bico\(\s*["\']([\w-]+)["\']', open(f, encoding="utf-8").read()): usados.setdefault(n, os.path.basename(f))
+        for x in A.PAGES: usados.setdefault(x[2], "app.PAGES")
+        self.assertGreater(len(usados), 40)
+        self.assertEqual({n: f for n, f in usados.items() if n not in sprite}, {})
+        self.assertIn('#i-pin"', C.get("/dashboard").get_data(as_text=True))
 
     def test_12b_update8_menu_abas_mapa_inmetro(self):
         html = C.get("/vendas").get_data(as_text=True)

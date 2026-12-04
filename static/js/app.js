@@ -177,10 +177,15 @@ document.addEventListener("click", async e => { if (!e.target.closest("#psd-fech
   const el = lg.closest(".nav-brand"); if (el.querySelector(".psd-gorro")) return;
   const g = document.createElement("img"); g.className = "psd-gorro"; g.src = "/static/img/gorro.svg"; g.alt = ""; g.setAttribute("aria-hidden", "true");
   el.classList.add("psd-com-gorro"); el.appendChild(g);
-  const poe = () => { const r = lg.getBoundingClientRect(), b = el.getBoundingClientRect(); if (!r.width) return; const w = Math.max(14, Math.round(r.height * 1.05));
-    Object.assign(g.style, { width: w + "px", left: Math.round(r.left - b.left + r.width * .175 - w * .18) + "px", top: Math.round(r.top - b.top - w * .62) + "px" }); };
-  if (lg.complete) poe(); else lg.addEventListener("load", poe);
-  addEventListener("resize", poe); new MutationObserver(poe).observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });          // menu fixo/recolhido muda o tamanho do logo
+  /* 04/12/2026: com o menu recolhido o logo fica escondido (0 px); a página que abria assim nunca posicionava o gorro, e ao passar o mouse ele caía
+     nas faixas. Agora o gorro segue o tamanho do próprio logo (ResizeObserver: recolher, abrir por cima, celular) e some enquanto o logo não aparece. */
+  const poe = () => { const r = lg.getBoundingClientRect(), b = el.getBoundingClientRect(); if (!r.width || !r.height) { g.style.visibility = "hidden"; return; }
+    const w = Math.max(14, Math.round(r.height * 1.05));
+    Object.assign(g.style, { visibility: "", width: w + "px", left: Math.round(r.left - b.left + r.width * .175 - w * .18) + "px", top: Math.round(r.top - b.top - w * .62) + "px" }); };
+  g.style.visibility = "hidden"; if (lg.complete) poe(); else lg.addEventListener("load", poe);
+  addEventListener("resize", poe); if (window.ResizeObserver) new ResizeObserver(poe).observe(lg);
+  const side = document.getElementById("psd-side"); if (side) ["mouseenter", "mouseleave", "focusin", "transitionend"].forEach(ev => side.addEventListener(ev, () => requestAnimationFrame(poe)));          // reforço: menu recolhido abrindo por cima
+  new MutationObserver(poe).observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
 })();
 
 /* ---- update 11: botão «Aprovação de IPI» do topo (só administrador): mostra quantos itens ainda faltam assinar ---- */

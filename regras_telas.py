@@ -189,8 +189,9 @@ def lista():
             "<b>Aprovadores</b> (perfil «Aprovador IPI»; logins mariana, gabriel.santos e gabriel.gusmao): veem só a tela deles, com os itens da etapa deles. O login identifica quem assina: "
             "o e-mail, a parte antes do @ ou um nome que comece por «mariana», «gabriel.santos» ou «gabriel.gusmao» («gabriel» sozinho não assina). A sessão deles dura 7 dias (celular); "
             "a dos demais, 12 horas. Com o acesso pela rede ligado, o sistema não fecha sozinho ao fechar a aba.",
-            "<b>Contas dos aprovadores</b>: as três contas nascem sozinhas na primeira abertura com login ligado, sem senha. Você digita uma senha provisória em "
-            "Configurações › Usuários e manda o «Convite» (QR code do endereço do celular, já com o usuário); no primeiro acesso cada um cria a sua senha.",
+            "<b>Contas dos aprovadores</b>: as três contas nascem sozinhas na primeira abertura com login ligado, sem senha. Em Configurações › Usuários, "
+            "o «Convite» de cada um gera um link de uso único (vale 7 dias) para mandar por WhatsApp, e-mail ou copiar: o link abre direto em «Crie a sua senha». "
+            "O link usa o IP atual deste computador e só abre na rede da empresa; se o computador trocar de rede, envie o convite de novo.",
             "<b>Na tela dos aprovadores</b>: «Selecionar todos» no topo (preso ao rolar), caixa por grupo de IPI e caixa em cada item em que a pessoa pode agir "
             "(falta a assinatura dela; para a Mariana, também os aprovados e os pendentes da Prexx). Ao marcar, a barra sobe de baixo com o número e «Assinar N», "
             "«Pendente aprovação Prexx» e «Aprovado Prexx». Assinar em lote pede confirmação e tem «Desfazer»."]),

@@ -100,7 +100,7 @@ button.nav-title:hover .ch{color:#DCE3F5}
   html.psd-mini #psd-side{position:fixed;inset:0 auto 0 0;width:64px;z-index:45;overflow-x:hidden;white-space:nowrap;transition:width .2s cubic-bezier(.2,.8,.2,1)}
   html.psd-mini #psd-side:hover,html.psd-mini #psd-side.abre{width:16rem;box-shadow:8px 0 28px rgb(2 6 23/.35);transition-delay:.08s}
   html.psd-mini #psd-side:not(:hover):not(.abre) :is(.nav-brand img,.nav-sub-t,.nav-busca,div.nav-title,.nav-item>span:not(.nav-ibox):not(.nav-badge),.gx-h>*){display:none}
-  html.psd-mini #psd-side:not(:hover):not(.abre) .nav-top{display:flex;flex-direction:column;align-items:center}
+  html.psd-mini #psd-side:not(:hover):not(.abre) .nav-top{display:flex;flex-direction:column;align-items:center;width:64px}          /* 04/12/2026: sem a largura, centrava em 16rem e o alfinete ficava fora da faixa */
   html.psd-mini #psd-side:not(:hover):not(.abre) .nav-brand{padding:18px 0 6px;align-items:center}
   html.psd-mini #psd-side:not(:hover):not(.abre) .psd-pin{position:static;margin:2px 0 6px}
   html.psd-mini #psd-side:not(:hover):not(.abre) .nav-item{justify-content:center;padding:8px 0}
@@ -222,6 +222,7 @@ details.sec summary{font-family:var(--fontd);font-size:15px}
 .hero .mini .num{font-family:var(--fontd);color:var(--tx)}
 /* etapa 21 (revisão de design): os quatro números da tela inicial em 2 × 2 — em linha eles quebravam 3 + 1 e o último ficava sozinho */
 .hero .mini{display:grid;grid-template-columns:repeat(2,max-content);gap:20px 48px}
+@media (max-width:900px){.hero{grid-template-columns:minmax(0,1fr)}.hero .mini{grid-template-columns:repeat(2,minmax(0,1fr));gap:16px 20px}.quick input{min-width:0}.quick .btn{flex:none}}          /* 04/12/2026: no celular a coluna ia a 415 px (busca + números) e a tela rolava para o lado */
 .quick input{min-height:2.75rem;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--tx);padding:10px 14px;font-size:16px}
 
 /* ---------- transição entre módulos (navegação do próprio navegador; o menu fica parado) ---------- */
@@ -269,6 +270,7 @@ a.psd-btn{text-decoration:none}.psd-btn.prim .psd-ico{color:#fff}
 .psd-seg button[aria-pressed=true]{background:var(--navy)!important;color:#fff;padding-left:19px!important}
 .psd-seg button[aria-pressed=true]::before{content:"";position:absolute;left:0;top:0;bottom:0;width:8px;background:var(--pf-sky);clip-path:var(--inc)}
 [data-theme=dark] .psd-seg button[aria-pressed=true]{background:var(--b600)!important}
+@media (max-width:900px){.psd-seg{max-width:100%;overflow-x:auto;scrollbar-width:none}.psd-seg button{flex:none;white-space:nowrap}}          /* 04/12/2026: no celular as 5 abas do IPI eram espremidas e o texto cortava; agora rolam de lado dentro da pílula */
 .psd-mais{display:grid;grid-template-columns:repeat(auto-fill,minmax(15rem,1fr));gap:14px 22px;padding:14px 16px;border:1px solid var(--line);border-radius:16px;background:var(--card)}
 .psd-mais-g.largo{grid-column:1/-1}
 .psd-mais-g .t{margin-bottom:6px;font:600 13px/1.25 var(--fontd);color:var(--mut)}
@@ -997,8 +999,9 @@ body.psd-aprov .ap-aviso button{border:0;background:none;color:inherit;font:600 
 /* celular */
 @media (max-width:900px){
   .ap-topo,.ap-main{padding-left:16px;padding-right:16px}.ap-topo .quem .nome,.ap-baixar .txt{display:none}
+  .ap-topo{flex-wrap:wrap;row-gap:12px}.ap-topo .quem{flex-wrap:wrap;justify-content:flex-end;row-gap:10px}.ap-topo #ap-como{order:5;flex-basis:100%;display:flex;justify-content:flex-end}          /* 04/12/2026: no modo master o seletor «Como…» empurrava o topo 170 px para fora da tela */
   .ap-main h2{font-size:24px}
-  .ap-etapas{grid-template-columns:repeat(2,minmax(0,1fr))}body.psd-aprov .ap-etapas button:nth-child(3){border-left:0}body.psd-aprov .ap-etapas button:nth-child(n+3){border-top:1px solid var(--ap-linha)}
+  .ap-etapas{grid-template-columns:repeat(2,minmax(0,1fr))}body.psd-aprov .ap-etapas button:nth-child(3){border-left:0}body.psd-aprov .ap-etapas button:nth-child(n+3){border-top:1px solid var(--ap-linha)}body.psd-aprov .ap-etapas button:last-child:nth-child(odd){grid-column:1/-1}
   .ap-gcab .tx{font-size:44px}.ap-gcab .tx small{font-size:20px}
   .ap-linha{grid-template-columns:var(--ap-sel,0px) minmax(0,1fr) minmax(0,1fr);grid-template-areas:"sel ipi sit" "sel cod cod" "sel vei vei" "sel am ag" "sel gu gu" "sel out out";gap:6px 14px;padding:14px 16px}
   .ap-linha .sel{grid-area:sel;align-self:start;padding-top:4px}.ap-linha .ipi{grid-area:ipi}.ap-linha .cod{grid-area:cod}.ap-linha .vei{grid-area:vei}
@@ -1245,3 +1248,29 @@ a.am-tag:hover{text-decoration:underline}
   .am-pl header,.am-pl footer{padding:14px 16px}.am-pl .corpo{padding:4px 16px 16px}
 }
 @media (prefers-reduced-motion:reduce){.am-pl,.am-pl.on,.am-plfundo{transition:none}}
+/* update 24: convite de primeiro acesso — link de uso único com WhatsApp, e-mail e copiar (Configurações › Usuários) */
+dialog.psd-convite{width:min(560px,calc(100vw - 32px))}
+dialog.psd-convite .c-body{padding:22px}
+.psd-cv-sub{margin:0 0 10px;font-size:14px;color:var(--mut)}.psd-cv-sub b{color:var(--tx)}
+.psd-cv-av{display:flex;gap:8px;align-items:flex-start;margin:0 0 10px;padding:9px 12px;border-radius:10px;font-size:13.5px;line-height:1.45;font-weight:600;color:#92400e;background:color-mix(in srgb,#f59e0b 14%,transparent)}
+.psd-cv-av.erro{color:var(--t-red-600);background:color-mix(in srgb,var(--pf-red) 10%,transparent)}
+[data-theme=dark] .psd-cv-av{color:#fbbf24}[data-theme=dark] .psd-cv-av.erro{color:#fca5a5}
+.psd-cv-av .psd-ico{flex:none;margin-top:2px}
+dialog.psd-convite .psd-qr{align-items:flex-start;margin-top:4px}
+dialog.psd-convite .psd-qr img{width:132px;height:132px}
+.psd-cv-msg{margin:0;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--hover);color:var(--tx);font-size:13.5px;line-height:1.5;overflow-wrap:anywhere;user-select:all}
+.psd-cv-ct{display:grid;grid-template-columns:1fr 1.4fr;gap:6px 12px;margin-top:14px}
+.psd-cv-ct label{display:flex;flex-direction:column;gap:4px;font-size:13px;font-weight:600;color:var(--tx)}
+.psd-cv-ct input{width:100%;height:38px;padding:0 10px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--tx);font:14px var(--font)}
+.psd-cv-ct input:focus{outline:none;border-color:var(--focus);box-shadow:0 0 0 2px color-mix(in srgb,var(--focus) 25%,transparent)}
+.psd-cv-ct small{grid-column:1/-1;font-size:12.5px;color:var(--mut)}.psd-cv-ct small.ok{color:var(--t-green-600,#059669);font-weight:600}.psd-cv-ct small.erro{color:var(--t-red-600);font-weight:600}
+.psd-cv-env{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+.psd-cv-env .psd-btn{white-space:nowrap}
+.psd-cv-pe{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:18px;padding-top:14px;border-top:1px solid var(--line)}
+.psd-cv-pe .sp{flex:1}
+.psd-cv-qr{font-size:13.5px;font-weight:600;color:var(--b600)}[data-theme=dark] .psd-cv-qr{color:var(--b300,#93b4ff)}
+@media (max-width:520px){
+  .psd-cv-ct{grid-template-columns:1fr}
+  .psd-cv-env .psd-btn{flex:1 1 100%;justify-content:center}
+  .psd-cv-pe .sp{display:none}.psd-cv-pe .psd-btn{flex:1 1 auto;justify-content:center}
+}

@@ -98,11 +98,10 @@ def acesso_celular():
     """Update 8: o app atende a rede (celular) além do próprio PC? Padrão: não. Lido ao abrir o app (app.py); mudar exige reabrir."""
     return (_setting("acesso_celular") or "0").strip() == "1"
 
-ENDERECO_CELULAR_PADRAO = "192.168.11.107"          # update 20: o IP do Wi-Fi deste notebook em 03/12/2026 (a reserva no DHCP fica com a TI)
-
 def endereco_celular():
-    """Update 20: o único IP que o celular usa (QR code, convites e o link dos rascunhos do Gmail). Fixo: não muda quando o PC troca de rede."""
-    return (_setting("endereco_celular") or ENDERECO_CELULAR_PADRAO).strip()
+    """Update 24: o IP escolhido à mão em Configurações › Sistema («Trocar o endereço»); vazio = automático (o IP atual do PC, app._celular).
+    Até o update 23 era fixo (192.168.11.107): o notebook troca de IP a cada rede e o link parava de abrir."""
+    return (_setting("endereco_celular") or "").strip()
 
 def goal_basis():
     """Base de contagem das metas: 'validacao' (padrão: validações ITALOC por SUGESTAO) ou 'recebido' (transições de status até ITEM RECEBIDO)."""

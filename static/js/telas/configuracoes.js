@@ -13,15 +13,42 @@
   const inp = (name, attrs = "") => `<input name="${name}" class="${campo} font-normal" ${attrs}>`;
   const aviso = id => `<span id="${id}" class="text-sm" role="status"></span>`;
   const sub = t => `<p class="mb-4 mt-0 text-sm text-mute">${t}</p>`;
-  /* update 20: convite de primeiro acesso — QR code que abre o login (endereço fixo) já com o usuário preenchido */
-  const convite = u => { const d = Object.assign(document.createElement("dialog"), { className: "psd-confirm psd-convite" }), path = "/login?u=" + encodeURIComponent(u);
-    d.innerHTML = `<form method="dialog"><div class="c-body"><div class="min-w-0 flex-1"><h3>Convite de ${esc(u)}</h3>
-      <div class="psd-qr"><img src="/api/sistema/qr.svg?d=${encodeURIComponent(path)}" alt="QR code do acesso de ${esc(u)}" width="168" height="168">
-        <div class="psd-qr-tx"><span class="psd-rot">Aponte a câmera do celular</span><b id="cvurl" class="tabular-nums"></b><span>Usuário <b>${esc(u)}</b> e a senha provisória que você passou. No primeiro acesso a pessoa cria a dela.</span></div></div></div></div>
-      <div class="c-acts"><a class="psd-btn" href="/api/sistema/qr.png?d=${encodeURIComponent(path)}&nome=${encodeURIComponent(u)}" download>Baixar QR code</a><button type="submit" class="psd-btn prim">Fechar</button></div></form>`;
-    J("/api/sistema").then(s => { const b = d.querySelector("#cvurl"); if (b) b.textContent = s.celular.endereco + path; }).catch(() => {});
-    d.addEventListener("close", () => d.remove()); d.addEventListener("click", e => { if (e.target === d) d.close(); });
-    document.body.appendChild(d); d.showModal(); };
+  /* update 24: convite de primeiro acesso = link de uso único (7 dias) que abre direto em «Crie a sua senha». Enviar por WhatsApp, Gmail ou copiar;
+     nada sai sozinho. Celular e e-mail da pessoa (opcionais) ficam salvos e preenchem o destinatário. lista = [{id, username}] (vários: «Próximo convite») */
+  const copiar = async t => { try { await navigator.clipboard.writeText(t); return true; } catch (e) {          /* http pelo IP da rede não é «seguro»: sem clipboard API */
+    const a = Object.assign(document.createElement("textarea"), { value: t }); a.style.cssText = "position:fixed;opacity:0"; document.body.appendChild(a); a.select();
+    let ok = false; try { ok = document.execCommand("copy"); } catch (er) { ok = false; } a.remove(); return ok; } };
+  const ddmm = s => s ? `${s.slice(8, 10)}/${s.slice(5, 7)}` : "";
+  const fone = t => { const d = String(t || "").replace(/\D/g, "").replace(/^55(?=\d{10,11}$)/, ""); return d.length === 11 ? `(${d.slice(0, 2)}) ${d.slice(2, 7)}-${d.slice(7)}` : d.length === 10 ? `(${d.slice(0, 2)}) ${d.slice(2, 6)}-${d.slice(6)}` : d; };
+  const convite = (lista, i = 0, aoFechar) => { const u = lista[i], d = Object.assign(document.createElement("dialog"), { className: "psd-confirm psd-convite" });
+    d.setAttribute("aria-labelledby", "cvt"); d.innerHTML = `<div class="c-body"><div class="min-w-0 flex-1"><h3 id="cvt">Convite de ${esc(u.username)}</h3><div id="cvc">${TW.carregando("Gerando o link…")}</div></div></div>`;
+    let fim = aoFechar; d.addEventListener("close", () => { d.remove(); if (fim) fim(); }); d.addEventListener("click", e => { if (e.target === d) d.close(); });
+    document.body.appendChild(d); d.showModal();
+    post(`/api/admin/users/${u.id}/convite`).then(r => { const c = r.celular, prox = lista[i + 1];
+      const wa = () => `https://wa.me/${(t => t && t.length <= 11 ? "55" + t : t)(String(r.telefone || "").replace(/\D/g, ""))}?text=${encodeURIComponent(r.texto)}`;
+      const gm = () => `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(r.email || "")}&su=${encodeURIComponent("Seu acesso ao PERFECT Shock Data")}&body=${encodeURIComponent(r.texto)}`;
+      const av = [!c.ativo ? `<p class="psd-cv-av erro">${TW.ico("circle-alert", "sm")}<span>O acesso pela rede está desligado: o link só abre neste computador. Ligue «Abrir o app pelo celular» em Sistema e feche e abra o app.</span></p>` : "",
+        c.anterior ? `<p class="psd-cv-av">${TW.ico("triangle-alert", "sm")}<span>O IP deste computador mudou. Os convites enviados${c.anterior.em ? ` até ${ddmm(c.anterior.em)}` : ""} usavam ${esc(c.anterior.ip)} e não abrem mais: envie de novo.</span></p>` : "",
+        c.manual_ausente ? `<p class="psd-cv-av">${TW.ico("triangle-alert", "sm")}<span>Este computador não está com o IP escolhido (${esc(c.manual)}): o convite usa o atual, ${esc(c.ip)}.</span></p>` : ""].join("");
+      d.querySelector("#cvc").innerHTML = `<p class="psd-cv-sub">Link de uso único, vale até <b>${ddmm(r.ate)}</b>. Abre direto em «Crie a sua senha»; um convite novo cancela este.</p>${av}
+        <div class="psd-qr"><img src="/api/sistema/qr.svg?d=${encodeURIComponent(r.path)}" alt="QR code do convite de ${esc(u.username)}" width="132" height="132">
+          <div class="psd-qr-tx"><span class="psd-rot">Mensagem</span><p class="psd-cv-msg">${esc(r.texto)}</p></div></div>
+        <div class="psd-cv-ct"><label>Celular<input name="telefone" inputmode="tel" autocomplete="off" placeholder="(11) 98765-4321" value="${esc(fone(r.telefone))}"></label>
+          <label>E-mail<input name="email" type="email" autocomplete="off" placeholder="nome@perfectbrasil.com.br" value="${esc(r.email || "")}"></label><small id="cvm" role="status">Opcional: preenche o destinatário e fica salvo.</small></div>
+        <div class="psd-cv-env"><a class="psd-btn prim" id="cvwa" target="_blank" rel="noopener">${TW.ico("message-circle", "sm")}WhatsApp</a><a class="psd-btn" id="cvgm" target="_blank" rel="noopener">${TW.ico("mail", "sm")}E-mail</a>
+          <button type="button" class="psd-btn" id="cvcp">${TW.ico("copy", "sm")}Copiar mensagem</button></div>
+        <div class="psd-cv-pe"><a class="psd-cv-qr" href="/api/sistema/qr.png?d=${encodeURIComponent(r.path)}&nome=${encodeURIComponent(u.username)}" download>Baixar QR code</a><span class="sp"></span>
+          <button type="button" class="psd-btn" data-fx>${prox ? "Fechar" : "Pronto"}</button>${prox ? `<button type="button" class="psd-btn prim" id="cvpx">Próximo: ${esc(prox.username)} (${i + 2} de ${lista.length})</button>` : ""}</div>`;
+      const liga = () => { d.querySelector("#cvwa").href = wa(); d.querySelector("#cvgm").href = gm(); }; liga();
+      d.querySelectorAll(".psd-cv-ct input").forEach(inp => inp.onchange = async () => { const m = d.querySelector("#cvm");
+        try { await J("/api/admin/users/" + u.id, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ [inp.name]: inp.value }) });
+          r[inp.name] = inp.name === "telefone" ? inp.value.replace(/\D/g, "") : inp.value.trim(); liga(); m.className = "ok"; m.textContent = inp.name === "telefone" ? "Celular salvo." : "E-mail salvo."; }
+        catch (er) { m.className = "erro"; m.textContent = er.message; } });
+      d.querySelector("#cvcp").onclick = async e => { const b = e.currentTarget, ok = await copiar(r.texto); PSDTW.toast(ok ? "Mensagem copiada: cole no WhatsApp, no e-mail ou onde preferir." : "Não deu para copiar: selecione a mensagem e copie.", { tom: ok ? undefined : "aviso" }); b.blur(); };
+      d.querySelector("[data-fx]").onclick = () => d.close();
+      const px = d.querySelector("#cvpx"); if (px) px.onclick = () => { const f = fim; fim = null; d.close(); convite(lista, i + 1, f); };
+    }).catch(er => { d.querySelector("#cvc").innerHTML = `<p class="psd-cv-av erro">${TW.ico("circle-alert", "sm")}<span>${esc(er.message)}</span></p><div class="psd-cv-pe"><span class="sp"></span><button type="button" class="psd-btn" data-fx>Fechar</button></div>`;
+      d.querySelector("[data-fx]").onclick = () => d.close(); }); };
   /* update 20: uma linha de «Novos usuários» (usuário + perfil) */
   const linhaNova = () => `<div class="psd-unovo grid gap-3 sm:grid-cols-[1fr_1fr_auto]">${inp("username", 'minlength="3" placeholder="usuário" aria-label="Usuário" autocomplete="off" autocapitalize="none"')}
     <select name="role" aria-label="Perfil" class="${campo} font-normal"><option value="user">Usuário</option><option value="aprovador_ipi">Aprovador IPI (só a aprovação de IPI)</option><option value="admin">Administrador</option></select>
@@ -74,14 +101,16 @@
     const avatar = u => u.avatar ? `<img src="/avatar/${u.id}?t=${Date.now()}" alt="Foto de ${esc(u.username)}" class="h-full w-full object-cover">` : esc((u.username || "?").slice(0, 1).toUpperCase());
     const semLogin = notice("<b>Login desligado neste computador.</b> O sistema está com <code>PSD_AUTH=off</code> (modo de desenvolvimento), por isso não há usuário para editar. Remova essa linha do arquivo <code>.env</code> e reinicie para usar contas.", "amber");
     /* update 8: «Acesso pelo celular» — o app passa a atender a rede da empresa; vale depois de reabrir o sistema */
-    /* update 20: um endereço só, fixo (rules.endereco_celular), com o QR code; o mesmo vai nos convites e nos rascunhos do Gmail */
+    /* update 20: um endereço só, com o QR code; o mesmo vai nos convites e nos rascunhos do Gmail. Update 24: automático (IP atual do PC); o escolhido só vale se o PC estiver com ele */
     const celular = c => { const muda = c.ligado !== c.ativo;
       return `<label class="psd-switch"><input type="checkbox" id="celsw" ${c.ligado ? "checked" : ""} ${admin ? "" : "disabled"}><span class="tr" aria-hidden="true"></span><span class="tx"><b>Abrir o app pelo celular</b><small>${c.ligado ? "Ligado: celulares na mesma rede abrem o app com o mesmo login" : "Desligado: o app só abre neste computador"}</small></span></label>
         ${muda ? notice(`Feche e abra o sistema para ${c.ligado ? "ligar" : "desligar"} o acesso pelo celular.`, "amber") : ""}
         <div class="psd-qr"><img src="/api/sistema/qr.svg?t=${Date.now()}" alt="QR code do endereço ${esc(c.endereco)}" width="168" height="168">
-          <div class="psd-qr-tx"><span class="psd-rot">Endereço do app no celular</span><b class="tabular-nums">${esc(c.endereco)}</b>
-            ${c.presente ? "" : `<span class="psd-qr-av">${TW.ico("triangle-alert", "sm")}Este computador não está com o IP ${esc(c.ip)} agora${c.ips.length ? ` (está com ${esc(c.ips.join(", "))})` : ""}: o celular não vai abrir o app por este endereço.</span>`}
-            <span class="flex flex-wrap gap-2"><a class="${mini}" href="/api/sistema/qr.png" download>Baixar QR code</a>${admin ? `<button type="button" class="${mini}" id="celip">Trocar o endereço</button>` : ""}</span></div></div>
+          <div class="psd-qr-tx"><span class="psd-rot">Endereço do app no celular (${c.auto ? "automático" : "escolhido"})</span><b class="tabular-nums">${esc(c.endereco)}</b>
+            ${c.presente ? "" : `<span class="psd-qr-av">${TW.ico("triangle-alert", "sm")}Este computador não está conectado à rede: o celular não vai abrir o app.</span>`}
+            ${c.manual_ausente ? `<span class="psd-qr-av">${TW.ico("triangle-alert", "sm")}Este computador não está com o IP escolhido (${esc(c.manual)}): o app usa o atual, ${esc(c.ip)}.</span>` : ""}
+            ${c.anterior ? `<span class="psd-qr-av">${TW.ico("triangle-alert", "sm")}O IP mudou: os convites enviados${c.anterior.em ? ` até ${ddmm(c.anterior.em)}` : ""} usavam ${esc(c.anterior.ip)} e não abrem mais. Envie de novo em Usuários.</span>` : ""}
+            <span class="flex flex-wrap gap-2"><a class="${mini}" href="/api/sistema/qr.png" download>Baixar QR code</a>${admin ? `<button type="button" class="${mini}" id="celip">Trocar o endereço</button>${c.auto ? "" : `<button type="button" class="${mini}" id="celauto">Usar o automático</button>`}` : ""}</span></div></div>
         <div class="mt-2">${aviso("celm")}</div>`; };
     const acoes = (btn, id) =>`<div class="flex flex-wrap items-center gap-3 sm:col-span-2">${btn}${aviso(id)}</div>`;
     const PANES = {
@@ -108,18 +137,21 @@
          convite com QR code; vários usuários de uma vez */
       usuarios: async () => { const d = await J("/api/admin/users"), pend = d.users.filter(u => u.role === "pendente").length;
         const PERF = [["admin", "Administrador"], ["user", "Usuário"], ["aprovador_ipi", "Aprovador IPI"]];
-        const estado = u => u.role === "pendente" ? badge("pediu acesso", "amber") : u.sem_senha ? badge("sem senha: defina a provisória", "red") : u.trocar_senha ? badge("cria a senha no 1º acesso", "slate") : "";
+        /* update 24: «convite até dd/mm» enquanto o link vale; sem senha e sem convite = «sem senha: envie o convite» */
+        const estado = u => u.role === "pendente" ? badge("pediu acesso", "amber") : u.convite_ate && (u.sem_senha || u.trocar_senha) ? badge(`convite até ${ddmm(u.convite_ate)}`, "blue")
+          : u.sem_senha ? badge("sem senha: envie o convite", "red") : u.trocar_senha ? badge("cria a senha no 1º acesso", "slate") : "";
+        const contato = u => [u.telefone ? fone(u.telefone) : "", u.email || ""].filter(Boolean).map(esc).join(", ");
         const perfis = (sel, attr) => `<select ${attr} class="rounded-lg border border-line bg-card px-2 py-1 text-sm text-ink">${sel === "pendente" ? '<option value="pendente" selected>Aguardando liberação</option>' : ""}${PERF.map(([v, t]) => `<option value="${v}" ${sel === v ? "selected" : ""}>${t}</option>`).join("")}</select>`;
         return (pend ? notice(`<b>${nf(pend)} ${pend === 1 ? "pedido de acesso" : "pedidos de acesso"}</b> pelo «Criar acesso» da tela de entrada. Escolha o perfil para liberar, ou remova.`, "amber") : "")
           + card("Usuários", sub("Administradores podem alterar metas, regras, backups e usuários. Sempre existe ao menos um administrador.") + TW.table([{ h: "Usuário" }, { h: "Perfil" }, { h: "Último acesso" }, { h: "" }],
-            d.users.map(u => [`<span class="flex flex-wrap items-center gap-1.5"><b>${esc(u.username)}</b>${u.id === d.me ? badge("você", "blue") : ""}${estado(u)}</span>`, perfis(u.role, `data-role="${u.id}"`),
+            d.users.map(u => [`<span class="flex flex-wrap items-center gap-1.5"><b>${esc(u.username)}</b>${u.id === d.me ? badge("você", "blue") : ""}${estado(u)}</span>${contato(u) ? `<small class="block text-xs text-mute">${contato(u)}</small>` : ""}`, perfis(u.role, `data-role="${u.id}"`),
               u.last_login ? TW.dmy(u.last_login) : "—", `<span class="flex gap-1">${u.role === "pendente" ? "" : `<button type="button" class="${mini}" data-rp="${u.id}" data-n="${esc(u.username)}">${u.id === d.me ? "Trocar senha" : "Senha provisória"}</button>`}
-                ${u.id === d.me || u.role === "pendente" ? "" : `<button type="button" class="${mini}" data-cv="${esc(u.username)}">Convite</button>`}${u.id === d.me ? "" : `<button type="button" class="${mini}" data-du="${u.id}" data-n="${esc(u.username)}">Remover</button>`}</span>`]), { h: "max-h-[50vh]" })
+                ${u.id === d.me || u.role === "pendente" ? "" : `<button type="button" class="${mini}" data-cv="${u.id}" data-n="${esc(u.username)}">Convite</button>`}${u.id === d.me ? "" : `<button type="button" class="${mini}" data-du="${u.id}" data-n="${esc(u.username)}">Remover</button>`}</span>`]), { h: "max-h-[50vh]" })
             + `<div class="mt-2">${aviso("um")}</div>`)
-          + card("Novos usuários", sub("Cadastre uma ou várias pessoas de uma vez. A senha provisória vale para todas: cada uma cria a sua no primeiro acesso.")
+          + card("Novos usuários", sub("Cadastre uma ou várias pessoas de uma vez. Depois de criar, envie o convite de cada uma: o link abre direto em «Crie a sua senha».")
             + `<form id="fn" class="flex flex-col gap-3"><div id="fnl" class="flex flex-col gap-3">${linhaNova()}</div>
               <button type="button" class="${mini} self-start" id="fnmais">${TW.ico("plus", "sm")} Outra pessoa</button>
-              <div class="grid gap-4 sm:grid-cols-2">${rot("Senha provisória", inp("password", 'type="password" required minlength="6" autocomplete="new-password"'), "Mínimo de 6 caracteres.")}</div>
+              <div class="grid gap-4 sm:grid-cols-2">${rot("Senha provisória (opcional)", inp("password", 'type="password" minlength="6" autocomplete="new-password"'), "Deixe vazio para usar só o convite. Se preencher, mínimo de 6 caracteres e vale para todos.")}</div>
               <div class="flex flex-wrap items-center gap-3"><button class="${primario}" type="submit">Criar usuários</button>${aviso("fnm")}</div></form>`); },
       regras: async () => { const d = await J("/api/settings");
         return card("Regras de negócio", sub("Valem para listas, contadores, metas e sugestões de compra.") + `<form id="fr" class="grid gap-4 sm:grid-cols-2">
@@ -141,9 +173,10 @@
     const wire = {
       sistema() {          /* o clique em «Fechar o sistema» (#psd-fechar) é tratado em app.js, com a confirmação */
         const sw = $("#celsw"); if (sw) sw.onchange = async () => { try { await put("/api/sistema/celular", { ligado: sw.checked }); show(); } catch (e) { sw.checked = !sw.checked; msg("celm", e.message, true); } };
-        const ip = $("#celip"); if (ip) ip.onclick = async () => { const v = await PSDTW.confirmar({ titulo: "Endereço do app no celular", texto: "O IP que o QR code, os convites e os rascunhos do Gmail usam. Só mude se a TI trocar o IP deste computador.",
-            campo: { tipo: "text", rotulo: "IP (ex.: 192.168.11.107)", min: 7 }, botao: "Salvar endereço", icone: "settings" });
+        const ip = $("#celip"); if (ip) ip.onclick = async () => { const v = await PSDTW.confirmar({ titulo: "Endereço do app no celular", texto: "Por padrão o app usa o IP atual deste computador. Escolha um IP só se a TI reservar um para ele: vale enquanto o computador estiver com esse IP.",
+            campo: { tipo: "text", rotulo: "IP (ex.: 192.168.0.179)", min: 7 }, botao: "Salvar endereço", icone: "settings" });
           if (v) try { await put("/api/sistema/celular", { ip: v }); show(); } catch (e) { msg("celm", e.message, true); } };
+        const au = $("#celauto"); if (au) au.onclick = async () => { try { await put("/api/sistema/celular", { ip: "auto" }); show(); } catch (e) { msg("celm", e.message, true); } };          /* update 24 */
       },
       perfil() {
         const f = $("#avf"); if (f) f.onchange = async () => { if (!f.files[0]) return; const fd = new FormData(); fd.append("file", f.files[0]); msg("avm", "Enviando…"); try { await J("/api/auth/avatar", { method: "POST", body: fd }); location.reload(); } catch (e) { msg("avm", e.message, true); } };
@@ -168,7 +201,7 @@
         pane.onclick = async e => { const rp = e.target.closest("[data-rp]"), du = e.target.closest("[data-du]"), cv = e.target.closest("[data-cv]");
           if (e.target.closest("#fnmais")) { $("#fnl").insertAdjacentHTML("beforeend", linhaNova()); $$("#fnl [name=username]").pop().focus(); return; }
           if (e.target.closest("[data-tira]")) { const l = e.target.closest(".psd-unovo"); if ($$("#fnl .psd-unovo").length > 1) l.remove(); else l.querySelector("[name=username]").value = ""; return; }
-          if (cv) return convite(cv.dataset.cv);
+          if (cv) return convite([{ id: +cv.dataset.cv, username: cv.dataset.n }], 0, show);
           if (rp) { const eu = rp.textContent.startsWith("Trocar");
             const pw = await PSDTW.confirmar({ titulo: eu ? "Trocar a sua senha" : `Senha provisória de ${rp.dataset.n}`, texto: eu ? "" : "Passe a senha à pessoa: no primeiro acesso ela cria a dela.",
               campo: { tipo: "password", rotulo: eu ? "Nova senha (mínimo 8 caracteres)" : "Senha provisória (mínimo 6 caracteres)", min: eu ? 8 : 6 }, botao: "Salvar senha", icone: "settings" });
@@ -179,7 +212,8 @@
           const usuarios = $$("#fnl .psd-unovo").map(l => ({ username: l.querySelector("[name=username]").value.trim(), role: l.querySelector("[name=role]").value })).filter(x => x.username);
           if (!usuarios.length) return msg("fnm", "Escreva ao menos um usuário.", true);
           try { const r = await post("/api/admin/users", { usuarios, password: fn.querySelector("[name=password]").value });
-            PSDTW.toast(`${r.criados.length === 1 ? "Usuário criado" : r.criados.length + " usuários criados"}: ${r.criados.join(", ")}.${r.erros.length ? " Não criados: " + r.erros.join("; ") : ""}`, { tom: r.erros.length ? "aviso" : undefined }); show(); }
+            PSDTW.toast(`${r.criados.length === 1 ? "Usuário criado" : r.criados.length + " usuários criados"}: ${r.criados.join(", ")}.${r.erros.length ? " Não criados: " + r.erros.join("; ") : ""}`, { tom: r.erros.length ? "aviso" : undefined }); show();
+            if (r.ids && r.ids.length) convite(r.ids.map((id, k) => ({ id, username: r.criados[k] })), 0, show); }          /* update 24: o convite de cada um, em sequência */
           catch (er) { msg("fnm", er.message, true); } };
       },
       regras() { const fr = $("#fr"); fr.onsubmit = async e => { e.preventDefault(); try { await put("/api/settings", Object.fromEntries(new FormData(fr))); msg("frm", "Regras salvas. Listas, contadores e metas já usam o novo critério."); } catch (er) { msg("frm", er.message, true); } }; },
