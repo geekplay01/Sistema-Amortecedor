@@ -177,11 +177,10 @@ def lista():
             "<b>Avisar</b>: «Liberar para aprovação» e os botões «Avisar» abrem um rascunho no Gmail para os aprovadores da etapa, com a lista dos itens e o link da tela deles. "
             "Nada é enviado sozinho. Na tela deles aparece «N itens novos desde a sua última visita».",
             "<b>Recentemente aprovados</b>: os aprovados pelo Gabriel Gusmão no mês corrente; na virada do mês passam para <b>Já aprovados</b>.",
-            "<b>Prexx</b> (só você e a Mariana veem): o quadro «Envio para a Prexx» fica sempre na tela dela, com o número de itens aprovados esperando o envio. "
-            "Três passos: <b>1.</b> baixar a planilha (modelo de IPI); <b>2.</b> abrir o rascunho no Gmail de quem clica, Para a Bruna e a Maria (Prexx) e Cópia você "
-            "(o e-mail de administrador cadastrado em Configurações › Usuários); <b>3.</b> depois de enviar, marcar os itens como <b>Pendente aprovação Prexx</b> "
-            "(tem «Desfazer»). Nada é enviado sozinho. Quando a Prexx aprova, marque <b>Aprovado Prexx</b> na lista. Com 0 itens, o quadro diz onde os itens estão "
-            "(esperando Mariana e Gabriel Santos, esperando Gabriel Gusmão). «Últimos envios» guarda os 6 últimos, com a situação de cada um e a planilha para baixar de novo.",
+            "<b>Prexx</b> (só você e a Mariana veem): selecione os itens «IPI aprovado» e use <b>Enviar para a Prexx</b> na barra de baixo. O sistema baixa a planilha "
+            "(modelo de IPI) e abre o rascunho no Gmail de quem clica, Para a Bruna e a Maria (Prexx), Cópia você (o e-mail de administrador cadastrado em "
+            "Configurações › Usuários) e um texto básico; anexe a planilha e envie. Depois, ele pergunta se marca os itens como <b>Pendente aprovação Prexx</b> "
+            "(tem «Desfazer»). Nada é enviado sozinho. Quando a Prexx aprova, selecione e marque <b>Aprovado Prexx</b>.",
             "<b>Sugestão de IPI</b> (10,4 = leve e passeio; 2,6 = utilitário e pesado), nesta ordem: família Linha pesada; linha do catálogo (Leve; Pick-up e utilitários ou Pesada); "
             "Fraga (caminhões e ônibus); palavras da aplicação (pick-up, furgão, cargo, van, caminhão, cabine, ônibus; «exceto …» não conta); o IPI que o mesmo veículo já teve no servidor "
             "(sem o próprio código; «misto» quando teve os dois); senão 10,4 para conferir.",
@@ -189,7 +188,7 @@ def lista():
             "Pedido confirmado ou Finalizando CIT sem IPI; IPI diferente de 10,4 e 2,6; e-mail de aprovação antigo confirmado há mais de 7 dias sem resposta.",
             "<b>Próximos cadastros</b>: os itens em andamento ainda sem negociação finalizada (Em cotação e Pedido confirmado), com a sugestão. Na tela dos aprovadores "
             "(os três veem, só para consulta) aparecem no fim, separados por IPI (pela regra), com o motivo («padrão, conferir» em laranja), o filtro Em cotação / Pedido confirmado "
-            "e «Mostrar mais»; a busca do topo vale também ali.",
+            "e «Mostrar mais»; a busca do topo vale também ali. Ficam ocultos para eles até você ligar «Mostrar na tela dos aprovadores» na aba Próximos cadastros.",
             "<b>Aprovadores</b> (perfil «Aprovador IPI»; logins mariana, gabriel.santos e gabriel.gusmao): veem só a tela deles, com os itens da etapa deles. O login identifica quem assina: "
             "o e-mail, a parte antes do @ ou um nome que comece por «mariana», «gabriel.santos» ou «gabriel.gusmao» («gabriel» sozinho não assina). A sessão deles dura 7 dias (celular); "
             "a dos demais, 12 horas. Com o acesso pela rede ligado, o sistema não fecha sozinho ao fechar a aba.",

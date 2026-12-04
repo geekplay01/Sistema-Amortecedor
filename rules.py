@@ -98,6 +98,10 @@ def acesso_celular():
     """Update 8: o app atende a rede (celular) além do próprio PC? Padrão: não. Lido ao abrir o app (app.py); mudar exige reabrir."""
     return (_setting("acesso_celular") or "0").strip() == "1"
 
+def ipi_proximos_aprovadores():
+    """Update 25 (ajuste de 04/12/2026): a tela dos aprovadores mostra os «Próximos cadastros»? Padrão: não (ocultos). Liga/desliga no Monitoramento de IPI."""
+    return (_setting("ipi_proximos_aprovadores") or "0").strip() == "1"
+
 def endereco_celular():
     """Update 24: o IP escolhido à mão em Configurações › Sistema («Trocar o endereço»); vazio = automático (o IP atual do PC, app._celular).
     Até o update 23 era fixo (192.168.11.107): o notebook troca de IP a cada rede e o link parava de abrir."""

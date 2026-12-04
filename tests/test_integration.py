@@ -450,11 +450,18 @@ class Fluxo(unittest.TestCase):
             self.assertEqual(post(c2, "/api/ipi/status", acao="liberar", ids=ids).status_code, 403); self.assertEqual(c2.post("/api/ipi/envio").status_code, 403)
             ap = c2.get("/api/ipi/aprovador").json
             self.assertEqual((ap["voce"]["chave"], ap["voce"]["etapa"], ap["prexx"]), ("gabriel", 1, False))
-            # update 25 · Q6: próximos cadastros = DES em cotação ou com pedido confirmado, fora da lista, com o IPI pela regra (os três veem)
+            # update 25 · Q6: próximos cadastros = DES em cotação ou com pedido confirmado, fora da lista, com o IPI pela regra
+            # ajuste de 04/12: ocultos na tela dos aprovadores até o administrador ligar «Mostrar na tela dos aprovadores»
+            self.assertIsNone(ap["proximos"]); self.assertFalse(c4.get("/api/ipi").json["proximos_aprovadores"])
+            self.assertEqual(c2.put("/api/ipi/proximos-aprovadores", json={"mostrar": True}).status_code, 403)
+            self.assertTrue(c4.put("/api/ipi/proximos-aprovadores", json={"mostrar": True}).json["proximos_aprovadores"])
+            self.assertTrue(c4.get("/api/ipi").json["proximos_aprovadores"]); ap = c2.get("/api/ipi/aprovador").json
             PX = ap["proximos"]; self.assertTrue(PX, "o banco sintético deveria ter DES em cotação ou com pedido confirmado")
             self.assertTrue(all(r["status"] in ("EM COTAÇÃO", "PEDIDO CONFIRMADO") and r["sug"] in (10.4, 2.6) and r["regra"] and r["id"] not in ids for r in PX))
             self.assertEqual({r["id"] for r in PX}, {r["id"] for r in d["proximos"] if r["status"] in ("EM COTAÇÃO", "PEDIDO CONFIRMADO")})
             self.assertEqual(len(c5.get("/api/ipi/aprovador").json["proximos"]), len(PX))
+            self.assertFalse(c4.put("/api/ipi/proximos-aprovadores", json={"mostrar": False}).json["proximos_aprovadores"])
+            self.assertIsNone(c2.get("/api/ipi/aprovador").json["proximos"])
             self.assertEqual(sorted(l["id"] for l in ap["itens"]), sorted(ids)); self.assertEqual(ap["novos"], 6)          # só o que foi liberado; tudo novo na 1ª visita
             c2.get("/aprovacao-ipi"); self.assertEqual(c2.get("/api/ipi/aprovador").json["novos"], 0)                       # na visita seguinte, nada novo
             x2 = c2.get("/api/ipi/aprovador/planilha.xlsx"); wb2 = openpyxl.load_workbook(_io.BytesIO(x2.data))
@@ -476,24 +483,21 @@ class Fluxo(unittest.TestCase):
             self.assertEqual(sorted(l["id"] for l in c4.get("/api/ipi?lista=recentes").json["itens"]), sorted(ids[:4]))
             # Prexx: só a Mariana (e o master); os Gabriels veem só «IPI aprovado»
             ap3 = c3.get("/api/ipi/aprovador").json; self.assertEqual((ap3["prexx"], ap3["prexx_pendentes"], ap3["kpi"]["recentes"]), (True, 4, 4))
-            # update 25: o quadro da Prexx (sempre visível para ela), Para a Bruna e a Maria, Cópia o e-mail do administrador; passo 3 com histórico e desfazer
-            q = ap3["prexx_quadro"]; self.assertEqual((q["n"], sorted(q["ids"]), q["historico"], q["por"]["10.4"] + q["por"]["2.6"]), (4, sorted(ids[:4]), [], 4))
-            self.assertIsNone(c2.get("/api/ipi/aprovador").json["prexx_quadro"])
-            self.assertEqual(c2.post("/api/ipi/aprovador/prexx", json={}).status_code, 403)
-            p = c3.post("/api/ipi/aprovador/prexx", json={"ids": q["ids"]}).json
+            # update 25 (ajuste de 04/12): ela seleciona os itens e envia pela barra; Para a Bruna e a Maria, Cópia o e-mail do administrador, texto básico + planilha
+            self.assertNotIn("prexx_quadro", ap3); sel_px = sorted(ids[:4])
+            self.assertEqual(c2.post("/api/ipi/aprovador/prexx", json={"ids": sel_px}).status_code, 403)
+            p = c3.post("/api/ipi/aprovador/prexx", json={"ids": sel_px}).json
             self.assertEqual((p["itens"], p["cc"]), (4, [])); self.assertIn("to=bruna.quirino%40prexx.com.br%2Cmaria.rodrigues%40prexx.com.br&cc=&", p["gmail"])
             con = sqlite3.connect(DB); con.execute("UPDATE users SET email='adm@teste.invalid' WHERE username='adm_teste_ipi'"); con.commit(); con.close()
-            p = c3.post("/api/ipi/aprovador/prexx", json={"ids": q["ids"]}).json; self.assertEqual(p["cc"], ["adm@teste.invalid"]); self.assertIn("cc=adm%40teste.invalid&", p["gmail"])
+            p = c3.post("/api/ipi/aprovador/prexx", json={"ids": sel_px}).json; self.assertEqual(p["cc"], ["adm@teste.invalid"]); self.assertIn("cc=adm%40teste.invalid&", p["gmail"])
             x3 = c3.get(p["xlsx"]); self.assertEqual(x3.status_code, 200); self.assertEqual(openpyxl.load_workbook(_io.BytesIO(x3.data)).active.max_row, 5)
-            marca = lambda cl: cl.post("/api/ipi/aprovador/prexx/marcar", json={"ids": q["ids"]})
+            marca = lambda cl: cl.post("/api/ipi/aprovador/prexx/marcar", json={"ids": sel_px})
             self.assertEqual(marca(c2).status_code, 403); m = marca(c3).json; self.assertEqual(m["n"], 4); self.assertEqual(marca(c3).status_code, 400)          # marcar de novo: nada aprovado
-            h = c3.get("/api/ipi/aprovador").json["prexx_quadro"]; self.assertEqual((h["n"], len(h["historico"]), h["historico"][0]["pxp"], h["historico"][0]["itens"]), (0, 1, 4, 4))
-            self.assertEqual(h["caminho"], {"etapa1": 1, "etapa2": 0, "ressalva": 1})
-            self.assertEqual(c3.get(f"/api/ipi/aprovador/prexx/envio/{m['id']}.xlsx").status_code, 200); self.assertEqual(c2.get(f"/api/ipi/aprovador/prexx/envio/{m['id']}.xlsx").status_code, 403)
+            self.assertEqual(c3.get(f"/api/ipi/aprovador/prexx/envio/{m['id']}.xlsx").status_code, 404)                     # a planilha de cada envio saiu com o quadro
+            self.assertEqual(c2.delete(f"/api/ipi/aprovador/prexx/envio/{m['id']}").status_code, 403)
             self.assertEqual(c3.delete(f"/api/ipi/aprovador/prexx/envio/{m['id']}").json["n"], 4)                             # desfazer: voltam a «IPI aprovado»
-            h = c3.get("/api/ipi/aprovador").json["prexx_quadro"]; self.assertEqual((h["n"], h["historico"]), (4, []))
+            self.assertEqual(c3.get("/api/ipi/aprovador").json["prexx_pendentes"], 4)
             self.assertEqual(marca(c3).json["n"], 4); self.assertEqual(acao(c3, acao="prexx", ids=p["ids"][:1], estado="ok").json["n"], 1)
-            h = c3.get("/api/ipi/aprovador").json["prexx_quadro"]["historico"][0]; self.assertEqual((h["pxp"], h["pxok"], h["voltou"]), (3, 1, 0))
             K3 = c3.get("/api/ipi/aprovador").json["kpi"]; self.assertEqual((K3["pxp"], K3["pxok"], K3["aprovado"]), (3, 1, 0))
             K2b = c2.get("/api/ipi/aprovador").json["kpi"]; self.assertEqual((K2b["pxp"], K2b["pxok"], K2b["aprovado"]), (0, 0, 4))
             # o IPI do servidor mudou: a assinatura perde a validade
@@ -514,6 +518,7 @@ class Fluxo(unittest.TestCase):
         finally:
             os.environ["PSD_AUTH"] = "off"
             c = sqlite3.connect(DB); c.execute(f"DELETE FROM users WHERE username IN ({','.join('?' * len(U))})", [u[0] for u in U]); c.execute("DELETE FROM ipi_prexx_envios")
+            c.execute("CREATE TABLE IF NOT EXISTS app_settings(key TEXT PRIMARY KEY, value TEXT, updated_by TEXT, updated_at TEXT DEFAULT CURRENT_TIMESTAMP)"); c.execute("DELETE FROM app_settings WHERE key='ipi_proximos_aprovadores'")
             if extra_antes is not None: c.execute("UPDATE rd_projects SET extra=? WHERE id=?", (extra_antes, rid))
             c.commit(); c.close()
 

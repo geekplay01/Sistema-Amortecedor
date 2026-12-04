@@ -920,52 +920,6 @@ body.psd-aprov .ap-chave:disabled{opacity:.5;cursor:default}
 .ap-sit.etapa2{color:var(--ap-esp-tx)}.ap-sit.etapa2 i{background:var(--ap-esp)}
 /* update 19: itens novos desde a visita anterior; envio para a Prexx (só a Mariana e o master) */
 .ap-novos{display:flex;align-items:center;gap:8px;margin:-10px 0 0;font:500 14px var(--fontd);color:var(--ap-esp-tx)}.ap-novos i{width:9px;height:9px;border-radius:50%;background:var(--ap-esp)}
-/* update 25 (maquete aprovada em 04/12/2026): quadro «Envio para a Prexx», sempre visível para a Mariana e o master; 3 passos e os últimos envios */
-.ap-px{border:1px solid var(--ap-linha);border-radius:16px;background:var(--ap-sup);display:grid;grid-template-columns:minmax(14rem,.9fr) minmax(0,2fr);overflow:hidden}
-.ap-px .ap-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px}.ap-px .ap-btn svg{width:16px;height:16px;flex:none}
-.ap-px-num{padding:22px 24px;border-right:1px solid var(--ap-linha);display:flex;flex-direction:column;gap:6px}
-.ap-px-num h3{margin:0;font:500 15px var(--fontd);color:var(--ap-apoio)}
-.ap-px-num .n{font:600 52px/1 var(--fontd);font-variant-numeric:tabular-nums;color:var(--ap-tx)}.ap-px-num .n small{font:500 16px var(--fontd);color:var(--ap-apoio);margin-left:6px}
-.ap-px.vazio .ap-px-num .n{color:var(--ap-fraco)}
-.ap-px-num .de{font-size:13px;color:var(--ap-apoio)}
-.ap-px-num .por{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
-.ap-px-num .por span{display:inline-flex;align-items:center;gap:6px;height:26px;padding:0 10px;border-radius:999px;background:var(--ap-sup2);font:500 12.5px var(--fontd);color:var(--ap-tx)}
-.ap-px-num .por i,.ap-px-cam i,.ap-px-hist .st i{width:8px;height:8px;border-radius:50%;background:var(--c);flex:none}
-.ap-px-num .quem{margin-top:auto;padding-top:14px;font-size:12.5px;color:var(--ap-apoio)}.ap-px-num .quem b{color:var(--ap-tx);font-weight:600}
-.ap-px-pas{list-style:none;margin:0;padding:8px 0;display:flex;flex-direction:column}
-.ap-px-pas>li{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:14px;align-items:center;padding:14px 22px}
-.ap-px-pas>li+li{border-top:1px solid color-mix(in srgb,var(--ap-linha) 70%,transparent)}
-.ap-px-pas .bo{width:32px;height:32px;border-radius:50%;border:1.5px solid var(--ap-linha);display:grid;place-items:center;font:600 15px var(--fontd);color:var(--ap-apoio);background:var(--ap-fundo)}
-.ap-px-pas .bo svg{display:none;width:16px;height:16px}
-.ap-px-pas li.atual .bo{border-color:var(--ap-ok);color:var(--ap-ok)}
-.ap-px-pas li.feito .bo{background:var(--ap-ok);border-color:var(--ap-ok);color:var(--ap-sobre-ok)}.ap-px-pas li.feito .bo b{display:none}.ap-px-pas li.feito .bo svg{display:block}
-.ap-px-pas .tx{min-width:0}.ap-px-pas .tx>b{display:block;font:500 16px var(--fontd)}.ap-px-pas .tx>span{display:block;font-size:13px;color:var(--ap-apoio)}
-.ap-px-pas li.feito .tx>b{color:var(--ap-apoio)}
-.ap-px-arq{display:inline-flex;align-items:center;gap:10px;margin-top:10px;padding:8px 12px 8px 10px;max-width:100%;border:1px dashed color-mix(in srgb,var(--ap-ok) 60%,var(--ap-linha));border-radius:10px;background:color-mix(in srgb,var(--ap-ok) 7%,var(--ap-fundo))}
-.ap-px-arq .xl{width:28px;height:34px;border-radius:4px;background:#1D6F42;flex:none;display:grid;place-items:center;color:#fff;font:700 11px var(--fontd)}
-.ap-px-arq b{display:block;font:500 13.5px var(--fontd);color:var(--ap-tx);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ap-px-arq small{font-size:12px;color:var(--ap-apoio)}
-.ap-px-mail{margin:10px 0 0;display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 10px;font-size:13px;padding:10px 12px;border-radius:10px;background:var(--ap-fundo);border:1px solid var(--ap-linha)}
-.ap-px-mail dt{color:var(--ap-apoio)}.ap-px-mail dd{margin:0;color:var(--ap-tx);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.ap-px-falta{padding:22px 24px;display:flex;flex-direction:column;gap:14px}
-.ap-px-falta p{margin:0;font-size:15px;max-width:60ch}.ap-px-falta p b{font-weight:600}
-.ap-px-cam{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
-.ap-px-cam span{display:inline-flex;align-items:center;gap:8px;height:30px;padding:0 12px;border-radius:999px;border:1px solid var(--ap-linha);font:500 13px var(--fontd)}
-.ap-px-cam svg{width:16px;height:16px;color:var(--ap-fraco)}
-.ap-px-dica{font-size:12.5px;color:var(--ap-esp-tx)}
-.ap-px-hist{grid-column:1/-1;border-top:1px solid var(--ap-linha);padding:12px 24px 16px}
-.ap-px-hist summary{cursor:pointer;font:500 14px var(--fontd);color:var(--ap-apoio);padding:4px 0}
-.ap-px-hist ul{list-style:none;margin:8px 0 0;padding:0;display:flex;flex-direction:column;gap:2px}
-.ap-px-hist li{display:grid;grid-template-columns:7.5rem 6rem minmax(0,1fr) auto auto;gap:12px;align-items:center;padding:6px 0;font-size:13px;border-top:1px solid color-mix(in srgb,var(--ap-linha) 60%,transparent)}
-.ap-px-hist li>b{font:500 13.5px var(--fontd);font-variant-numeric:tabular-nums}
-.ap-px-hist .st{display:inline-flex;align-items:center;gap:6px;margin-right:10px}
-.ap-px-hist a{color:var(--ap-leve);font:500 13px var(--fontd);text-decoration:none}.ap-px-hist a:hover{text-decoration:underline}
-body.psd-aprov .ap-px-hist button{background:none;border:0;padding:0;cursor:pointer;color:var(--ap-esp-tx);font:500 13px var(--fontd)}
-.ap-px-hist .nada{color:var(--ap-fraco);font-size:13px;margin:6px 0 0}
-@keyframes ap-chega{from{transform:translateY(-6px) scale(.96);opacity:0}to{transform:none;opacity:1}}
-@media (prefers-reduced-motion:no-preference){.ap-px-arq.chega{animation:ap-chega .5s cubic-bezier(.2,.9,.3,1.2)}}
-@media (max-width:900px){.ap-px{grid-template-columns:minmax(0,1fr)}.ap-px-num{border-right:0;border-bottom:1px solid var(--ap-linha)}
-  .ap-px-pas>li{grid-template-columns:36px minmax(0,1fr);padding:14px 16px}.ap-px-pas>li .ac{grid-column:2}.ap-px-hist{padding:12px 16px 16px}
-  .ap-px-hist li{grid-template-columns:auto auto}.ap-px-hist li .sts{grid-column:1/-1}}
 .ap-sit.pxok{color:var(--ap-sobre-ok);background:var(--ap-ok);padding:3px 9px;border-radius:999px}.ap-sit.pxok i{background:var(--ap-sobre-ok)}
 .ap-sit.pxp{padding:2px 8px;border-radius:999px;border:1px solid var(--ap-esp)}
 .ap-linha .outro{justify-self:end}

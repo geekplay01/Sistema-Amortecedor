@@ -16,6 +16,7 @@ Sugestão pela aplicação (10,4 = leve e passeio; 2,6 = utilitário e pesado), 
 """
 import re, json, datetime, collections, urllib.parse
 from queries import q, q1
+import rules
 
 LEVE, PESADO = 10.4, 2.6
 CTRL = "FINALIZANDO CIT"
@@ -433,7 +434,8 @@ def _copia_master():
     except Exception: return []
 
 def prexx_preparar(ids=None, agora=None):
-    """→ {ids, itens, gmail, xlsx, para, cc}: rascunho no Gmail de quem clica e a planilha para arrastar; marcar «Pendente Prexx» é o passo 3.
+    """→ {ids, itens, gmail, xlsx, para, cc}: rascunho no Gmail de quem clica (texto básico TEXTO_PREXX) e a planilha para arrastar; depois a tela pergunta
+    se marca «Pendente aprovação Prexx» (prexx_marcar).
     Update 25 · Q3: Para a Bruna e a Maria (Prexx); Cópia o Italo (e-mail do administrador)."""
     L = prexx_itens(ids)
     if not L: raise ValueError("Nenhum item aprovado esperando o envio para a Prexx.")
@@ -443,7 +445,8 @@ def prexx_preparar(ids=None, agora=None):
             "gmail": _gmail(PREXX_CC, cc, f"Aprovação de IPI - Amortecedores PERFECT - {hoje:%d/%m/%Y}", TEXTO_PREXX.format(saudacao=_saudacao(hoje)))}
 
 def prexx_marcar(ids, por=None):
-    """Passo 3 do quadro: os itens aprovados vão para «Pendente aprovação Prexx» e o envio entra no histórico. → {id, n, ids}."""
+    """Depois de «Enviar para a Prexx» (doca da tela dos aprovadores): os itens aprovados vão para «Pendente aprovação Prexx» e o envio fica
+    registrado em ipi_prexx_envios (não aparece na tela; ajuste do update 25 · Q4). → {id, n, ids}."""
     import database as db
     sel = [l["id"] for l in prexx_itens(set(map(str, ids or [])) or None)]
     if not sel: raise ValueError("Nenhum item aprovado esperando o envio para a Prexx.")
@@ -454,7 +457,7 @@ def prexx_marcar(ids, por=None):
     return {"id": eid, **r}
 
 def prexx_desfazer(eid, por=None):
-    """Desfaz o passo 3: os itens do envio que ainda estão «Pendente aprovação Prexx» voltam a «IPI aprovado» e o envio sai do histórico."""
+    """«Desfazer» do aviso: os itens do envio que ainda estão «Pendente aprovação Prexx» voltam a «IPI aprovado» e o registro do envio sai."""
     import database as db
     e = q1("SELECT * FROM ipi_prexx_envios WHERE id=?", (int(eid),))
     if not e: raise ValueError("Envio não encontrado.")
@@ -463,30 +466,6 @@ def prexx_desfazer(eid, por=None):
     n = acao(None, "prexx", volta, estado=None, por=por, admin=True)["n"] if volta else 0
     with db.session() as c: c.execute("DELETE FROM ipi_prexx_envios WHERE id=?", (e["id"],))
     return {"n": n}
-
-def prexx_envio_planilha(eid):
-    """A planilha de um envio do histórico (os mesmos IDs, com o IPI de agora), no modelo IPI.xlsx. → (BytesIO, nome)."""
-    import io
-    e = q1("SELECT * FROM ipi_prexx_envios WHERE id=?", (int(eid),))
-    if not e: raise ValueError("Envio não encontrado.")
-    ids = set(json.loads(e["ids"])); L = sorted([l for l in _itens()[0] if l["id"] in ids], key=lambda x: x["code"])
-    if not L: raise ValueError("Os itens deste envio não estão mais na lista.")
-    d = datetime.datetime.strptime(e["em"][:10], "%Y-%m-%d")
-    bio = io.BytesIO(); _xlsx(L, f"AprovacaoIPI - {d:%d-%m-%y}").save(bio); bio.seek(0)
-    return bio, f"{d:%Y%m%d} - APROVACAOIPI PREXX.xlsx"
-
-def prexx_quadro(itens=None):
-    """Update 25 · Q1: o quadro «Envio para a Prexx», sempre visível para a Mariana e o master. → {n, ids, por, caminho, para, cc, historico}.
-    caminho = onde os itens estão quando ainda não há aprovado (1ª etapa, 2ª etapa, outro IPI pedido)."""
-    itens = itens if itens is not None else _itens()[0]
-    L = [l for l in itens if l["sit"] == "aprovado"]; c = collections.Counter(l["sit"] for l in itens)
-    sit = {l["id"]: l["sit"] for l in itens}
-    hist = []
-    for e in q("SELECT * FROM ipi_prexx_envios ORDER BY id DESC LIMIT 6"):
-        ids = json.loads(e["ids"]); k = collections.Counter(sit.get(i, "fora") for i in ids)
-        hist.append({"id": e["id"], "em": e["em"], "por": e["por"], "itens": e["itens"], "pxp": k["pxp"], "pxok": k["pxok"], "voltou": k["aprovado"] + sum(v for s, v in k.items() if s not in ("pxp", "pxok", "aprovado"))})
-    return {"n": len(L), "ids": [l["id"] for l in L], "por": {"10.4": sum(1 for l in L if atual(l) == LEVE), "2.6": sum(1 for l in L if atual(l) == PESADO)},
-            "caminho": {"etapa1": c["liberado"] + c["um"], "etapa2": c["etapa2"], "ressalva": c["ressalva"]}, "para": list(PREXX_CC), "cc": _copia_master(), "historico": hist}
 
 def _refs(codes):
     out = collections.defaultdict(lambda: collections.defaultdict(list)); codes = [c for c in codes if c]
@@ -606,7 +585,7 @@ def proximos(ativas=None, na_lista=None):
 
 def aprovador(k, master=False, usuario=None):
     """Dados da tela /aprovacao-ipi para o aprovador k (ou o master): itens que vê, números, novos desde a visita anterior e a Prexx (só Mariana e master).
-    Update 25: + os próximos cadastros (proximos)."""
+    Update 25: + os próximos cadastros (proximos), só quando a chave do Monitoramento estiver ligada (None = ocultos)."""
     itens, ativas = _itens()
     px = master or k == PREXX
     vis = []
@@ -625,5 +604,5 @@ def aprovador(k, master=False, usuario=None):
     refs = _refs({l["code"] for l in vis})
     for l in vis: l["refs"] = {k2: (refs.get(l["code"], {}).get(k2) or [])[:3] for k2 in REFS}
     return {"itens": vis, "kpi": kpi, "aprovadores": _aprovadores(itens), "prexx": px, "novos": len(novos), "anterior": ant,
-            "prexx_pendentes": sum(1 for l in vis if l["sit"] == "aprovado") if px else 0, "prexx_quadro": prexx_quadro(itens) if px else None,
-            "proximos": proximos(ativas, {l["id"] for l in itens})}
+            "prexx_pendentes": sum(1 for l in vis if l["sit"] == "aprovado") if px else 0,
+            "proximos": proximos(ativas, {l["id"] for l in itens}) if rules.ipi_proximos_aprovadores() else None}          # ajuste do update 25: ocultos por padrão

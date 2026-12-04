@@ -96,11 +96,18 @@
         ${c("IPI fora de 10,4 e 2,6", "valor diferente dos dois usados", A.fora, l => it(l, `IPI ${ipi(l.ipi)}`))}
         ${c("Enviado sem resposta", "e-mail confirmado há mais de 7 dias sem aprovação", A.sem_resposta, e => `<li>${esc(e.assunto)}, ${nf(e.itens)} itens, enviado ${dmy(e.confirmado_em)}</li>`)}</div>`;
     };
-    const proximos = () => {
-      $("#icorpo").innerHTML = `<p class="mb-2 text-sm text-mute">${nf(d.proximos.length)} itens ainda fora de Finalizando CIT; a sugestão já indica o IPI que virá.</p>`
+    /* ajuste do update 25 (04/12/2026): a chave decide se os aprovadores veem estes itens na tela deles (padrão: ocultos) */
+    const proximos = () => { const on = !!d.proximos_aprovadores;
+      $("#icorpo").innerHTML = `<label class="psd-switch"><input type="checkbox" id="iproxsw" ${on ? "checked" : ""}><span class="tr" aria-hidden="true"></span><span class="tx"><b>Mostrar na tela dos aprovadores</b>
+          <small>${on ? "Ligado: a Mariana e os Gabriels veem estes itens no fim da tela deles, só para consulta" : "Desligado: os aprovadores não veem estes itens"}</small></span></label>
+        <p class="mb-2 text-sm text-mute">${nf(d.proximos.length)} itens ainda fora de Finalizando CIT; a sugestão já indica o IPI que virá.</p>`
         + TW.table([{ h: "ID" }, { h: "Código" }, { h: "Status" }, { h: "IPI servidor" }, { h: "Sugestão" }, { h: "Veículo e aplicação", nw: false }, { h: "Marca" }],
           d.proximos.map(l => [`<span class="tabular-nums text-mute">${esc(l.id)}</span>`, cod(l), `<span class="text-xs text-mute">${esc(l.status)}</span>`,
             selo(l.ipi), `${selo(l.sug)}<span class="block text-xs text-mute">${esc(l.regra)}</span>`, veic(l), esc(l.brand || "–")]), { h: "max-h-[65vh]" });
+      $("#iproxsw").onchange = async e => { const sw = e.target;
+        try { const r = await J("/api/ipi/proximos-aprovadores", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ mostrar: sw.checked }) });
+          d.proximos_aprovadores = r.proximos_aprovadores; proximos(); TW.toast(r.proximos_aprovadores ? "Os aprovadores passam a ver os próximos cadastros." : "Próximos cadastros ocultos na tela dos aprovadores."); }
+        catch (er) { sw.checked = !sw.checked; TW.erro(er); } };
     };
     const carregar = async () => { const meu = ++seq;
       try { const r = await J("/api/ipi?" + qs(api())); if (meu !== seq) return; d = r; desenhar(); } catch (e) { fail(e); } };

@@ -578,3 +578,15 @@ Pedido: «a planilha precisa listar tudo, tudo mesmo, IPI, aplicações, cross, 
   histórico → «Desfazer» devolve os 2; próximos 377 (287 / 90), filtro e «Mostrar mais»; celular 375 claro sem rolagem lateral; Usuários com o link
   dos 3 aprovadores; convite com a mensagem formatada e o cartão HTML.
 - [ ] Usuário: cadastrar o e-mail do administrador em Configurações › Usuários (é a Cópia do e-mail da Prexx); aprovar commit e reinício do app real.
+
+### Ajuste do update 25 (04/12/2026, pedido do usuário depois de usar)
+- Q1/Q2: sai o quadro `.ap-px` do topo (3 passos, caminho com 0 itens, «Últimos envios»). Volta o envio pela seleção, como no sistema principal:
+  doca «Enviar para a Prexx (n)» (só «IPI aprovado») → baixa a planilha + rascunho no Gmail (Para Bruna e Maria, Cópia administrador, texto básico
+  `TEXTO_PREXX`; sem cartão HTML) → diálogo «Marcar n itens como Pendente aprovação Prexx?» com «Desfazer». Saiu o botão «Pendente aprovação Prexx».
+- Q4: o registro em `ipi_prexx_envios` fica no banco (para o «Desfazer»), sem tela. Saíram `ipi.prexx_quadro`, `prexx_envio_planilha` e a rota
+  `GET …/prexx/envio/<id>.xlsx`.
+- Q5: próximos ocultos por padrão na tela dos aprovadores; chave «Mostrar na tela dos aprovadores» em Monitoramento › Próximos cadastros
+  (`rules.ipi_proximos_aprovadores`, `PUT /api/ipi/proximos-aprovadores`, só administrador). A aba do Monitoramento continua.
+- [x] Código, testes (`test_integration` reescrito para a seleção e a chave), REGRAS_DE_NEGOCIO.md, DESIGN.md 6.4d, regras_telas.py.
+- [ ] Conferir na cópia (5055), commit e reinício do app real com aprovação do usuário.
+

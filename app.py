@@ -733,7 +733,13 @@ def api_inmetro():
 
 # ---- update 9 · Monitoramento de IPI (ipi.py) ----
 @app.get("/api/ipi")
-def api_ipi(): return jsonify(ipi.publico({k: request.args.get(k, "") for k in ("lista", "sit", "ipi", "q")}))
+def api_ipi(): return jsonify(**ipi.publico({k: request.args.get(k, "") for k in ("lista", "sit", "ipi", "q")}), proximos_aprovadores=rules.ipi_proximos_aprovadores())
+
+@app.put("/api/ipi/proximos-aprovadores")          # ajuste do update 25: mostrar ou ocultar os próximos cadastros na tela dos aprovadores (só o administrador)
+def api_ipi_proximos_aprovadores():
+    admin_only(); b = request.get_json(force=True, silent=True) or {}
+    rules.set_setting("ipi_proximos_aprovadores", "1" if b.get("mostrar") is True else "0", (auth.current_user() or {}).get("username"))
+    return jsonify(ok=True, proximos_aprovadores=rules.ipi_proximos_aprovadores())
 
 def _ipi_quem():
     """(chave do aprovador ou None, é o master?) do usuário logado."""
@@ -795,24 +801,17 @@ def api_ipi_prexx_xlsx():
     except ValueError as e: return jsonify(error=str(e)), 404
     return send_file(bio, as_attachment=True, download_name=nome, mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
 
-@app.post("/api/ipi/aprovador/prexx/marcar")          # update 25: passo 3 do quadro da Prexx (itens → «Pendente aprovação Prexx» + histórico)
+@app.post("/api/ipi/aprovador/prexx/marcar")          # update 25: depois de «Enviar para a Prexx», itens → «Pendente aprovação Prexx» + registro do envio
 def api_ipi_prexx_marcar():
     _ipi_prexx_ok(); b = request.get_json(force=True, silent=True) or {}; _IPI_RESUMO.clear()
     try: return jsonify(ok=True, **ipi.prexx_marcar(b.get("ids") or [], _quem()))
     except ValueError as e: return jsonify(error=str(e)), 400
 
-@app.delete("/api/ipi/aprovador/prexx/envio/<int:eid>")          # update 25: desfaz o passo 3
+@app.delete("/api/ipi/aprovador/prexx/envio/<int:eid>")          # update 25: «Desfazer» da marcação
 def api_ipi_prexx_desfazer(eid):
     _ipi_prexx_ok(); _IPI_RESUMO.clear()
     try: return jsonify(ok=True, **ipi.prexx_desfazer(eid, _quem()))
     except ValueError as e: return jsonify(error=str(e)), 400
-
-@app.get("/api/ipi/aprovador/prexx/envio/<int:eid>.xlsx")          # update 25: a planilha de um envio do histórico
-def api_ipi_prexx_envio_xlsx(eid):
-    _ipi_prexx_ok()
-    try: bio, nome = ipi.prexx_envio_planilha(eid)
-    except ValueError as e: return jsonify(error=str(e)), 404
-    return send_file(bio, as_attachment=True, download_name=nome, mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
 
 @app.post("/api/ipi/aprovador/acao")          # assinar · desfazer · outro · retirar · prexx (ipi.acao)
 def api_ipi_aprovador_acao():

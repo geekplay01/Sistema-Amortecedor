@@ -321,17 +321,12 @@ Um cartão (`.psd-banc`): cabeçalho com o código, a descrição e os dados do 
   («2 a 10,4% e 1 a 2,6%») e o aviso tem «Desfazer»; o aviso sobe acima da doca (`.ap-aviso.sobe`). Celular (≤ 900 px): doca na largura toda,
   «✕» no canto, rótulos curtos («Pendente Prexx»), «Assinar» ocupa a linha. Movimento reduzido: sem mola, rolagem nem brilho.
   **Update 25 (04/12/2026, /ui-ux-pro-max + /frontend-design, maquete aprovada):**
-  - **Quadro `.ap-px` «Envio para a Prexx»** no lugar de `.ap-pxbox`, sempre visível para a Mariana e o master, logo abaixo das etapas. Duas colunas
-    (≤ 900 px: uma). À esquerda `.ap-px-num`: rótulo, o número em Barlow 52 px (cinza `--ap-fraco` quando 0), «aprovados esperando o envio», pílulas
-    por IPI (bolinha na cor do grupo) e, embaixo, quem envia e para quem. À direita, a lista ordenada `.ap-px-pas` com os **3 passos**: bola numerada
-    (atual = borda verde; feito = verde cheio com ✓), título, uma linha de apoio e o botão do passo (o atual é `prim`; ícones em SVG na linha, 16 px).
-    Feito o passo 1, aparece a ficha do arquivo `.ap-px-arq` (selo «XLS» verde #1D6F42, nome e «na pasta Downloads»; chega com uma mola curta, o único
-    movimento do quadro, nada com movimento reduzido); feito o 2, o resumo `.ap-px-mail` (Para, Cópia, Assunto). Os passos feitos ficam na aba (sessionStorage).
-  - **Com 0 itens** (`.ap-px.vazio`): a frase do motivo e o caminho `.ap-px-cam` em pílulas com seta (esperam Mariana e Gabriel Santos → esperam
-    Gabriel Gusmão → aprovados), mais a linha laranja de outro IPI pedido. Depois de um envio, a frase diz quantos esperam a resposta da Prexx.
-  - **Últimos envios** `details.ap-px-hist` (aberto quando há envio): data, itens, situação em bolinhas (Aprovado Prexx verde, Pendente laranja, Voltou
-    cinza), «Baixar a planilha» (link azul) e «Desfazer» (texto laranja) só no último, enquanto todos estão pendentes.
-  - **Próximos cadastros `.ap-pr`** no lugar de `details.ap-prox`: aberto, título e linha de apoio; chips `.ap-pr-ch` (Todos, Em cotação, Pedido
+  - **Prexx pela seleção (ajuste do mesmo dia, pedido do usuário):** sem quadro no topo (saíram `.ap-px`, os 3 passos, o caminho com 0 itens e
+    «Últimos envios»). Com itens selecionados, a doca mostra **«Enviar para a Prexx (n)»** (`prim` quando há «IPI aprovado» na seleção; celular:
+    «Enviar Prexx») e **«Aprovado Prexx (n)»**; saiu «Pendente aprovação Prexx». O clique baixa a planilha e abre o rascunho; em seguida o diálogo
+    `#ap-dlg` «Rascunho para a Prexx aberto» pergunta se marca os n itens como Pendente aprovação Prexx; o aviso traz «Desfazer».
+  - **Próximos cadastros `.ap-pr`** no lugar de `details.ap-prox` (ocultos por padrão desde o ajuste; aparecem só com a chave `.psd-switch`
+    «Mostrar na tela dos aprovadores» ligada, acima da lista em Monitoramento de IPI › Próximos cadastros): aberto, título e linha de apoio; chips `.ap-pr-ch` (Todos, Em cotação, Pedido
     confirmado, com o número) ; grupos por IPI (`.ap-pr-gh`, número de 30 px na cor do grupo); linha `.ap-pr-l` = IPI, código e ID, veículo, motivo da
     regra (`.rg`; «padrão, conferir» com bolinha laranja `.conf`), situação em pílula. 8 por grupo e «Mostrar mais 20 de N». Celular: IPI, código e
     situação; veículo; motivo.
