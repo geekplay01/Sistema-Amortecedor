@@ -471,6 +471,31 @@ class Fluxo(unittest.TestCase):
             self.assertEqual(acao(c5, acao="assinar", ids=ids).json["n"], 0)                                                  # nem assina antes das duas
             self.assertEqual(acao(c2, acao="assinar", ids=ids).json["n"], 6); self.assertEqual(acao(c2, acao="assinar", ids=ids).json["n"], 0)          # não duplica
             self.assertEqual(acao(c2, acao="prexx", ids=ids, estado="pend").status_code, 403)                                 # só a Mariana marca a Prexx
+            # regra de 04/12/2026: a Prexx vem antes da assinatura da Mariana (só dela; o Gabriel Santos já assinou sem esperar)
+            self.assertEqual(acao(c3, acao="assinar", ids=ids[:5]).json["n"], 0)                                              # sem «Aprovado Prexx», ela não assina
+            ap3 = c3.get("/api/ipi/aprovador").json; self.assertEqual((ap3["prexx"], ap3["prexx_pendentes"], ap3["kpi"]["pxenv"]), (True, 6, 6))
+            self.assertTrue(all(l["px"] == "" for l in ap3["itens"]))
+            a2 = c2.get("/api/ipi/aprovador").json; self.assertTrue(all("px" not in l and l["prexx"] is None for l in a2["itens"])); self.assertEqual(a2["kpi"]["pxenv"], 0)          # os Gabriels não veem a Prexx
+            # ajuste do update 25: ela seleciona os itens e envia pela barra; Para a Bruna e a Maria, Cópia o e-mail do administrador, texto básico + planilha
+            self.assertNotIn("prexx_quadro", ap3); sel_px = sorted(ids[:5])
+            self.assertEqual(c2.post("/api/ipi/aprovador/prexx", json={"ids": sel_px}).status_code, 403)
+            p = c3.post("/api/ipi/aprovador/prexx", json={"ids": sel_px}).json
+            self.assertEqual((p["itens"], p["cc"]), (5, [])); self.assertIn("to=bruna.quirino%40prexx.com.br%2Cmaria.rodrigues%40prexx.com.br&cc=&", p["gmail"])
+            con = sqlite3.connect(DB); con.execute("UPDATE users SET email='adm@teste.invalid' WHERE username='adm_teste_ipi'"); con.commit(); con.close()
+            p = c3.post("/api/ipi/aprovador/prexx", json={"ids": sel_px}).json; self.assertEqual(p["cc"], ["adm@teste.invalid"]); self.assertIn("cc=adm%40teste.invalid&", p["gmail"])
+            x3 = c3.get(p["xlsx"]); self.assertEqual(x3.status_code, 200); self.assertEqual(openpyxl.load_workbook(_io.BytesIO(x3.data)).active.max_row, 6)
+            marca = lambda cl: cl.post("/api/ipi/aprovador/prexx/marcar", json={"ids": sel_px})
+            self.assertEqual(marca(c2).status_code, 403); m = marca(c3).json; self.assertEqual(m["n"], 5); self.assertEqual(marca(c3).status_code, 400)          # marcar de novo: já enviados
+            self.assertEqual(c3.get(f"/api/ipi/aprovador/prexx/envio/{m['id']}.xlsx").status_code, 404)                     # a planilha de cada envio saiu com o quadro
+            self.assertEqual(c2.delete(f"/api/ipi/aprovador/prexx/envio/{m['id']}").status_code, 403)
+            self.assertEqual(c3.delete(f"/api/ipi/aprovador/prexx/envio/{m['id']}").json["n"], 5)                             # desfazer: voltam a «falta enviar»
+            self.assertEqual(c3.get("/api/ipi/aprovador").json["prexx_pendentes"], 6)
+            self.assertEqual(marca(c3).json["n"], 5); self.assertEqual(acao(c3, acao="assinar", ids=ids[:5]).json["n"], 0)          # pendente: ainda não assina
+            K3 = c3.get("/api/ipi/aprovador").json["kpi"]; self.assertEqual((K3["pxenv"], K3["pxp"], K3["pxok"]), (1, 5, 0))
+            self.assertEqual(acao(c3, acao="prexx", ids=ids[:5], estado="ok").json["n"], 5)                                    # a Prexx aprovou
+            self.assertEqual(acao(c3, acao="prexx", ids=[ids[5]], estado="ok").json["n"], 1)                                   # direto, sem pendente (resposta por telefone)
+            K3 = c3.get("/api/ipi/aprovador").json["kpi"]; self.assertEqual((K3["pxenv"], K3["pxp"], K3["pxok"]), (0, 0, 6))
+            Km = c4.get("/api/ipi").json["kpi"]; self.assertEqual((Km["pxenv"], Km["pxp"], Km["pxok"]), (0, 0, 6))          # o Monitoramento conta igual
             self.assertEqual(acao(c3, acao="assinar", ids=ids[:5]).json["n"], 5)
             a5 = c5.get("/api/ipi/aprovador").json; self.assertEqual(sorted(l["id"] for l in a5["itens"]), sorted(ids[:5])); self.assertTrue(all(l["sit"] == "etapa2" for l in a5["itens"]))
             self.assertEqual(c4.get("/api/ipi/aviso/2").status_code, 200)
@@ -481,24 +506,10 @@ class Fluxo(unittest.TestCase):
             self.assertEqual((it["sit"], it["estado"], it["pedido"]["por"], it["ass"]["mariana"]), ("ressalva", "aguardando", "gusmao", None))
             self.assertEqual((d["kpi"]["recentes"], d["kpi"]["etapa1"], d["kpi"]["ressalva"]), (4, 1, 1))
             self.assertEqual(sorted(l["id"] for l in c4.get("/api/ipi?lista=recentes").json["itens"]), sorted(ids[:4]))
-            # Prexx: só a Mariana (e o master); os Gabriels veem só «IPI aprovado»
-            ap3 = c3.get("/api/ipi/aprovador").json; self.assertEqual((ap3["prexx"], ap3["prexx_pendentes"], ap3["kpi"]["recentes"]), (True, 4, 4))
-            # update 25 (ajuste de 04/12): ela seleciona os itens e envia pela barra; Para a Bruna e a Maria, Cópia o e-mail do administrador, texto básico + planilha
-            self.assertNotIn("prexx_quadro", ap3); sel_px = sorted(ids[:4])
-            self.assertEqual(c2.post("/api/ipi/aprovador/prexx", json={"ids": sel_px}).status_code, 403)
-            p = c3.post("/api/ipi/aprovador/prexx", json={"ids": sel_px}).json
-            self.assertEqual((p["itens"], p["cc"]), (4, [])); self.assertIn("to=bruna.quirino%40prexx.com.br%2Cmaria.rodrigues%40prexx.com.br&cc=&", p["gmail"])
-            con = sqlite3.connect(DB); con.execute("UPDATE users SET email='adm@teste.invalid' WHERE username='adm_teste_ipi'"); con.commit(); con.close()
-            p = c3.post("/api/ipi/aprovador/prexx", json={"ids": sel_px}).json; self.assertEqual(p["cc"], ["adm@teste.invalid"]); self.assertIn("cc=adm%40teste.invalid&", p["gmail"])
-            x3 = c3.get(p["xlsx"]); self.assertEqual(x3.status_code, 200); self.assertEqual(openpyxl.load_workbook(_io.BytesIO(x3.data)).active.max_row, 5)
-            marca = lambda cl: cl.post("/api/ipi/aprovador/prexx/marcar", json={"ids": sel_px})
-            self.assertEqual(marca(c2).status_code, 403); m = marca(c3).json; self.assertEqual(m["n"], 4); self.assertEqual(marca(c3).status_code, 400)          # marcar de novo: nada aprovado
-            self.assertEqual(c3.get(f"/api/ipi/aprovador/prexx/envio/{m['id']}.xlsx").status_code, 404)                     # a planilha de cada envio saiu com o quadro
-            self.assertEqual(c2.delete(f"/api/ipi/aprovador/prexx/envio/{m['id']}").status_code, 403)
-            self.assertEqual(c3.delete(f"/api/ipi/aprovador/prexx/envio/{m['id']}").json["n"], 4)                             # desfazer: voltam a «IPI aprovado»
-            self.assertEqual(c3.get("/api/ipi/aprovador").json["prexx_pendentes"], 4)
-            self.assertEqual(marca(c3).json["n"], 4); self.assertEqual(acao(c3, acao="prexx", ids=p["ids"][:1], estado="ok").json["n"], 1)
-            K3 = c3.get("/api/ipi/aprovador").json["kpi"]; self.assertEqual((K3["pxp"], K3["pxok"], K3["aprovado"]), (3, 1, 0))
+            self.assertIsNone(it["prexx"])                                                                                     # outro IPI apaga a marcação da Prexx
+            # depois do Gabriel Gusmão o item fica «IPI aprovado» (fim do fluxo); a Prexx já não aparece
+            ap3 = c3.get("/api/ipi/aprovador").json; self.assertEqual((ap3["kpi"]["recentes"], ap3["kpi"]["aprovado"], ap3["prexx_pendentes"]), (4, 4, 0))
+            self.assertTrue(all(l["px"] is None for l in ap3["itens"] if l["sit"] == "aprovado"))
             K2b = c2.get("/api/ipi/aprovador").json["kpi"]; self.assertEqual((K2b["pxp"], K2b["pxok"], K2b["aprovado"]), (0, 0, 4))
             # o IPI do servidor mudou: a assinatura perde a validade
             y = ids[5]; con = sqlite3.connect(DB); rid, extra_antes = next((r, e) for r, e in con.execute("SELECT id, extra FROM rd_projects") if str(JS.loads(e or "{}").get("ID") or f"L{r}") == y)
@@ -506,12 +517,18 @@ class Fluxo(unittest.TestCase):
             con.execute("UPDATE rd_projects SET extra=? WHERE id=?", (JS.dumps(ex), rid)); con.commit(); con.close()
             it = next(l for l in c3.get("/api/ipi/aprovador").json["itens"] if l["id"] == y)
             self.assertEqual((it["sit"], it["ass"]["gabriel"], it["ass_vencida"]), ("liberado", None, ["gabriel"]))
+            self.assertEqual((it["prexx"], it["prexx_vencida"], it["px"]), (None, True, ""))                                  # a aprovação da Prexx também vence
+            self.assertEqual(acao(c3, acao="assinar", ids=[y]).json["n"], 0)
             # update 11: o administrador (master) vê a tela deles e assina por qualquer um; fica «por <login>»
             self.assertIn("psd-ipibtn", c4.get("/dashboard").get_data(as_text=True)); self.assertNotIn("psd-ipibtn", c2.get("/aprovacao-ipi").get_data(as_text=True))
             a4 = c4.get("/api/ipi/aprovador").json; self.assertTrue(a4["master"] and a4["prexx"]); self.assertIsNone(a4["voce"]); self.assertEqual(c4.get("/api/ipi/resumo").json["falta"], 1)
             self.assertEqual(acao(c4, acao="assinar", ids=[y]).status_code, 403)                                               # sem escolher por quem age, não assina
             self.assertEqual(acao(c4, acao="assinar", ids=[y], como="gabriel").json["n"], 1)
             it = next(l for l in c4.get("/api/ipi/aprovador").json["itens"] if l["id"] == y); self.assertEqual((it["sit"], it["ass"]["gabriel"]["por"]), ("um", "adm_teste_ipi"))
+            self.assertEqual(acao(c4, acao="assinar", ids=[y], como="mariana").json["n"], 0)                                   # o master por ela também espera a Prexx
+            self.assertEqual(acao(c4, acao="prexx", ids=[y], estado="ok").json["n"], 1)
+            self.assertEqual(acao(c4, acao="assinar", ids=[y], como="mariana").json["n"], 1)
+            self.assertEqual(next(l for l in c4.get("/api/ipi/aprovador").json["itens"] if l["id"] == y)["sit"], "etapa2")
             self.assertEqual(c2.get("/api/ipi/resumo").status_code, 403)                                                       # o resumo do topo é só do administrador
             self.assertEqual(post(c4, "/api/ipi/status", acao="liberar", ids=[ids[4]]).json["n"], 1)                          # liberar de novo retira o pedido
             it = next(l for l in c4.get("/api/ipi/aprovador").json["itens"] if l["id"] == ids[4]); self.assertEqual((it["sit"], it["pedido"]), ("liberado", None))

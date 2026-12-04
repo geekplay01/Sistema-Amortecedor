@@ -588,5 +588,18 @@ Pedido: «a planilha precisa listar tudo, tudo mesmo, IPI, aplicações, cross, 
 - Q5: próximos ocultos por padrão na tela dos aprovadores; chave «Mostrar na tela dos aprovadores» em Monitoramento › Próximos cadastros
   (`rules.ipi_proximos_aprovadores`, `PUT /api/ipi/proximos-aprovadores`, só administrador). A aba do Monitoramento continua.
 - [x] Código, testes (`test_integration` reescrito para a seleção e a chave), REGRAS_DE_NEGOCIO.md, DESIGN.md 6.4d, regras_telas.py.
+- [x] Conferido na cópia (5055); commit 5651c65; app real reiniciado.
+
+### Regra nova da Prexx (04/12/2026): a Prexx vem antes da assinatura da Mariana
+Pedido: «Aprovação da Prexx vem antes, a mariana precisa deles para aprovar, não todos eles». Respostas (todas as recomendadas):
+- Q1 só a Mariana espera a Prexx; o Gabriel Santos assina sem esperar; o Gabriel Gusmão continua depois das duas. Todos os itens passam pela Prexx.
+- Q2 1ª etapa: falta enviar → Enviar para a Prexx (planilha + rascunho) → Pendente → Aprovado Prexx → a chave dela libera. «Aprovado Prexx» direto vale.
+- Q3 dois cliques separados (Prexx aprova, ela assina). Q4 recusa = «Outro IPI» (apaga a marcação). Q5 vale pelo IPI (coluna `ipi_prexx.ipi`; vence se mudar).
+- Q6 os Gabriels não veem a Prexx. Q7 «IPI aprovado» é o fim; cartões Pendente/Aprovado Prexx contam a 1ª etapa; chips da Mariana: Enviar para a Prexx,
+  Esperando a Prexx, Pode assinar.
+- [x] `ipi.py`: `na_prexx`, `prexx_estado`, `prexx_ok`, `_kpi_prexx` (pxenv/pxp/pxok), `assinar` exige «ok» para a Mariana, `prexx` só na etapa,
+  `prexx_itens` = falta enviar; saíram `pxp`/`pxok` de `sit`; `ensure` cria a coluna `ipi`. Texto do e-mail: «novos itens da PERFECT».
+- [x] Telas: `aprovacao_ipi.js` (r.px, chips, pílula, célula dela) e `telas/ipi.js` (linha da Prexx, cartão, ações em Em aprovação).
+- [x] Testes (`test_integration`), REGRAS_DE_NEGOCIO.md, DESIGN.md 6.4d, regras_telas.py.
 - [ ] Conferir na cópia (5055), commit e reinício do app real com aprovação do usuário.
 

@@ -8,7 +8,9 @@
    em que a pessoa pode agir (falta a assinatura dela; para a Mariana, também os aprovados e os pendentes da Prexx). Ao selecionar, a doca sobe de baixo
    com o número e as ações (Assinar N, Pendente/Aprovado Prexx, Limpar). Saíram «Aprovar todos» e «Selecionar aprovados» de cada grupo. Esc limpa.
    Update 25 (04/12/2026), com o ajuste do mesmo dia: o quadro do topo saiu; «Enviar para a Prexx (n)» fica na doca ao marcar itens aprovados.
-   «Próximos cadastros» (IPI pela regra) só aparecem quando o Italo liga a chave no Monitoramento de IPI. */
+   «Próximos cadastros» (IPI pela regra) só aparecem quando o Italo liga a chave no Monitoramento de IPI.
+   Regra de 04/12/2026: a Prexx vem antes da assinatura da Mariana (só dela; o Gabriel Santos assina sem esperar). Item liberado → «Enviar para a Prexx»
+   → «Pendente aprovação Prexx» → «Aprovado Prexx» → a chave da Mariana libera. r.px (só Mariana e master): '' falta enviar · pend · ok · null fora da etapa. */
 (function () {
   const el = document.getElementById("ap"), fl = document.getElementById("ap-flutua"), dlg = document.getElementById("ap-dlg");
   const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -19,6 +21,8 @@
   const OK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>';
   const G = [{ v: 10.4, cor: "var(--ap-leve)", t: "Leve e passeio", d: "carros e utilitários leves" }, { v: 2.6, cor: "var(--ap-pesado)", t: "Utilitário e pesado", d: "pick-ups, vans, caminhões e linha pesada" }];
   const SIT = { liberado: "0 de 2", um: "1 de 2", etapa2: "Falta Gabriel Gusmão", aprovado: "IPI aprovado", pxp: "Pendente Prexx", pxok: "Aprovado Prexx", ressalva: "Outro IPI pedido" };
+  const PX = "mariana";          /* quem espera a Prexx para assinar */
+  const sitDe = r => r.px === "pend" ? "pxp" : r.px === "ok" ? "pxok" : r.sit;          /* para a Mariana e o master, a Prexx aparece na situação da 1ª etapa */
   let d = null, f = "", busca = "", sel = new Set(), ultimo = null, aviso = null, ocupado = false;
   /* update 11: o administrador (master) escolhe por quem age; a escolha fica no navegador */
   let como = "mariana"; try { como = localStorage.getItem("psd-ipi-como") || "mariana"; } catch (e) { }
@@ -28,12 +32,13 @@
   const etapa = k => apr(k).etapa;
   const nomeEu = () => apr(eu()).nome || "";
   const assinou = (r, k) => !!(r.ass || {})[k];
-  const podeAssinar = (r, k) => !!k && ((etapa(k) === 1 && ["liberado", "um"].includes(r.sit)) || (etapa(k) === 2 && r.sit === "etapa2"));
+  const naEtapa = (r, k) => !!k && ((etapa(k) === 1 && ["liberado", "um"].includes(r.sit)) || (etapa(k) === 2 && r.sit === "etapa2"));          /* vale para «Outro IPI» */
+  const podeAssinar = (r, k) => naEtapa(r, k) && (k !== PX || r.px === "ok");          /* regra de 04/12/2026: a Mariana assina depois do «Aprovado Prexx» */
   const faltaSua = r => podeAssinar(r, eu()) && !assinou(r, eu());
-  const FILTROS = { ass: r => ["liberado", "um"].includes(r.sit), et2: r => r.sit === "etapa2", rec: r => !!r.recente, pxp: r => r.sit === "pxp", pxok: r => r.sit === "pxok",
-    sua: faltaSua, um: r => r.sit === "um", res: r => r.sit === "ressalva" };
+  const FILTROS = { ass: r => ["liberado", "um"].includes(r.sit), et2: r => r.sit === "etapa2", rec: r => !!r.recente, pxp: r => r.px === "pend", pxok: r => r.px === "ok",
+    env: r => r.px === "", sua: faltaSua, um: r => r.sit === "um", res: r => r.sit === "ressalva" };
   const conta = k => d.itens.filter(FILTROS[k]).length;
-  const podePrexx = r => d.prexx && ["aprovado", "pxp"].includes(r.sit);
+  const podePrexx = r => d.prexx && (r.px === "" || r.px === "pend");
   const acionavel = r => faltaSua(r) || podePrexx(r);          /* update 20: dá para selecionar o que falta a sua assinatura e, para a Mariana, o que vai para a Prexx */
   let visiveis = [];
 
@@ -41,9 +46,11 @@
   const ass = (r, k) => { const a = (r.ass || {})[k], on = !!a, meu = k === eu(), venc = (r.ass_vencida || []).includes(k);
     const mexe = meu && (on ? (etapa(k) === 2 || !Object.keys(r.ass || {}).some(x => etapa(x) === 2 && r.ass[x])) && r.sit !== "ressalva" : podeAssinar(r, k));
     const cls = `ap-ass a-${k}${on ? " on" : ""}${ultimo && ultimo.has(r.id + k) ? " acabou" : ""}`;
+    const pxf = !on && k === PX && (r.px === "" || r.px === "pend"), pxv = pxf && r.px === "" && r.prexx_vencida;          /* falta a Prexx (só a Mariana e o master veem) */
     const qd = on ? `${quando(a.em)}${a.via === "e-mail" ? ", por e-mail" : a.por ? `, por ${a.por}` : ""}` : venc ? "o IPI mudou, assinar de novo"
+      : pxv ? "o IPI mudou, enviar à Prexx de novo" : pxf ? (r.px === "pend" ? "esperando a Prexx" : "falta enviar à Prexx")
       : etapa(k) === 2 && ["liberado", "um"].includes(r.sit) ? "depois das duas" : meu && mexe ? "falta assinar" : "aguardando";
-    const nome = `<span><span class="nm">${esc(curto(k))}</span><span class="qd${venc && !on ? " venc" : ""}">${qd}</span></span>`;
+    const nome = `<span><span class="nm">${esc(curto(k))}</span><span class="qd${(venc || pxv) && !on ? " venc" : ""}">${qd}</span></span>`;
     return mexe ? `<div class="${cls}"><button type="button" class="ap-chave" role="switch" aria-checked="${on}" data-ass="${esc(r.id)}" ${ocupado ? "disabled" : ""} aria-label="Assinatura de ${esc(curto(k))} no ${esc(r.code)}"><i></i></button>${nome}</div>`
       : `<div class="${cls}"><span class="ap-selo">${on ? OK : ""}</span>${nome}</div>`; };
 
@@ -51,7 +58,7 @@
     const meio = p ? `<div class="ap-ressalva"><b>${p.ipi ? `Outro IPI: ${nf(p.ipi, 1)}%` : "Com ressalva"}</b><span class="m">pedido por ${esc(curto(p.por))}${p.em ? ", " + quando(p.em) : ""}${p.via === "e-mail" ? ", por e-mail" : ""}; voltou para o Italo</span>${p.obs ? `<q>${esc(p.obs)}</q>` : ""}</div>`
       : d.aprovadores.map(a => ass(r, a.chave)).join("");
     const acao = p ? (p.via === "sistema" && p.por === eu() ? `<button type="button" class="ap-btn sm outro" data-retira="${esc(r.id)}">Retirar pedido</button>` : "<span></span>")
-      : podeAssinar(r, eu()) ? `<button type="button" class="ap-btn sm outro" data-outro="${esc(r.id)}">Outro IPI</button>` : "<span></span>";
+      : naEtapa(r, eu()) ? `<button type="button" class="ap-btn sm outro" data-outro="${esc(r.id)}">Outro IPI</button>` : "<span></span>";          /* a Mariana pede outro IPI mesmo sem a Prexx (recusa) */
     const marcado = sel.has(r.id);
     return `<li class="ap-linha${marcado ? " marcada" : ""}" style="--cor:${g.cor}">
       <span class="sel">${acionavel(r) ? `<input type="checkbox" data-sel="${esc(r.id)}" ${marcado ? "checked" : ""} aria-label="Selecionar ${esc(r.code)}">` : ""}</span>
@@ -59,7 +66,7 @@
       <span class="cod"><b>${esc(r.code)}</b><span>ID ${esc(r.id)}, ${esc(r.brand || "")}</span></span>
       <span class="vei"><b>${esc([r.make, r.vehicle].filter(Boolean).join(" "))}${r.year_from ? ` ${r.year_from}${r.year_to ? "–" + r.year_to : ""}` : ""}</b>
         <span>${esc([pos(r.description), r.application_text].filter(Boolean).join(", "))}</span><span class="rg">sugestão pelo ${esc(String(r.regra || "").replace(/^padrão, conferir$/, "padrão (conferir)"))}</span></span>
-      ${meio}<span class="ap-sit ${r.sit}"><i></i>${SIT[r.sit] || r.sit}</span>${acao}</li>`; };
+      ${meio}<span class="ap-sit ${sitDe(r)}"><i></i>${SIT[sitDe(r)] || r.sit}</span>${acao}</li>`; };
 
   /* update 25 · Q6: próximos cadastros = DES em cotação ou com pedido confirmado, com o IPI pela regra e o motivo. Só consulta (os três veem).
      Filtro por situação, a busca do topo vale aqui, «padrão, conferir» em laranja; 8 por grupo e «Mostrar mais» de 20 em 20. */
@@ -79,7 +86,7 @@
     const corpo = !P.length ? '<p class="ap-pr-vazio">Nenhum item em cotação ou com pedido confirmado agora.</p>'
       : `<div class="ap-pr-ch" role="group" aria-label="Situação no desenvolvimento">${ch}</div>${G.map(grp).join("") || '<p class="ap-pr-vazio">Nenhum item neste filtro.</p>'}`;
     return `<section class="ap-pr" aria-labelledby="ap-prt"><div class="ap-pr-h"><b id="ap-prt">Próximos cadastros</b><span>${nf(P.length)} ${P.length === 1 ? "item em desenvolvimento que ainda não chegou" : "itens em desenvolvimento que ainda não chegaram"} à aprovação, com o IPI pela regra</span></div>${corpo}</section>`; };
-  /* update 25, ajuste de 04/12/2026 (Q1–Q4): o quadro do topo saiu. A Mariana (ou o master) marca os itens «IPI aprovado» e a doca mostra
+  /* update 25, ajuste de 04/12/2026 (Q1–Q4): o quadro do topo saiu. A Mariana (ou o master) marca os itens que faltam enviar (regra de 04/12: 1ª etapa) e a doca mostra
      «Enviar para a Prexx (n)», como no sistema principal: baixa a planilha dos marcados, abre o rascunho no Gmail de quem clica (Para a Bruna e a Maria,
      Cópia o e-mail do administrador, texto básico) e pergunta se marca «Pendente aprovação Prexx» (com «Desfazer»). Nada é enviado sozinho. */
   async function enviarPrexx(ids) {
@@ -113,7 +120,7 @@
     const et = (k, t, c) => `<button type="button" data-f="${k}" aria-pressed="${f === k}" style="--c:${c}"><span class="t"><i></i>${t}</span><span class="q">${nf(conta(k))}</span></button>`;
     const chip = (k, t, c) => `<button type="button" class="ap-chip" data-f="${k}" aria-pressed="${f === k}">${t}<span>${nf(c)}</span></button>`;
     const grupo = g => { const T = d.itens.filter(r => val(r) === g.v), L = vis.filter(r => val(r) === g.v), A = L.filter(acionavel);
-      const c = k => T.filter(r => ({ ok: ["aprovado", "pxp", "pxok"], um: ["um", "etapa2", "ressalva"], zero: ["liberado"] })[k].includes(r.sit)).length;
+      const c = k => T.filter(r => ({ ok: ["aprovado"], um: ["um", "etapa2", "ressalva"], zero: ["liberado"] })[k].includes(r.sit)).length;
       const barra = [["ok", "var(--ap-ok)"], ["um", "var(--ap-esp)"], ["zero", "var(--ap-linha)"]].map(([k, cor]) => c(k) ? `<i style="flex:${c(k)};background:${cor}"></i>` : "").join("");
       return `<section class="ap-grupo" style="--cor:${g.cor}" aria-label="IPI ${nf(g.v, 1)}%"><div class="ap-gcab">
         ${A.length ? `<label class="ap-gsel">${caixa(A, `data-selg="${g.v}"`, `Selecionar os ${A.length} itens a ${nf(g.v, 1)}%`)}</label>` : ""}<span class="tx">${nf(g.v, 1)}<small>%</small></span>
@@ -121,8 +128,10 @@
         <div class="ap-prog"><span>${nf(c("ok"))} aprovados, ${nf(c("um"))} em andamento</span><div class="ap-pbar" role="img" aria-label="${c("ok")} aprovados, ${c("um")} em andamento, ${c("zero")} sem assinatura">${barra}</div></div></div>
         <ul class="ap-linhas">${L.length ? L.map(r => linha(r, g)).join("") : '<li class="ap-vazio">Nenhum item neste filtro.</li>'}</ul></section>`; };
     const sua = d.master ? `a assinatura de ${curto(eu())}` : "sua aprovação";
+    const env = d.prexx ? conta("env") : 0, mari = eu() === PX && d.prexx;
     const tit = !d.itens.length ? "Nenhum item liberado para aprovação" : !eu() ? `${nf(d.itens.length)} ${d.itens.length === 1 ? "item" : "itens"} na aprovação de IPI`
-      : n ? `${nf(n)} ${n === 1 ? "item espera" : "itens esperam"} ${sua}` : `Nada esperando ${d.master ? sua : "a sua aprovação"}`;
+      : n ? `${nf(n)} ${n === 1 ? "item espera" : "itens esperam"} ${sua}` : mari && env ? `${nf(env)} ${env === 1 ? "item para enviar" : "itens para enviar"} à Prexx`
+      : `Nada esperando ${d.master ? sua : "a sua aprovação"}`;
     const cm = document.getElementById("ap-como");
     if (cm && d.master) cm.innerHTML = `<span class="ap-como" role="group" aria-label="Agir como">${d.aprovadores.map(a => `<button type="button" data-como="${a.chave}" aria-pressed="${a.chave === como}">Como ${esc(a.curto)}</button>`).join("")}</span>`;
     el.classList.toggle("com-sel", true);
@@ -131,14 +140,15 @@
     const novos = d.novos ? `<p class="ap-novos" role="status"><i></i>${nf(d.novos)} ${d.novos === 1 ? "item novo" : "itens novos"} desde a sua última visita</p>` : "";
     /* update 20: faixa de seleção no topo da lista; fica presa no alto ao rolar */
     const pa = visiveis.filter(faltaSua).length, pp = visiveis.filter(podePrexx).length;
-    const resumo = [pa ? `${nf(pa)} para assinar` : "", pp ? `${nf(pp)} ${pp === 1 ? "aprovado" : "aprovados"} para a Prexx` : ""].filter(Boolean).join(" e ");
+    const resumo = [pa ? `${nf(pa)} para assinar` : "", pp ? `${nf(pp)} na etapa da Prexx` : ""].filter(Boolean).join(" e ");
     const topo = `<div class="ap-seltopo${sel.size ? " ativa" : ""}"><label class="ap-tudo">${caixa(visiveis, "data-tudo", "Selecionar todos")}<span>Selecionar todos</span></label>
       <span class="ap-selres">${visiveis.length ? resumo : "Nada para selecionar neste filtro"}</span></div>`;
     el.innerHTML = `<h2>${tit}</h2>${novos}
       <div class="ap-etapas" style="--n:${etapas.length}">${etapas.join("")}</div>
       <div class="ap-filtro"><label><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>
         <input id="busca" type="search" autocomplete="off" placeholder="Procurar código, ID ou veículo" value="${esc(busca)}" aria-label="Procurar"></label>
-        ${chip("", "Todos", d.itens.length)}${eu() ? chip("sua", d.master ? `Falta ${curto(eu())}` : "Falta a sua", n) : ""}${chip("um", "1 de 2", conta("um"))}${chip("res", "Outro IPI pedido", conta("res"))}</div>
+        ${chip("", "Todos", d.itens.length)}${mari ? chip("env", "Enviar para a Prexx", env) + chip("pxp", "Esperando a Prexx", conta("pxp")) + chip("sua", "Pode assinar", n)
+          : eu() ? chip("sua", d.master ? `Falta ${curto(eu())}` : "Falta a sua", n) : ""}${chip("um", "1 de 2", conta("um"))}${chip("res", "Outro IPI pedido", conta("res"))}</div>
       <div class="ap-lista">${topo}${G.map(grupo).join("")}</div>${d.proximos ? proximos() : ""}`;          /* update 25: «Selecionar todos» preso só na lista; próximos só com a chave do Monitoramento ligada */
     el.querySelectorAll("input[data-meio]").forEach(i => { i.indeterminate = true; });
     doca();
@@ -150,7 +160,7 @@
   function doca() {
     const S = d.itens.filter(r => sel.has(r.id));
     if (!S.length) { if (docaEl && !docaEl.classList.contains("sai")) { const x = docaEl; x.classList.add("sai"); setTimeout(() => { x.remove(); if (docaEl === x) docaEl = null; }, 200); } docaN = 0; return; }
-    const pa = S.filter(faltaSua).length, ap = S.filter(r => r.sit === "aprovado").length, pp = S.filter(podePrexx).length;
+    const pa = S.filter(faltaSua).length, ap = S.filter(r => r.px === "").length, pp = S.filter(podePrexx).length;          /* ap = falta enviar à Prexx */
     if (!docaEl || docaEl.classList.contains("sai")) {
       docaEl = document.createElement("div"); docaEl.className = "ap-doca"; docaEl.setAttribute("role", "region"); docaEl.setAttribute("aria-label", "Itens selecionados");
       docaEl.innerHTML = `<div class="ap-dn"><span class="ap-dnum" aria-live="polite"></span><span class="ap-drot"></span><button type="button" class="ap-dx" data-limpa aria-label="Limpar seleção"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div><div class="ap-dbt"></div>`;
@@ -194,7 +204,7 @@
   }
   const falhou = e => { avisar(e.message || "Não foi possível salvar. Tente de novo."); carregar().catch(() => {}); };
   const marcarPrexx = async (ids, est) => { const S = d.itens.filter(r => ids.includes(r.id));
-    const antes = {}; S.forEach(r => { const k = r.sit === "pxp" ? "pend" : r.sit === "pxok" ? "ok" : ""; (antes[k] = antes[k] || []).push(r.id); });
+    const antes = {}; S.forEach(r => { const k = r.px || ""; (antes[k] = antes[k] || []).push(r.id); });
     const j = await agir({ acao: "prexx", ids, estado: est }); ids.forEach(i => sel.delete(i)); await carregar();
     avisar(`${nf(j.n)} ${j.n === 1 ? "item marcado" : "itens marcados"} como ${est === "ok" ? "Aprovado Prexx" : "Pendente aprovação Prexx"}`,
       async () => { for (const [k, x] of Object.entries(antes)) await agir({ acao: "prexx", ids: x, estado: k || null }); }); };
@@ -215,7 +225,7 @@
     if (t.dataset.ass) { const id = t.dataset.ass, r = d.itens.find(x => x.id === id), on = assinou(r, eu());
       try { await agir({ acao: on ? "desfazer" : "assinar", ids: [id] }); if (!on) ultimo = new Set([id + eu()]); await carregar(); } catch (er) { falhou(er); } return; }
     if (t.dataset.retira) { try { await agir({ acao: "retirar", ids: [t.dataset.retira] }); await carregar(); } catch (er) { falhou(er); } return; }
-    if (t.dataset.px) { const est = t.dataset.px, ids = d.itens.filter(r => sel.has(r.id) && (est === "ok" ? podePrexx(r) : r.sit === "aprovado")).map(r => r.id);
+    if (t.dataset.px) { const est = t.dataset.px, ids = d.itens.filter(r => sel.has(r.id) && (est === "ok" ? podePrexx(r) : r.px === "")).map(r => r.id);
       if (est === "envia") return enviarPrexx(ids);          /* ajuste do update 25: planilha + rascunho; depois pergunta se marca pendente */
       try { await marcarPrexx(ids, est); } catch (er) { falhou(er); } return; }
     if (t.hasAttribute("data-assinasel")) { const L = d.itens.filter(r => sel.has(r.id) && faltaSua(r)), n = L.length, it = n === 1 ? "item" : "itens";

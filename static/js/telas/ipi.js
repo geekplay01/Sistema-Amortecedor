@@ -1,6 +1,7 @@
 /* Tela · Monitoramento de IPI (update 9, ipi.py). Update 19: a lista é a dos itens em FINALIZANDO CIT, com status MANUAL:
    «Aguardando liberação» → «Liberar para aprovação» (aparece para a Mariana e o Gabriel Santos; abre um rascunho no Gmail avisando) → as duas
-   assinaturas → Gabriel Gusmão → «IPI aprovado» (aba «Recentemente aprovados», só o mês) → Prexx. «Já aprovado» = aprovado fora do app.
+   assinaturas → Gabriel Gusmão → «IPI aprovado» (aba «Recentemente aprovados», só o mês). «Já aprovado» = aprovado fora do app.
+   Regra de 04/12/2026: a Prexx vem antes da assinatura da Mariana (enviar → pendente → aprovado Prexx → ela assina); as ações da Prexx ficam na aba Em aprovação.
    Faixa do fluxo (cada número filtra), seleção com «Selecionar todos» no topo e a doca de ações (update 20), abas Em aprovação · Recentemente aprovados · Já aprovados · Anomalias · Próximos.
    O envio por e-mail do update 9 fica escondido (o código continua no ipi.py). */
 (function () {
@@ -11,7 +12,7 @@
   const cap = s => s ? s.charAt(0) + s.slice(1).toLowerCase() : "";
   const dmy = s => s ? TW.dmy(String(s).slice(0, 10)) : "";
   const SIT = { aguardando: ["Aguardando liberação", "slate"], ressalva: ["Outro IPI pedido", "amber"], liberado: ["Liberado, 0 de 2", "blue"], um: ["Liberado, 1 de 2", "amber"],
-    etapa2: ["Aguardando Gabriel Gusmão", "amber"], aprovado: ["IPI aprovado", "green"], pxp: ["Pendente aprovação Prexx", "amber"], pxok: ["Aprovado Prexx", "green"], ja: ["Já aprovado", "slate"] };
+    etapa2: ["Aguardando Gabriel Gusmão", "amber"], aprovado: ["IPI aprovado", "green"], ja: ["Já aprovado", "slate"] };
   const NOMES = { sit: "Situação", ipi: "IPI", q: "Busca" };
   const SITN = { aguardando: "aguardando liberação", etapa1: "com a Mariana e o Gabriel Santos", etapa2: "com o Gabriel Gusmão", ressalva: "outro IPI pedido" };
   const ABA_LISTA = { "": "aprovacao", recentes: "recentes", anteriores: "anteriores" };
@@ -19,9 +20,13 @@
   /* as três assinaturas (ou o pedido de outro IPI) embaixo do selo da situação */
   const assin = (l, ap) => l.pedido ? `<span class="block text-xs text-mute">${l.pedido.ipi ? `pede ${ipi(l.pedido.ipi)}` : "ressalva"}, ${esc(nomeDe(ap, l.pedido.por))}${l.pedido.via === "e-mail" ? " por e-mail" : ""}${l.pedido.obs ? `: ${esc(l.pedido.obs)}` : ""}</span>`
       + (l.pedido.via === "sistema" ? `<button type="button" class="psd-btn mt-1" data-acao="retirar" data-id="${esc(l.id)}">Retirar pedido</button>` : "")
-    : ["liberado", "um", "etapa2", "aprovado", "pxp", "pxok"].includes(l.sit) ? ap.map(a => { const x = (l.ass || {})[a.chave];
+    : ["liberado", "um", "etapa2", "aprovado"].includes(l.sit) ? prexx(l) + ap.map(a => { const x = (l.ass || {})[a.chave];
         return `<span class="block text-xs ${x ? "text-ink" : "text-mute"}">${esc(a.curto)} ${x ? quando(x.em) + (x.via === "e-mail" ? " (e-mail)" : x.por ? ` (por ${esc(x.por)})` : "") : "–"}</span>`; }).join("") : "";
   const nomeDe = (ap, k) => (ap.find(a => a.chave === k) || {}).curto || k || "";
+  /* regra de 04/12/2026: na 1ª etapa, antes da assinatura da Mariana, a linha da Prexx */
+  const prexx = l => { if (!["liberado", "um"].includes(l.sit) || (l.ass || {}).mariana) return ""; const p = l.prexx;
+    const t = p && p.estado === "ok" ? `Prexx aprovou ${quando(p.em)}` : p ? `Prexx pendente desde ${quando(p.em)}` : l.prexx_vencida ? "Prexx: o IPI mudou, enviar de novo" : "Prexx: falta enviar";
+    return `<span class="block text-xs ${p && p.estado === "ok" ? "text-ink" : "text-amber-700"}">${t}</span>`; };
   const manual = l => l.estado_em && ["aguardando", "ja", "ressalva"].includes(l.sit) ? `<span class="block text-xs text-mute">desde ${quando(l.estado_em)}${l.estado_por ? `, ${esc(l.estado_por)}` : ""}</span>` : "";
   const srv = l => String(l.status || "").toUpperCase() !== "FINALIZANDO CIT" ? `<span class="block text-xs text-amber-700">servidor: ${esc(cap(l.status))}</span>` : "";
   const cod = l => PSD.fcodrd("des", l.code);          // update 21: etiqueta de DES (abre a janela de DES/R-D)
@@ -30,11 +35,12 @@
     return r.length ? `<div class="psd-refs">${r.map(k => `<span title="${esc(l.refs[k].join(", "))}"><b>${k}</b> ${esc(String(l.refs[k][0]).split(/[,/]/)[0].trim())}</span>`).join("")}</div>` : '<span class="text-mute">–</span>'; };
   /* ações da barra de seleção, por aba: o servidor ignora o que não cabe em cada item e devolve quantos mudaram */
   const ACOES = {
-    aprovacao: [["liberar", "Liberar para aprovação", "prim", "send"], ["aguardar", "Voltar para aguardando", "", "rotate-ccw"], ["ja", "Marcar como já aprovado", "", "check"]],
+    aprovacao: [["liberar", "Liberar para aprovação", "prim", "send"], ["aguardar", "Voltar para aguardando", "", "rotate-ccw"], ["ja", "Marcar como já aprovado", "", "check"],
+      ["px:pend", "Pendente aprovação Prexx", "", "clock"], ["px:ok", "Aprovado Prexx", "", "check"], ["px:", "Tirar da Prexx", "", "rotate-ccw"]],          /* regra de 04/12/2026: a Prexx é na 1ª etapa */
     anteriores: [["liberar", "Liberar para aprovação", "prim", "send"], ["aguardar", "Voltar para aguardando", "", "rotate-ccw"]],
-    recentes: [["px:pend", "Pendente aprovação Prexx", "", "clock"], ["px:ok", "Aprovado Prexx", "prim", "check"], ["px:", "Tirar da Prexx", "", "rotate-ccw"]] };
+    recentes: [] };
   const FEITO = { liberar: "liberado(s) para aprovação", aguardar: "de volta para aguardando liberação", ja: "marcado(s) como já aprovado(s)", "px:pend": "marcado(s) como pendente Prexx",
-    "px:ok": "marcado(s) como aprovado Prexx", "px:": "fora da etapa da Prexx" };
+    "px:ok": "marcado(s) como aprovado Prexx", "px:": "de volta a «falta enviar à Prexx»" };
 
   function tela() {
     const F = TW.filtros("monitoramento-ipi", ["sit", "ipi", "q", "aba"]); let d = null, seq = 0; const sel = new Set();
@@ -58,10 +64,10 @@
       const pes = et => ap.filter(a => a.etapa === et).map(a => `<span><i class="psd-dot ${a.estado === "aprovou" ? "ok" : a.estado === "aguardando" ? "am" : ""}"></i>${esc(a.curto)} <small>${esc(a.texto)}</small></span>`).join("");
       const st = (k, r, v, sub, t, extra = "") => `<button type="button" data-sit="${k}" aria-pressed="${!aba && (s.sit || "") === k}"><span class="r">${r}</span><span class="v ${t}">${nf(v)}</span><span class="s">${sub}</span>${extra}</button>`;
       $("#ifluxo").innerHTML = `<div class="psd-fluxo" role="group" aria-label="Situação">${st("aguardando", "Aguardando liberação", K.aguardando, "você libera os que mudaram", K.aguardando ? "am" : "ze")
-        + st("etapa1", "Mariana e Gabriel Santos", K.etapa1, `${nf(K.um)} com 1 de 2`, K.etapa1 ? "am" : "ze", `<div class="psd-pes">${pes(1)}</div>`)
+        + st("etapa1", "Mariana e Gabriel Santos", K.etapa1, `${nf(K.um)} com 1 de 2; Prexx: ${nf(K.pxp)} pendente, ${nf(K.pxok)} aprovado`, K.etapa1 ? "am" : "ze", `<div class="psd-pes">${pes(1)}</div>`)
         + st("etapa2", "Gabriel Gusmão", K.etapa2, "depois das duas assinaturas", K.etapa2 ? "am" : "ze", `<div class="psd-pes">${pes(2)}</div>`)
         + st("ressalva", "Outro IPI pedido", K.ressalva, "voltou para você", K.ressalva ? "am" : "ze")
-        + `<button type="button" data-aba="recentes" aria-pressed="${aba === "recentes"}"><span class="r">Recentemente aprovados</span><span class="v ${K.recentes ? "ok" : "ze"}">${nf(K.recentes)}</span><span class="s">${nf(K.pxp)} pendente Prexx, ${nf(K.pxok)} aprovado Prexx</span></button>`}</div>`;
+        + `<button type="button" data-aba="recentes" aria-pressed="${aba === "recentes"}"><span class="r">Recentemente aprovados</span><span class="v ${K.recentes ? "ok" : "ze"}">${nf(K.recentes)}</span><span class="s">aprovados neste mês</span></button>`}</div>`;
       const tab = (k, l, c, am) => `<button type="button" role="tab" data-aba="${k}" aria-pressed="${aba === k}" aria-selected="${aba === k}">${l}<span class="psd-vn${am && c ? " am" : ""}">${nf(c)}</span></button>`;
       $("#iabas").innerHTML = `<div class="psd-seg" role="tablist" aria-label="Abas do Monitoramento de IPI">${tab("", "Em aprovação", K.aprovacao)}${tab("recentes", "Recentemente aprovados", K.recentes)}${tab("anteriores", "Já aprovados", K.anteriores)}${tab("anom", "Anomalias", d.n_anomalias, true)}${tab("prox", "Próximos cadastros", d.proximos.length)}</div>`;
       const comLista = !["anom", "prox"].includes(aba);

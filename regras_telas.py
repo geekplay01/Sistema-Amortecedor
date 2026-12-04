@@ -177,10 +177,12 @@ def lista():
             "<b>Avisar</b>: «Liberar para aprovação» e os botões «Avisar» abrem um rascunho no Gmail para os aprovadores da etapa, com a lista dos itens e o link da tela deles. "
             "Nada é enviado sozinho. Na tela deles aparece «N itens novos desde a sua última visita».",
             "<b>Recentemente aprovados</b>: os aprovados pelo Gabriel Gusmão no mês corrente; na virada do mês passam para <b>Já aprovados</b>.",
-            "<b>Prexx</b> (só você e a Mariana veem): selecione os itens «IPI aprovado» e use <b>Enviar para a Prexx</b> na barra de baixo. O sistema baixa a planilha "
-            "(modelo de IPI) e abre o rascunho no Gmail de quem clica, Para a Bruna e a Maria (Prexx), Cópia você (o e-mail de administrador cadastrado em "
-            "Configurações › Usuários) e um texto básico; anexe a planilha e envie. Depois, ele pergunta se marca os itens como <b>Pendente aprovação Prexx</b> "
-            "(tem «Desfazer»). Nada é enviado sozinho. Quando a Prexx aprova, selecione e marque <b>Aprovado Prexx</b>.",
+            "<b>Prexx</b> (só você e a Mariana veem): a Prexx vem <b>antes</b> da assinatura da Mariana. Na 1ª etapa, selecione os itens que faltam enviar e use "
+            "<b>Enviar para a Prexx</b> na barra de baixo: o sistema baixa a planilha (modelo de IPI) e abre o rascunho no Gmail de quem clica, Para a Bruna e a Maria (Prexx), "
+            "Cópia você (o e-mail de administrador cadastrado em Configurações › Usuários) e um texto básico; anexe a planilha e envie. Depois, ele pergunta se marca os itens "
+            "como <b>Pendente aprovação Prexx</b> (tem «Desfazer»). Quando a Prexx aprova, marque <b>Aprovado Prexx</b> (dá também sem passar por pendente): só então a "
+            "assinatura da Mariana libera. O Gabriel Santos assina sem esperar a Prexx, e os Gabriels não veem esta etapa. Se a Prexx recusar, a Mariana usa «Outro IPI». "
+            "Se o IPI do servidor mudar, a aprovação da Prexx vence e o item volta a «falta enviar». Nada é enviado sozinho.",
             "<b>Sugestão de IPI</b> (10,4 = leve e passeio; 2,6 = utilitário e pesado), nesta ordem: família Linha pesada; linha do catálogo (Leve; Pick-up e utilitários ou Pesada); "
             "Fraga (caminhões e ônibus); palavras da aplicação (pick-up, furgão, cargo, van, caminhão, cabine, ônibus; «exceto …» não conta); o IPI que o mesmo veículo já teve no servidor "
             "(sem o próprio código; «misto» quando teve os dois); senão 10,4 para conferir.",
@@ -200,8 +202,9 @@ def lista():
             "<b>Link pessoal</b>: cada aprovador tem o seu, <b>/ipi/&lt;usuário&gt;</b> (em Configurações › Usuários, com «Copiar link» e «Enviar no WhatsApp», e no convite). "
             "Quem já entrou cai direto na aprovação; quem não entrou vai ao login com o usuário preenchido e, depois, à aprovação.",
             "<b>Na tela dos aprovadores</b>: «Selecionar todos» no topo (preso ao rolar), caixa por grupo de IPI e caixa em cada item em que a pessoa pode agir "
-            "(falta a assinatura dela; para a Mariana, também os aprovados e os pendentes da Prexx). Ao marcar, a barra sobe de baixo com o número e «Assinar N», "
-            "«Pendente aprovação Prexx» e «Aprovado Prexx». Assinar em lote pede confirmação e tem «Desfazer»."]),
+            "(falta a assinatura dela; para a Mariana, também os que faltam enviar ou esperam a Prexx). Ao marcar, a barra sobe de baixo com o número e «Assinar N», "
+            "«Enviar para a Prexx» e «Aprovado Prexx». Para a Mariana, os filtros «Enviar para a Prexx», «Esperando a Prexx» e «Pode assinar». "
+            "Assinar em lote pede confirmação e tem «Desfazer»."]),
         ("amostras", "Compra de amostras", [
             "<b>Sugestões</b>: itens PERFECT em DESENVOLVIMENTO marcados PENDENTE COMPRAS, sem amostra comprada, fora do catálogo e com status diferente de ITEM RECEBIDO (só Amortecedor). "
             "Redesenvolvimento não tem sugestão: para comprar amostra de um item já desenvolvido, use «Nova amostra». Cada referência abre a consulta do menor preço.",

@@ -322,9 +322,17 @@ Um cartão (`.psd-banc`): cabeçalho com o código, a descrição e os dados do 
   «✕» no canto, rótulos curtos («Pendente Prexx»), «Assinar» ocupa a linha. Movimento reduzido: sem mola, rolagem nem brilho.
   **Update 25 (04/12/2026, /ui-ux-pro-max + /frontend-design, maquete aprovada):**
   - **Prexx pela seleção (ajuste do mesmo dia, pedido do usuário):** sem quadro no topo (saíram `.ap-px`, os 3 passos, o caminho com 0 itens e
-    «Últimos envios»). Com itens selecionados, a doca mostra **«Enviar para a Prexx (n)»** (`prim` quando há «IPI aprovado» na seleção; celular:
+    «Últimos envios»). Com itens selecionados, a doca mostra **«Enviar para a Prexx (n)»** (`prim` quando há item que falta enviar na seleção; celular:
     «Enviar Prexx») e **«Aprovado Prexx (n)»**; saiu «Pendente aprovação Prexx». O clique baixa a planilha e abre o rascunho; em seguida o diálogo
     `#ap-dlg` «Rascunho para a Prexx aberto» pergunta se marca os n itens como Pendente aprovação Prexx; o aviso traz «Desfazer».
+  - **Prexx antes da Mariana (regra de 04/12/2026; prevalece onde o texto acima fala de «IPI aprovado» na Prexx):** os cartões «Pendente aprovação
+    Prexx» e «Aprovado Prexx» contam itens da 1ª etapa. Na linha, para a Mariana e o master, a pílula da situação vira `.ap-sit.pxp` «Pendente Prexx» ou
+    `.ap-sit.pxok` «Aprovado Prexx» enquanto ela não assinou; na célula dela, `.qd` diz «falta enviar à Prexx», «esperando a Prexx» ou, laranja (`.venc`),
+    «o IPI mudou, enviar à Prexx de novo», e a chave só aparece com «Aprovado Prexx». «Outro IPI» fica para ela mesmo sem a Prexx (recusa). Chips dela:
+    «Enviar para a Prexx», «Esperando a Prexx», «Pode assinar» (no lugar de «Falta …»). Sem nada para assinar, o título diz «N itens para enviar à Prexx».
+    O resumo da faixa diz «N na etapa da Prexx». Os Gabriels não veem nada disso. Monitoramento: linha «Prexx: falta enviar / pendente desde … /
+    aprovou …» (laranja até aprovar) sobre as assinaturas; o cartão «Mariana e Gabriel Santos» mostra «Prexx: n pendente, n aprovado»; as ações da
+    Prexx saíram da aba Recentes e foram para Em aprovação.
   - **Próximos cadastros `.ap-pr`** no lugar de `details.ap-prox` (ocultos por padrão desde o ajuste; aparecem só com a chave `.psd-switch`
     «Mostrar na tela dos aprovadores» ligada, acima da lista em Monitoramento de IPI › Próximos cadastros): aberto, título e linha de apoio; chips `.ap-pr-ch` (Todos, Em cotação, Pedido
     confirmado, com o número) ; grupos por IPI (`.ap-pr-gh`, número de 30 px na cor do grupo); linha `.ap-pr-l` = IPI, código e ID, veículo, motivo da

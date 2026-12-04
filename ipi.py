@@ -32,12 +32,12 @@ CHAVES = [a["chave"] for a in APROVADORES]
 ETAPA = {a["chave"]: a["etapa"] for a in APROVADORES}
 ETAPA1 = [k for k in CHAVES if ETAPA[k] == 1]
 ETAPA2 = [k for k in CHAVES if ETAPA[k] == 2]
-PREXX = "mariana"          # quem marca a etapa da Prexx (e o Italo)
+PREXX = "mariana"          # quem marca a etapa da Prexx (e o Italo); regra de 04/12/2026: ela só assina depois do «Aprovado Prexx»
 PREXX_CC = ("bruna.quirino@prexx.com.br", "maria.rodrigues@prexx.com.br")          # update 19: as duas em cópia; nada é enviado sozinho (rascunho)
 INICIAL = frozenset({"17239", "17240", "22370", "22371", "22372", "22373", "22374", "22375", "22376", "22377", "22378", "22379", "22380"})          # planilha de 24/11/2026
 TEXTO = ("{saudacao} Mari!\nComo você está?\n\nPoderia nos auxiliar com a aprovação da sugestão de IPI dos itens da planilha em anexo?\n\n"
          "Fico à disposição caso haja qualquer dúvida.")
-TEXTO_PREXX = ("{saudacao}, Bruna e Maria!\n\nSegue em anexo a planilha com a sugestão de IPI dos itens já aprovados aqui na PERFECT.\n"
+TEXTO_PREXX = ("{saudacao}, Bruna e Maria!\n\nSegue em anexo a planilha com a sugestão de IPI dos novos itens da PERFECT.\n"
                "Poderiam nos ajudar com a aprovação?\n\nFico à disposição para qualquer dúvida.")
 COLUNAS = ["ID", "CÓDIGO", "IPI", "FAMILIA", "MONTADORA", "VEICULO", "APLICAÇÃO", "MARCA", "DESCRIÇÃO", "ANO INICIAL", "ANO FINAL", "OEM", "COFAP", "MONROE", "NAKATA", "KAYABA"]
 REFS = ("OEM", "COFAP", "MONROE", "NAKATA", "KAYABA")
@@ -65,7 +65,10 @@ CREATE TABLE IF NOT EXISTS ipi_prexx_envios(id INTEGER PRIMARY KEY, em TEXT NOT 
 
 def ensure():
     import database as db
-    with db.session() as c: c.executescript(SCHEMA)
+    with db.session() as c:
+        c.executescript(SCHEMA)
+        if "ipi" not in {r[1] for r in c.execute("PRAGMA table_info(ipi_prexx)")}:          # regra de 04/12/2026: a aprovação da Prexx vale pelo IPI aprovado
+            c.execute("ALTER TABLE ipi_prexx ADD COLUMN ipi REAL")
 
 def _agora(): return datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
 
@@ -217,7 +220,9 @@ def _mes(s): return bool(s) and str(s)[:7] == datetime.date.today().strftime("%Y
 
 def _estados(itens, sits):
     """Põe em cada item o status manual, as assinaturas válidas, o pedido de outro IPI, a etapa da Prexx e a situação final (sit):
-    ja · aguardando · ressalva · liberado (0 de 2) · um (1 de 2) · etapa2 (aguardando o Gabriel Gusmão) · aprovado · pxp · pxok."""
+    ja · aguardando · ressalva · liberado (0 de 2) · um (1 de 2) · etapa2 (aguardando o Gabriel Gusmão) · aprovado.
+    Regra de 04/12/2026: a Prexx vem antes da assinatura da Mariana. prexx = {estado: pend|ok, em} quando vale pelo IPI de agora
+    (prexx_vencida = marcada com outro IPI); a Mariana só assina com estado «ok». A Prexx não é mais uma situação depois do «IPI aprovado»."""
     A = collections.defaultdict(dict)
     for r in q("SELECT * FROM ipi_assinaturas"): A[r["rd_id"]][r["aprovador"]] = r
     P = {r["rd_id"]: r for r in q("SELECT * FROM ipi_pedidos")}
@@ -249,10 +254,12 @@ def _estados(itens, sits):
         elif n1 < len(ETAPA1): l["sit"] = "um" if n1 else "liberado"
         elif n2 < len(ETAPA2): l["sit"] = "etapa2"
         else:
-            l["sit"] = {"pend": "pxp", "ok": "pxok"}.get((x or {}).get("estado"), "aprovado")
+            l["sit"] = "aprovado"
             l["aprovado_em"] = max((l["ass"][k]["em"] or "" for k in ETAPA2), default=None)
-        l["recente"] = l["sit"] in ("aprovado", "pxp", "pxok") and _mes(l["aprovado_em"])
-        l["prexx"] = {"estado": x["estado"], "em": x["em"]} if x and l["sit"] in ("pxp", "pxok") else None
+        l["recente"] = l["sit"] == "aprovado" and _mes(l["aprovado_em"])
+        vale = bool(x) and x.get("ipi") is not None and x["ipi"] == v
+        l["prexx"] = {"estado": x["estado"], "em": x["em"], "por": x["por"]} if vale else None
+        l["prexx_vencida"] = bool(x) and x.get("ipi") is not None and not vale
     return itens
 
 FLUXO = ("ressalva", "liberado", "um", "etapa2")          # no meio da aprovação: continua na lista mesmo se sair de FINALIZANDO CIT
@@ -272,8 +279,19 @@ def _itens():
     return itens, ativas
 
 def _pode_assinar(quem, l):
+    """Está na etapa de quem (vale também para «Outro IPI»). Para assinar, a Mariana ainda precisa do «Aprovado Prexx» (prexx_ok)."""
     et = ETAPA.get(quem)
     return (et == 1 and l["sit"] in ("liberado", "um")) or (et == 2 and l["sit"] == "etapa2")
+
+def prexx_ok(l): return (l.get("prexx") or {}).get("estado") == "ok"
+
+def na_prexx(l):
+    """Regra de 04/12/2026: o item está na etapa da Prexx = 1ª etapa e a Mariana ainda não assinou."""
+    return l["sit"] in ("liberado", "um") and not l["ass"].get(PREXX)
+
+def prexx_estado(l):
+    """Para a tela e os números: '' (falta enviar) · pend · ok; None fora da etapa da Prexx."""
+    return (l["prexx"] or {}).get("estado", "") if na_prexx(l) else None
 
 def acao(quem, tipo, ids, ipi_novo=None, obs=None, estado=None, por=None, admin=False):
     """Ação na lista. quem = chave do aprovador (None para o administrador). → {n, ids}.
@@ -298,16 +316,16 @@ def acao(quem, tipo, ids, ipi_novo=None, obs=None, estado=None, por=None, admin=
                 if l["sit"] not in ("liberado", "um", "etapa2", "ja"): continue
                 st(c, i, "aguardando")
             elif tipo == "ja":
-                if l["sit"] in ("aprovado", "pxp", "pxok", "ja"): continue
+                if l["sit"] in ("aprovado", "ja"): continue
                 st(c, i, "ja")
             elif tipo == "assinar":
                 if not _pode_assinar(quem, l) or l["ass"].get(quem): continue
+                if quem == PREXX and not prexx_ok(l): continue          # regra de 04/12/2026: a Mariana assina depois da Prexx
                 c.execute("INSERT OR REPLACE INTO ipi_assinaturas(rd_id,aprovador,ipi,em,por) VALUES(?,?,?,?,?)", (i, quem, v, agora, por))
             elif tipo == "desfazer":
                 if not l["ass"].get(quem): continue
                 if ETAPA[quem] == 1 and any(l["ass"].get(k) for k in ETAPA2): continue          # o Gabriel Gusmão já aprovou: só ele desfaz
-                c.execute("INSERT OR REPLACE INTO ipi_assinaturas(rd_id,aprovador,ipi,em,por) VALUES(?,?,NULL,?,?)", (i, quem, agora, por))
-                c.execute("DELETE FROM ipi_prexx WHERE rd_id=?", (i,))
+                c.execute("INSERT OR REPLACE INTO ipi_assinaturas(rd_id,aprovador,ipi,em,por) VALUES(?,?,NULL,?,?)", (i, quem, agora, por))          # a aprovação da Prexx continua
             elif tipo == "outro":
                 if ipi_novo not in (LEVE, PESADO): raise ValueError("Escolha 10,4 ou 2,6.")
                 if not _pode_assinar(quem, l): continue
@@ -318,9 +336,9 @@ def acao(quem, tipo, ids, ipi_novo=None, obs=None, estado=None, por=None, admin=
                 p = l["pedido"]
                 if not p or p["via"] != "sistema" or (p["por"] != quem and not admin): continue
                 c.execute("DELETE FROM ipi_pedidos WHERE rd_id=?", (i,))
-            elif tipo == "prexx":
-                if l["sit"] not in ("aprovado", "pxp", "pxok"): continue
-                if estado in ("pend", "ok"): c.execute("INSERT OR REPLACE INTO ipi_prexx(rd_id,estado,em,por) VALUES(?,?,?,?)", (i, estado, agora, por))
+            elif tipo == "prexx":          # regra de 04/12/2026: só na 1ª etapa, antes da assinatura da Mariana; vale pelo IPI de agora
+                if not na_prexx(l) or prexx_estado(l) == (estado or ""): continue
+                if estado in ("pend", "ok"): c.execute("INSERT OR REPLACE INTO ipi_prexx(rd_id,estado,em,por,ipi) VALUES(?,?,?,?,?)", (i, estado, agora, por, v))
                 else: c.execute("DELETE FROM ipi_prexx WHERE rd_id=?", (i,))
             else: raise ValueError("Ação desconhecida.")
             n += 1; feitos.append(i)
@@ -404,7 +422,7 @@ def planilha(eid):
     return bio, f"{d:%Y%m%d} - APROVACAOIPI.xlsx"
 
 SITUACAO = {"ja": "Já aprovado", "aguardando": "Aguardando liberação", "ressalva": "Outro IPI pedido", "liberado": "Liberado, sem assinatura", "um": "1 de 2 assinaturas",
-            "etapa2": "Aguardando Gabriel Gusmão", "aprovado": "IPI aprovado", "pxp": "Pendente aprovação Prexx", "pxok": "Aprovado Prexx",
+            "etapa2": "Aguardando Gabriel Gusmão", "aprovado": "IPI aprovado",
             "prec": "Aguardando liberação", "enviado": "Liberado, sem assinatura"}
 
 def planilha_atual(linhas=None):
@@ -416,15 +434,17 @@ def planilha_atual(linhas=None):
     bio = io.BytesIO(); wb.save(bio); bio.seek(0)
     return bio, f"{hoje:%Y%m%d} - APROVACAOIPI.xlsx"
 
+SEM_PREXX = "Nenhum item da 1ª etapa esperando o envio para a Prexx."
+
 def prexx_itens(ids=None):
-    """Itens aprovados que ainda não foram para a Prexx (ou os ids pedidos, se aprovados)."""
-    return [l for l in _itens()[0] if l["sit"] == "aprovado" and (not ids or l["id"] in ids)]
+    """Regra de 04/12/2026: itens da 1ª etapa, sem a assinatura da Mariana, que ainda não foram para a Prexx (sem marcação válida para o IPI de agora)."""
+    return [l for l in _itens()[0] if prexx_estado(l) == "" and (not ids or l["id"] in ids)]
 
 def prexx_planilha(ids=None):
-    """Update 19 · anexo do e-mail para a Prexx: os itens aprovados, no modelo IPI.xlsx. → (BytesIO, nome)."""
+    """Update 19 · anexo do e-mail para a Prexx: os itens que vão para ela, no modelo IPI.xlsx. → (BytesIO, nome)."""
     import io
     L = sorted(prexx_itens(ids), key=lambda x: x["code"]); hoje = datetime.date.today()
-    if not L: raise ValueError("Nenhum item aprovado esperando o envio para a Prexx.")
+    if not L: raise ValueError(SEM_PREXX)
     bio = io.BytesIO(); _xlsx(L, f"AprovacaoIPI - {hoje:%d-%m-%y}").save(bio); bio.seek(0)
     return bio, f"{hoje:%Y%m%d} - APROVACAOIPI PREXX.xlsx"
 
@@ -438,26 +458,26 @@ def prexx_preparar(ids=None, agora=None):
     se marca «Pendente aprovação Prexx» (prexx_marcar).
     Update 25 · Q3: Para a Bruna e a Maria (Prexx); Cópia o Italo (e-mail do administrador)."""
     L = prexx_itens(ids)
-    if not L: raise ValueError("Nenhum item aprovado esperando o envio para a Prexx.")
+    if not L: raise ValueError(SEM_PREXX)
     hoje = agora or datetime.datetime.now(); sel = [l["id"] for l in L]; cc = _copia_master()
     return {"ids": sel, "itens": len(L), "xlsx": "/api/ipi/aprovador/prexx.xlsx?ids=" + ",".join(sel), "para": list(PREXX_CC), "cc": cc,
             "assunto": f"Aprovação de IPI - Amortecedores PERFECT - {hoje:%d/%m/%Y}",
             "gmail": _gmail(PREXX_CC, cc, f"Aprovação de IPI - Amortecedores PERFECT - {hoje:%d/%m/%Y}", TEXTO_PREXX.format(saudacao=_saudacao(hoje)))}
 
 def prexx_marcar(ids, por=None):
-    """Depois de «Enviar para a Prexx» (doca da tela dos aprovadores): os itens aprovados vão para «Pendente aprovação Prexx» e o envio fica
+    """Depois de «Enviar para a Prexx» (doca da tela dos aprovadores): os itens enviados vão para «Pendente aprovação Prexx» e o envio fica
     registrado em ipi_prexx_envios (não aparece na tela; ajuste do update 25 · Q4). → {id, n, ids}."""
     import database as db
     sel = [l["id"] for l in prexx_itens(set(map(str, ids or [])) or None)]
-    if not sel: raise ValueError("Nenhum item aprovado esperando o envio para a Prexx.")
+    if not sel: raise ValueError(SEM_PREXX)
     r = acao(None, "prexx", sel, estado="pend", por=por, admin=True)
-    if not r["n"]: raise ValueError("Nenhum item aprovado esperando o envio para a Prexx.")
+    if not r["n"]: raise ValueError(SEM_PREXX)
     with db.session() as c:
         eid = c.execute("INSERT INTO ipi_prexx_envios(em,por,ids,itens) VALUES(?,?,?,?)", (_agora(), por, json.dumps(r["ids"]), r["n"])).lastrowid
     return {"id": eid, **r}
 
 def prexx_desfazer(eid, por=None):
-    """«Desfazer» do aviso: os itens do envio que ainda estão «Pendente aprovação Prexx» voltam a «IPI aprovado» e o registro do envio sai."""
+    """«Desfazer» do aviso: os itens do envio que ainda estão «Pendente aprovação Prexx» voltam a «falta enviar» e o registro do envio sai."""
     import database as db
     e = q1("SELECT * FROM ipi_prexx_envios WHERE id=?", (int(eid),))
     if not e: raise ValueError("Envio não encontrado.")
@@ -507,12 +527,17 @@ def _aprovadores(itens):
     return out
 
 APROVACAO = ("aguardando", "ressalva", "liberado", "um", "etapa2")
-GRUPOS = {"aprovacao": APROVACAO, "aprovadores": ("liberado", "um", "etapa2"), "etapa1": ("liberado", "um"), "aprovado_todos": ("aprovado", "pxp", "pxok")}
+GRUPOS = {"aprovacao": APROVACAO, "aprovadores": ("liberado", "um", "etapa2"), "etapa1": ("liberado", "um"), "aprovado_todos": ("aprovado",)}
 
 def lista_de(l):
     """Em que aba do app principal o item fica: aprovacao · recentes (aprovado no mês) · anteriores (já aprovado ou aprovado antes deste mês)."""
     if l["sit"] in APROVACAO: return "aprovacao"
     return "recentes" if l["recente"] else "anteriores"
+
+def _kpi_prexx(itens):
+    """pxenv = falta enviar para a Prexx · pxp = pendente · pxok = aprovado pela Prexx (a Mariana já pode assinar). Só itens da etapa da Prexx."""
+    c = collections.Counter(prexx_estado(l) for l in itens)
+    return {"pxenv": c[""], "pxp": c["pend"], "pxok": c["ok"]}
 
 def _kpi(itens):
     k = collections.Counter(l["sit"] for l in itens); L = collections.Counter(lista_de(l) for l in itens)
@@ -521,7 +546,8 @@ def _kpi(itens):
     return {"aprovacao": L["aprovacao"], "recentes": L["recentes"], "anteriores": L["anteriores"], "total": len(itens),
             "aguardando": k["aguardando"], "ressalva": k["ressalva"], "liberado": k["liberado"], "um": k["um"], "etapa2": k["etapa2"],
             "aprovadores": k["liberado"] + k["um"] + k["etapa2"], "etapa1": k["liberado"] + k["um"], "ja": k["ja"],
-            "aprovado": sum(1 for l in rec if l["sit"] == "aprovado"), "pxp": sum(1 for l in rec if l["sit"] == "pxp"), "pxok": sum(1 for l in rec if l["sit"] == "pxok"),
+            "aprovado": sum(1 for l in rec if l["sit"] == "aprovado"),
+            **_kpi_prexx(ap),          # regra de 04/12/2026: a Prexx conta na 1ª etapa, antes da assinatura da Mariana
             "leve": sum(1 for l in ap if atual(l) == LEVE), "pesado": sum(1 for l in ap if atual(l) == PESADO)}
 
 def tela(f=None):
@@ -592,7 +618,8 @@ def aprovador(k, master=False, usuario=None):
     for l in itens:
         if not ve(k, l, master): continue
         l = dict(l)
-        if not px and l["sit"] in ("pxp", "pxok"): l["sit"], l["prexx"] = "aprovado", None          # a etapa da Prexx é só do Italo e da Mariana
+        if px: l["px"] = prexx_estado(l)          # regra de 04/12/2026: '' falta enviar · pend · ok (a Mariana pode assinar) · None fora da etapa da Prexx
+        else: l["prexx"], l["prexx_vencida"] = None, False          # a etapa da Prexx é só do Italo e da Mariana
         vis.append(l)
     ant = _anterior(usuario)
     chegou = lambda l: l["etapa2_em"] if l["sit"] == "etapa2" else l["estado_em"]
@@ -600,9 +627,9 @@ def aprovador(k, master=False, usuario=None):
              and (not k or not l["ass"].get(k)) and (not ant or (chegou(l) or "") > ant)]
     c = collections.Counter(l["sit"] for l in vis)
     kpi = {"etapa1": c["liberado"] + c["um"], "etapa2": c["etapa2"], "ressalva": c["ressalva"], "recentes": sum(1 for l in vis if l["recente"]),
-           "aprovado": c["aprovado"], "pxp": c["pxp"], "pxok": c["pxok"], "total": len(vis)}
+           "aprovado": c["aprovado"], **(_kpi_prexx(vis) if px else {"pxenv": 0, "pxp": 0, "pxok": 0}), "total": len(vis)}
     refs = _refs({l["code"] for l in vis})
     for l in vis: l["refs"] = {k2: (refs.get(l["code"], {}).get(k2) or [])[:3] for k2 in REFS}
     return {"itens": vis, "kpi": kpi, "aprovadores": _aprovadores(itens), "prexx": px, "novos": len(novos), "anterior": ant,
-            "prexx_pendentes": sum(1 for l in vis if l["sit"] == "aprovado") if px else 0,
+            "prexx_pendentes": kpi["pxenv"],
             "proximos": proximos(ativas, {l["id"] for l in itens}) if rules.ipi_proximos_aprovadores() else None}          # ajuste do update 25: ocultos por padrão
