@@ -5,7 +5,7 @@
 (function () {
   const { $, esc, J, qs, root, fail, SYS, dwFill } = PSD;
   const TW = window.PSDTW, { nf, badge, kpi, notice, empty } = TW;
-  const BASE = ["q", "family", "rod", "system", "launch", "linha", "hibrido"], PESQ = [...BASE, "origem", "code", "code_type", "make", "model", "year", "axle", "side"];
+  const BASE = ["q", "family", "rod", "system", "launch", "linha", "hibrido", "caixa"], PESQ = [...BASE, "origem", "code", "code_type", "make", "model", "year", "axle", "side"];
   const mm = v => v == null ? '<span class="text-mute">–</span>' : nf(v, v % 1 ? 1 : 0);
   const sistema = s => s ? badge(SYS[s], s === "gas" ? "blue" : "amber") : '<span class="text-mute">–</span>';
   const familia = f => f ? f.charAt(0) + f.slice(1).toLowerCase() : "";
@@ -31,7 +31,7 @@
     const SISL = { gas: "FORCE GAS", oleo: "FORCE OIL" }, LANL = { S: "Só lançamentos", N: "Fora de lançamento" }, HIBL = { S: "Sim", N: "Não", nd: "Não informado" };
     const ORIL = { catalogo: "Somente catálogo", des: "Somente DESENVOLVIMENTO", rd: "Somente REDESENVOLVIMENTO" }, TIPL = { oem: "OEM", fornecedor: "Fornecedor", concorrente: "Concorrente" };
     const AXL = { dianteiro: "Dianteiro", traseiro: "Traseiro" }, SDL = { direito: "Direito", esquerdo: "Esquerdo" };
-    const NOMES = { make: "Montadora", model: "Modelo", year: "Ano", linha: "Linha", family: "Família", system: "Sistema", rod: "Ø haste", launch: "Lançamento", hibrido: "Híbrido ou elétrico",
+    const NOMES = { make: "Montadora", model: "Modelo", year: "Ano", linha: "Linha", family: "Família", system: "Sistema", rod: "Ø haste", launch: "Lançamento", hibrido: "Híbrido ou elétrico", caixa: "Caixa",
       origem: "Origem", code_type: "Tipo de código", code: "Código", axle: "Eixo", side: "Lado", q: "Busca" };
     let maisAberto = false;
     const desenharAtalhos = () => {};          // os atalhos agora ficam na própria barra
@@ -42,7 +42,8 @@
       const fSis = { k: "system", rotulo: "Sistema", atual: s.system || "", opcoes: [{ v: "gas", l: SISL.gas, n: fc.system.gas || 0 }, { v: "oleo", l: SISL.oleo, n: fc.system.oleo || 0 }] };
       const resto = [{ k: "rod", rotulo: "Ø haste (mm)", atual: s.rod || "", opcoes: fc.rod.map(x => ({ v: x.v, l: `${mm(x.v)} mm`, n: x.n })) },
                      { k: "launch", rotulo: "Lançamento", atual: s.launch || "", opcoes: [{ v: "S", l: LANL.S, n: fc.launch }, { v: "N", l: LANL.N }] },
-                     { k: "hibrido", rotulo: "Híbrido ou elétrico", atual: s.hibrido || "", opcoes: Object.entries(HIBL).map(([v, l]) => ({ v, l, n: fc.hibrido[v] || 0 })) }];
+                     { k: "hibrido", rotulo: "Híbrido ou elétrico", atual: s.hibrido || "", opcoes: Object.entries(HIBL).map(([v, l]) => ({ v, l, n: fc.hibrido[v] || 0 })) },
+                     { k: "caixa", rotulo: "Caixa", atual: s.caixa || "", opcoes: (fc.caixa || []).map(x => ({ v: x.v, l: x.v, n: x.n })) }];
       const lista_ = f => ({ ...f, tipo: "lista", opcoes: [...todos, ...f.opcoes] });
       const principais = pesquisa ? [lista_({ k: "make", rotulo: "Montadora", atual: s.make || "", opcoes: L.makes.map(x => ({ v: x, l: x })) }),
                                      lista_({ k: "model", rotulo: "Modelo", atual: s.model || "", opcoes: L.models.map(x => ({ v: x, l: x })) }),
@@ -70,9 +71,10 @@
         if (!soRd) {
           const d = await J("/api/products?" + qs({ ...s, page: pg })), pages = Math.max(1, Math.ceil(d.total / d.size)), ativos = Object.keys(s).length;
           $("#pmeta").innerHTML = `<b class="text-ink">${nf(d.total)}</b> produto(s)${ativos ? `, ${ativos} filtro(s) ativo(s)` : ""}`;
-          $("#pt").innerHTML = TW.table([{ h: "Código PERFECT" }, { h: "Descrição", nw: false }, { h: "Linha" }, { h: "Família" }, { h: "Sistema" }, { h: "Ø haste", r: true }, { h: "Lmin", r: true }, { h: "Lmax", r: true },
+          $("#pt").innerHTML = TW.table([{ h: "Código PERFECT" }, { h: "Descrição", nw: false }, { h: "Linha" }, { h: "Família" }, { h: "Caixa" }, { h: "Sistema" }, { h: "Ø haste", r: true }, { h: "Lmin", r: true }, { h: "Lmax", r: true },
             { h: "FOB (US$)", r: true }, { h: "Aplic.", r: true }, { h: "Códigos", r: true }, { h: "Pend.", r: true }, { h: "Desenho" }], d.rows.map(r => [`${PSD.fcod(r.id, r.perfect_code)}${r.is_launch === "S" ? " " + badge("lançamento", "green") : ""}${r.hybrid === "S" ? " " + badge("híbrido/elétrico", "violet") : ""}`,
-            `<div class="min-w-[16rem] max-w-[26rem]">${esc(r.description || "")}${via(r)}</div>`, esc(linha(r.catalog_line)) || '<span class="text-mute">–</span>', esc(familia(r.family)) || '<span class="text-mute">–</span>', sistema(r.system_type), mm(r.rod_diameter_mm), mm(r.lmin_mm), mm(r.lmax_mm),
+            `<div class="min-w-[16rem] max-w-[26rem]">${esc(r.description || "")}${via(r)}</div>`, esc(linha(r.catalog_line)) || '<span class="text-mute">–</span>', esc(familia(r.family)) || '<span class="text-mute">–</span>',
+            r.package_code ? `<span${r.box ? ` title="${esc(r.box.map(v => nf(v, v % 1 ? 1 : 0)).join(" × "))} mm"` : ""}>${esc(r.package_code)}</span>` : '<span class="text-mute">–</span>', sistema(r.system_type), mm(r.rod_diameter_mm), mm(r.lmin_mm), mm(r.lmax_mm),
             r.fob != null ? `${nf(r.fob, 2)}${r.fob_supplier ? ` <span class="text-xs text-mute">${esc(r.fob_supplier)}</span>` : ""}` : '<span class="text-mute">–</span>', nf(r.apps), nf(r.ncodes), r.pend ? badge(r.pend, "amber") : "",
             `<span data-dw="${esc(r.perfect_code)}"></span>`]), { h: "max-h-[65vh]" });
           dwFill($("#pt"));

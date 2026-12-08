@@ -1,4 +1,4 @@
-/* Tela · Validação (etapa 24) e a aba «Validar itens» do Redesenvolvimento.
+/* Tela · Validação (etapa 24) e a aba «Validar itens» do Redesenvolvimento e do Desenvolvimento (update 28).
    Bancada em 4 passos: 1 · Desenhos (PERFECT com a máscara limpa pela ferramenta de seleção; desenho do fornecedor) → 2 · Família (modelo F-008)
    → 3 · Medidas (o Claude lê e lista; cada linha espera a conferência do usuário; o número da linha liga a tabela às cotas nos dois desenhos)
    → 4 · Revisão e aprovação (damping force, conta e decisão; Aprovar ou Reprovar gera o F-008 em xlsx e pdf; só Aprovar sobe o desenho para Desenhos).
@@ -668,34 +668,35 @@
   }
   const _J = J;          // leitura simples (GET)
 
-  /* ======================= aba «Validar itens» do Redesenvolvimento ======================= */
-  function abasRD(atual, n) {
-    return `<div class="psd-seg" role="tablist" aria-label="Abas do Redesenvolvimento"><button type="button" data-aba="itens" aria-pressed="${atual === "itens"}">Itens</button><button type="button" data-aba="validar" aria-pressed="${atual === "validar"}">Validar itens${n != null ? ` <span class="psd-vn">${nf(n)}</span>` : ""}</button></div>`;
+  /* ======================= aba «Validar itens» do Redesenvolvimento e do Desenvolvimento ======================= */
+  const SLUG = { rd: "redesenvolvimento", des: "desenvolvimento" }, NOME = { rd: "Redesenvolvimento", des: "Desenvolvimento" };
+  function abasRD(atual, n, k = "rd") {
+    return `<div class="psd-seg" role="tablist" aria-label="Abas do ${NOME[k]}"><button type="button" data-aba="itens" aria-pressed="${atual === "itens"}">Itens</button><button type="button" data-aba="validar" aria-pressed="${atual === "validar"}">Validar itens${n != null ? ` <span class="psd-vn">${nf(n)}</span>` : ""}</button></div>`;
   }
   /* etapa 24: trocar de aba não recarrega a página — a tela é redesenhada e o destaque da chave desliza (tw.js); Voltar do navegador também troca */
   let voltarLigado = false;
-  function ligarAbas(el) {
+  function ligarAbas(el, k = "rd") {
     el.addEventListener("click", e => { const b = e.target.closest("[data-aba]"); if (!b || b.getAttribute("aria-pressed") === "true") return;
-      history.pushState(null, "", "/redesenvolvimento" + (b.dataset.aba === "validar" ? "?aba=validar" : "")); PSD.pages.redesenvolvimento(); scrollTo(0, 0); });
-    if (!voltarLigado) { voltarLigado = true; addEventListener("popstate", () => { if (location.pathname === "/redesenvolvimento") PSD.pages.redesenvolvimento(); }); }
+      history.pushState(null, "", "/" + SLUG[k] + (b.dataset.aba === "validar" ? "?aba=validar" : "")); PSD.pages[SLUG[k]](); scrollTo(0, 0); });
+    if (!voltarLigado) { voltarLigado = true; addEventListener("popstate", () => { const s = location.pathname.slice(1); if (PSD.pages[s] && Object.values(SLUG).includes(s)) PSD.pages[s](); }); }
   }
 
-  function abaRD() {
-    const u = new URLSearchParams(location.search), vid = u.get("v");
-    root.innerHTML = `<div class="flex flex-col gap-5"><div id="vabas">${abasRD("validar")}</div><div id="vconteudo"></div></div>`; ligarAbas($("#vabas"));
+  function abaRD(k = "rd") {
+    const base = "/" + SLUG[k], u = new URLSearchParams(location.search), vid = u.get("v");
+    root.innerHTML = `<div class="flex flex-col gap-5"><div id="vabas">${abasRD("validar", null, k)}</div><div id="vconteudo"></div></div>`; ligarAbas($("#vabas"), k);
     const alvo = $("#vconteudo");
-    if (vid) return bancada(alvo, +vid, { voltar: "/redesenvolvimento?aba=validar", base: "/redesenvolvimento", params: { aba: "validar" } });
+    if (vid) return bancada(alvo, +vid, { voltar: base + "?aba=validar", base, params: { aba: "validar" } });
     let q = u.get("q") || "", ver = u.get("ver") === "pendentes" ? "pendentes" : "", ult = null, timer;
     alvo.innerHTML = `<div id="vbar"></div><div id="vmeta" class="mb-2 text-sm text-mute"></div><div id="vlista">${TW.esqueleto(6)}</div>`;
     /* próximo update (26/11/2026): todos os itens em andamento, pendentes primeiro; atalho «Pendentes» = pendentes no servidor + o par LD/LE de cada um */
-    const barra = () => TW.pintarBarra($("#vbar"), { busca: { valor: q, ph: "Buscar item de Redesenvolvimento: código, descrição, veículo…" },
+    const barra = () => TW.pintarBarra($("#vbar"), { busca: { valor: q, ph: `Buscar item de ${NOME[k]}: código, descrição, veículo…` },
       atalhos: ult && !q ? [{ k: "ver", v: "", l: "Todos em andamento", n: ult.counts.todos, on: !ver }, { k: "ver", v: "pendentes", l: "Pendentes de validação", n: ult.counts.pendentes, on: ver === "pendentes", forte: true }] : [] });
-    const url = () => history.replaceState(null, "", "/redesenvolvimento?" + new URLSearchParams({ aba: "validar", ...(q ? { q } : {}), ...(ver ? { ver } : {}) }));
+    const url = () => history.replaceState(null, "", base + "?" + new URLSearchParams({ aba: "validar", ...(q ? { q } : {}), ...(ver ? { ver } : {}) }));
     const tom = st => /REPROVAD/.test(st) ? "no" : /FINALIZAD|CONCLU|APROVAD/.test(st) ? "ok" : "";
     const carregar = async () => {
       try {
-        const d = ult = await _J("/api/validacao/aba/rd?" + new URLSearchParams({ ...(q ? { q } : {}), ...(ver ? { ver } : {}) }));
-        $("#vabas").innerHTML = abasRD("validar", d.pendentes); barra();
+        const d = ult = await _J("/api/validacao/aba/" + k + "?" + new URLSearchParams({ ...(q ? { q } : {}), ...(ver ? { ver } : {}) }));
+        $("#vabas").innerHTML = abasRD("validar", d.pendentes, k); barra();
         $("#vmeta").innerHTML = q ? `<b class="text-ink">${nf(d.total)}</b> item(ns) em andamento com «${esc(q)}»`
           : `<b class="text-ink">${nf(d.total)}</b> item(ns)${ver ? `: ${nf(d.pendentes)} pendente(s) de validação no servidor${d.pares ? ` e ${nf(d.pares)} par(es) LD/LE deles` : ""}` : ` em andamento, os ${nf(d.pendentes)} pendentes de validação primeiro`}`;
         $("#vlista").innerHTML = TW.table([{ h: "Código" }, { h: "Descrição" }, { h: "Veículo(s)" }, { h: "Fornecedor" }, { h: "Validação no app" }, { h: "" }, { h: "Sub status do servidor", nw: false }],
@@ -710,8 +711,8 @@
     };
     TW.ligarBarra($("#vbar"), { set: (k, v) => { if (k === "ver") { ver = v; url(); carregar(); } }, busca: t => { q = t; url(); carregar(); }, limpar: () => { q = ""; ver = ""; url(); barra(); carregar(); } });
     $("#vlista").addEventListener("click", async e => { const a = e.target.closest("[data-abrir]"), i = e.target.closest("[data-iniciar]");
-      if (a) location.href = "/redesenvolvimento?aba=validar&v=" + a.dataset.abrir;
-      if (i) { i.disabled = true; try { const r = await JS("", "POST", { kind: "rd", code: i.dataset.iniciar }); location.href = "/redesenvolvimento?aba=validar&v=" + r.id; } catch (er) { TW.erro(er); i.disabled = false; } } });
+      if (a) location.href = base + "?aba=validar&v=" + a.dataset.abrir;
+      if (i) { i.disabled = true; try { const r = await JS("", "POST", { kind: k, code: i.dataset.iniciar }); location.href = base + "?aba=validar&v=" + r.id; } catch (er) { TW.erro(er); i.disabled = false; } } });
     barra(); carregar();
   }
 
@@ -725,7 +726,7 @@
     const val = (k, x) => k === "status" ? ST[x][0] : k === "family" ? FAM(x) : k === "kind" ? TIPO[x] : x;
     const est = (v, t, n, l, cls) => `<button type="button" data-est="${v}" class="${cls || ""}" aria-pressed="${(F.get().status || "") === v}"><span class="t">${t}</span><span class="n">${nf(n)}</span><span class="l">${l}</span></button>`;
     const desenhar = () => { const s = F.get(), c = d.counts;
-      $("#vest").innerHTML = `<button type="button" data-pend class="${c.pendentes ? "amb" : ""}"><span class="t">Pendentes no R-D</span><span class="n">${nf(c.pendentes)}</span><span class="l">sem validação iniciada</span></button>` +
+      $("#vest").innerHTML = `<button type="button" data-pend class="${c.pendentes ? "amb" : ""}"><span class="t">Pendentes</span><span class="n">${nf(c.pendentes)}</span><span class="l">${s.kind ? "sem validação iniciada" : `R-D ${nf(c.pendentes_rd)} · Desenv. ${nf(c.pendentes_des)}`}</span></button>` +
         est("andamento", "Em andamento", c.andamento, "rascunho salvo") + est("aprovada", "Aprovadas", c.aprovada, "desenho enviado a Desenhos", "fim") + est("reprovada", "Reprovadas", c.reprovada, "aguardando nova revisão", c.reprovada ? "red" : "");
       TW.pintarBarra($("#vbar"), { busca: { valor: s.q, ph: "Código, fornecedor, código do fornecedor…" },
         principais: [{ k: "supplier", rotulo: "Fornecedor", tipo: "lista", atual: s.supplier || "", opcoes: [{ v: "", l: "Todos" }, ...d.suppliers.map(x => ({ v: x, l: x }))] },
@@ -738,7 +739,7 @@
         d.rows.map(r => [`${PSD.fcod(null, r.code)}<span data-vrow="${r.id}" hidden></span>${r.revisao || r.n_revisoes > 1 ? ` <span class="psd-vrevn" title="${nf(r.n_revisoes)} revisão(ões)">Rev.${String(r.revisao).padStart(2, "0")}</span>` : ""}`, `<span class="block max-w-[18rem] truncate" title="${esc(r.description || "")}">${esc(r.description || "–")}</span>`,
           esc(r.supplier || "–"), esc(r.supplier_code || "–"), esc(FAM(r.family) || "–"), r.conta.linhas ? `${nf(r.conta.conferidas)} de ${nf(r.conta.linhas)}` : '<span class="text-mute">–</span>', badge(r.status_label, ST[r.status][1]), dmy(r.updated_at),
           r.xlsx || r.pdf ? `<span class="inline-flex gap-1.5">${r.xlsx ? `<a class="psd-vfile" href="/api/validacao/${r.id}/arquivo/xlsx">xlsx</a>` : ""}${r.pdf ? `<a class="psd-vfile" href="/api/validacao/${r.id}/arquivo/pdf">pdf</a>` : ""}</span>` : '<span class="text-mute">–</span>']), { h: "max-h-[65vh]" })
-        : empty(`Nenhuma validação ainda. Comece pelos itens pendentes em <a class="font-semibold text-blue-600" href="/redesenvolvimento?aba=validar">Redesenvolvimento, aba «Validar itens»</a>.`);
+        : empty(`Nenhuma validação ainda. Comece pelos itens pendentes na aba «Validar itens» do <a class="font-semibold text-blue-600" href="/redesenvolvimento?aba=validar">Redesenvolvimento</a> ou do <a class="font-semibold text-blue-600" href="/desenvolvimento?aba=validar">Desenvolvimento</a>.`);
     };
     const carregar = async () => { try { d = await _J("/api/validacao?" + new URLSearchParams(F.get())); desenhar(); } catch (e) { fail(e); } };
     const aplicar = (patch, logo) => { F.set(patch); clearTimeout(timer); timer = setTimeout(carregar, logo ? 0 : 250); };
@@ -746,7 +747,7 @@
     /* update 23: o código é a etiqueta da ficha; a linha (fora da etiqueta e dos arquivos) abre a validação */
     $("#vlista").addEventListener("click", e => { if (e.target.closest("a,button")) return; const m = e.target.closest("tr") && e.target.closest("tr").querySelector("[data-vrow]");
       if (m) location.href = "/validacao?v=" + m.dataset.vrow; });
-    $("#vest").addEventListener("click", e => { if (e.target.closest("[data-pend]")) { location.href = "/redesenvolvimento?aba=validar"; return; }
+    $("#vest").addEventListener("click", e => { if (e.target.closest("[data-pend]")) { location.href = F.get().kind === "des" ? "/desenvolvimento?aba=validar" : "/redesenvolvimento?aba=validar"; return; }
       const b = e.target.closest("[data-est]"); if (b) aplicar({ status: F.get().status === b.dataset.est ? "" : b.dataset.est }, true); });
     carregar();
   }

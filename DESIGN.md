@@ -448,8 +448,8 @@ Um cartão (`.psd-banc`): cabeçalho com o código, a descrição e os dados do 
     Desenho novo do par vazio = `.psd-eco-dzv`: o `.psd-drop`, um divisor «ou» (`.psd-eco-ou`) e o botão «Usar o mesmo desenho do LD».
   - **Medida alterada** (bloco abaixo dos itens): família em lista `.psd-eco-fam` com a origem em cinza; as medidas da família em fichas `.psd-eco-mchips`
     (marcada = `--b600` com o número no quadradinho vermelho; «Medida fora da lista» tracejada); a tabela `.psd-eco-mtab` com nº, nome, atual → nova e
-    «Marcar no desenho». A marca é o **mesmo quadrado da Validação**: branco, borda e número `#E72B3B`, Barlow 700 11 px (`.psd-eco-mk`, posição relativa
-    na camada `.psd-eco-mkc` do tamanho da imagem). Marcando, o desenho novo fica com o cursor de mira e o aviso azul `.psd-eco-armado`; Esc cancela.
+    «Marcar no desenho». A marca é o **mesmo quadrado da Validação**: branco, borda e número `#E72B3B`, Barlow 700 11 px (no update 28 virou a
+    etiqueta da região, `.psd-eco-reg .n`). Marcando, o desenho novo fica com o cursor de mira e o aviso azul `.psd-eco-armado`; Esc cancela.
   - **Overview**: acima do campo, `.psd-eco-trad` com a etiqueta da origem `.psd-eco-fonte` (quadradinho de 4 cores = Google; «Claude»; nada = digitado)
     e o link «Traduzir no Google». Sem IA, o botão é «Traduzir e resumir» (ícone `languages`).
   - **Envio**: depois de gerar, a **doca** do app (`.psd-doca`, §6.4h; mesmo desenho da do IPI, nas cores do app) sobe do rodapé com a faixa céu inclinada
@@ -460,6 +460,15 @@ Um cartão (`.psd-banc`): cabeçalho com o código, a descrição e os dados do 
     (Rascunho âmbar, Aguardando o Doug azul `.blu`, Enviadas verde, Rejeitadas vermelho; clicar filtra), a barra padrão (busca, Fornecedor, Medida, Ano,
     «Baixar Excel») e a tabela: código `PSD.fcod` com «par do X» (`.psd-eco-parde`) embaixo, medida em `.psd-eco-medt` (nome em etiqueta + «atual → nova»),
     revisão «00 → 01» (`.psd-eco-rvs`), nº, data, selo e os arquivos `.psd-vfile`. A linha inteira abre a ECO.
+- **Update 28 (maquete aprovada em 08/12/2026):**
+  - **Região da medida, nos dois desenhos:** cada desenho (vigente e novo) tem no cabeçalho os controles da Validação `.psd-zctl` («1,5×» em `.psd-eco-zv`,
+    «+ − Ajustar Tela cheia»). A camada `.psd-eco-zl` tem o tamanho da imagem e recebe o zoom (roda 1–8×, `transform-origin:0 0`); a região
+    `.psd-eco-reg` é **borda `#E72B3B` de 2 px sem preenchimento**, com o nº numa etiqueta branca de borda vermelha acima do canto superior esquerdo,
+    fora da região (o mesmo quadradinho do update 27, Barlow 700 11 px). Borda e etiqueta não engrossam com o zoom (`--z`). Selecionada = contorno
+    tracejado; Delete a tira. A tabela de medidas tem as colunas «No vigente» e «No novo» («Marcar» · «✓ marcada Tirar» · «Marcando… Cancelar»).
+    Tela cheia = `.psd-eco-dz.cheio` (fixo a 12 px da borda, raio 16, sombra da Validação). Os PNGs dos anexos seguem o mesmo desenho.
+  - **Desenvolvimento:** abas «Itens» · «Validar itens» iguais às do R-D. Tela Validação: o 1º contador vira «Pendentes» com «R-D n · Desenv. n» embaixo.
+  - **Produtos:** coluna «Caixa» (código em texto normal, medidas no `title`) e o filtro «Caixa» em «Mais filtros».
 
 ### 6.5 Retorno e estados
 - Carregando: `PSDTW.esqueleto(linhas, kpis)` no lugar do conteúdo (preferir a texto «Carregando…»); `carregando()` para blocos pequenos.

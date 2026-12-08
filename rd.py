@@ -44,6 +44,7 @@ def _where(kind, f):
     for sk in ("negociacao", "vendas"):                 # etapa 21: em «Mais filtros», somam com o quadro de sub status
         if (f.get(sk) or "").strip(): w.append(_sub_cond(sk, f[sk], p, "m_" + sk))
     if f.get("controladoria"): w.append(CTRL_SQL)
+    if f.get("sem_cancel"): w.append("upper(trim(coalesce(r.status,''))) NOT LIKE 'CANCEL%'")          # update 28 · Q6: só a Validação usa
     for i, t in enumerate((f.get("q") or "").split()):
         k = re.sub(r"[^A-Z0-9]", "", t.upper())        # referência de concorrente/OEM do servidor (DESENVOLVIMENTO_CONCORRENTES), com ou sem pontuação
         ref = f" OR upper(r.code) IN (SELECT code FROM concorrentes WHERE ref_key LIKE :t{i}k)" if len(k) >= 3 else ""

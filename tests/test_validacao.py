@@ -177,6 +177,22 @@ class Bancada(unittest.TestCase):
         with self.db.session() as c: c.execute("UPDATE rd_projects SET validation_substatus='PENDENTE VALIDAÇÃO' WHERE code='AMD0200'")
         self.assertEqual(sorted(V.pendentes_rd("rd")), ["AMD0100", "AMD0200"])
 
+    def test_update28_aba_des_e_cancelados_fora(self):
+        """Update 28: a aba «Validar itens» vale para DES; status CANCEL* sai da lista e dos pendentes (R-D e DES); criar validação DES funciona."""
+        import validacao as V
+        ins = "INSERT INTO rd_projects(code,suggestion,description,family,brand,status,validation_substatus,supplier,make,vehicle,year_from,year_to) VALUES(?,?,?,'AMORTECEDOR','PERFECT',?,?,'ZS','FIAT','TORO',2020,2024)"
+        with self.db.session() as c:
+            c.execute(ins, ("AMD0500", "DESENVOLVIMENTO", "AMORTECEDOR DIANT. LD", "EM COTAÇÃO", "PENDENTE VALIDAÇÃO"))
+            c.execute(ins, ("AMD0501", "DESENVOLVIMENTO", "AMORTECEDOR TRAS. LD", " cancelado ", "PENDENTE VALIDAÇÃO"))
+            c.execute(ins, ("AMD0502", "REDESENVOLVIMENTO", "AMORTECEDOR TRAS. LE", "CANCELADO", "PENDENTE VALIDAÇÃO"))
+        V._cache_pend.clear()
+        d = V.aba("des", {}); self.assertEqual([r["code"] for r in d["rows"]], ["AMD0500"]); self.assertEqual(d["rows"][0]["flags"], ["pend_validacao"])
+        self.assertEqual(sorted(V.pendentes_rd("des")), ["AMD0500"])
+        self.assertNotIn("AMD0502", [r["code"] for r in V.aba("rd", {})["rows"]]); self.assertNotIn("AMD0502", V.pendentes_rd("rd"))
+        vid = V.criar("des", "AMD0500"); self.assertEqual(V.obter(vid)["kind"], "des")
+        c = V.listagem({})["counts"]; self.assertEqual((c["pendentes_des"], c["pendentes_rd"], c["pendentes"]), (0, 1, 1))
+        self.assertEqual(V.listagem({"kind": "rd"})["counts"]["pendentes"], 1)
+
     def test_nome_do_arquivo_perfect_preenchido_e_par_ld_le(self):
         """Ajuste 3: fornecedor e código pelo nome do arquivo; PERFECT já preenchido (catálogo e validação anterior); validar um lado deixa o par pronto
         (medidas, posições, PERFECT vigente do par em Desenhos) com a decisão guardada; posições reaproveitadas e espelhadas."""

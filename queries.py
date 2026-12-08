@@ -33,7 +33,7 @@ def _where(f):
     w, p = [], {}
     for i, t in enumerate((f.get("q") or "").split()):
         k = f"t{i}"; p[k] = f"%{t}%"; p[k + "k"] = f"%{code_key(t)}%"
-        c = (f"p.perfect_code LIKE :{k} OR p.description LIKE :{k} OR p.ean LIKE :{k} OR p.catalog_group LIKE :{k} "
+        c = (f"p.perfect_code LIKE :{k} OR p.description LIKE :{k} OR p.ean LIKE :{k} OR p.catalog_group LIKE :{k} OR p.package_code LIKE :{k} "
              f"OR EXISTS(SELECT 1 FROM codes k WHERE k.product_id=p.id AND (k.code LIKE :{k} OR k.normalized_code LIKE :{k}" + (f" OR {KEY.format(c='k.code')} LIKE :{k}k" if len(code_key(t)) >= 3 else "") + ")) "
              + (f"OR p.perfect_code IN (SELECT code FROM concorrentes WHERE ref_key LIKE :{k}k) " if len(code_key(t)) >= 3 else "")      # referência do servidor (etapa 17)
              + f"OR EXISTS(SELECT 1 FROM applications a WHERE a.product_id=p.id AND ({APP_TXT}) LIKE :{k})")
@@ -49,6 +49,7 @@ def _where(f):
     if ac: w.append("EXISTS(SELECT 1 FROM applications a WHERE a.product_id=p.id AND " + " AND ".join(ac) + ")")
     if f.get("system"): w.append("p.system_type=:system"); p["system"] = f["system"]
     if f.get("family"): w.append("upper(p.family)=upper(:family)"); p["family"] = f["family"]
+    if f.get("caixa"): w.append("upper(trim(p.package_code)) IN (:cx, :cx||'M', :cx||'B')"); p["cx"] = str(f["caixa"]).strip().upper()          # caixa-base: PP025 traz PP025, PP025M e PP025B
     if f.get("launch") in ("S", "N"): w.append("coalesce(p.is_launch,'N')=:launch"); p["launch"] = f["launch"]
     if f.get("linha") == "sem": w.append("p.catalog_line IS NULL")
     elif f.get("linha"): w.append("p.catalog_line=:linha"); p["linha"] = f["linha"]
@@ -60,8 +61,11 @@ def _where(f):
     return w, p
 
 def product_facets():
-    """Opções (com contagem) dos filtros da tela Produtos: família, Ø da haste, sistema, lançamentos, linha e híbrido/elétrico (só itens do catálogo)."""
-    return {"family": q("SELECT family v, COUNT(*) n FROM products WHERE family IS NOT NULL GROUP BY 1 ORDER BY 2 DESC, 1"),
+    """Opções (com contagem) dos filtros da tela Produtos: família, Ø da haste, sistema, lançamentos, linha, híbrido/elétrico (só itens do catálogo) e caixa (base, sem M/B)."""
+    from loaders import box_base
+    cx = {}
+    for r in q("SELECT package_code v, COUNT(*) n FROM products WHERE trim(coalesce(package_code,''))<>'' GROUP BY 1"): cx[box_base(r["v"])] = cx.get(box_base(r["v"]), 0) + r["n"]
+    return {"caixa": [{"v": k, "n": n} for k, n in sorted(cx.items(), key=lambda x: (-x[1], x[0]))], "family": q("SELECT family v, COUNT(*) n FROM products WHERE family IS NOT NULL GROUP BY 1 ORDER BY 2 DESC, 1"),
             "linha": q("SELECT catalog_line v, COUNT(*) n FROM products WHERE catalog_line IS NOT NULL GROUP BY 1 ORDER BY 2 DESC, 1"),
             "hibrido": {r["h"]: r["n"] for r in q("SELECT coalesce(hybrid,'nd') h, COUNT(*) n FROM products WHERE catalog_position IS NOT NULL GROUP BY 1")},
             "rod": q("SELECT rod_diameter_mm v, COUNT(*) n FROM dimensions WHERE rod_diameter_mm IS NOT NULL GROUP BY 1 ORDER BY 1"),
@@ -97,13 +101,25 @@ def products(f):
     w, p = _where(f); sw = " AND ".join(w) or "1=1"
     size = 10**9 if f.get("all") else min(int(f.get("size") or 50), 200); off = 0 if f.get("all") else (max(int(f.get("page") or 1), 1) - 1) * size
     total = q1(f"SELECT COUNT(*) n FROM products p WHERE {sw}", p)["n"]
-    rows = q(f"""SELECT p.id,p.perfect_code,p.description,p.ean,p.weight_kg,p.fob,p.fob_supplier,p.catalog_position,p.catalog_group,p.system_type,p.family,p.is_launch,p.catalog_line,p.hybrid,d.lmin_mm,d.lmax_mm,d.rod_diameter_mm,
+    rows = q(f"""SELECT p.id,p.perfect_code,p.description,p.ean,p.weight_kg,p.fob,p.fob_supplier,p.catalog_position,p.catalog_group,p.system_type,p.family,p.is_launch,p.catalog_line,p.hybrid,p.package_code,d.lmin_mm,d.lmax_mm,d.rod_diameter_mm,
       (SELECT COUNT(*) FROM applications a WHERE a.product_id=p.id) apps,(SELECT COUNT(*) FROM codes k WHERE k.product_id=p.id) ncodes,
       (SELECT COUNT(*) FROM pendencies x WHERE x.product_id=p.id AND x.status='aberta') pend
       FROM products p LEFT JOIN dimensions d ON d.product_id=p.id WHERE {sw}
       ORDER BY p.catalog_position IS NULL, p.catalog_position, p.perfect_code LIMIT {size} OFFSET {off}""", p)
-    _via(rows, f)
+    _via(rows, f); _caixas(rows)
     return {"total": total, "rows": rows, "size": size}
+
+def _caixas(rows):
+    """Medidas da caixa de cada linha (`box`: C, L, A em mm), com o fallback para a caixa-base (PP025M → PP025), como no Excel."""
+    from loaders import box_base
+    cods = {str(r["package_code"]).strip().upper() for r in rows if r.get("package_code")}; cods |= {box_base(c) for c in cods}
+    bx = {}
+    for i in range(0, len(cods), 500):
+        ch = list(cods)[i:i + 500]
+        for b in q(f"SELECT code,length_mm,width_mm,height_mm FROM packaging_boxes WHERE code IN ({','.join('?' * len(ch))})", ch): bx[b["code"].upper()] = b
+    for r in rows:
+        c = str(r.get("package_code") or "").strip().upper(); b = (bx.get(c) or bx.get(box_base(c))) if c else None
+        r["box"] = [b["length_mm"], b["width_mm"], b["height_mm"]] if b and None not in (b["length_mm"], b["width_mm"], b["height_mm"]) else None
 
 def _via(rows, f):
     """Busca por código de CONCORRENTE (ou OEM/fornecedor): em cada linha, `via` mostra qual referência casou — «MONROE 16470 (concorrente)» — para ninguém achar que é o código PERFECT."""

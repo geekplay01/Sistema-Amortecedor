@@ -216,17 +216,22 @@ class Fluxo(unittest.TestCase):
         self.assertEqual((d["familia"], d["familia_fonte"]), ("ESTRUTURAL", "da última validação do AMD0612 (03/12/2026)"))
         self.assertIn("Desenho novo do LE", e["falta"])
         # medida alterada: 1ª frase da descrição e resumo; marca no desenho novo do LD
-        e = eco.salvar(eid, {"medidas": [{"nome": "LMAX", "atual": "455", "nova": "460", "pos": {"0": [0.5, 0.3], "9": [0.1, 0.1]}}]})
+        # update 28: região [x, y, largura, altura] por par e por desenho; arrastada ao contrário vale; par que não existe e região minúscula não ficam
+        REG, REGA = [0.4, 0.25, 0.2, 0.1], [0.1, 0.6, 0.3, 0.2]
+        e = eco.salvar(eid, {"medidas": [{"nome": "LMAX", "atual": "455", "nova": "460",
+                                          "pos": {"0:proposto": REG, "0:atual": [0.4, 0.8, -0.3, -0.2], "9:proposto": REG, "0:x": REG, "1:atual": [0.1, 0.1, 0.001, 0.2]}}]})
         d = e["dados"]
         self.assertEqual((d["descricao"], d["resumo"]), ("Alteração da medida LMAX: 455 → 460 mm.", "alteração da medida LMAX (455 → 460 mm)"))
-        self.assertEqual(d["medidas"][0]["pos"], {"0": [0.5, 0.3]})          # par que não existe não guarda marca
-        # o mesmo desenho do LD vale para o LE (marca junto)
+        self.assertEqual(d["medidas"][0]["pos"], {"0:proposto": REG, "0:atual": REGA})
+        self.assertEqual(eco._regiao([0.5, 0.3]), [0.48, 0.28, 0.04, 0.04])          # o ponto do update 27 vira um quadrado pequeno
+        # o mesmo desenho do LD vale para o LE (as regiões do desenho novo vêm junto)
         e = eco.copiar_desenho(eid, 1, 0); d = e["dados"]
-        self.assertEqual((d["pares"][1]["proposto"]["nome"], d["itens"][1]["forn_novo"], d["medidas"][0]["pos"]["1"]), ("AMD0612 - EWIN - DYF40388 - REV.04.png", "DYF40388", [0.5, 0.3]))
+        self.assertEqual((d["pares"][1]["proposto"]["nome"], d["itens"][1]["forn_novo"], d["medidas"][0]["pos"]["1:proposto"]), ("AMD0612 - EWIN - DYF40388 - REV.04.png", "DYF40388", REG))
         self.assertNotIn("Desenho novo do LE", e["falta"])
         # texto digitado depois da 1ª frase fica; a frase e o resumo seguem as medidas; o resumo digitado fica
         eco.salvar(eid, {"descricao": d["descricao"] + " Conforme o desenho do fornecedor."})
-        d = eco.salvar(eid, {"medidas": [{"nome": "LMAX", "atual": "455", "nova": "462", "pos": {"0": [0.5, 0.3]}}, {"nome": "Altura do suporte", "nova": "13", "livre": True}]})["dados"]
+        d = eco.salvar(eid, {"medidas": [{"nome": "LMAX", "atual": "455", "nova": "462", "pos": {"0": [0.5, 0.3], "0:atual": REGA}}, {"nome": "Altura do suporte", "nova": "13", "livre": True}]})["dados"]
+        self.assertEqual(d["medidas"][0]["pos"], {"0:proposto": [0.48, 0.28, 0.04, 0.04], "0:atual": REGA})
         self.assertEqual(d["descricao"], "Alteração da medida LMAX: 455 → 462 mm; inclusão da medida Altura do suporte: 13 mm. Conforme o desenho do fornecedor.")
         self.assertEqual(d["resumo"], "alteração das medidas LMAX e Altura do suporte")
         eco.salvar(eid, {"resumo": "padronização do LMAX"})
@@ -259,8 +264,9 @@ class Fluxo(unittest.TestCase):
         self.assertEqual((wb["ECO - PERFECT"]["A10"].value, wb["ECO - PERFECT"]["A11"].value), ("AMD0612\nAMORTECEDOR DIANT. LD", "AMD0613\nAMORTECEDOR DIANT. LE")); wb.close()
         self.assertIn("AMD0613 - EWIN - DYF40388 - REV.04.png", r["gerou"]["anexos"])
         from PIL import Image
-        with Image.open(os.path.join(eco.DIR, str(eid), "anexos", "AMD0612 - EWIN - DYF40388 - REV.04.png")) as im:
-            self.assertIn((231, 43, 59), {c for _n, c in im.convert("RGB").getcolors(1 << 20)})          # o quadrado vermelho da marca
+        for anexo in ("AMD0612 - EWIN - DYF40388 - REV.04.png", "AMD0612 - EWIN - DYF40211 - REV.03.png"):          # o novo e o anterior saem marcados
+            with Image.open(os.path.join(eco.DIR, str(eid), "anexos", anexo)) as im:
+                self.assertIn((231, 43, 59), {c for _n, c in im.convert("RGB").getcolors(1 << 20)}, anexo)          # a borda vermelha da região
         limpos = q("SELECT l.code, f.sha256 FROM drawing_files f JOIN drawing_links l ON l.file_id=f.id WHERE f.source='ECO' ORDER BY l.code")
         self.assertEqual([x["code"] for x in limpos], ["AMD0612", "AMD0613"])
         import hashlib

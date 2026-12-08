@@ -698,3 +698,35 @@ as cores do app (skill grilling; «Sim, todas»).
   não ficava em itálico azul e a tela ainda perguntava «Não traduziu?» (`vivos` + `ovLead` em eco.js).
 - [x] Commit e reinício do app real aprovados («Sim, commit e reinicie», 08/12/2026).
 
+## Update 28 (08/12/2026) — ECO: região com zoom nos dois desenhos · Validação para Desenvolvimento · caixas em Produtos
+
+Pedido: na ECO, selecionar a medida como na Validação (aproximar e selecionar a região nos dois desenhos, quadrado de borda vermelha sem
+preenchimento); Validação também para itens em desenvolvimento; pesquisar as caixas dos itens em Produtos. Grill: «Sim, todas».
+
+### Fatos levantados (agentes `explorador`)
+- Validação: zoom 1–8× (roda no cursor, «+ − Ajustar Tela cheia», arrastar move com zoom > 1, rodinha apertada sempre); ponto `[x,y]` por
+  desenho (`pp`/`pf`); retângulo `[x,y,w,h]` só na máscara e no recorte do damping. Não há componente reutilizável: o zoom vive dentro de
+  `validacao.js` (passo 3).
+- DES: o servidor já aceita `kind="des"` (`validacao.aba`, `criar`, nomes «DES»); o R-D está preso na tela (`validacao.js` manda `kind:"rd"`,
+  aba só no R-D em `desenvolvimento.js`). «Em andamento» só tira ITEM RECEBIDO; a cópia não tem CANCEL%.
+- Caixas: `products.package_code` (texto, com sufixo M/B) + `packaging_boxes(code, raw_dims…)`; busca `queries._where` não usa caixa; a lista
+  não tem filtro nem coluna. Cópia: 25 caixas, 913 de 914 produtos com caixa.
+
+### Decisões
+| # | Tema | Decisão |
+|---|---|---|
+| Q1 | Gesto na ECO | Zoom da Validação nos dois desenhos; com a medida armada, arrastar desenha o retângulo; sem medida, arrastar move (rodinha sempre); Esc cancela, Delete tira |
+| Q2 | Dois desenhos | Região por medida no vigente e no novo, independentes; F-101 e os dois anexos marcados; Desenhos recebe limpo; «Usar o mesmo desenho do LD» copia as regiões |
+| Q3 | Marca | Retângulo de borda vermelha 2 px sem preenchimento, nº numa etiqueta acima do canto esquerdo, por fora; marca de ponto antiga vira quadrado pequeno |
+| Q4 | Validação | Não muda (ponto + quadradinho no F-008) |
+| Q5 | Validação DES | Desenvolvimento ganha a aba «Validar itens» igual à do R-D; tela Validação: «Pendentes» conta os dois, filtro Tipo separa |
+| Q6 | Cancelados | Fora da lista «Validar itens» (status CANCEL%), no R-D e no DES |
+| Q7 | Caixas | Busca geral acha pelo código da caixa (base acha M/B); filtro «Caixa»; coluna «Caixa» com as medidas no title |
+
+### Checkpoints
+- [x] Grill (rodada 1, todas aceitas).
+- [x] Maquete (região na ECO, aba no Desenvolvimento, caixa em Produtos) nos dois temas, aprovada.
+- [x] Programar; testes; docs (REGRAS §2/§13/§14.1, DESIGN §6.4l, regras_telas). ECO: `eco.py` (`_regiao`, `_png_marcado`) + `eco.js` (zoom e região no document, porque a tela cheia tira o desenho do `#ecoc`). DES e caixas feitos pelo `executor`, conferidos aqui.
+- [x] Conferido na cópia: região no vigente e no novo (com zoom), tela cheia, Esc, Delete, anexos marcados; aba DES (261 pendentes); Pendentes «R-D 61 · Desenv. 261»; Produtos `q=pp025`, `caixa=PP041` (151) e a coluna com as medidas.
+- [ ] Suíte verde, mapa; commit e reinício com aprovação.
+

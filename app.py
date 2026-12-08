@@ -106,7 +106,7 @@ def _aquecer():
     """Calcula menu e Dashboard antes de alguém abrir (ao iniciar o app e ao fim de cada sincronização): a 1ª abertura já sai do cache."""
     try: _menu_counts(); _dashboard()
     except Exception: pass
-    try: validacao.familias(); validacao.pendentes_rd("rd")          # etapa 24: modelos F-008 e pendentes de validação prontos antes da 1ª abertura
+    try: validacao.familias(); validacao.pendentes_rd("rd"); validacao.pendentes_rd("des")        # etapa 24: modelos F-008 e pendentes de validação prontos antes da 1ª abertura
     except Exception: pass
 
 @app.get("/favicon.ico")

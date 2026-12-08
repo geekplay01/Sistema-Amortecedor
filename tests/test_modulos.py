@@ -525,6 +525,18 @@ class CatalogoPlanilha(_TmpDB):
         self.assertEqual((P["AMD1"]["catalog_line"], P["AMD1"]["hybrid"], P["AMD2"]["hybrid"]), (None, None, "S"))
 
 class CaixaComSufixo(_TmpDB):
+    def test_busca_filtro_coluna_e_facets_da_caixa(self):
+        """Update 28 · Q7: busca q e filtro «caixa» acham PP025, PP025M e PP025B; facets conta por caixa-base; a linha traz as medidas (fallback para a base)."""
+        import queries
+        self.db.init_db()
+        self.sql("INSERT INTO products(perfect_code,description,package_code) VALUES(?,?,?)", [("AMD1", "A", "PP025"), ("AMD2", "B", "PP025M"), ("AMD3", "C", "PP025B"), ("AMD4", "D", "PP030"), ("AMD5", "E", None)])
+        self.sql("INSERT INTO packaging_boxes(code,length_mm,width_mm,height_mm) VALUES(?,?,?,?)", [("PP025", 400, 120.5, 90)])
+        cod = lambda f: sorted(r["perfect_code"] for r in queries.products(f)["rows"])
+        self.assertEqual(cod({"q": "pp025"}), ["AMD1", "AMD2", "AMD3"]); self.assertEqual(cod({"caixa": "PP025"}), ["AMD1", "AMD2", "AMD3"])
+        self.assertEqual(cod({"caixa": "pp030"}), ["AMD4"])
+        self.assertEqual(queries.product_facets()["caixa"], [{"v": "PP025", "n": 3}, {"v": "PP030", "n": 1}])
+        box = {r["perfect_code"]: r["box"] for r in queries.products({"all": 1})["rows"]}
+        self.assertEqual((box["AMD2"], box["AMD4"], box["AMD5"]), ([400, 120.5, 90], None, None))
     def test_sufixo_m_b_nao_e_conflito_e_usar_valor_da_planilha(self):
         """Etapa 16 · D: caixa «PP025M» (Motorcraft) / «PP025B» (BPROAUTO) × «PP025» da EstruturaAMD não é conflito e o banco fica como está.
         Caixa base diferente continua conflito; «usar o valor da planilha» grava o valor importado e resolve. Conflito falso antigo é fechado na migração."""

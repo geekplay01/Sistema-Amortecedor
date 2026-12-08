@@ -34,6 +34,11 @@ def _des_rd(c, tipo):
             "ela difere do servidor. Em branco, para comparar, o preço na planilha FOB do fornecedor da última compra do código (vigente) ou, sem compra, dos outros fornecedores."]
 
 
+VALIDAR = [          # aba «Validar itens» do R-D e do Desenvolvimento (update 28)
+    "<b>Validar itens</b>: todos os itens em andamento (menos os cancelados), primeiro os que o servidor marca «Pendente validação», «Validação reprovada» ou «Pendente desenho do fornecedor», "
+    "nessa ordem. O atalho «Pendentes de validação» mostra esses e o outro lado (LD/LE) de cada um, com o selo «par de …», mesmo quando o servidor marcou só um lado. "
+    "«Iniciar validação» abre a bancada (a mesma da tela Validação); quem já tem rascunho mostra «Continuar»; validação concluída, «Abrir»."]
+
 def lista():
     """[{slug, titulo, itens: [html]}] na ordem do menu."""
     c = _ctx()
@@ -113,13 +118,11 @@ def lista():
             "Reúne catálogo, desenvolvimento, redesenvolvimento, base de marcas e pedidos de amostra.",
             "<b>Código PERFECT</b>: vem do cross, da base de marcas e das amostras. O lápis da célula vincula manualmente o item PERFECT relativo "
             "(um ou mais códigos AMD… do catálogo ou de DES/R-D; vazio = sem relação); o vínculo vale sobre a base, aparece como «vinculado no app» e tem «Desfazer»."]),
-        ("desenvolvimento", "Desenvolvimento", _des_rd(c, "des")),
-        ("redesenvolvimento", "Redesenvolvimento", _des_rd(c, "rd") + [
-            "<b>Validar itens</b>: todos os itens em andamento, primeiro os que o servidor marca «Pendente validação», «Validação reprovada» ou «Pendente desenho do fornecedor», "
-            "nessa ordem. O atalho «Pendentes de validação» mostra esses e o outro lado (LD/LE) de cada um, com o selo «par de …», mesmo quando o servidor marcou só um lado. "
-            "«Iniciar validação» abre a bancada (a mesma da tela Validação); quem já tem rascunho mostra «Continuar»; validação concluída, «Abrir»."]),
+        ("desenvolvimento", "Desenvolvimento", _des_rd(c, "des") + VALIDAR),
+        ("redesenvolvimento", "Redesenvolvimento", _des_rd(c, "rd") + VALIDAR),
         ("validacao", "Validação", [
-            "Validação de desenho que gera o F-008: o desenho PERFECT (referência) contra o desenho do fornecedor. Por enquanto só Redesenvolvimento; Desenvolvimento entra depois.",
+            "Validação de desenho que gera o F-008: o desenho PERFECT (referência) contra o desenho do fornecedor, para itens de Redesenvolvimento e de Desenvolvimento. "
+            "<b>Pendentes</b> soma os dois tipos (a linha de baixo mostra cada um); o filtro Tipo separa, e clicar em Pendentes abre «Validar itens» do tipo filtrado.",
             "<b>1 · Desenhos</b>: os dois são enviados na hora (PDF, PNG ou JPG; o PDF vale pela 1ª página). No PERFECT, arraste para selecionar: «Apagar seleção» (Delete) pinta de branco e "
             "«Manter só a seleção» apaga o resto; «Desfazer» volta um passo. A versão limpa fica só na validação; o arquivo em Desenhos não muda.",
             "<b>2 · Família</b>: os modelos F-008 de <code>bases_exemplo\\VALIDATION</code> (Cartucho, Convencional, Estrutural, Semi-estrutural, Semi-estrutural interferência). "
@@ -222,8 +225,9 @@ def lista():
             "«Incluir o par» desligado tira o par desta ECO.",
             "<b>Medida alterada</b>: a família vem da última validação do código (ou do par); sem validação, escolha. Marque uma ou mais medidas da família (ou «+ Medida fora da lista») e "
             "informe atual e nova; números ganham «mm». A primeira frase da descrição («Alteração da medida LMAX: 455 → 460 mm.») e o resumo do e-mail saem delas enquanto não forem "
-            "reescritos à mão; o texto depois da primeira frase fica. «Marcar no desenho» e um clique no desenho novo põem o número num quadrado vermelho: a marca vai no F-101 e no anexo "
-            "(em PNG); Desenhos recebe o arquivo limpo.",
+            "reescritos à mão; o texto depois da primeira frase fica. Cada medida pode ser marcada no desenho vigente e no novo («Marcar» em cada coluna): "
+            "arraste sobre a medida para desenhar a região (borda vermelha, com o número acima). A roda do mouse aproxima (até 8×); «+ − Ajustar Tela cheia» ficam no alto de cada desenho; "
+            "sem «Marcar», arrastar move o desenho ampliado. Clique numa região e Delete a tira; Esc cancela. As regiões vão no F-101 e nos dois anexos (em PNG); Desenhos recebe o arquivo limpo.",
             "<b>Textos</b>: a descrição vai na aba PERFECT. O overview em inglês e o resumo do e-mail podem vir do Claude (Opus 5.5, Configurações › Regras de negócio, padrão ligada; só o texto da "
             "descrição sai do PC). Sem o Claude (ou se ele falhar), o overview vem do <b>Google Tradutor</b> (só o texto da descrição vai ao Google); se a tradução falhar, «Traduzir no Google» "
             "abre a página com o texto pronto. Enquanto o overview for o traduzido, ele acompanha a descrição. Tudo continua editável.",
@@ -258,6 +262,8 @@ def lista():
             "Aceita código PERFECT, OEM ou de concorrente (com ou sem ponto/hífen: 16.470 = 16470) ou uma aplicação (ex.: strada 2012 dianteiro). Procura no catálogo e nos itens em DESENVOLVIMENTO e REDESENVOLVIMENTO."]),
         ("produtos", "Produtos e códigos", [
             "Na ordem do catálogo (planilha CatalogoAMD, que prevalece). A busca aceita código PERFECT, OEM ou de concorrente — a linha mostra qual referência casou.",
+            "<b>Caixa</b>: a busca também acha o código da caixa («PP025» traz PP025, PP025M e PP025B). O filtro Caixa, em «Mais filtros», é pela caixa-base (M = versão Motorcraft, "
+            "B = BPROAUTO entram junto), com a quantidade de itens. A coluna Caixa mostra o código; passar o mouse mostra as medidas (C × L × A mm).",
             "Ficha do item: peso e código de barras do BI03 (Protheus) quando ele tem o item; IPI do servidor. «—» = não consta nas bases.",
             "<b>Etiqueta do código</b> (em todas as telas): o clique abre a ficha; Ctrl+clique abre em outra aba. Passar o mouse (ou chegar com Tab) mostra a prévia: "
             "silhueta com o comprimento mínimo e máximo, linha, IPI, haste, sistema, peso, estoque em meses e até 3 aplicações. No celular o toque abre a ficha direto. "

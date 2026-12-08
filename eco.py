@@ -95,6 +95,8 @@ def _completar(d):
     d.setdefault("desc_auto", ""); d.setdefault("resumo_auto", ""); d.setdefault("overview_auto", ""); d.setdefault("overview_fonte", "")
     d["itens"] = [{**_item_vazio(), **i, "imp": {**_item_vazio()["imp"], **(i.get("imp") or {})}} for i in (d.get("itens") or [])][:MAX_ITENS] or [_item_vazio()]
     d["pares"] = [{"atual": {**_lado_vazio(), **(p.get("atual") or {})}, "proposto": {**_lado_vazio(), **(p.get("proposto") or {})}} for p in (d.get("pares") or [])][:4] or [_par_vazio()]
+    if any(":" not in k for m in d["medidas"] for k in (m.get("pos") or {})):          # update 28: ponto do update 27 → região no desenho novo
+        d["medidas"] = _limpar_medidas(d["medidas"], len(d["pares"]))
     return d
 
 # ---------------- configuração ----------------
@@ -408,11 +410,15 @@ def _mover_pares(eid, d, de, delta):
         for x in glob.glob(os.path.join(p, f"par{k}_*")):
             os.replace(x, os.path.join(p, f"par{k + delta}_" + os.path.basename(x)[len(f"par{k}_"):]))
     for m in d.get("medidas") or []:
-        m["pos"] = {str(int(k) + delta if int(k) >= de else int(k)): v for k, v in (m.get("pos") or {}).items()}
+        novo = {}
+        for k, v in (m.get("pos") or {}).items():
+            par, _, lado = k.partition(":"); par = int(par)
+            novo[f"{par + delta if par >= de else par}:{lado}"] = v
+        m["pos"] = novo
 
 def _tirar_par(eid, d, k):
     for x in glob.glob(os.path.join(DIR, str(int(eid)), f"par{k}_*")): os.remove(x)
-    for m in d.get("medidas") or []: (m.get("pos") or {}).pop(str(k), None)
+    for lado in ("atual", "proposto"): _tirar_marcas(d, k, lado)
     if k < len(d["pares"]) and len(d["pares"]) > 1:
         _mover_pares(eid, d, k + 1, -1); d["pares"].pop(k)
     d["itens"].pop(k)
@@ -459,6 +465,21 @@ def _apos_codigo(eid, d):
         d["familia"], d["familia_fonte"] = (f["v"], f["fonte"]) if f else ("", "")
 
 # ---------------- medidas alteradas e textos automáticos (update 27 · Q4/Q5) ----------------
+def _regiao(v):
+    """Região da medida no desenho, em frações da imagem: [x, y, largura, altura] (update 28). O ponto do update 27 vira um quadrado pequeno."""
+    try:
+        v = [float(a) for a in v]
+        if len(v) == 2: v = [v[0] - 0.02, v[1] - 0.02, 0.04, 0.04]
+        x, y, w, h = v[:4]
+    except (TypeError, ValueError): return None
+    if w < 0: x, w = x + w, -w
+    if h < 0: y, h = y + h, -h
+    x0, y0, x1, y1 = max(0.0, x), max(0.0, y), min(1.0, x + w), min(1.0, y + h)
+    return [round(x0, 4), round(y0, 4), round(x1 - x0, 4), round(y1 - y0, 4)] if x1 - x0 >= 0.004 and y1 - y0 >= 0.004 else None
+
+def _tirar_marcas(d, i, lado):
+    for m in d.get("medidas") or []: (m.get("pos") or {}).pop(f"{int(i)}:{lado}", None)
+
 def _limpar_medidas(lst, npares):
     out = []
     for m in (lst or [])[:25]:
@@ -466,10 +487,9 @@ def _limpar_medidas(lst, npares):
         if not nome and not (m or {}).get("livre"): continue          # a medida fora da lista fica enquanto o nome é digitado
         pos = {}
         for k, v in ((m.get("pos") or {}).items() if isinstance(m.get("pos"), dict) else []):
-            try:
-                x, y = float(v[0]), float(v[1])
-                if str(k).isdigit() and int(k) < npares and 0 <= x <= 1 and 0 <= y <= 1: pos[str(int(k))] = [round(x, 4), round(y, 4)]
-            except (TypeError, ValueError, IndexError): continue
+            par, _, lado = str(k).partition(":"); lado = lado or "proposto"          # update 27 guardava só o par (desenho novo)
+            r = _regiao(v)
+            if r and par.isdigit() and int(par) < npares and lado in ("atual", "proposto"): pos[f"{int(par)}:{lado}"] = r
         out.append({"n": len(out) + 1, "nome": nome, "atual": str(m.get("atual") or "").strip()[:40], "nova": str(m.get("nova") or "").strip()[:40],
                     "livre": bool(m.get("livre")), "pos": pos})
     return out
@@ -508,16 +528,30 @@ def _textos_auto(d):
         d["descricao"] = (frase + (" " + resto if resto else "")).strip(); d["desc_auto"] = frase
     if not d["resumo"].strip() or d["resumo"] == d.get("resumo_auto"): d["resumo"] = resumo; d["resumo_auto"] = resumo
 
-def _marcas(d, i):
-    return [{"n": m["n"], "p": "x", "pos": m["pos"][str(i)]} for m in d.get("medidas") or [] if (m.get("pos") or {}).get(str(i))]
+def _marcas(d, i, lado):
+    k = f"{int(i)}:{lado}"
+    return [(m["n"], m["pos"][k]) for m in d.get("medidas") or [] if (m.get("pos") or {}).get(k)]
 
-def _png_proposto(eid, d, i):
-    """PNG do desenho novo do par i com os quadrados vermelhos das medidas (vai no F-101 e no anexo; Desenhos recebe o arquivo limpo)."""
-    p = _arquivo(eid, f"par{int(i)}_proposto.png"); lin = _marcas(d, i)
-    if not p or not lin: return p
+def _png_marcado(eid, d, i, lado):
+    """PNG do desenho (par i, lado) com as regiões das medidas: retângulo de borda vermelha sem preenchimento e o nº numa etiqueta acima do canto
+    esquerdo (update 28). Vai no F-101 e no anexo; Desenhos recebe o arquivo limpo. Sem região, o PNG limpo."""
+    p = _arquivo(eid, f"par{int(i)}_{lado}.png"); regs = _marcas(d, i, lado)
+    if not p or not regs: return p
+    from PIL import Image, ImageDraw
     import validacao
-    out = os.path.join(DIR, str(int(eid)), f"par{int(i)}_proposto_marcado.png")
-    validacao.marcar(p, lin, "pos").save(out, optimize=True)
+    with Image.open(p) as im: img = im.convert("RGB"); img.load()
+    W, H = img.size; dr = ImageDraw.Draw(img); vermelho = (231, 43, 59)
+    traco = max(2, round(W * 0.0018)); tag = max(14, round(W * 0.009)); ft = validacao._fonte(round(tag * 0.72))
+    for n, (x, y, w, h) in regs:
+        x0, y0, x1, y1 = x * W, y * H, (x + w) * W, (y + h) * H
+        dr.rectangle([x0, y0, x1, y1], outline=vermelho, width=traco)
+        t = str(n); tw = max(tag, dr.textlength(t, font=ft) + tag * 0.4)
+        caixa = [x0, y0 - tag - 2, x0 + tw, y0 - 2]
+        if caixa[1] < 0: caixa = [x0, y1 + 2, x0 + tw, y1 + 2 + tag]          # sem espaço acima: a etiqueta vai embaixo
+        dr.rectangle(caixa, fill=(255, 255, 255), outline=vermelho, width=max(1, tag // 12))
+        dr.text(((caixa[0] + caixa[2]) / 2, (caixa[1] + caixa[3]) / 2), t, fill=vermelho, font=ft, anchor="mm")
+    out = os.path.join(DIR, str(int(eid)), f"par{int(i)}_{lado}_marcado.png")
+    img.save(out, optimize=True)
     return out
 
 def copiar_desenho(eid, i, de):
@@ -533,7 +567,8 @@ def copiar_desenho(eid, i, de):
     if not it["forn_novo"]: it["forn_novo"] = src["forn_code"] or base["forn_novo"]
     if it["rev_nova"] is None: it["rev_nova"] = src["rev"] if src["rev"] is not None else base["rev_nova"]
     for m in d["medidas"]:
-        if str(de) in (m.get("pos") or {}): m["pos"][str(i)] = list(m["pos"][str(de)])
+        r = (m.get("pos") or {}).get(f"{de}:proposto")
+        if r: m["pos"][f"{i}:proposto"] = list(r)
     _gravar(eid, dados=d)
     return obter(eid)
 
@@ -600,8 +635,7 @@ def enviar_desenho(eid, i, lado, storage):
     if ext not in _EXT: raise ValueError("Envie o desenho em PDF, PNG ou JPG.")
     code0 = d["itens"][0]["code"]
     _salvar_lado(eid, i, lado, storage, nome, ext)
-    if lado == "proposto":          # desenho novo trocado: as marcas deste par ficam para marcar de novo
-        for m in d["medidas"]: (m.get("pos") or {}).pop(str(i), None)
+    _tirar_marcas(d, i, lado)          # desenho trocado: as regiões dele ficam para marcar de novo
     codes = drawings.parse_name(nome, drawings.known_codes())["codes"]
     it0 = d["itens"][i] if i < len(d["itens"]) else d["itens"][0]
     code = it0["code"] or (codes[0] if codes else "")
@@ -625,7 +659,7 @@ def _usar(eid, d, i, file_id):
     if not f: raise ValueError("Desenho não encontrado em Desenhos.")
     ext = (f["ext"] or os.path.splitext(f["filename"])[1]).lower()
     if ext not in _EXT: raise ValueError("Este arquivo de Desenhos não é PDF nem imagem.")
-    _salvar_lado(eid, i, "atual", p, f["filename"], ext)
+    _salvar_lado(eid, i, "atual", p, f["filename"], ext); _tirar_marcas(d, i, "atual")
     d["pares"][i]["atual"].update(nome=f["filename"], ext=ext, file_id=file_id)
     it = d["itens"][i] if i < len(d["itens"]) else d["itens"][0]
     lido = validacao.ler_nome(f["filename"], it["code"])
@@ -648,8 +682,7 @@ def tirar_desenho(eid, i, lado):
     i = int(i)
     if lado not in ("atual", "proposto") or not 0 <= i < len(d["pares"]): raise ValueError("Desenho inválido.")
     for x in glob.glob(os.path.join(DIR, str(eid), f"par{i}_{lado}*")): os.remove(x)
-    if lado == "proposto":
-        for m in d["medidas"]: (m.get("pos") or {}).pop(str(i), None)
+    _tirar_marcas(d, i, lado)
     d["pares"][i][lado] = _lado_vazio(); _gravar(eid, dados=d)
     return obter(eid)
 
@@ -782,7 +815,7 @@ def _lado_img(eid, d, lado):
     from PIL import Image
     ims = []
     for i, p in enumerate(d["pares"]):
-        a = _png_proposto(eid, d, i) if lado == "proposto" else _arquivo(eid, f"par{i}_{lado}.png")
+        a = _png_marcado(eid, d, i, lado)
         if a and p[lado]["nome"]:
             with Image.open(a) as im: x = im.convert("RGB"); x.load()
             ims.append(x)
@@ -889,7 +922,7 @@ def _anexos(eid, e, pdf):
         for lado, rev, fc in (("proposto", it["rev_nova"], p["proposto"]["forn_code"] or it["forn_novo"]), ("atual", it["rev_atual"], p["atual"]["forn_code"] or it["forn_atual"])):
             orig = next(iter(glob.glob(os.path.join(DIR, str(eid), f"par{n}_{lado}_original.*"))), None)
             if not orig or not p[lado]["nome"]: continue
-            if lado == "proposto" and _marcas(d, n): orig = _png_proposto(eid, d, n)          # com as medidas marcadas, o anexo vai em PNG marcado
+            if _marcas(d, n, lado): orig = _png_marcado(eid, d, n, lado)          # com regiões marcadas, o anexo vai em PNG marcado
             nome = nome_anexo(it.get("code_novo") or it["code"], d["fornecedor"], fc, rev, os.path.splitext(orig)[1].lower())
             if nome in nomes: nome = os.path.splitext(nome)[0] + f" ({n + 1})" + os.path.splitext(nome)[1]
             shutil.copy2(orig, os.path.join(pasta, nome)); nomes.append(nome)

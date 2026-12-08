@@ -1042,7 +1042,7 @@ def pendentes_rd(kind):
     if kind in _cache_pend and _cache_pend[kind][0] == k: return _cache_pend[kind][1]
     sug = KINDS[kind]; out = {}
     for fl in PEND_FLAGS:
-        for r in R.items(sug, {"flag": fl, "status": "andamento", "all": 1})["rows"]:
+        for r in R.items(sug, {"flag": fl, "status": "andamento", "all": 1, "sem_cancel": 1})["rows"]:
             out.setdefault(r["code"].upper(), {**r, "flags": []})["flags"].append(fl)
     _cache_pend[kind] = (k, out)
     return out
@@ -1065,9 +1065,9 @@ def aba(kind, f):
     pendentes e os pares deles; a busca procura em todos. Cada linha leva a situação da validação no app."""
     import rd as R
     kind = kind if kind in KINDS else "rd"; loc = _local_por_codigo(kind); pend = pendentes_rd(kind)
-    filtro = {"status": "andamento", "all": 1, **({"q": f["q"]} if (f.get("q") or "").strip() else {})}
+    filtro = {"status": "andamento", "all": 1, "sem_cancel": 1, **({"q": f["q"]} if (f.get("q") or "").strip() else {})}
     todos = {r["code"].upper(): {**r, "flags": pend.get(r["code"].upper(), {}).get("flags", [])} for r in R.items(KINDS[kind], filtro)["rows"]}
-    tudo = todos if filtro.get("q") is None else {r["code"].upper(): r for r in R.items(KINDS[kind], {"status": "andamento", "all": 1})["rows"]}
+    tudo = todos if filtro.get("q") is None else {r["code"].upper(): r for r in R.items(KINDS[kind], {"status": "andamento", "all": 1, "sem_cancel": 1})["rows"]}
     par_de = {}
     for k in pend:                                   # o par de quem está pendente entra junto (o servidor às vezes marca só um lado)
         pr = par(k)
@@ -1111,8 +1111,11 @@ def listagem(f):
             "family": v["family"], "status": v["status"], "status_label": STATUS[v["status"]], "updated_at": v["updated_at"], "concluida_em": v["concluida_em"], "xlsx": bool(v["xlsx"]), "pdf": bool(v["pdf"]),
             "revisao": int(v.get("revisao") or 0), "n_revisoes": v["n_revisoes"], **{"conta": _conta(v["dados"])}} for v in rows]
     pend = 0
-    try:
-        loc = _local_por_codigo("rd"); pend = sum(1 for k in pendentes_rd("rd") if k not in loc)
-    except Exception: pass
-    return {"total": len(out), "rows": out, "counts": {**cont, "pendentes": pend},
+    por_tipo = {}
+    for kd in KINDS:
+        try:
+            loc = _local_por_codigo(kd); por_tipo[kd] = sum(1 for k in pendentes_rd(kd) if k not in loc)
+        except Exception: por_tipo[kd] = 0
+    pend = por_tipo.get(f["kind"]) if f.get("kind") in KINDS else sum(por_tipo.values())
+    return {"total": len(out), "rows": out, "counts": {**cont, "pendentes": pend, "pendentes_rd": por_tipo["rd"], "pendentes_des": por_tipo["des"]},
             "suppliers": sorted({v["supplier"] for v in q("SELECT DISTINCT supplier FROM validacoes WHERE supplier IS NOT NULL")}), "familias": [{"v": x["v"], "l": x["l"]} for x in familias()]}

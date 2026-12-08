@@ -23,7 +23,8 @@
   const esperar = ms => new Promise(r => setTimeout(r, ms));
 
   let C = null, E = null, nLista = null, folha = "perfect", fila = Promise.resolve(), aba = "rapida";
-  let marcando = null, todasMed = false, docaEl = null;          /* update 27: medida sendo marcada no desenho novo; lista inteira da família; doca do envio */
+  let marcando = null, todasMed = false, docaEl = null;          /* update 27: medida sendo marcada ({k, lado}, update 28); lista inteira da família; doca do envio */
+  let selReg = null, cheio = null; const zst = {};          /* update 28: região selecionada {k, key}; desenho em tela cheia («i:lado»); zoom de cada desenho */
   const dic = {};          // dicas por «código|fornecedor»
   const ro = () => !E || E.status !== "rascunho";
   const D = () => E.dados;
@@ -32,7 +33,7 @@
   const LADO = { LD: "lado direito", LE: "lado esquerdo" };
   const SITCOR = { rascunho: "amber", aguardando: "blue", enviada: "green", rejeitada: "red" };
   const linkGoogle = () => `https://translate.google.com/?sl=pt&tl=en&text=${encodeURIComponent((E && D().descricao) || "")}&op=translate`;
-  const marcadoNo = n => (D().medidas || []).some(m => m.pos && m.pos[n]);
+  const marcadoNo = (n, lado) => (D().medidas || []).some(m => m.pos && m.pos[`${n}:${lado}`]);
   const itensCod = () => D().itens.filter(i => i.code);
   const itemDoPar = i => D().itens[i] && D().itens[i].code ? D().itens[i] : D().itens[0];
   const camPartes = () => [C.raiz_nome, ...String((E && E.pasta_rel) || C.pasta_mes || "").split(/[\\/]/).filter(Boolean)];
@@ -61,7 +62,7 @@
     const u = new URLSearchParams(location.search);
     aba = ["f101", "rapida", "lista"].includes(u.get("aba")) ? u.get("aba") : "rapida";
     const eid = +u.get("e") || null;
-    fecharDoca(); marcando = null;
+    fecharDoca(); marcando = null; selReg = null; cheio = null; soltarCheio();
     root.innerHTML = `<div class="psd-eco flex flex-col gap-5"><div id="ecoabas"></div><div id="ecoc">${TW.carregando()}</div></div>`;
     pintarAbas(); ligarAbas();
     try {
@@ -151,17 +152,71 @@
   /* ======================= bancada (F-101 ou ECO rápida) ======================= */
   function bancada() {
     const el = $("#ecoc"); if (!el) return;
+    soltarCheio();
     el.innerHTML = aba === "f101" ? `<div class="psd-eco-f101"><div>${folhaHtml()}</div><aside class="psd-eco-lado"><section class="psd-eco-card"><h3>${ico("lightbulb", "sm")}Impactos pelos dados</h3><div id="ecodados">${dadosHtml()}</div></section><div id="ecosaida">${saidaHtml()}</div></aside></div>`
       : `<div class="psd-eco-rap"><div class="psd-eco-card">${cabHtml()}${parHtml()}${D().pares.map((_, i) => trocaHtml(i)).join("")}${reconHtml()}${itensHtml()}${medHtml()}${textosHtml()}${impactosHtml()}</div><aside id="ecosaida" class="psd-eco-saida">${saidaHtml()}</aside></div>`;
-    ligar(el); carregarDicas(); ajustarMk();
+    ligar(el); carregarDicas();
+    if (cheio) entrarCheio(cheio); else ajustarMk();
   }
-  /* marcas das medidas sobre o desenho novo: a camada acompanha a imagem (object-fit: contain) */
-  const ajustarMk = () => document.querySelectorAll(".psd-eco-dz .psd-papel[data-mpar]").forEach(pp => {
-    const img = pp.querySelector("img"), c = pp.querySelector(".psd-eco-mkc"); if (!img || !c || !img.naturalWidth) return;
+  /* update 28 · zoom dos desenhos (como na Validação): a camada .psd-eco-zl fica sobre a imagem (object-fit: contain) e cresce com o zoom;
+     as regiões ficam em % da camada, então valem em qualquer zoom. A borda e o nº mantêm o tamanho (--z). */
+  const ajustarMk = () => document.querySelectorAll(".psd-eco-dz [data-zp]").forEach(pp => {
+    const img = pp.querySelector("img"), c = pp.querySelector(".psd-eco-zl"); if (!img || !c || !img.naturalWidth) return;
     const W = pp.clientWidth, H = pp.clientHeight, r = Math.min(W / img.naturalWidth, H / img.naturalHeight), w = img.naturalWidth * r, h = img.naturalHeight * r;
-    Object.assign(c.style, { left: (W - w) / 2 + "px", top: (H - h) / 2 + "px", width: w + "px", height: h + "px" }); });
+    Object.assign(c.style, { left: (W - w) / 2 + "px", top: (H - h) / 2 + "px", width: w + "px", height: h + "px" });
+    const st = zoomDe(pp); if (st.w && st.w !== w) { st.x *= w / st.w; st.y *= w / st.w; } st.w = w; aplicaZoom(pp); });          /* tela cheia: o mesmo trecho continua à vista */
+  const zoomDe = pp => { const k = pp.dataset.zp, v = pp.dataset.v; if (!zst[k] || zst[k].v !== v) zst[k] = { z: 1, x: 0, y: 0, v }; return zst[k]; };
+  function aplicaZoom(pp) { const st = zoomDe(pp), c = pp.querySelector(".psd-eco-zl"); if (!c) return;
+    const w = c.offsetWidth, h = c.offsetHeight; st.x = Math.min(0, Math.max(w - w * st.z, st.x)); st.y = Math.min(0, Math.max(h - h * st.z, st.y));
+    c.style.transform = `translate(${st.x}px,${st.y}px) scale(${st.z})`; c.style.setProperty("--z", st.z);
+    const ind = document.querySelector(`[data-zv="${pp.dataset.zp}"]`); if (ind) ind.textContent = `${String(Math.round(st.z * 10) / 10).replace(".", ",")}×`; }
+  const zoomEm = (pp, f, cx, cy) => { const st = zoomDe(pp), nz = Math.min(8, Math.max(1, st.z * f)); st.x = cx - (cx - st.x) * nz / st.z; st.y = cy - (cy - st.y) * nz / st.z; st.z = nz; aplicaZoom(pp); };
+  /* tela cheia: o desenho vai para o <body> e volta ao redesenhar (o estado fica em `cheio`) */
+  function soltarCheio() { document.querySelectorAll("body > .psd-eco-dz.cheio").forEach(x => x.remove()); document.body.classList.remove("psd-vcheio"); }
+  function entrarCheio(k) { const pp = document.querySelector(`#ecoc [data-zp="${k}"]`), dz = pp && pp.closest(".psd-eco-dz"); if (!dz) { cheio = null; return ajustarMk(); }
+    dz.classList.add("cheio"); document.body.appendChild(dz); document.body.classList.add("psd-vcheio");
+    const b = dz.querySelector('[data-z="cheio"]'); if (b) b.textContent = "Fechar tela cheia";
+    dz.querySelectorAll("img").forEach(im => im.addEventListener("load", ajustarMk)); ajustarMk(); }
   addEventListener("resize", () => { if (location.pathname === "/eco") ajustarMk(); });
-  document.addEventListener("keydown", e => { if (e.key === "Escape" && marcando != null && location.pathname === "/eco" && !document.querySelector("dialog[open]")) { marcando = null; bancada(); } });
+  document.addEventListener("keydown", e => { if (location.pathname !== "/eco" || document.querySelector("dialog[open]") || !E) return;
+    const campo = /^(INPUT|TEXTAREA|SELECT)$/.test((e.target && e.target.tagName) || "");
+    if (e.key === "Escape") { if (marcando != null) { marcando = null; return bancada(); } if (selReg) { selReg = null; return bancada(); } if (cheio) { cheio = null; return bancada(); } }
+    if ((e.key === "Delete" || e.key === "Backspace") && selReg && !campo && !ro()) { e.preventDefault(); const m = D().medidas[selReg.k]; if (m && m.pos) delete m.pos[selReg.key]; selReg = null; salvarMedidas(true); } });
+  /* update 28: a roda aproxima no cursor; com «Marcar», arrastar desenha a região; sem, arrastar move o desenho ampliado; a rodinha apertada sempre move.
+     Os ouvintes ficam no document: em tela cheia o desenho sai do #ecoc. */
+  let arrasto = null;
+  const fracao = (c, e) => { const r = c.getBoundingClientRect(); return [Math.min(Math.max((e.clientX - r.left) / r.width, 0), 1), Math.min(Math.max((e.clientY - r.top) / r.height, 0), 1)]; };
+  const marcarSel = () => document.querySelectorAll(".psd-eco-reg[data-reg]").forEach(r => r.classList.toggle("sel", !!selReg && +r.dataset.reg === selReg.k && r.closest("[data-zp]").dataset.zp === selReg.key));
+  const desenhaTmp = (a, x, y) => Object.assign(a.tmp.style, { left: Math.min(x, a.x0) * 100 + "%", top: Math.min(y, a.y0) * 100 + "%", width: Math.abs(x - a.x0) * 100 + "%", height: Math.abs(y - a.y0) * 100 + "%" });
+  const naEco = e => location.pathname === "/eco" && E && e.target.closest && e.target.closest("[data-zp]");
+  document.addEventListener("click", e => { const b = e.target.closest && e.target.closest(".psd-eco-dz [data-z]"); if (!b || location.pathname !== "/eco") return;
+    const pp = document.querySelector(`[data-zp="${b.closest("[data-zc]").dataset.zc}"]`); if (!pp) return;
+    if (b.dataset.z === "cheio") { cheio = cheio === pp.dataset.zp ? null : pp.dataset.zp; return bancada(); }
+    if (b.dataset.z === "ajustar") { Object.assign(zoomDe(pp), { z: 1, x: 0, y: 0 }); return aplicaZoom(pp); }
+    const c = pp.querySelector(".psd-eco-zl"); zoomEm(pp, b.dataset.z === "mais" ? 1.5 : 1 / 1.5, c.offsetWidth / 2, c.offsetHeight / 2); });
+  document.addEventListener("wheel", e => { const pp = naEco(e); if (!pp) return; e.preventDefault(); const c = pp.querySelector(".psd-eco-zl"), r = pp.getBoundingClientRect();
+    zoomEm(pp, e.deltaY < 0 ? 1.25 : 0.8, e.clientX - r.left - c.offsetLeft, e.clientY - r.top - c.offsetTop); }, { passive: false });
+  document.addEventListener("mousedown", e => { if (e.button === 1 && naEco(e)) e.preventDefault(); });          /* sem a rolagem automática do navegador */
+  document.addEventListener("pointerdown", e => { const pp = naEco(e); if (!pp) return;
+    const st = zoomDe(pp), c = pp.querySelector(".psd-eco-zl"), [i, lado] = pp.dataset.zp.split(":"), marca = e.button === 0 && marcando && marcando.lado === lado && !ro();
+    if (!c || (e.button !== 0 && e.button !== 1)) return;
+    if (!marca) {
+      if (e.button === 0) { const rg = e.target.closest(".psd-eco-reg[data-reg]"); selReg = rg && !ro() ? { k: +rg.dataset.reg, key: pp.dataset.zp } : null; marcarSel(); if (rg) return; }
+      else e.preventDefault();
+      arrasto = { tipo: "mover", pp, x0: e.clientX, y0: e.clientY, sx: st.x, sy: st.y }; pp.setPointerCapture(e.pointerId); return; }
+    e.preventDefault(); const [x, y] = fracao(c, e), tmp = document.createElement("span"); tmp.className = "psd-eco-reg arr";
+    tmp.innerHTML = `<span class="n">${(D().medidas[marcando.k] || {}).n || ""}</span>`; c.appendChild(tmp);
+    arrasto = { tipo: "regiao", pp, c, x0: x, y0: y, tmp, i: +i, lado }; pp.setPointerCapture(e.pointerId); desenhaTmp(arrasto, x, y); });
+  document.addEventListener("pointermove", e => { const a = arrasto; if (!a) return;
+    if (a.tipo === "regiao") { const [x, y] = fracao(a.c, e); return desenhaTmp(a, x, y); }
+    const st = zoomDe(a.pp), dx = e.clientX - a.x0, dy = e.clientY - a.y0; if (st.z <= 1 || Math.abs(dx) + Math.abs(dy) < 3) return;
+    st.x = a.sx + dx; st.y = a.sy + dy; a.pp.classList.add("movendo"); aplicaZoom(a.pp); });
+  const fimArrasto = (e, cancela) => { const a = arrasto; if (!a) return; arrasto = null; a.pp.classList.remove("movendo"); if (a.tipo !== "regiao") return; a.tmp.remove();
+    const [x, y] = fracao(a.c, e), w = Math.abs(x - a.x0), h = Math.abs(y - a.y0), m = marcando && D().medidas[marcando.k];
+    if (cancela || !m || w < 0.004 || h < 0.004) return;          /* clique sem arrastar: continua marcando */
+    m.pos = { ...(m.pos || {}), [`${a.i}:${a.lado}`]: [Math.min(x, a.x0), Math.min(y, a.y0), w, h].map(v => +v.toFixed(4)) }; marcando = null; salvarMedidas(true); };
+  document.addEventListener("pointerup", e => fimArrasto(e, false));
+  document.addEventListener("pointercancel", e => fimArrasto(e, true));
   /* o que muda sem redesenhar os campos (o foco fica onde está): saída, números da troca, faltas, espelhos da folha */
   function vivos() {
     const foco = document.activeElement, livre = x => x && !x.contains(foco);
@@ -193,27 +248,32 @@
     const ehPar = !!it.par_de, lado = ehPar ? p.lado : i === 0 ? p.meu : "";
     return `<div class="psd-eco-itemrot">${lado ? `<span class="ld">${lado}</span>` : ""}${PSD.fcod(null, it.code)}<small>${esc([it.desc, it.pos_en, ehPar ? "par" : ""].filter(Boolean).join(" · "))}</small>
       ${ehPar && !ro() ? `<button type="button" class="psd-link" data-partira>Tirar o par</button>` : ""}</div>`; };
-  const mksHtml = i => (D().medidas || []).filter(m => m.pos && m.pos[i]).map(m => `<span class="psd-eco-mk" style="left:${(m.pos[i][0] * 100).toFixed(2)}%;top:${(m.pos[i][1] * 100).toFixed(2)}%">${m.n}</span>`).join("");
+  const pct = v => (v * 100).toFixed(2) + "%";
+  const regsHtml = (i, lado) => { const key = `${i}:${lado}`;
+    return (D().medidas || []).map((m, k) => { const r = m.pos && m.pos[key]; if (!r) return "";
+      const sel = selReg && selReg.k === k && selReg.key === key;
+      return `<span class="psd-eco-reg${sel ? " sel" : ""}" data-reg="${k}" style="left:${pct(r[0])};top:${pct(r[1])};width:${pct(r[2])};height:${pct(r[3])}" title="${esc(m.nome)}"><span class="n">${m.n}</span></span>`; }).join(""); };
   const medHtml = () => { const d = D(), dis = ro() ? "disabled" : "", meds = d.medidas || [], fam = (C.familias || []).find(f => f.v === d.familia);
-    const lista = fam ? fam.medidas : [], ver = todasMed ? lista : lista.slice(0, 12), temNovo = d.pares.some(p => p.proposto.nome);
-    const marcadas = meds.filter(m => Object.keys(m.pos || {}).length).length;
+    const lista = fam ? fam.medidas : [], ver = todasMed ? lista : lista.slice(0, 12);
+    const marcadas = meds.filter(m => Object.keys(m.pos || {}).length).length, NOME = { atual: "vigente", proposto: "novo" };
     if (ro() && !meds.length) return "";
     const chip = nome => { const m = meds.find(x => !x.livre && x.nome.toUpperCase() === nome.toUpperCase());
       return `<button type="button" class="${m ? "on" : ""}" data-medn="${esc(nome)}" aria-pressed="${!!m}" ${dis}>${m ? `<span class="n">${m.n}</span>` : ""}${esc(nome)}</button>`; };
-    const noDesenho = (m, k) => { const n = Object.keys(m.pos || {}).length;
-      if (marcando === k) return `<span class="psd-eco-armado">${ico("target", "sm")}Clique no desenho novo</span> <button type="button" class="psd-link" data-medcanc>Cancelar</button>`;
-      if (n) return `<span class="ok">${ico("check", "sm")}Marcada</span>${ro() ? "" : ` <button type="button" class="psd-link" data-medtira="${k}">Tirar</button>`}`;
-      return ro() ? `<span class="text-mute">–</span>` : `<button type="button" class="psd-link" data-medmarca="${k}" ${temNovo ? "" : `disabled title="Envie o desenho novo primeiro"`}>Marcar no desenho</button>`; };
+    /* update 28: uma coluna por desenho (vigente e novo); a região vale para o par de desenhos em que foi arrastada */
+    const noDesenho = (m, k, lado) => { const n = Object.keys(m.pos || {}).filter(x => x.endsWith(":" + lado)).length, tem = d.pares.some(p => p[lado].nome);
+      if (marcando && marcando.k === k && marcando.lado === lado) return `<span class="psd-eco-armado">${ico("target", "sm")}Marcando…</span> <button type="button" class="psd-link" data-medcanc>Cancelar</button>`;
+      if (n) return `<span class="ok">${ico("check", "sm")}marcada</span>${ro() ? "" : ` <button type="button" class="psd-link" data-medtira="${k}:${lado}">Tirar</button>`}`;
+      return ro() ? `<span class="text-mute">–</span>` : `<button type="button" class="psd-link" data-medmarca="${k}:${lado}" ${tem ? "" : `disabled title="Envie o desenho ${NOME[lado]} primeiro"`}>Marcar</button>`; };
     const linha = (m, k) => `<tr><td class="n"><span>${m.n}</span></td>
       <td>${m.livre ? `<input data-medk="${k}:nome" value="${esc(m.nome)}" ${dis} aria-label="Nome da medida ${m.n}" placeholder="nome da medida">` : `<b>${esc(m.nome)}</b>`}</td>
       <td class="v"><input data-medk="${k}:atual" value="${esc(m.atual)}" ${dis} aria-label="Valor atual da medida ${m.n}" placeholder="atual"></td><td class="seta" aria-hidden="true">→</td>
       <td class="v"><input data-medk="${k}:nova" value="${esc(m.nova)}" ${dis} aria-label="Valor novo da medida ${m.n}" placeholder="nova"></td>
-      <td class="mk">${noDesenho(m, k)}</td><td>${ro() ? "" : `<button type="button" class="psd-link" data-medx="${k}" aria-label="Tirar a medida ${m.n}">${ico("x", "sm")}</button>`}</td></tr>`;
+      <td class="mk">${noDesenho(m, k, "atual")}</td><td class="mk">${noDesenho(m, k, "proposto")}</td><td>${ro() ? "" : `<button type="button" class="psd-link" data-medx="${k}" aria-label="Tirar a medida ${m.n}">${ico("x", "sm")}</button>`}</td></tr>`;
     return `<div class="psd-eco-bloco"><h3>Medida alterada ${marcadas ? badge(`${marcadas} marcada${marcadas > 1 ? "s" : ""}`, "blue") : ""}</h3>
       <div class="psd-eco-fam"><span class="k">Família</span><select data-f="familia" ${dis} aria-label="Família do item"><option value="">Escolha</option>${(C.familias || []).map(f => `<option value="${esc(f.v)}" ${f.v === d.familia ? "selected" : ""}>${esc(f.l)}</option>`).join("")}</select>
         <small>${d.familia_fonte ? esc(d.familia_fonte) : d.familia ? "escolhida" : "sem validação deste código: escolha a família"}</small></div>
       ${ro() ? "" : `<div class="psd-eco-mchips" role="group" aria-label="Medidas da família">${ver.map(chip).join("")}${lista.length > ver.length ? `<button type="button" data-medtodas>mais ${lista.length - ver.length}</button>` : ""}<button type="button" class="livre" data-medlivre>+ Medida fora da lista</button></div>`}
-      ${meds.length ? `<table class="psd-eco-mtab"><thead><tr><th>Nº</th><th>Medida</th><th>Atual</th><th></th><th>Nova</th><th>No desenho</th><th></th></tr></thead><tbody>${meds.map(linha).join("")}</tbody></table>`
+      ${meds.length ? `<table class="psd-eco-mtab"><thead><tr><th>Nº</th><th>Medida</th><th>Atual</th><th></th><th>Nova</th><th>No vigente</th><th>No novo</th><th></th></tr></thead><tbody>${meds.map(linha).join("")}</tbody></table>`
         : `<p class="text-sm text-mute">Escolha a medida que mudou: a primeira frase da descrição e o resumo do e-mail saem dela.</p>`}</div>`; };
   async function salvarMedidas(redesenha) {
     const antes = D().descricao; D().medidas.forEach((m, n) => { m.n = n + 1; });
@@ -232,12 +292,14 @@
     const tag = !p.nome ? "" : lado === "atual" ? badge(p.file_id ? "de Desenhos" : "arquivo enviado", "slate") : badge("enviado", "blue");
     const it = D().itens[i], ehPar = !!(it && it.par_de && pl()), novo = lado === "proposto";
     const drop = `<label class="psd-drop" data-drop="${i}:${lado}" tabindex="0">${ico("upload", "lg")}<b>${lado === "atual" ? "Enviar o desenho vigente" : ehPar ? `Solte o desenho novo do ${esc(pl().lado)}` : "Enviar o desenho novo"}</b><span>PDF, PNG ou JPG</span><input type="file" accept="${ACEITA}" data-up="${i}:${lado}" hidden></label>`;
-    const papel = p.nome && ver ? `<div class="psd-papel${novo && marcando != null && !ro() ? " armado" : ""}"${novo ? ` data-mpar="${i}"` : ""}><img alt="${rot}: ${esc(p.nome)}" src="/api/eco/${E.id}/img/${i}/${lado}.jpg?u=${ver}">${novo ? `<div class="psd-eco-mkc" aria-hidden="true">${mksHtml(i)}</div>` : ""}</div>`
+    const armado = marcando && marcando.lado === lado && !ro(), zk = `${i}:${lado}`;
+    const papel = p.nome && ver ? `<div class="psd-papel psd-eco-zp${armado ? " armado" : ""}" data-zp="${zk}" data-v="${esc(ver)}"><div class="psd-eco-zl"><img alt="${rot}: ${esc(p.nome)}" src="/api/eco/${E.id}/img/${i}/${lado}.jpg?u=${ver}" draggable="false">${regsHtml(i, lado)}</div></div>`
       : ro() ? `<div class="psd-eco-semd">Sem desenho</div>`
       : novo && ehPar && D().pares[0] && D().pares[0].proposto.nome ? `<div class="psd-eco-dzv">${drop}<span class="psd-eco-ou">ou</span><button type="button" class="psd-btn sm" data-copiar="${i}">${ico("copy", "sm")}Usar o mesmo desenho do ${esc(pl().meu || "item 1")}</button></div>`
       : drop;
     const acoes = ro() ? "" : `<span class="acoes">${lado === "atual" ? `<button type="button" class="psd-link" data-desenhos="${i}">Desenhos</button>` : ""}${p.nome ? `<label class="psd-link">Trocar<input type="file" accept="${ACEITA}" data-up="${i}:${lado}" hidden></label><button type="button" class="psd-link" data-tirar="${i}:${lado}" aria-label="Tirar o ${rot.toLowerCase()}">${ico("x", "sm")}</button>` : ""}</span>`;
-    return `<div class="psd-eco-dz${lado === "proposto" ? " novo" : ""}"><div class="t"><span class="rot">${rot}</span>${tag}</div>${papel}
+    const zctl = p.nome && ver ? `<span class="psd-zctl" data-zc="${zk}"><span class="psd-eco-zv" data-zv="${zk}" aria-live="polite">1×</span><button type="button" data-z="mais" aria-label="Aproximar">${ico("plus", "sm")}</button><button type="button" data-z="menos" aria-label="Afastar"><b>−</b></button><button type="button" data-z="ajustar">Ajustar</button><button type="button" data-z="cheio">Tela cheia</button></span>` : "";
+    return `<div class="psd-eco-dz${lado === "proposto" ? " novo" : ""}"><div class="t"><span class="rot">${rot}</span>${tag}${zctl}</div>${papel}
       <div class="p"><span title="${esc(p.nome || "")}">${p.nome ? `<b>${esc(p.forn_code || "sem código")}</b> REV.${rv(p.rev)}` : lado === "atual" ? "do mesmo fornecedor" : "do fornecedor"}</span>${acoes}</div></div>`; };
   const meioHtml = i => { const it = itemDoPar(i);
     return `<div class="rv"><s>${rv(it.rev_atual)}</s></div><div class="seta">${ico("arrow-right")}</div><div class="rv">${rv(it.rev_nova)}</div>
@@ -318,9 +380,9 @@
   /* ---------- saída: arquivos, e-mail e o botão ---------- */
   const anexosPrev = () => { const d = D(), out = [];
     d.pares.forEach((p, n) => { const it = itensCod()[n] || itensCod()[0]; if (!it) return; const code = it.code_novo || it.code;
-      if (p.proposto.nome) { const mk = marcadoNo(n);
+      if (p.proposto.nome) { const mk = marcadoNo(n, "proposto");
         out.push([nomeAnexo(code, d.fornecedor, p.proposto.forn_code || it.forn_novo, it.rev_nova, mk ? ".png" : p.proposto.ext || ".pdf"), (mk ? "novo, com a medida marcada" : "novo") + (d.subir ? "; o limpo sobe para Desenhos" : "")]); }
-      if (p.atual.nome) out.push([nomeAnexo(code, d.fornecedor, p.atual.forn_code || it.forn_atual, it.rev_atual, p.atual.ext || ".pdf"), "anterior"]); });
+      if (p.atual.nome) { const mk = marcadoNo(n, "atual"); out.push([nomeAnexo(code, d.fornecedor, p.atual.forn_code || it.forn_atual, it.rev_atual, mk ? ".png" : p.atual.ext || ".pdf"), mk ? "anterior, com a medida marcada" : "anterior"]); } });
     return out; };
   const arqHtml = () => { const gerada = ro(), ext = n => esc((n.split(".").pop() || "").toUpperCase());
     const arqG = t => gerada && E[t] ? `<a class="psd-eco-arq" href="/api/eco/${E.id}/arquivo/${t}" target="_blank" rel="noopener"><span class="ex ${t}">${t.toUpperCase()}</span><span class="nm">${esc(E[t])}</span>${ico("external-link", "sm")}</a>`
@@ -392,11 +454,6 @@
       if (t.dataset.imps) { const [i, k] = t.dataset.imps.split(":"); escolher(+i, k, t.value); }
     });
     el.addEventListener("click", async e => {
-      const pm = e.target.closest("[data-mpar]");
-      if (pm && marcando != null && !ro()) {          /* marca da medida no ponto clicado do desenho novo (coordenadas da imagem, 0–1) */
-        const c = pm.querySelector(".psd-eco-mkc"), r = c.getBoundingClientRect(), x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height, m = D().medidas[marcando];
-        if (!m || x < 0 || x > 1 || y < 0 || y > 1) return;
-        m.pos = { ...(m.pos || {}), [pm.dataset.mpar]: [+x.toFixed(4), +y.toFixed(4)] }; marcando = null; return salvarMedidas(true); }
       const b = e.target.closest("button,[data-drop]"); if (!b) return;
       if (b.hasAttribute("data-partira")) { await salvar({ par: false }); bancada(); TW.toast(`${pl().code} saiu da ECO.`); return; }
       if (b.dataset.copiar) { try { await fila; E = await JS(`/${E.id}/desenho/${b.dataset.copiar}/proposto`, "POST", { copiar_de: 0 }); bancada(); } catch (x) { TW.erro(x); } return; }
@@ -407,9 +464,11 @@
         const i = $(`[data-medk="${D().medidas.length - 1}:nome"]`); if (i) i.focus(); return; }
       if (b.hasAttribute("data-medtodas")) { todasMed = true; return bancada(); }
       if (b.dataset.medx) { D().medidas.splice(+b.dataset.medx, 1); marcando = null; return salvarMedidas(true); }
-      if (b.dataset.medmarca) { marcando = +b.dataset.medmarca; bancada(); TW.toast("Clique no desenho novo onde está a medida (Esc cancela).", { tom: "info" }); return; }
+      if (b.dataset.medmarca) { const [k, lado] = b.dataset.medmarca.split(":"); marcando = { k: +k, lado }; selReg = null; bancada();
+        TW.toast(`Arraste sobre a medida no desenho ${lado === "atual" ? "vigente" : "novo"} (a roda do mouse aproxima; Esc cancela).`, { tom: "info" }); return; }
       if (b.hasAttribute("data-medcanc")) { marcando = null; return bancada(); }
-      if (b.dataset.medtira) { const m = D().medidas[+b.dataset.medtira]; if (m) m.pos = {}; return salvarMedidas(true); }
+      if (b.dataset.medtira) { const [k, lado] = b.dataset.medtira.split(":"), m = D().medidas[+k];
+        if (m && m.pos) Object.keys(m.pos).filter(x => x.endsWith(":" + lado)).forEach(x => delete m.pos[x]); selReg = null; return salvarMedidas(true); }
       if (b.hasAttribute("data-enviada")) return enviada(false);
       if (b.hasAttribute("data-desenviar")) return enviada(true);
       if (b.dataset.prio) { D().prioridade = b.dataset.prio; bancada(); return salvar({ prioridade: b.dataset.prio }); }
