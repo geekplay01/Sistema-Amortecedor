@@ -10,6 +10,8 @@ class _Arq:
     def save(self, p):
         with open(p, "wb") as fh: fh.write(self.dados)
 
+def _sem_google(t): raise ValueError("O Google Tradutor não respondeu (teste).")          # nada sai do PC nos testes
+
 def _png(cor=(0, 0, 0), tam=(800, 560)):
     from PIL import Image, ImageDraw
     im = Image.new("RGB", tam, (255, 255, 255)); ImageDraw.Draw(im).rectangle([100, 100, 700, 300], outline=cor, width=6)
@@ -112,8 +114,10 @@ class Fluxo(unittest.TestCase):
              mock.patch.object(eco, "_chamar_claude", lambda t: {"overview": "Inclusion of the highlighted dimension.", "resumo": "inclusão da cota de 13 mm."}) as _:
             s = eco.sugerir_textos(eid)
         self.assertEqual((s["fonte"], s["overview"], s["resumo"]), ("ia", "Inclusion of the highlighted dimension.", "inclusão da cota de 13 mm"))
-        with mock.patch.object(eco, "ia_disponivel", lambda: {"ok": False, "ligada": False, "motivo": ""}):
-            self.assertEqual(eco.sugerir_textos(eid)["fonte"], "regra")
+        with mock.patch.object(eco, "ia_disponivel", lambda: {"ok": False, "ligada": False, "motivo": ""}), mock.patch.object(eco, "_traduzir_google", _sem_google):
+            x = eco.sugerir_textos(eid)
+            self.assertEqual((x["fonte"], x["overview"]), ("regra", "")); self.assertIn("Google", x["aviso"])
+            self.assertTrue(x["traduzir"].startswith("https://translate.google.com/?sl=pt&tl=en&text=Inclus%C3%A3o"))
         # pendências: sem impactos não gera
         self.assertIn("Impactos: Estoque, Mercado, Trânsito, Pedidos, Fornecedor, Garantia", e["falta"])
         with self.assertRaises(ValueError): eco.gerar(eid, "teste", pdf=False)
@@ -186,5 +190,97 @@ class Fluxo(unittest.TestCase):
             self.assertEqual(eco.gerar(eid, pdf=False)["existe"], True)
             self.assertEqual(eco.gerar(eid, pdf=False, sobrescrever=True)["status"], "gerada")
         self.assertEqual(eco.obter(eid)["dados"]["ultimo_pedido"], "")          # sem último pedido informado: «-» no F-101
+
+    def test_par_medidas_envio_e_itens_alterados(self):
+        """Update 27: o par LD/LE entra como 2º item com o vigente dele; medidas da família da última validação geram a 1ª frase e o resumo;
+        marcas vão no F-101 e no anexo (Desenhos recebe o limpo); Google Tradutor; «Enviada» com desfazer; lista dos itens alterados e o Excel."""
+        import eco, drawings, exporter, openpyxl
+        from queries import q
+        with self.db.session() as c:
+            c.execute("INSERT INTO products(perfect_code,description) VALUES('AMD0612','AMORTECEDOR DIANT. LD')")
+            c.execute("INSERT INTO products(perfect_code,description) VALUES('AMD0613','AMORTECEDOR DIANT. LE')")
+            c.execute("INSERT INTO side_pairs(right_product_id,left_product_id) SELECT a.id, b.id FROM products a, products b WHERE a.perfect_code='AMD0612' AND b.perfect_code='AMD0613'")
+            c.execute("INSERT INTO validacoes(kind,code,supplier,family,updated_at) VALUES('des','AMD0612','E-WIN','ESTRUTURAL','2026-12-03T10:00:00')")
+        up = os.path.join(self.tmp, "up2"); os.makedirs(up)
+        for nome in ("AMD0612 - EWIN - DYF40211 - REV.03.png", "AMD0613 - EWIN - DYF40212 - REV.03.png"):
+            p = os.path.join(up, nome)
+            with open(p, "wb") as fh: fh.write(_png())
+            drawings.apply({"kind": "desenho", "files": [{"name": nome, "path": p, "source": None, "folder": ""}]})
+        eid = eco.novo("teste")
+        e = eco.enviar_desenho(eid, 0, "proposto", _Arq("AMD0612 - EWIN - DYF40388 - REV.04.png", _png((0, 120, 0))))
+        d = e["dados"]
+        self.assertEqual({k: d["par_lado"][k] for k in ("code", "lado", "meu", "fonte", "incluido")}, {"code": "AMD0613", "lado": "LE", "meu": "LD", "fonte": "planilha Lados", "incluido": True})
+        i1 = d["itens"][1]
+        self.assertEqual((i1["code"], i1["par_de"], i1["desc"], i1["rev_atual"], i1["rev_nova"], i1["forn_atual"], i1["forn_novo"]), ("AMD0613", "AMD0612", "AMORTECEDOR DIANT. LE", 3, 4, "DYF40212", ""))
+        self.assertEqual((d["pares"][1]["atual"]["nome"], d["pares"][1]["proposto"]["nome"]), ("AMD0613 - EWIN - DYF40212 - REV.03.png", ""))
+        self.assertEqual((d["familia"], d["familia_fonte"]), ("ESTRUTURAL", "da última validação do AMD0612 (03/12/2026)"))
+        self.assertIn("Desenho novo do LE", e["falta"])
+        # medida alterada: 1ª frase da descrição e resumo; marca no desenho novo do LD
+        e = eco.salvar(eid, {"medidas": [{"nome": "LMAX", "atual": "455", "nova": "460", "pos": {"0": [0.5, 0.3], "9": [0.1, 0.1]}}]})
+        d = e["dados"]
+        self.assertEqual((d["descricao"], d["resumo"]), ("Alteração da medida LMAX: 455 → 460 mm.", "alteração da medida LMAX (455 → 460 mm)"))
+        self.assertEqual(d["medidas"][0]["pos"], {"0": [0.5, 0.3]})          # par que não existe não guarda marca
+        # o mesmo desenho do LD vale para o LE (marca junto)
+        e = eco.copiar_desenho(eid, 1, 0); d = e["dados"]
+        self.assertEqual((d["pares"][1]["proposto"]["nome"], d["itens"][1]["forn_novo"], d["medidas"][0]["pos"]["1"]), ("AMD0612 - EWIN - DYF40388 - REV.04.png", "DYF40388", [0.5, 0.3]))
+        self.assertNotIn("Desenho novo do LE", e["falta"])
+        # texto digitado depois da 1ª frase fica; a frase e o resumo seguem as medidas; o resumo digitado fica
+        eco.salvar(eid, {"descricao": d["descricao"] + " Conforme o desenho do fornecedor."})
+        d = eco.salvar(eid, {"medidas": [{"nome": "LMAX", "atual": "455", "nova": "462", "pos": {"0": [0.5, 0.3]}}, {"nome": "Altura do suporte", "nova": "13", "livre": True}]})["dados"]
+        self.assertEqual(d["descricao"], "Alteração da medida LMAX: 455 → 462 mm; inclusão da medida Altura do suporte: 13 mm. Conforme o desenho do fornecedor.")
+        self.assertEqual(d["resumo"], "alteração das medidas LMAX e Altura do suporte")
+        eco.salvar(eid, {"resumo": "padronização do LMAX"})
+        self.assertEqual(eco.salvar(eid, {"medidas": d["medidas"][:1]})["dados"]["resumo"], "padronização do LMAX")
+        self.assertEqual(eco.textos_medidas([{"nome": "Ø HASTE", "atual": "Ø20", "nova": "Ø22"}]), ("Alteração da medida Ø HASTE: Ø20 → Ø22.", "alteração da medida Ø HASTE (Ø20 → Ø22)"))
+        self.assertEqual(eco.textos_medidas([{"nome": "LMIN", "atual": "290"}])[1], "exclusão da medida LMIN (290 mm)")
+        # Google Tradutor quando o Claude não está pronto
+        with mock.patch.object(eco, "ia_disponivel", lambda: {"ok": False, "ligada": True, "motivo": "x"}), mock.patch.object(eco, "_traduzir_google", lambda t: "Change of the LMAX dimension."):
+            s = eco.sugerir_textos(eid)
+        self.assertEqual((s["fonte"], s["overview"], s["resumo"]), ("google", "Change of the LMAX dimension.", "alteração da medida LMAX (455 → 462 mm)"))
+        e = eco.salvar(eid, {"overview": s["overview"], "overview_fonte": "google"})
+        self.assertEqual((e["dados"]["overview_fonte"], e["dados"]["overview_auto"]), ("google", "Change of the LMAX dimension."))
+        self.assertEqual(eco.salvar(eid, {"overview": "Change of LMAX."})["dados"]["overview_fonte"], "")          # digitado: deixa de ser do Google
+        # tirar e devolver o par
+        e = eco.salvar(eid, {"par": False}); d = e["dados"]
+        self.assertEqual((len(d["itens"]), len(d["pares"]), d["par_lado"]["incluido"]), (1, 1, False))
+        self.assertFalse(eco.imagem(eid, 1, "atual"))
+        d = eco.salvar(eid, {"par": True})["dados"]
+        self.assertEqual((len(d["itens"]), d["itens"][1]["code"], d["pares"][1]["atual"]["nome"]), (2, "AMD0613", "AMD0613 - EWIN - DYF40212 - REV.03.png"))
+        eco.copiar_desenho(eid, 1, 0)
+        # gerar: 2 itens no F-101, anexo do desenho novo marcado (PNG), Desenhos recebe o arquivo limpo nos dois códigos
+        it = eco.obter(eid)["dados"]["itens"]
+        for x in it: x["imp"] = {k: op[0][0] for k, _c, _t, op in eco.IMPACTOS}
+        e = eco.salvar(eid, {"itens": it, "prioridade": "B", "production": eco.PRODUCTION[0], "stock": eco.STOCK[0]})
+        self.assertEqual(e["falta"], [])
+        with mock.patch.object(eco, "_numero_usado", lambda n, e: False):
+            r = eco.gerar(eid, "teste", pdf=False)
+        self.assertEqual((r["status"], r["situacao"], r["situacao_label"]), ("gerada", "aguardando", "Aguardando o Doug"))
+        wb = openpyxl.load_workbook(os.path.join(eco.pasta_mes(), r["xlsx"]))
+        self.assertEqual((wb["ECO - PERFECT"]["A10"].value, wb["ECO - PERFECT"]["A11"].value), ("AMD0612\nAMORTECEDOR DIANT. LD", "AMD0613\nAMORTECEDOR DIANT. LE")); wb.close()
+        self.assertIn("AMD0613 - EWIN - DYF40388 - REV.04.png", r["gerou"]["anexos"])
+        from PIL import Image
+        with Image.open(os.path.join(eco.DIR, str(eid), "anexos", "AMD0612 - EWIN - DYF40388 - REV.04.png")) as im:
+            self.assertIn((231, 43, 59), {c for _n, c in im.convert("RGB").getcolors(1 << 20)})          # o quadrado vermelho da marca
+        limpos = q("SELECT l.code, f.sha256 FROM drawing_files f JOIN drawing_links l ON l.file_id=f.id WHERE f.source='ECO' ORDER BY l.code")
+        self.assertEqual([x["code"] for x in limpos], ["AMD0612", "AMD0613"])
+        import hashlib
+        self.assertEqual(limpos[0]["sha256"], hashlib.sha256(_png((0, 120, 0))).hexdigest())
+        # enviada ao Douglas (o app só registra) e desfazer
+        with self.assertRaises(ValueError): eco.marcar_enviada(eco.novo("teste"))
+        self.assertEqual(eco.marcar_enviada(eid, "teste")["situacao"], "enviada")
+        self.assertTrue(next(l for l in eco.listagem(2026)["linhas"] if l.get("id") == eid)["enviada"])
+        # itens alterados: uma linha por item (o par com a indicação), filtros e contagem
+        L = eco.itens_alterados({})
+        self.assertEqual([(l["code"], l["par_de"], l["situacao"]) for l in L["linhas"]], [("AMD0612", "", "enviada"), ("AMD0613", "AMD0612", "enviada")])
+        self.assertEqual((L["contagem"]["enviada"], L["contagem"]["rascunho"], L["ecos"], L["medidas"], L["anos"]), (2, 0, 1, ["LMAX"], ["2026"]))
+        self.assertEqual(eco.itens_alterados({"medida": "LMIN"})["total"], 0)
+        self.assertEqual(eco.itens_alterados({"q": "amd0613", "situacao": "enviada"})["total"], 1)
+        self.assertEqual(eco.itens_alterados({"situacao": "aguardando"})["contagem"]["enviada"], 2)
+        self.assertEqual(eco.marcar_enviada(eid, "teste", desfazer=True)["situacao"], "aguardando")
+        bio, nome = exporter.build("itens-alterados", {"medida": "LMAX"}, usuario="teste")
+        self.assertIn("Itens alterados", nome)
+        ws = openpyxl.load_workbook(bio).worksheets[0]
+        txt = [str(c.value) for row in ws.iter_rows() for c in row if c.value is not None]
+        self.assertIn("LMAX: 455 → 462", txt); self.assertIn("Aguardando o Doug", txt)
 
 if __name__ == "__main__": unittest.main()

@@ -217,8 +217,16 @@ def lista():
             "pedidos em aberto (pendente ou em trânsito), fornecedores cadastrados e garantias procedentes de 12 meses. Trânsito e Pedidos sugerem S ou N pelos dados («Marcar S»). "
             "Estoque A sugere «No need to stop the current production» e «You can ship the stock from the old project»; B, «Stop the production immediately» e «Rework them». "
             "<b>Last order</b> = o último pedido em aberto do item com esse fornecedor.",
+            "<b>Par LD/LE</b>: se o código do item 1 é lado direito ou esquerdo e tem par (planilha Lados; sem ela, a aplicação do servidor, como na Validação), o par entra como 2º item "
+            "com o desenho vigente dele (de Desenhos) e as revisões e impactos do item 1. O desenho novo do par é enviado na área dele ou «Usar o mesmo desenho do LD» (cópia; nada é espelhado). "
+            "«Incluir o par» desligado tira o par desta ECO.",
+            "<b>Medida alterada</b>: a família vem da última validação do código (ou do par); sem validação, escolha. Marque uma ou mais medidas da família (ou «+ Medida fora da lista») e "
+            "informe atual e nova; números ganham «mm». A primeira frase da descrição («Alteração da medida LMAX: 455 → 460 mm.») e o resumo do e-mail saem delas enquanto não forem "
+            "reescritos à mão; o texto depois da primeira frase fica. «Marcar no desenho» e um clique no desenho novo põem o número num quadrado vermelho: a marca vai no F-101 e no anexo "
+            "(em PNG); Desenhos recebe o arquivo limpo.",
             "<b>Textos</b>: a descrição vai na aba PERFECT. O overview em inglês e o resumo do e-mail podem vir do Claude (Opus 5.5, Configurações › Regras de negócio, padrão ligada; só o texto da "
-            "descrição sai do PC); sem a IA, o resumo sai da própria descrição e o overview é digitado. Tudo continua editável.",
+            "descrição sai do PC). Sem o Claude (ou se ele falhar), o overview vem do <b>Google Tradutor</b> (só o texto da descrição vai ao Google); se a tradução falhar, «Traduzir no Google» "
+            "abre a página com o texto pronto. Enquanto o overview for o traduzido, ele acompanha a descrição. Tudo continua editável.",
             "<b>Gerar ECO</b> só com tudo preenchido (a lista do que falta fica ao lado do botão). Grava <b>F-101 ECO - &lt;nº&gt; - &lt;códigos&gt; - &lt;FORN&gt; - &lt;cód. fornecedor novo&gt; - REV.&lt;rr&gt;</b> "
             "em .xlsx e .pdf (o PDF pelo Excel do PC, uma página por aba) na pasta do mês do dia da geração: <code>ECO - Control\\ECO &lt;ano&gt;\\&lt;AAAA.MM - Mês&gt;</code>, criada se faltar. "
             "Arquivo de mesmo nome na pasta: o app pergunta antes de substituir. A ECO sai com X em «Aprovado».",
@@ -226,11 +234,18 @@ def lista():
             "ficam numa pasta do app: o desenho novo e o anterior com o nome do padrão (<b>AMD0128 - EWIN - DYF51676 - REV.05.pdf</b>) e o PDF da ECO. Só o xlsx e o pdf vão para o G:.",
             "<b>E-mail</b>: «Abrir rascunho no Gmail» abre a janela de escrever com Para (douglas.jose@perfectbrasil.com.br), Cc (Time da ECO, em Configurações › Regras de negócio), "
             "assunto «ECO Nº &lt;n&gt; - &lt;código&gt; (&lt;resumo&gt;) - &lt;FORN&gt;» e o texto (Bom dia, Boa tarde ou Boa noite pela hora); a pasta dos anexos abre junto para arrastar. "
-            "Nada é enviado pelo app.",
+            "Nada é enviado pelo app. Ao gerar, a barra que sobe de baixo traz o nº da ECO, «Anexos» e «Abrir rascunho no Gmail»; depois de abrir o Gmail, ela pergunta se você já enviou: "
+            "«Marcar enviada» muda a situação para <b>Enviada</b> (com «Desfazer»).",
             "<b>Rejeitada</b>: «Marcar como rejeitada» refaz o xlsx e o pdf com X em «Rejeitado», no mesmo lugar e com o mesmo nome; o assunto ganha «REJEITADA». "
             "Para uma nova alteração, «Nova ECO a partir desta»: mesmos itens e fornecedor, e o desenho novo de lá vira o vigente daqui.",
             "<b>ECOs de &lt;ano&gt;</b>: os F-101 das pastas do mês (o xlsx e o pdf de mesmo nome viram uma linha) e os rascunhos do app. Situação: «Rascunho» (no app), «Aguardando o Doug» "
-            "(gerada pelo app), «Na pasta» (feita fora do app) e «Rejeitada»."]),
+            "(gerada pelo app), «Enviada» (gerada e marcada como enviada ao Douglas), «Na pasta» (feita fora do app) e «Rejeitada»."]),
+        ("itens-alterados", "Itens alterados", [
+            "Histórico dos itens alterados pelas ECOs <b>feitas no app</b> (as feitas fora dele ficam só em ECO › «ECOs do ano»). Uma linha por item: o par LD/LE aparece com «par do …».",
+            "Contadores (clicar filtra): <b>Rascunho</b> (ECO não gerada), <b>Aguardando o Doug</b> (gerada, e-mail não marcado), <b>Enviadas</b> (marcada como enviada ao Douglas) e "
+            "<b>Rejeitadas</b>. Os números seguem os outros filtros.",
+            "Filtros: busca (código, descrição, fornecedor, medida, nº da ECO), Fornecedor, Medida (as da lista das famílias; «Fora da lista» para as livres) e Ano (da geração; do rascunho, a última "
+            "alteração). «Baixar Excel» leva a lista com os filtros. A linha abre a ECO; xlsx e pdf abrem os arquivos gerados."]),
         ("amostras", "Compra de amostras", [
             "<b>Sugestões</b>: itens PERFECT em DESENVOLVIMENTO marcados PENDENTE COMPRAS, sem amostra comprada, fora do catálogo e com status diferente de ITEM RECEBIDO (só Amortecedor). "
             "Redesenvolvimento não tem sugestão: para comprar amostra de um item já desenvolvido, use «Nova amostra». Cada referência abre a consulta do menor preço.",

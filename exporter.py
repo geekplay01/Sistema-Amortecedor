@@ -406,6 +406,21 @@ def _validacao(a):
              [6, 14, 34, 18, 12, 16, 24, 9, 10, 6, 6, 14, 16, 16, 8]),
             ("Medidas", ["Validação", "Código", "Fornecedor", "Nº", "Medida", "PERFECT", "Fornecedor (valor)", "Tol. +", "Tol. −", "Ap", "Melhoria", "Conferida"], med, [10, 14, 12, 5, 30, 14, 16, 8, 8, 5, 30, 10])], d["total"]
 BUILD["validacao"] = _validacao
+
+def _itens_alterados(a):
+    """Tela Itens alterados (update 27): uma linha por item das ECOs do app, com a medida alterada (atual → nova), as revisões e a situação."""
+    import eco
+    d = eco.itens_alterados(a)
+    med = lambda l: "; ".join(f"{m['nome']}{' (fora da lista)' if m['livre'] else ''}: " + (f"{m['atual']} → {m['nova']}" if m["atual"] and m["nova"] else (m["nova"] or m["atual"])) for m in l["medidas"])
+    rev = lambda r: f"{int(r):02d}" if r is not None else ""
+    return [("Itens alterados", ["Código", "Par de", "Descrição", "Código novo", "Fornecedor", "Medida alterada", "Rev. atual", "Rev. nova", "ECO nº", "Data", "Situação", "Enviada em", "Resumo"],
+             [[l["code"], l["par_de"], l["desc"], l["code_novo"] if l["code_novo"] and l["code_novo"] != l["code"] else "", l["fornecedor"], med(l), rev(l["rev_atual"]), rev(l["rev_nova"]),
+               l["numero"], l["data"], l["situacao_label"], l["enviada_em"], l["resumo"]] for l in d["linhas"]],
+             [14, 12, 34, 14, 12, 40, 9, 9, 9, 12, 18, 12, 44])], d["total"]
+BUILD["itens-alterados"] = _itens_alterados
+LABELS["itens-alterados"] = "Itens alterados"; FLABEL["medida"] = "Medida"
+FVALUE.setdefault("medida", {})["__livre"] = "Fora da lista"
+FVALUE.setdefault("situacao", {}).update({"rascunho": "Rascunho", "aguardando": "Aguardando o Doug", "enviada": "Enviada", "rejeitada": "Rejeitada"})
 from queries import q1
 
 def build(name, args, usuario=None):

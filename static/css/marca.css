@@ -1424,4 +1424,48 @@ a.psd-eco-arq:hover .nm{text-decoration:underline}a.psd-eco-arq > .psd-ico{margi
 .psd-eco-ib:hover{color:var(--tx);background:var(--hover)}.psd-eco-ib:focus-visible{outline:none;box-shadow:0 0 0 2px var(--focus)}
 .psd-ecomenu{max-width:26rem}
 @media (max-width:1180px){.psd-eco-rap,.psd-eco-f101,.psd-eco-ini{grid-template-columns:1fr}.psd-eco-saida,.psd-eco-lado{position:static}}
+/* ECO etapa 2 (update 27, maquete maquetes/eco2_maquete.html): par LD/LE, medida alterada com a marca no desenho novo, fonte do overview, doca do envio */
+.psd-eco-par{display:flex;align-items:center;gap:12px;margin:14px 18px 0;padding:10px 14px;border-radius:12px;border:1px solid color-mix(in srgb,var(--b500) 35%,var(--line));background:color-mix(in srgb,var(--b500) 6%,var(--card));font-size:13.5px}
+.psd-eco-par .ic{width:30px;height:30px;border-radius:8px;display:grid;place-items:center;background:var(--b600);color:#fff;flex:none}
+.psd-eco-par .tx{min-width:0}.psd-eco-par > .tx b{font-weight:600}.psd-eco-par > .tx small{display:block;color:var(--mut);font-size:12.5px}
+.psd-eco-par .psd-switch{margin:0 0 0 auto;flex:none}
+.psd-eco-itemrot{grid-column:1/-1;display:flex;align-items:center;gap:10px;margin:-4px 0 10px;font:600 14px/1 var(--fontd);min-width:0}
+.psd-eco-itemrot .ld{font:700 12px/1 var(--fontd);padding:4px 8px;border-radius:6px;background:var(--thead);color:var(--tx);flex:none}
+.psd-eco-itemrot small{font:400 12.5px/1.3 "Segoe UI",system-ui,sans-serif;color:var(--mut);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.psd-eco-itemrot .psd-link{margin-left:auto;flex:none}
+.psd-eco-dzv{min-height:220px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding-bottom:14px;border-bottom:1px dashed var(--line)}
+.psd-eco-dz .psd-eco-dzv .psd-drop{min-height:140px;width:100%;border-bottom:0}
+.psd-eco-ou{display:flex;align-items:center;gap:8px;width:80%;color:var(--mut);font-size:12px}.psd-eco-ou::before,.psd-eco-ou::after{content:"";flex:1;height:1px;background:var(--line)}
+.psd-eco-mkc{position:absolute;pointer-events:none}
+.psd-eco-mk{position:absolute;transform:translate(-50%,calc(-100% - 2px));min-width:18px;height:16px;padding:0 4px;display:grid;place-items:center;background:#fff;border:1.5px solid #E72B3B;color:#E72B3B;font:700 11px/1 var(--fontd);border-radius:2px}
+.psd-eco-fam{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;font-size:13px}.psd-eco-fam .k{font:600 13px/1 var(--fontd);color:var(--mut)}
+.psd-eco .psd-eco-fam select{width:auto;min-height:32px;padding:3px 10px;font-size:14px}.psd-eco-fam small{color:var(--mut);font-size:12.5px}
+.psd-eco-mchips{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}
+.psd-eco-mchips button{display:inline-flex;align-items:center;gap:6px;min-height:32px;padding:0 12px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--mut);font:600 13px/1 var(--fontd);cursor:pointer}
+.psd-eco-mchips button:hover{color:var(--tx);background:var(--hover)}
+.psd-eco-mchips button.on{background:var(--b600);border-color:var(--b600);color:#fff}
+.psd-eco-mchips button.on .n{background:#fff;color:#E72B3B;border:1.5px solid #E72B3B;font-size:11px;min-width:18px;height:16px;padding:0 3px;display:grid;place-items:center;border-radius:2px}
+.psd-eco-mchips button.livre{border-style:dashed;color:var(--blue)}
+.psd-eco-mtab{width:100%;border-collapse:collapse;font-size:13.5px}
+.psd-eco-mtab th{font:600 12.5px/1 var(--fontd);color:var(--mut);text-align:left;padding:0 6px 6px}
+.psd-eco-mtab td{padding:5px 6px;border-top:1px solid var(--line);vertical-align:middle}
+.psd-eco-mtab td.n{width:34px}.psd-eco-mtab td.n span{display:grid;place-items:center;min-width:22px;height:20px;border:1.5px solid #E72B3B;color:#E72B3B;background:#fff;font:700 12px/1 var(--fontd);border-radius:2px}
+.psd-eco .psd-eco-mtab td input{min-height:32px;padding:4px 8px;font-size:14px}.psd-eco .psd-eco-mtab td.v input{width:7.5rem;font-variant-numeric:tabular-nums}
+.psd-eco-mtab td.seta{width:18px;color:var(--mut);text-align:center}.psd-eco-mtab td.mk{white-space:nowrap}
+.psd-eco-mtab .ok{color:var(--t-emerald-600);font:600 12.5px/1 var(--fontd);display:inline-flex;align-items:center;gap:5px}
+.psd-eco-armado{color:var(--blue);font:600 12.5px/1 var(--fontd);display:inline-flex;align-items:center;gap:5px}
+.psd-eco-trad{font-size:12.5px;color:var(--mut);display:flex;flex-wrap:wrap;gap:4px 6px;align-items:center}
+.psd-eco-fonte{display:inline-flex;align-items:center;gap:5px;font:600 11.5px/1 var(--fontd);color:var(--mut);padding:3px 8px;border-radius:999px;background:var(--thead);font-style:normal;margin-right:4px}
+.psd-eco-fonte .g{width:12px;height:12px;border-radius:3px;background:conic-gradient(#4285F4 0 25%,#EA4335 0 50%,#FBBC05 0 75%,#34A853 0)}
+.psd-eco-st.env .psd-ico{color:var(--blue)}.psd-eco-st .psd-link{font:500 13px/1 "Segoe UI",system-ui,sans-serif}
+.psd-eco-doca{overflow:hidden;padding-left:26px}
+.psd-eco-doca::before{content:"";position:absolute;left:0;top:0;bottom:0;width:9px;background:var(--pf-sky);clip-path:var(--inc)}
+.psd-eco-doca .psd-drot b{display:block;color:var(--tx);font:600 14px/1.2 var(--fontd)}
+/* Itens alterados: contadores como a Validação; medida em etiqueta; par indicado abaixo do código */
+.psd-est button.blu .n{color:var(--blue)}
+.psd-eco-parde{display:block;margin-top:3px;font-size:12px;color:var(--mut)}
+.psd-eco-medt{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.psd-eco-medt i{font-style:normal;font:600 12px/1 var(--fontd);padding:3px 7px;border-radius:6px;background:var(--thead);color:var(--tx)}
+.psd-eco-medt span{font-variant-numeric:tabular-nums;color:var(--mut);font-size:13px}
+.psd-eco-rvs{font-variant-numeric:tabular-nums;white-space:nowrap}.psd-eco-rvs s{text-decoration:none;color:var(--mut)}
 @media (max-width:700px){.psd-eco-troca{grid-template-columns:1fr}.psd-eco-meio{flex-direction:row;padding:10px 0}.psd-eco-imp{grid-template-columns:1fr}.psd-eco-op{flex-wrap:wrap}.psd-eco-ia{grid-template-columns:1fr}.psd-eco-ia .rot{text-align:left}}

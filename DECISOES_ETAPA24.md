@@ -651,5 +651,50 @@ mais rápida (skills grilling e frontend-design).
   Configurações › Regras de negócio («Sugerir textos da ECO com o Claude» e «Time da ECO»). Tabela `ecos` criada sob demanda (`eco.ensure`).
 - [x] `tests/test_eco.py` (regras, fluxo completo com dublê do Claude e G: falso); REGRAS §14, DESIGN §6.4l, regras_telas «eco».
 - [x] Suíte inteira verde (10/10), mapa do código, conferido na cópia: ECO 19609 (AMD0128, E-WIN) gerada com xlsx + PDF pelo Excel do PC em «2026.12 - Dezembro», anexos, link do Gmail (Para, 6 em Cc, assunto), Rejeitar (X em Rejeitado, assunto «REJEITADA»), «Nova ECO a partir desta» (19610, REV.05→06), lista com busca, F-101 e rápida no claro e no escuro. Corrigido na conferência: logo da folha (classe `.logo` colidia com a do app → `.flogo`), folha cabendo na coluna, selects da folha sem a seta nativa que cortava a letra, «Forn.» no cabeçalho, resumo em minúscula no meio da frase do e-mail (`meio_frase`).
-- [ ] Commit e reinício do app com aprovação.
+- [x] Commit `1d62d5a` e app real reiniciado (08/12/2026).
+
+## Update 27 (08/12/2026) — ECO etapa 2: Google Tradutor, par LD/LE, medida alterada, «Itens alterados», envio como no IPI
+
+Pedido: overview pelo Google Tradutor; a ECO ver se o item tem lado e alterar o par também, como a Validação, e deixar selecionar a medida
+alterada; um menu como Validações com todos os itens alterados por ECO do app; a animação do envio do e-mail como no subsistema de IPI, com
+as cores do app (skill grilling; «Sim, todas»).
+
+### Fatos levantados
+- Par LD/LE: `validacao.par(code)` — planilha Lados (`side_pairs`) e, sem par ali, a aplicação do servidor (`_par_aplicacao`, só com um código
+  único); item com LD/LE num código só (ex.: AMD0128) não tem par.
+- Medidas: `validacao.familias()` lê a lista de cada família dos modelos F-008 (coluna B, linhas 10–34); a Validação marca o número em
+  quadrado vermelho na posição da medida no desenho (`dados.linhas[].pp/pf`, `marcar()`).
+- Histórico da Validação: contadores por situação, filtros (busca, fornecedor, família, tipo), tabela e «Baixar Excel».
+- IPI: não há animação de envio própria; o roteiro é a doca que sobe (`ap-doca`, número que rola, brilho no botão principal) → rascunho no
+  Gmail → «Depois de enviar, marcar…?» → aviso com «Desfazer».
+
+### Decisões (grill, rodada 1, todas aceitas)
+| # | Tema | Decisão |
+|---|---|---|
+| Q1 | Tradução | Google Tradutor automático pelo endereço gratuito (sem chave); se falhar, botão «Traduzir no Google» abre a página com o texto. Claude continua primeiro quando houver chave; texto editável |
+| Q2 | Par LD/LE | Código LD ou LE com par (Lados ou aplicação) → o app avisa e põe o par como 2º item da mesma ECO, marcado (dá para tirar); descrição, medidas, revisões e cód. fornecedor vêm do item 1 |
+| Q3 | Desenhos do par | Vigente do par achado em Desenhos; novo enviado na área do par, ou «um desenho só para os dois lados»; nada espelhado |
+| Q4 | Medida alterada | Lista da família do item (família da última validação do código; sem ela, escolhida), uma ou mais, valor atual → novo, e medida livre; a 1ª frase da descrição e o resumo saem delas |
+| Q5 | Marcação | Clique no desenho novo põe o quadrado vermelho numerado (opcional); F-101 e anexo com a marcação; Desenhos recebe o arquivo limpo |
+| Q6 | Menu | «Itens alterados» no Desenvolvimento, abaixo de «ECO»: contadores (Rascunho, Aguardando o Doug, Enviada, Rejeitada), filtros (busca, Fornecedor, Medida, Ano), uma linha por item (par incluído), Baixar Excel; só ECOs do app; linha abre a ECO |
+| Q7 | Envio | Roteiro do IPI com as cores do app: ao gerar, a doca sobe («ECO nº gerada», número que rola, «Abrir rascunho no Gmail» com brilho) → «Depois de enviar, marcar como enviada ao Douglas?» → situação «Enviada» + aviso com «Desfazer». Maquete antes |
+| Q8 | Ficha | Sem seção na ficha do item por ora |
+
+### Checkpoints
+- [x] Grill fechado (rodada 1).
+- [x] Maquete (medida alterada + par, doca do envio, «Itens alterados») nos dois temas, aprovada (08/12/2026).
+- [x] Programar; testes; docs (REGRAS §14.1, DESIGN §6.4l «Etapa 2», regras_telas «eco» e «itens-alterados»).
+  - [x] Servidor (eco.py): Google Tradutor (`_traduzir_google`, `link_google`), par LD/LE (`_sync_par`, `copiar_desenho`), família e medidas
+    (`familia_do_item`, `_limpar_medidas`, `textos_medidas`, `_textos_auto`), marcas no F-101 e no anexo (`_png_proposto`), «Enviada»
+    (`marcar_enviada`, `situacao`), lista `itens_alterados`; rotas `/api/eco/itens`, `/api/eco/<id>/enviada` e `.../proposto {copiar_de}`;
+    Excel `itens-alterados`; menu «Itens alterados» em app.py; `salvar` aceita `resumo_sug` e mantém a medida livre sem nome.
+    Teste `test_par_medidas_envio_e_itens_alterados` verde.
+  - [x] Tela eco.js: faixa do par com a chave, rótulos LD/LE, «Usar o mesmo desenho do LD», bloco «Medida alterada» com marcação no desenho,
+    origem do overview e «Traduzir no Google», `sugerir` automático sem redesenhar, doca do envio + «Enviou ao Douglas?», «Marcar como enviada»/desfazer.
+  - [x] Tela nova `static/js/telas/eco_itens.js`, CSS em marca.css, ícone `languages`, `tw_fallback.py`.
+- [x] Suíte verde (10/10, banco real intacto), mapa atualizado, conferido na cópia (ECO 3: AMD0138 + par AMD0139, LMAX 455 → 460,
+  Google, marca no desenho e no anexo, «Usar o mesmo desenho do LD», gerar → doca → «Enviou ao Douglas?» → Enviada → Desfazer,
+  Itens alterados com filtro Medida e Excel; claro e escuro). Ajuste achado na conferência: o overview traduzido sem redesenhar
+  não ficava em itálico azul e a tela ainda perguntava «Não traduziu?» (`vivos` + `ovLead` em eco.js).
+- [x] Commit e reinício do app real aprovados («Sim, commit e reinicie», 08/12/2026).
 

@@ -40,6 +40,13 @@ IMPACTOS = [
 PRODUCTION = ["No need to stop the current production", "Stop the production immediately"]
 STOCK = ["You can ship the stock from the old project", "Don't ship the stock from the old project. Rework them.", "Don't ship the stock from the old project. Scrap them."]
 STATUS = {"rascunho": "Rascunho", "gerada": "Gerada", "rejeitada": "Rejeitada"}
+# update 27: situação na lista «Itens alterados» — a gerada vira «Enviada» quando o elaborador marca que mandou o e-mail ao revisor
+SITUACOES = {"rascunho": "Rascunho", "aguardando": "Aguardando o Doug", "enviada": "Enviada", "rejeitada": "Rejeitada"}
+
+def situacao(status, d):
+    if status == "rascunho": return "rascunho"
+    if status == "rejeitada": return "rejeitada"
+    return "enviada" if (d or {}).get("enviada_em") else "aguardando"
 _EXT = (".pdf", ".png", ".jpg", ".jpeg", ".bmp", ".webp")
 
 def _agora(): return datetime.datetime.now().isoformat(timespec="seconds")
@@ -73,7 +80,7 @@ def _gravar(eid, **campos):
 
 def _item_vazio():
     return {"code": "", "desc": "", "pos_en": "", "code_novo": "", "rev_atual": None, "rev_nova": None, "forn_atual": "", "forn_novo": "", "obs": "",
-            "imp": {k: "" for k, *_ in IMPACTOS}}
+            "imp": {k: "" for k, *_ in IMPACTOS}, "par_de": ""}          # par_de (update 27): o código do item 1 quando este item é o par LD/LE dele
 
 def _lado_vazio(): return {"nome": "", "ext": "", "file_id": None, "forn_code": "", "rev": None}
 def _par_vazio(): return {"atual": _lado_vazio(), "proposto": _lado_vazio()}
@@ -83,6 +90,9 @@ def _completar(d):
     d.setdefault("fornecedor", ""); d.setdefault("descricao", ""); d.setdefault("resumo", ""); d.setdefault("overview", "")
     d.setdefault("production", ""); d.setdefault("stock", ""); d.setdefault("ultimo_pedido", ""); d.setdefault("ultimo_pedido_data", "")
     d.setdefault("subir", True); d.setdefault("aprovacao", "aprovado"); d.setdefault("corpo", "")
+    # update 27: par LD/LE, família e medidas alteradas, textos automáticos (o que o app escreveu, para saber se ainda pode trocar) e envio ao revisor
+    d.setdefault("par_lado", None); d.setdefault("familia", ""); d.setdefault("familia_fonte", ""); d.setdefault("medidas", [])
+    d.setdefault("desc_auto", ""); d.setdefault("resumo_auto", ""); d.setdefault("overview_auto", ""); d.setdefault("overview_fonte", "")
     d["itens"] = [{**_item_vazio(), **i, "imp": {**_item_vazio()["imp"], **(i.get("imp") or {})}} for i in (d.get("itens") or [])][:MAX_ITENS] or [_item_vazio()]
     d["pares"] = [{"atual": {**_lado_vazio(), **(p.get("atual") or {})}, "proposto": {**_lado_vazio(), **(p.get("proposto") or {})}} for p in (d.get("pares") or [])][:4] or [_par_vazio()]
     return d
@@ -116,7 +126,14 @@ def config():
     return {"elaboradores": ELABORADORES, "revisor": REVISOR, "para": PARA, "time": time_eco(), "prioridades": [{"v": v, "t": t} for v, t in PRIORIDADES],
             "impactos": [{"k": k, "col": col, "t": t, "op": [{"v": v, "t": tx} for v, tx in op]} for k, col, t, op in IMPACTOS],
             "production": PRODUCTION, "stock": STOCK, "ia": ia_disponivel(), "proximo": proximo_numero(), "pasta_mes": _rel(pasta_mes(criar=False)), "raiz": RAIZ,
-            "raiz_nome": os.path.basename(RAIZ.rstrip("\\/")), "max_itens": MAX_ITENS}
+            "raiz_nome": os.path.basename(RAIZ.rstrip("\\/")), "max_itens": MAX_ITENS, "familias": _familias(), "situacoes": SITUACOES}
+
+def _familias():
+    """Famílias e medidas dos modelos F-008 da Validação (a lista de onde se escolhe a medida alterada)."""
+    try:
+        import validacao
+        return [{"v": f["v"], "l": f["l"], "medidas": f["medidas"]} for f in validacao.familias()]
+    except Exception: return []
 
 # ---------------- pastas e número ----------------
 _ARQ = re.compile(r"^F-101\s*ECO\s*-\s*(\d{4,6})\b", re.I)
@@ -314,14 +331,17 @@ def obter(eid):
     e["status_label"] = STATUS.get(e["status"], e["status"]); e["nome"] = nome_eco(e); e["img_ver"] = _versoes(eid, d)
     e["anexos"] = sorted(os.listdir(os.path.join(DIR, str(eid), "anexos"))) if os.path.isdir(os.path.join(DIR, str(eid), "anexos")) else []
     e["falta"] = pendencias(e); e["email"] = email(e) if e["status"] != "rascunho" else None
+    e["situacao"] = situacao(e["status"], d); e["situacao_label"] = SITUACOES[e["situacao"]]
     e["pasta_rel"] = _rel(e["pasta"]) if e.get("pasta") else None
     return e
 
-_CAMPOS = ("numero", "prioridade", "elaborador", "revisor", "fornecedor", "descricao", "resumo", "overview", "production", "stock", "ultimo_pedido", "ultimo_pedido_data", "subir", "corpo")
+_CAMPOS = ("numero", "prioridade", "elaborador", "revisor", "fornecedor", "descricao", "resumo", "overview", "production", "stock", "ultimo_pedido", "ultimo_pedido_data", "subir", "corpo",
+           "familia", "overview_fonte")
 def salvar(eid, patch):
-    """Rascunho: campos do cabeçalho, textos, itens (com impactos) e o código de cada par de desenhos."""
+    """Rascunho: campos do cabeçalho, textos, itens (com impactos), o código de cada par de desenhos e (update 27) o par LD/LE, a família e as medidas."""
     e = _row(eid); d = e["dados"]; campos = {}
     if e["status"] != "rascunho" and set(patch) - {"corpo"}: raise ValueError("Esta ECO já foi gerada. Use «Nova ECO a partir desta» para outra alteração.")
+    code0, revs0 = d["itens"][0]["code"], (d["itens"][0]["rev_atual"], d["itens"][0]["rev_nova"])
     for k in _CAMPOS:
         if k not in patch: continue
         v = patch[k]
@@ -330,19 +350,35 @@ def salvar(eid, patch):
         elif k == "subir": v = bool(v)
         elif k == "prioridade": v = str(v or "").upper()[:1]; v = v if v in dict(PRIORIDADES) else ""
         elif k == "fornecedor": v = _forn(str(v or "").strip()) or ""
+        elif k == "familia": v = str(v or "").strip().upper(); d["familia_fonte"] = ""; d["familia_escolhida"] = True
+        elif k == "overview_fonte": v = v if v in ("ia", "google") else ""
         else: v = str(v or "").strip() if k not in ("descricao", "overview", "corpo") else str(v or "").strip("\n ")
         d[k] = v
+    if "overview_fonte" in patch: d["overview_auto"] = d["overview"] if d["overview_fonte"] else ""
+    elif "overview" in patch and d["overview"] != d.get("overview_auto"): d["overview_fonte"] = ""          # digitado: deixa de ser tradução automática
+    if patch.get("resumo_sug"): d["resumo_auto"] = d["resumo"]          # resumo sugerido pelo app: continua acompanhando as medidas
     if "itens" in patch:
         its = []
         for i in (patch["itens"] or [])[:MAX_ITENS]:
             x = _item_vazio()
-            for k in ("code", "desc", "pos_en", "code_novo", "forn_atual", "forn_novo", "obs"): x[k] = str(i.get(k) or "").strip().upper() if k != "obs" else str(i.get(k) or "").strip()
+            for k in ("code", "desc", "pos_en", "code_novo", "forn_atual", "forn_novo", "obs", "par_de"): x[k] = str(i.get(k) or "").strip().upper() if k != "obs" else str(i.get(k) or "").strip()
             for k in ("rev_atual", "rev_nova"):
                 x[k] = int(i[k]) if str(i.get(k) if i.get(k) is not None else "").strip().isdigit() else None
             ops = {k: {v for v, _ in op} for k, _c, _t, op in IMPACTOS}
             x["imp"] = {k: (str((i.get("imp") or {}).get(k) or "").upper() if str((i.get("imp") or {}).get(k) or "").upper() in ops[k] else "") for k in ops}
             its.append(x)
         d["itens"] = its or [_item_vazio()]
+        k = _idx_par(d)          # o par segue as revisões do item 1 enquanto estiverem iguais às dele
+        if k is not None:
+            for n, campo in enumerate(("rev_atual", "rev_nova")):
+                if d["itens"][k][campo] == revs0[n]: d["itens"][k][campo] = d["itens"][0][campo]
+    if "par" in patch:          # «Incluir o par» ligado / desligado
+        if patch["par"]: d.pop("par_tirado", None)
+        else: d["par_tirado"] = d["itens"][0]["code"]
+    if "itens" in patch or "par" in patch:
+        if d["itens"][0]["code"] != code0 or "par" in patch or "par_ok" not in d: _apos_codigo(eid, d)
+    if "medidas" in patch:
+        d["medidas"] = _limpar_medidas(patch["medidas"], len(d["pares"])); _textos_auto(d)
     if "pares_n" in patch:          # «+ outro par» / tirar o último par
         n = max(1, min(4, int(patch["pares_n"] or 1)))
         while len(d["pares"]) < n: d["pares"].append(_par_vazio())
@@ -351,6 +387,164 @@ def salvar(eid, patch):
                 for x in glob.glob(os.path.join(DIR, str(eid), f"par{i}_{lado}*")): os.remove(x)
         d["pares"] = d["pares"][:n]
     campos["dados"] = d; _gravar(eid, **campos)
+    return obter(eid)
+
+# ---------------- par LD/LE (update 27 · Q2/Q3) ----------------
+def _idx_par(d): return next((n for n, i in enumerate(d["itens"]) if n and i.get("par_de")), None)
+
+def _par_info(code):
+    """O outro lado do código pela Validação (planilha Lados; sem ela, a aplicação do servidor): {code, lado, meu, fonte, de} ou None."""
+    import validacao
+    try: pr = validacao.par(code)
+    except Exception: pr = None
+    if not pr or _chave(pr["code"]) == _chave(code): return None
+    return {"code": pr["code"].upper(), "lado": validacao.LADO_CURTO.get(pr["side"], ""), "meu": validacao.LADO_CURTO.get(pr["meu_lado"], ""), "fonte": pr["fonte"], "de": code.upper()}
+
+def _mover_pares(eid, d, de, delta):
+    """Renomeia os arquivos dos pares de desenhos a partir do índice `de` (delta +1 abre um lugar; −1 fecha) e leva junto as marcas das medidas."""
+    p = os.path.join(DIR, str(int(eid)))
+    idx = range(len(d["pares"]) - 1, de - 1, -1) if delta > 0 else range(de, len(d["pares"]))
+    for k in idx:
+        for x in glob.glob(os.path.join(p, f"par{k}_*")):
+            os.replace(x, os.path.join(p, f"par{k + delta}_" + os.path.basename(x)[len(f"par{k}_"):]))
+    for m in d.get("medidas") or []:
+        m["pos"] = {str(int(k) + delta if int(k) >= de else int(k)): v for k, v in (m.get("pos") or {}).items()}
+
+def _tirar_par(eid, d, k):
+    for x in glob.glob(os.path.join(DIR, str(int(eid)), f"par{k}_*")): os.remove(x)
+    for m in d.get("medidas") or []: (m.get("pos") or {}).pop(str(k), None)
+    if k < len(d["pares"]) and len(d["pares"]) > 1:
+        _mover_pares(eid, d, k + 1, -1); d["pares"].pop(k)
+    d["itens"].pop(k)
+
+def _incluir_par(eid, d, info):
+    """O par entra como 2º item (revisões, impactos e observação do item 1) com um par de desenhos só dele: o vigente vem de Desenhos."""
+    if len(d["itens"]) >= MAX_ITENS or len(d["pares"]) >= 4: info["sem_lugar"] = True; return
+    i0 = d["itens"][0]; x = _item_vazio()
+    x.update(code=info["code"], par_de=i0["code"], rev_atual=i0["rev_atual"], rev_nova=i0["rev_nova"], imp=dict(i0["imp"]), obs=i0["obs"])
+    d["itens"].insert(1, x); _mover_pares(eid, d, 1, +1); d["pares"].insert(1, _par_vazio())
+    vig = _desenho_vigente(x["code"], d["fornecedor"]) if d["fornecedor"] else None
+    if vig:
+        try: _usar(eid, d, 1, vig["id"])
+        except ValueError: pass
+    _completar_item(d, x)
+
+def _sync_par(eid, d):
+    """Item 1 com lado (LD ou LE) e par conhecido: o par entra como 2º item, salvo se foi tirado para este código. Código trocado: o par antigo sai."""
+    code = d["itens"][0]["code"]; info = _par_info(code) if code else None
+    k = _idx_par(d)
+    if k is None and info:          # já está nos itens (ECO a partir de outra, digitado à mão): vira o par
+        k = next((n for n, i in enumerate(d["itens"]) if n and _chave(i["code"]) == _chave(info["code"])), None)
+        if k is not None: d["itens"][k]["par_de"] = code
+    quer = bool(info) and d.get("par_tirado") != code
+    if k is not None and (not quer or _chave(d["itens"][k]["code"]) != _chave(info["code"])):
+        _tirar_par(eid, d, k); k = None
+    if quer and k is None: _incluir_par(eid, d, info)
+    if info: info["incluido"] = _idx_par(d) is not None
+    d["par_lado"] = info; d["par_ok"] = True
+
+def familia_do_item(*codes):
+    """Família da última validação do código (ou do par): {v, fonte} ou None."""
+    for c in [c for c in codes if c]:
+        try: r = q1("SELECT family, code, updated_at FROM validacoes WHERE upper(code)=upper(?) AND coalesce(family,'')<>'' ORDER BY updated_at DESC, id DESC", (c,))
+        except Exception: return None
+        if r: return {"v": r["family"].upper(), "fonte": f"da última validação do {r['code'].upper()} ({_dmy(r['updated_at'])})"}
+    return None
+
+def _apos_codigo(eid, d):
+    """Código do item 1 definido ou trocado: par LD/LE e família (a escolhida à mão fica)."""
+    _sync_par(eid, d)
+    if not d.get("familia_escolhida"):
+        f = familia_do_item(d["itens"][0]["code"], (d.get("par_lado") or {}).get("code"))
+        d["familia"], d["familia_fonte"] = (f["v"], f["fonte"]) if f else ("", "")
+
+# ---------------- medidas alteradas e textos automáticos (update 27 · Q4/Q5) ----------------
+def _limpar_medidas(lst, npares):
+    out = []
+    for m in (lst or [])[:25]:
+        nome = re.sub(r"\s+", " ", str((m or {}).get("nome") or "")).strip()[:60]
+        if not nome and not (m or {}).get("livre"): continue          # a medida fora da lista fica enquanto o nome é digitado
+        pos = {}
+        for k, v in ((m.get("pos") or {}).items() if isinstance(m.get("pos"), dict) else []):
+            try:
+                x, y = float(v[0]), float(v[1])
+                if str(k).isdigit() and int(k) < npares and 0 <= x <= 1 and 0 <= y <= 1: pos[str(int(k))] = [round(x, 4), round(y, 4)]
+            except (TypeError, ValueError, IndexError): continue
+        out.append({"n": len(out) + 1, "nome": nome, "atual": str(m.get("atual") or "").strip()[:40], "nova": str(m.get("nova") or "").strip()[:40],
+                    "livre": bool(m.get("livre")), "pos": pos})
+    return out
+
+def _mm(v):
+    v = str(v or "").strip()
+    return v + " mm" if re.fullmatch(r"-?\d+(?:[.,]\d+)?", v) else v
+
+_ACAO = (("alteracao", "Alteração"), ("inclusao", "Inclusão"), ("exclusao", "Exclusão"))
+def textos_medidas(meds):
+    """(1ª frase da descrição, resumo do e-mail) pelas medidas: «Alteração da medida LMAX: 455 → 460 mm.» e «alteração da medida LMAX (455 → 460 mm)».
+    Só a nova = inclusão; só a atual = exclusão. Números ganham « mm»."""
+    ms = [m for m in meds or [] if m.get("nome") and (str(m.get("atual") or "").strip() or str(m.get("nova") or "").strip())]
+    if not ms: return "", ""
+    tipo = lambda m: "alteracao" if str(m.get("atual") or "").strip() and str(m.get("nova") or "").strip() else "inclusao" if str(m.get("nova") or "").strip() else "exclusao"
+    def val(m):
+        if tipo(m) != "alteracao": return _mm(m.get("nova") or m.get("atual"))
+        a, n = str(m["atual"]).strip(), str(m["nova"]).strip()
+        return f"{a} → {_mm(n)}" if _mm(a) != a and _mm(n) != n else f"{_mm(a)} → {_mm(n)}"          # «455 → 460 mm»
+    grupos = []
+    for k, rot in _ACAO:
+        g = [m for m in ms if tipo(m) == k]
+        if g: grupos.append(f"{rot} da{'s' if len(g) > 1 else ''} medida{'s' if len(g) > 1 else ''} " + "; ".join(f"{m['nome']}: {val(m)}" for m in g))
+    frase = "; ".join(grupos[:1] + [g[:1].lower() + g[1:] for g in grupos[1:]]) + "."
+    if len(ms) == 1: resumo = f"{dict(_ACAO)[tipo(ms[0])].lower()} da medida {ms[0]['nome']} ({val(ms[0])})"
+    else:
+        nomes = [m["nome"] for m in ms]; t = {tipo(m) for m in ms}
+        resumo = f"{dict(_ACAO)[t.pop()].lower() if len(t) == 1 else 'alteração'} das medidas {', '.join(nomes[:-1])} e {nomes[-1]}"
+    return frase, resumo
+
+def _textos_auto(d):
+    """A 1ª frase da descrição e o resumo acompanham as medidas enquanto forem os que o app escreveu (o que foi digitado fica)."""
+    frase, resumo = textos_medidas(d["medidas"]); ant = d.get("desc_auto") or ""; desc = d["descricao"]
+    if not desc.strip() or (ant and desc.startswith(ant)):
+        resto = desc[len(ant):].strip() if ant and desc.startswith(ant) else ""
+        d["descricao"] = (frase + (" " + resto if resto else "")).strip(); d["desc_auto"] = frase
+    if not d["resumo"].strip() or d["resumo"] == d.get("resumo_auto"): d["resumo"] = resumo; d["resumo_auto"] = resumo
+
+def _marcas(d, i):
+    return [{"n": m["n"], "p": "x", "pos": m["pos"][str(i)]} for m in d.get("medidas") or [] if (m.get("pos") or {}).get(str(i))]
+
+def _png_proposto(eid, d, i):
+    """PNG do desenho novo do par i com os quadrados vermelhos das medidas (vai no F-101 e no anexo; Desenhos recebe o arquivo limpo)."""
+    p = _arquivo(eid, f"par{int(i)}_proposto.png"); lin = _marcas(d, i)
+    if not p or not lin: return p
+    import validacao
+    out = os.path.join(DIR, str(int(eid)), f"par{int(i)}_proposto_marcado.png")
+    validacao.marcar(p, lin, "pos").save(out, optimize=True)
+    return out
+
+def copiar_desenho(eid, i, de):
+    """«Usar o mesmo desenho do LD»: o desenho novo do par `de` vale também para o par i (cópia do arquivo; as marcas vêm junto)."""
+    e = _row(eid); d = e["dados"]; i, de = int(i), int(de)
+    if e["status"] != "rascunho": raise ValueError("Esta ECO já foi gerada.")
+    if not (0 <= i < len(d["pares"]) and 0 <= de < len(d["pares"])) or i == de: raise ValueError("Par de desenhos inválido.")
+    src = d["pares"][de]["proposto"]; orig = next(iter(glob.glob(os.path.join(DIR, str(eid), f"par{de}_proposto_original.*"))), None)
+    if not src["nome"] or not orig: raise ValueError("Envie primeiro o desenho novo do item 1.")
+    _salvar_lado(eid, i, "proposto", orig, src["nome"], src["ext"])
+    d["pares"][i]["proposto"] = {**src, "file_id": None, "copia_de": de}
+    it, base = d["itens"][i] if i < len(d["itens"]) else d["itens"][0], d["itens"][de] if de < len(d["itens"]) else d["itens"][0]
+    if not it["forn_novo"]: it["forn_novo"] = src["forn_code"] or base["forn_novo"]
+    if it["rev_nova"] is None: it["rev_nova"] = src["rev"] if src["rev"] is not None else base["rev_nova"]
+    for m in d["medidas"]:
+        if str(de) in (m.get("pos") or {}): m["pos"][str(i)] = list(m["pos"][str(de)])
+    _gravar(eid, dados=d)
+    return obter(eid)
+
+# ---------------- enviada ao revisor (update 27 · Q7) ----------------
+def marcar_enviada(eid, by=None, desfazer=False):
+    """Depois de mandar o e-mail pelo Gmail: a ECO gerada vira «Enviada» (o app não envia nada; só registra). `desfazer` volta para «Aguardando»."""
+    e = _row(eid); d = e["dados"]
+    if e["status"] == "rascunho": raise ValueError("Gere a ECO antes de marcá-la como enviada.")
+    if desfazer: d.pop("enviada_em", None); d.pop("enviada_por", None)
+    else: d["enviada_em"] = _agora(); d["enviada_por"] = by
+    _gravar(eid, dados=d)
     return obter(eid)
 
 def _salvar_lado(eid, i, lado, origem, nome, ext):
@@ -391,7 +585,7 @@ def _completar_item(d, it):
     if cf and not it["forn_atual"]: it["forn_atual"] = cf
     if it["rev_atual"] is not None and it["rev_nova"] is None: it["rev_nova"] = it["rev_atual"] + 1
     if it["rev_nova"] is not None and it["rev_atual"] is None and it["rev_nova"] > 0: it["rev_atual"] = it["rev_nova"] - 1
-    if not it["forn_novo"] and it["forn_atual"]: it["forn_novo"] = it["forn_atual"]
+    if not it["forn_novo"] and it["forn_atual"] and not it.get("par_de"): it["forn_novo"] = it["forn_atual"]          # o par espera o desenho novo dele
 
 def enviar_desenho(eid, i, lado, storage):
     """Desenho do par i (lado atual | proposto). Lê do nome: código, fornecedor, código do fornecedor e revisão. O Proposto sem Atual busca o vigente
@@ -404,7 +598,10 @@ def enviar_desenho(eid, i, lado, storage):
     if not 0 <= i < len(d["pares"]): raise ValueError("Par de desenhos inválido.")
     nome = os.path.basename((storage.filename or "").replace("\\", "/")); ext = os.path.splitext(nome)[1].lower()
     if ext not in _EXT: raise ValueError("Envie o desenho em PDF, PNG ou JPG.")
+    code0 = d["itens"][0]["code"]
     _salvar_lado(eid, i, lado, storage, nome, ext)
+    if lado == "proposto":          # desenho novo trocado: as marcas deste par ficam para marcar de novo
+        for m in d["medidas"]: (m.get("pos") or {}).pop(str(i), None)
     codes = drawings.parse_name(nome, drawings.known_codes())["codes"]
     it0 = d["itens"][i] if i < len(d["itens"]) else d["itens"][0]
     code = it0["code"] or (codes[0] if codes else "")
@@ -417,6 +614,7 @@ def enviar_desenho(eid, i, lado, storage):
         if vig:
             _usar(eid, d, i, vig["id"]); auto = vig
     _completar_item(d, it)
+    if d["itens"][0]["code"] != code0 or "par_ok" not in d: _apos_codigo(eid, d)
     _gravar(eid, dados=d)
     out = obter(eid); out["lido"] = {**lido, "code": code, "nome": nome}; out["atual_auto"] = auto
     return out
@@ -450,6 +648,8 @@ def tirar_desenho(eid, i, lado):
     i = int(i)
     if lado not in ("atual", "proposto") or not 0 <= i < len(d["pares"]): raise ValueError("Desenho inválido.")
     for x in glob.glob(os.path.join(DIR, str(eid), f"par{i}_{lado}*")): os.remove(x)
+    if lado == "proposto":
+        for m in d["medidas"]: (m.get("pos") or {}).pop(str(i), None)
     d["pares"][i][lado] = _lado_vazio(); _gravar(eid, dados=d)
     return obter(eid)
 
@@ -517,18 +717,37 @@ def _chamar_claude(texto):
     try: return json.loads(t)
     except json.JSONDecodeError: raise ValueError("A resposta do Claude veio em formato inesperado. Tente de novo.")
 
+def _traduzir_google(texto):
+    """Update 27 · Q1: tradução pt → en pelo endpoint livre do Google Tradutor (sem chave). Os testes substituem esta função."""
+    import urllib.request
+    u = "https://translate.googleapis.com/translate_a/single?" + urllib.parse.urlencode({"client": "gtx", "sl": "pt", "tl": "en", "dt": "t", "q": texto})
+    try:
+        with urllib.request.urlopen(urllib.request.Request(u, headers={"User-Agent": "Mozilla/5.0"}), timeout=8) as r: dados = json.loads(r.read().decode("utf-8"))
+        t = "".join(p[0] for p in dados[0] if p and p[0]).strip()
+    except Exception as ex: raise ValueError(f"O Google Tradutor não respondeu ({type(ex).__name__}): use «Traduzir no Google» ou escreva o overview.")
+    if not t: raise ValueError("O Google Tradutor devolveu o texto vazio: use «Traduzir no Google» ou escreva o overview.")
+    return t
+
+def link_google(texto):
+    """Página do Google Tradutor com o texto pronto (quando a tradução automática falha)."""
+    return "https://translate.google.com/?" + urllib.parse.urlencode({"sl": "pt", "tl": "en", "text": texto or "", "op": "translate"}, quote_via=urllib.parse.quote)
+
 def sugerir_textos(eid):
-    """Overview (inglês) e resumo pela descrição: com o Claude, se ligado e pronto; senão, só o resumo pela regra. Não sobrescreve o que já foi digitado
-    a não ser que venha vazio — quem chama decide (a tela pergunta antes de trocar)."""
+    """Overview (inglês) e resumo pela descrição: o Claude, se ligado e pronto; senão (ou se falhar), o Google Tradutor; sem os dois, só o resumo.
+    O resumo vem das medidas alteradas quando há (update 27). Quem chama decide o que troca (a tela pergunta antes de trocar o que foi digitado)."""
     e = _row(eid); d = e["dados"]
     if not d["descricao"].strip(): raise ValueError("Escreva a descrição da alteração primeiro.")
-    ia = ia_disponivel(); fonte = "regra"; aviso = None; r = {"overview": "", "resumo": resumo_regra(d["descricao"])}
+    res_med = textos_medidas(d["medidas"])[1]
+    ia = ia_disponivel(); fonte = "regra"; aviso = None; r = {"overview": "", "resumo": res_med or resumo_regra(d["descricao"])}
     if ia["ok"]:
         try:
             x = _chamar_claude(f"Descrição da alteração:\n{d['descricao']}"); fonte = "ia"
-            r = {"overview": str(x.get("overview") or "").strip(), "resumo": str(x.get("resumo") or "").strip().rstrip(".") or r["resumo"]}
+            r = {"overview": str(x.get("overview") or "").strip(), "resumo": res_med or str(x.get("resumo") or "").strip().rstrip(".") or r["resumo"]}
         except ValueError as ex: aviso = str(ex)
-    return {"overview": r["overview"], "resumo": r["resumo"], "fonte": fonte, "ia": ia, "aviso": aviso}
+    if not r["overview"]:
+        try: r["overview"] = _traduzir_google(d["descricao"]); fonte = "google"
+        except ValueError as ex: aviso = (aviso + " " if aviso else "") + str(ex)
+    return {"overview": r["overview"], "resumo": r["resumo"], "fonte": fonte, "ia": ia, "aviso": aviso, "traduzir": link_google(d["descricao"])}
 
 # ---------------- pendências e geração ----------------
 def pendencias(e):
@@ -550,7 +769,12 @@ def pendencias(e):
         if falta: f.append(("Impactos: " if len(its) == 1 else f"Impactos de {i['code']}: ") + ", ".join(falta))
         if i.get("rev_atual") is None or i.get("rev_nova") is None: f.append(f"Revisões de {i['code']}")
     if not any(p["atual"]["nome"] and p["proposto"]["nome"] for p in d["pares"]): f.append("Desenho Atual e Proposto")
-    elif any(bool(p["atual"]["nome"]) != bool(p["proposto"]["nome"]) for p in d["pares"]): f.append("Os dois desenhos de cada par")
+    else:
+        for n, p in enumerate(d["pares"]):
+            if bool(p["atual"]["nome"]) == bool(p["proposto"]["nome"]): continue
+            it = d["itens"][n] if n < len(d["itens"]) and d["itens"][n]["code"] else d["itens"][0]
+            quem = (d.get("par_lado") or {}).get("lado") if it.get("par_de") else ""
+            f.append(f"Desenho {'novo' if not p['proposto']['nome'] else 'vigente'} do {quem or it['code'] or f'par {n + 1}'}")
     return f
 
 def _lado_img(eid, d, lado):
@@ -558,7 +782,7 @@ def _lado_img(eid, d, lado):
     from PIL import Image
     ims = []
     for i, p in enumerate(d["pares"]):
-        a = _arquivo(eid, f"par{i}_{lado}.png")
+        a = _png_proposto(eid, d, i) if lado == "proposto" else _arquivo(eid, f"par{i}_{lado}.png")
         if a and p[lado]["nome"]:
             with Image.open(a) as im: x = im.convert("RGB"); x.load()
             ims.append(x)
@@ -665,6 +889,7 @@ def _anexos(eid, e, pdf):
         for lado, rev, fc in (("proposto", it["rev_nova"], p["proposto"]["forn_code"] or it["forn_novo"]), ("atual", it["rev_atual"], p["atual"]["forn_code"] or it["forn_atual"])):
             orig = next(iter(glob.glob(os.path.join(DIR, str(eid), f"par{n}_{lado}_original.*"))), None)
             if not orig or not p[lado]["nome"]: continue
+            if lado == "proposto" and _marcas(d, n): orig = _png_proposto(eid, d, n)          # com as medidas marcadas, o anexo vai em PNG marcado
             nome = nome_anexo(it.get("code_novo") or it["code"], d["fornecedor"], fc, rev, os.path.splitext(orig)[1].lower())
             if nome in nomes: nome = os.path.splitext(nome)[0] + f" ({n + 1})" + os.path.splitext(nome)[1]
             shutil.copy2(orig, os.path.join(pasta, nome)); nomes.append(nome)
@@ -759,7 +984,10 @@ def nova_a_partir(by=None, eid=None, rel=None):
         if x["rev_atual"] is not None: x["rev_nova"] = int(x["rev_atual"]) + 1
         its.append(x)
     dados = {"fornecedor": base.get("fornecedor") or "", "prioridade": base.get("prioridade") or "", "itens": its}
-    return novo(by, dados)
+    nid = novo(by, dados)
+    e = _row(nid); d = e["dados"]
+    if d["itens"][0]["code"]: _apos_codigo(nid, d); _gravar(nid, dados=d)          # o par volta a ser o par (e ganha o desenho vigente dele)
+    return nid
 
 def _ler_f101(path):
     """Itens, fornecedor e prioridade de um F-101 da pasta (o resto é da ECO nova)."""
@@ -825,14 +1053,42 @@ def listagem(ano=None):
         dd = _completar(json.loads(r["dados"] or "{}"))
         if r["status"] != "rascunho" and r["pasta"]:
             k = (r["pasta"], os.path.splitext(r["xlsx"] or "")[0])
-            if k in grupos: grupos[k].update(id=r["id"], status=r["status"], resumo=dd["resumo"]); continue
+            if k in grupos: grupos[k].update(id=r["id"], status=r["status"], resumo=dd["resumo"], enviada=bool(dd.get("enviada_em"))); continue
         if r["status"] == "rascunho" or (r["gerada_em"] or "")[:4] == str(ano):
-            app[r["id"]] = {"id": r["id"], "numero": r["numero"], "status": r["status"], "nome": nome_eco({"dados": dd}), "mes": "",
+            app[r["id"]] = {"id": r["id"], "numero": r["numero"], "status": r["status"], "nome": nome_eco({"dados": dd}), "mes": "", "enviada": bool(dd.get("enviada_em")),
                             "itens": " ".join(i["code"] for i in dd["itens"] if i["code"]), "fornecedor": dd["fornecedor"], "resumo": dd["resumo"],
                             "data": (r["updated_at"] or "")[:10], "xlsx": None, "pdf": None, "por": r["created_by"]}
     linhas = sorted(grupos.values(), key=lambda g: (-g["numero"], g["nome"]))
     for g in linhas: g.setdefault("status", "gerada"); g.setdefault("itens", ""); g.setdefault("fornecedor", "")
     return {"ano": ano, "linhas": list(app.values()) + linhas, "erro": erro, "raiz": RAIZ, "anos": _anos()}
+
+def itens_alterados(f=None):
+    """Update 27 · Q6: histórico dos itens alterados pelas ECOs feitas no app (as da pasta do G: ficam fora), uma linha por item (o par também).
+    Filtros: q (busca), fornecedor, medida («__livre» = fora da lista), ano e situacao. A contagem por situação usa os outros filtros."""
+    ensure(); f = {k: str(v or "").strip() for k, v in (f or {}).items()}; todas = []
+    for r in q("SELECT id, numero, status, dados, xlsx, pdf, updated_at, gerada_em FROM ecos ORDER BY coalesce(gerada_em, updated_at) DESC, id DESC"):
+        d = _completar(json.loads(r["dados"] or "{}")); s = situacao(r["status"], d); data = (r["gerada_em"] or r["updated_at"] or "")[:10]
+        meds = [{"nome": m["nome"], "atual": m.get("atual") or "", "nova": m.get("nova") or "", "livre": bool(m.get("livre"))} for m in d["medidas"] if m.get("nome")]
+        for it in d["itens"]:
+            if not it.get("code"): continue
+            todas.append({"eco": r["id"], "numero": r["numero"], "code": it["code"], "code_novo": it.get("code_novo") or "", "desc": it.get("desc") or "", "par_de": it.get("par_de") or "",
+                          "fornecedor": d["fornecedor"], "medidas": meds, "rev_atual": it["rev_atual"], "rev_nova": it["rev_nova"], "situacao": s, "situacao_label": SITUACOES[s],
+                          "data": data, "ano": data[:4], "xlsx": bool(r["xlsx"]), "pdf": bool(r["pdf"]), "resumo": d["resumo"], "enviada_em": (d.get("enviada_em") or "")[:10]})
+    def passa(l):
+        if f.get("fornecedor") and _chave(l["fornecedor"]) != _chave(f["fornecedor"]): return False
+        if f.get("ano") and l["ano"] != f["ano"]: return False
+        if f.get("medida") == "__livre" and not any(m["livre"] for m in l["medidas"]): return False
+        if f.get("medida") and f["medida"] != "__livre" and not any(not m["livre"] and m["nome"].upper() == f["medida"].upper() for m in l["medidas"]): return False
+        if f.get("q"):
+            txt = " ".join([str(l["numero"] or ""), l["code"], l["code_novo"], l["desc"], l["fornecedor"], l["par_de"], l["resumo"], *[m["nome"] for m in l["medidas"]]]).lower()
+            if f["q"].lower() not in txt: return False
+        return True
+    base = [l for l in todas if passa(l)]
+    linhas = [l for l in base if not f.get("situacao") or l["situacao"] == f["situacao"]]
+    return {"linhas": linhas, "total": len(linhas), "ecos": len({l["eco"] for l in linhas}), "contagem": {k: sum(1 for l in base if l["situacao"] == k) for k in SITUACOES},
+            "situacoes": SITUACOES, "fornecedores": sorted({l["fornecedor"] for l in todas if l["fornecedor"]}),
+            "medidas": sorted({m["nome"].upper() for l in todas for m in l["medidas"] if not m["livre"]}), "tem_livre": any(m["livre"] for l in todas for m in l["medidas"]),
+            "anos": sorted({l["ano"] for l in todas if l["ano"]}, reverse=True)}
 
 def _anos():
     try: return sorted({int(m.group(1)) for n in os.listdir(RAIZ) for m in [re.match(r"^ECO (\d{4})$", n)] if m}, reverse=True) or [_hoje().year]

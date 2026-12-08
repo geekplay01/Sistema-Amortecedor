@@ -45,6 +45,7 @@ PAGES = [
  ("redesenvolvimento", "Redesenvolvimento", "rotate-ccw", 3),
  ("validacao", "Validação", "clipboard-check", 24),          # etapa 24: validação de desenho (PERFECT × fornecedor) que gera o F-008
  ("eco", "ECO", "eco", 24),          # update 26: notificação de alteração de engenharia (F-101) de um desenho vigente
+ ("itens-alterados", "Itens alterados", "history", 24),          # update 27: histórico dos itens alterados pelas ECOs do app
  ("amostras", "Compra de amostras", "shopping-cart", 3),
  ("damping", "Damping force", "activity", 3),
  ("monitoramento-ipi", "Monitoramento de IPI", "file-spreadsheet", 24),          # update 9: aprovação do IPI dos itens em desenvolvimento
@@ -70,7 +71,7 @@ CARDS = [  # chave, rótulo, destino, dica — produtos, DES e R-D ficam só na 
 PRIMARY = ["metas", "pedidos-aberto", "vendas", "estoque", "garantia"]     # menu fixo da sidebar (Metas & Validação · Pedidos em Aberto · Vendas (Curva A) · Estoque · Garantia)
 # Menu na ordem do FLUXO do produto: desenvolve → compra amostra → entra no catálogo → compra/importa → vende. Update 23: cada grupo tem ícone (sem número)
 MENU = [("Visão geral", "eye", ["dashboard", "brands"]),
-        ("Desenvolvimento", "lightbulb", ["desenvolvimento", "redesenvolvimento", "validacao", "eco", "desenhos", "damping", "monitoramento-ipi"]),
+        ("Desenvolvimento", "lightbulb", ["desenvolvimento", "redesenvolvimento", "validacao", "eco", "itens-alterados", "desenhos", "damping", "monitoramento-ipi"]),
         ("Amostras", "caixa-amortecedor", ["amostras", "envio"]),
         ("Catálogo", "layers", ["pesquisa", "produtos", "aplicacoes", "lados", "comparacao", "cobertura", "anomalias"]),
         ("Compras", "ship", ["fob"]),
@@ -599,6 +600,9 @@ def api_eco_novo():
     b = request.get_json(force=True, silent=True) or {}
     if b.get("de_id") or b.get("de_arquivo"): return jsonify(id=eco.nova_a_partir(_quem(), eid=b.get("de_id"), rel=b.get("de_arquivo")))
     return jsonify(id=eco.novo(_quem()))
+@app.get("/api/eco/itens")
+@_val
+def api_eco_itens(): return jsonify(eco.itens_alterados({k: request.args.get(k) for k in ("q", "fornecedor", "medida", "ano", "situacao")}))
 @app.get("/api/eco/item/<path:code>")
 @_val
 def api_eco_item(code): return jsonify(eco.item(code, request.args.get("fornecedor") or ""))
@@ -621,6 +625,7 @@ def api_eco_desenho(eid, i, lado):
     if f and f.filename: return jsonify(eco.enviar_desenho(eid, i, lado, f))
     b = request.get_json(force=True, silent=True) or {}
     if b.get("file_id") and lado == "atual": return jsonify(eco.usar_desenho(eid, i, b["file_id"]))
+    if b.get("copiar_de") is not None and lado == "proposto": return jsonify(eco.copiar_desenho(eid, i, b["copiar_de"]))          # update 27: o mesmo desenho do LD
     raise ValueError("Escolha o arquivo do desenho.")
 @app.delete("/api/eco/<int:eid>/desenho/<int:i>/<lado>")
 @_val
@@ -645,6 +650,10 @@ def api_eco_gerar(eid):
 @app.post("/api/eco/<int:eid>/rejeitar")
 @_val
 def api_eco_rejeitar(eid): return jsonify(eco.rejeitar(eid, _quem()))
+@app.post("/api/eco/<int:eid>/enviada")
+@_val
+def api_eco_enviada(eid):
+    b = request.get_json(force=True, silent=True) or {}; return jsonify(eco.marcar_enviada(eid, _quem(), desfazer=bool(b.get("desfazer"))))
 @app.post("/api/eco/pasta/abrir")
 @_val
 def api_eco_pasta():

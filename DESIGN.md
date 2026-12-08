@@ -442,6 +442,24 @@ Um cartão (`.psd-banc`): cabeçalho com o código, a descrição e os dados do 
   32 px (abrir no app, abrir arquivo, abrir pasta, nova a partir desta).
 - **Começo** `.psd-eco-ini`: sem rascunho aberto, um `.psd-drop` grande «Solte o desenho novo do fornecedor», «Começar em branco» e os rascunhos do app.
 - Abaixo de 1180 px a coluna da direita desce; no celular (só consulta, aviso `.psd-mobaviso`) a troca e os impactos viram uma coluna.
+- **Etapa 2 (update 27, maquete aprovada em 08/12/2026):**
+  - **Par LD/LE** `.psd-eco-par`: faixa azul-clara (`--b500` a 6 %) abaixo do cabeçalho, ícone em quadrado `--b600`, «&lt;código&gt; é o … (LD). O par … (LE)
+    entrou como 2º item.» e a chave `.psd-switch` à direita. Cada troca ganha o rótulo `.psd-eco-itemrot` (etiqueta LD/LE em `--thead`, código, «Tirar o par» no par).
+    Desenho novo do par vazio = `.psd-eco-dzv`: o `.psd-drop`, um divisor «ou» (`.psd-eco-ou`) e o botão «Usar o mesmo desenho do LD».
+  - **Medida alterada** (bloco abaixo dos itens): família em lista `.psd-eco-fam` com a origem em cinza; as medidas da família em fichas `.psd-eco-mchips`
+    (marcada = `--b600` com o número no quadradinho vermelho; «Medida fora da lista» tracejada); a tabela `.psd-eco-mtab` com nº, nome, atual → nova e
+    «Marcar no desenho». A marca é o **mesmo quadrado da Validação**: branco, borda e número `#E72B3B`, Barlow 700 11 px (`.psd-eco-mk`, posição relativa
+    na camada `.psd-eco-mkc` do tamanho da imagem). Marcando, o desenho novo fica com o cursor de mira e o aviso azul `.psd-eco-armado`; Esc cancela.
+  - **Overview**: acima do campo, `.psd-eco-trad` com a etiqueta da origem `.psd-eco-fonte` (quadradinho de 4 cores = Google; «Claude»; nada = digitado)
+    e o link «Traduzir no Google». Sem IA, o botão é «Traduzir e resumir» (ícone `languages`).
+  - **Envio**: depois de gerar, a **doca** do app (`.psd-doca`, §6.4h; mesmo desenho da do IPI, nas cores do app) sobe do rodapé com a faixa céu inclinada
+    à esquerda (`.psd-eco-doca::before`, `--pf-sky` com `clip-path:var(--inc)`), o nº da ECO que rola, «Anexos» e «Abrir rascunho no Gmail» com o brilho
+    (`.psd-dprim`). Abrir o Gmail troca a doca pela pergunta «Enviou ao Douglas?» («Agora não» · «Marcar enviada»); marcada = aviso com «Desfazer» e a
+    linha «Enviada ao Douglas em …» (`.psd-eco-st.env`). Selo de situação: Enviada verde.
+  - **Itens alterados** (`telas/eco_itens.js`, menu Desenvolvimento abaixo de ECO, ícone `history`): no molde da Validação — contadores `.psd-est`
+    (Rascunho âmbar, Aguardando o Doug azul `.blu`, Enviadas verde, Rejeitadas vermelho; clicar filtra), a barra padrão (busca, Fornecedor, Medida, Ano,
+    «Baixar Excel») e a tabela: código `PSD.fcod` com «par do X» (`.psd-eco-parde`) embaixo, medida em `.psd-eco-medt` (nome em etiqueta + «atual → nova»),
+    revisão «00 → 01» (`.psd-eco-rvs`), nº, data, selo e os arquivos `.psd-vfile`. A linha inteira abre a ECO.
 
 ### 6.5 Retorno e estados
 - Carregando: `PSDTW.esqueleto(linhas, kpis)` no lugar do conteúdo (preferir a texto «Carregando…»); `carregando()` para blocos pequenos.

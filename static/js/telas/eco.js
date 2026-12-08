@@ -23,9 +23,16 @@
   const esperar = ms => new Promise(r => setTimeout(r, ms));
 
   let C = null, E = null, nLista = null, folha = "perfect", fila = Promise.resolve(), aba = "rapida";
+  let marcando = null, todasMed = false, docaEl = null;          /* update 27: medida sendo marcada no desenho novo; lista inteira da família; doca do envio */
   const dic = {};          // dicas por «código|fornecedor»
   const ro = () => !E || E.status !== "rascunho";
   const D = () => E.dados;
+  const pl = () => D().par_lado;
+  const idxPar = () => D().itens.findIndex((it, n) => n > 0 && it.par_de);
+  const LADO = { LD: "lado direito", LE: "lado esquerdo" };
+  const SITCOR = { rascunho: "amber", aguardando: "blue", enviada: "green", rejeitada: "red" };
+  const linkGoogle = () => `https://translate.google.com/?sl=pt&tl=en&text=${encodeURIComponent((E && D().descricao) || "")}&op=translate`;
+  const marcadoNo = n => (D().medidas || []).some(m => m.pos && m.pos[n]);
   const itensCod = () => D().itens.filter(i => i.code);
   const itemDoPar = i => D().itens[i] && D().itens[i].code ? D().itens[i] : D().itens[0];
   const camPartes = () => [C.raiz_nome, ...String((E && E.pasta_rel) || C.pasta_mes || "").split(/[\\/]/).filter(Boolean)];
@@ -54,6 +61,7 @@
     const u = new URLSearchParams(location.search);
     aba = ["f101", "rapida", "lista"].includes(u.get("aba")) ? u.get("aba") : "rapida";
     const eid = +u.get("e") || null;
+    fecharDoca(); marcando = null;
     root.innerHTML = `<div class="psd-eco flex flex-col gap-5"><div id="ecoabas"></div><div id="ecoc">${TW.carregando()}</div></div>`;
     pintarAbas(); ligarAbas();
     try {
@@ -144,9 +152,16 @@
   function bancada() {
     const el = $("#ecoc"); if (!el) return;
     el.innerHTML = aba === "f101" ? `<div class="psd-eco-f101"><div>${folhaHtml()}</div><aside class="psd-eco-lado"><section class="psd-eco-card"><h3>${ico("lightbulb", "sm")}Impactos pelos dados</h3><div id="ecodados">${dadosHtml()}</div></section><div id="ecosaida">${saidaHtml()}</div></aside></div>`
-      : `<div class="psd-eco-rap"><div class="psd-eco-card">${cabHtml()}${D().pares.map((_, i) => trocaHtml(i)).join("")}${reconHtml()}${itensHtml()}${textosHtml()}${impactosHtml()}</div><aside id="ecosaida" class="psd-eco-saida">${saidaHtml()}</aside></div>`;
-    ligar(el); carregarDicas();
+      : `<div class="psd-eco-rap"><div class="psd-eco-card">${cabHtml()}${parHtml()}${D().pares.map((_, i) => trocaHtml(i)).join("")}${reconHtml()}${itensHtml()}${medHtml()}${textosHtml()}${impactosHtml()}</div><aside id="ecosaida" class="psd-eco-saida">${saidaHtml()}</aside></div>`;
+    ligar(el); carregarDicas(); ajustarMk();
   }
+  /* marcas das medidas sobre o desenho novo: a camada acompanha a imagem (object-fit: contain) */
+  const ajustarMk = () => document.querySelectorAll(".psd-eco-dz .psd-papel[data-mpar]").forEach(pp => {
+    const img = pp.querySelector("img"), c = pp.querySelector(".psd-eco-mkc"); if (!img || !c || !img.naturalWidth) return;
+    const W = pp.clientWidth, H = pp.clientHeight, r = Math.min(W / img.naturalWidth, H / img.naturalHeight), w = img.naturalWidth * r, h = img.naturalHeight * r;
+    Object.assign(c.style, { left: (W - w) / 2 + "px", top: (H - h) / 2 + "px", width: w + "px", height: h + "px" }); });
+  addEventListener("resize", () => { if (location.pathname === "/eco") ajustarMk(); });
+  document.addEventListener("keydown", e => { if (e.key === "Escape" && marcando != null && location.pathname === "/eco" && !document.querySelector("dialog[open]")) { marcando = null; bancada(); } });
   /* o que muda sem redesenhar os campos (o foco fica onde está): saída, números da troca, faltas, espelhos da folha */
   function vivos() {
     const foco = document.activeElement, livre = x => x && !x.contains(foco);
@@ -157,6 +172,53 @@
     const b = $("[data-impb]"); if (b) b.outerHTML = impBadge();
     const r = $("[data-recon]"); if (livre(r)) r.outerHTML = reconHtml();
     document.querySelectorAll("[data-esp]").forEach(x => { const [a, b2, c] = x.dataset.esp.split("."); const v = c ? (D()[a][+b2] || {})[c] : D()[a]; x.textContent = c && c.startsWith("rev") ? rv(v) : (v || ""); });
+    /* update 27: a descrição e o resumo podem vir das medidas; o overview, da tradução */
+    for (const k of ["descricao", "resumo", "overview"]) document.querySelectorAll(`[data-f=${k}]`).forEach(x => { if (x !== foco && x.value !== (D()[k] || "")) x.value = D()[k] || ""; });
+    const ov = $("[data-ovf]"); if (ov) ov.innerHTML = ovLead();
+    const fs = $("textarea[data-f=overview]"); if (fs) fs.classList.toggle("sug", !!D().overview_fonte);
+    const rs = $("input[data-f=resumo]"); if (rs) rs.classList.toggle("sug", !!D().resumo && D().resumo === D().resumo_auto);
+    const tr = $("a[data-trad]"); if (tr) tr.href = linkGoogle();
+  }
+
+  /* ---------- update 27: par LD/LE, medida alterada (com a marca no desenho novo) e fonte do overview ---------- */
+  const fecharDoca = () => { if (!docaEl) return; const x = docaEl; docaEl = null; x.classList.add("sai"); setTimeout(() => x.remove(), 200); document.body.classList.remove("psd-com-doca"); };
+  const ovFonte = () => { const f = E && D().overview_fonte; return f === "google" ? `<i class="psd-eco-fonte"><span class="g" aria-hidden="true"></span>Google Tradutor</i>` : f === "ia" ? `<i class="psd-eco-fonte">${ico("sparkles", "sm")}Claude</i>` : ""; };
+  const ovLead = () => ovFonte() || "Não traduziu? ";
+  const parHtml = () => { const p = pl(); if (!p) return ""; const inc = idxPar() > 0, lado = `${esc(p.de)} é o ${LADO[p.meu] || "um lado"} (${p.meu}).`;
+    const tx = inc ? `${lado} O par ${esc(p.code)} (${p.lado}) entrou como 2º item.` : p.sem_lugar ? `${lado} O par ${esc(p.code)} (${p.lado}) não coube: a ECO já tem ${C.max_itens} itens.` : `${lado} O par é o ${esc(p.code)} (${p.lado}).`;
+    const fonte = p.fonte === "planilha Lados" ? "Pela planilha Lados" : "Pela aplicação do servidor";
+    return `<div class="psd-eco-par"><span class="ic">${ico("arrow-left-right", "sm")}</span><span class="tx"><b>${tx}</b><small>${fonte}. Descrição, medidas e revisões valem para os dois.</small></span>
+      ${ro() ? "" : `<label class="psd-switch"><input type="checkbox" data-par ${inc ? "checked" : ""}><span class="tr"></span><span class="tx"><b>Incluir o par</b></span></label>`}</div>`; };
+  const itemRot = i => { const it = D().itens[i], p = pl(); if (!it || !it.code || !p || idxPar() < 1) return "";
+    const ehPar = !!it.par_de, lado = ehPar ? p.lado : i === 0 ? p.meu : "";
+    return `<div class="psd-eco-itemrot">${lado ? `<span class="ld">${lado}</span>` : ""}${PSD.fcod(null, it.code)}<small>${esc([it.desc, it.pos_en, ehPar ? "par" : ""].filter(Boolean).join(" · "))}</small>
+      ${ehPar && !ro() ? `<button type="button" class="psd-link" data-partira>Tirar o par</button>` : ""}</div>`; };
+  const mksHtml = i => (D().medidas || []).filter(m => m.pos && m.pos[i]).map(m => `<span class="psd-eco-mk" style="left:${(m.pos[i][0] * 100).toFixed(2)}%;top:${(m.pos[i][1] * 100).toFixed(2)}%">${m.n}</span>`).join("");
+  const medHtml = () => { const d = D(), dis = ro() ? "disabled" : "", meds = d.medidas || [], fam = (C.familias || []).find(f => f.v === d.familia);
+    const lista = fam ? fam.medidas : [], ver = todasMed ? lista : lista.slice(0, 12), temNovo = d.pares.some(p => p.proposto.nome);
+    const marcadas = meds.filter(m => Object.keys(m.pos || {}).length).length;
+    if (ro() && !meds.length) return "";
+    const chip = nome => { const m = meds.find(x => !x.livre && x.nome.toUpperCase() === nome.toUpperCase());
+      return `<button type="button" class="${m ? "on" : ""}" data-medn="${esc(nome)}" aria-pressed="${!!m}" ${dis}>${m ? `<span class="n">${m.n}</span>` : ""}${esc(nome)}</button>`; };
+    const noDesenho = (m, k) => { const n = Object.keys(m.pos || {}).length;
+      if (marcando === k) return `<span class="psd-eco-armado">${ico("target", "sm")}Clique no desenho novo</span> <button type="button" class="psd-link" data-medcanc>Cancelar</button>`;
+      if (n) return `<span class="ok">${ico("check", "sm")}Marcada</span>${ro() ? "" : ` <button type="button" class="psd-link" data-medtira="${k}">Tirar</button>`}`;
+      return ro() ? `<span class="text-mute">–</span>` : `<button type="button" class="psd-link" data-medmarca="${k}" ${temNovo ? "" : `disabled title="Envie o desenho novo primeiro"`}>Marcar no desenho</button>`; };
+    const linha = (m, k) => `<tr><td class="n"><span>${m.n}</span></td>
+      <td>${m.livre ? `<input data-medk="${k}:nome" value="${esc(m.nome)}" ${dis} aria-label="Nome da medida ${m.n}" placeholder="nome da medida">` : `<b>${esc(m.nome)}</b>`}</td>
+      <td class="v"><input data-medk="${k}:atual" value="${esc(m.atual)}" ${dis} aria-label="Valor atual da medida ${m.n}" placeholder="atual"></td><td class="seta" aria-hidden="true">→</td>
+      <td class="v"><input data-medk="${k}:nova" value="${esc(m.nova)}" ${dis} aria-label="Valor novo da medida ${m.n}" placeholder="nova"></td>
+      <td class="mk">${noDesenho(m, k)}</td><td>${ro() ? "" : `<button type="button" class="psd-link" data-medx="${k}" aria-label="Tirar a medida ${m.n}">${ico("x", "sm")}</button>`}</td></tr>`;
+    return `<div class="psd-eco-bloco"><h3>Medida alterada ${marcadas ? badge(`${marcadas} marcada${marcadas > 1 ? "s" : ""}`, "blue") : ""}</h3>
+      <div class="psd-eco-fam"><span class="k">Família</span><select data-f="familia" ${dis} aria-label="Família do item"><option value="">Escolha</option>${(C.familias || []).map(f => `<option value="${esc(f.v)}" ${f.v === d.familia ? "selected" : ""}>${esc(f.l)}</option>`).join("")}</select>
+        <small>${d.familia_fonte ? esc(d.familia_fonte) : d.familia ? "escolhida" : "sem validação deste código: escolha a família"}</small></div>
+      ${ro() ? "" : `<div class="psd-eco-mchips" role="group" aria-label="Medidas da família">${ver.map(chip).join("")}${lista.length > ver.length ? `<button type="button" data-medtodas>mais ${lista.length - ver.length}</button>` : ""}<button type="button" class="livre" data-medlivre>+ Medida fora da lista</button></div>`}
+      ${meds.length ? `<table class="psd-eco-mtab"><thead><tr><th>Nº</th><th>Medida</th><th>Atual</th><th></th><th>Nova</th><th>No desenho</th><th></th></tr></thead><tbody>${meds.map(linha).join("")}</tbody></table>`
+        : `<p class="text-sm text-mute">Escolha a medida que mudou: a primeira frase da descrição e o resumo do e-mail saem dela.</p>`}</div>`; };
+  async function salvarMedidas(redesenha) {
+    const antes = D().descricao; D().medidas.forEach((m, n) => { m.n = n + 1; });
+    await salvar({ medidas: D().medidas }); if (redesenha) bancada();
+    const d = D(); if (d.descricao !== antes && d.descricao && (!d.overview || d.overview === d.overview_auto)) sugerir(false);
   }
 
   /* ---------- ECO rápida ---------- */
@@ -165,19 +227,22 @@
       <label class="psd-eco-num"><span class="k">ECO Nº</span><input data-f="numero" inputmode="numeric" value="${esc(d.numero || "")}" ${dis} aria-label="Número da ECO" title="Maior número nas pastas + 1; o app confere de novo ao gerar"></label>
       <div class="psd-eco-pes"><span class="rot" id="ecoprio">Prioridade</span><span class="psd-eco-chips" role="radiogroup" aria-labelledby="ecoprio">${C.prioridades.map(p => `<button type="button" role="radio" aria-checked="${d.prioridade === p.v}" data-prio="${p.v}" title="${esc(p.t)}" ${dis}>${p.v}</button>`).join("")}</span></div>
       <label class="psd-eco-pes"><span class="rot">Elaborado por</span><select data-f="elaborador" ${dis}>${[...new Set([...C.elaboradores, d.elaborador].filter(Boolean))].map(n => `<option ${n === d.elaborador ? "selected" : ""}>${esc(n)}</option>`).join("")}</select></label>
-      <span class="psd-eco-rev">Revisor <b>${esc(d.revisor || C.revisor)}</b></span>${E.status !== "rascunho" ? badge(E.status_label, E.status === "rejeitada" ? "red" : "green") : ""}</div>`; };
+      <span class="psd-eco-rev">Revisor <b>${esc(d.revisor || C.revisor)}</b></span>${E.status !== "rascunho" ? badge(E.situacao_label, SITCOR[E.situacao]) : ""}</div>`; };
   const dzHtml = (i, lado) => { const p = D().pares[i][lado], ver = (E.img_ver[i] || {})[lado], rot = lado === "atual" ? "Desenho vigente" : "Desenho novo";
     const tag = !p.nome ? "" : lado === "atual" ? badge(p.file_id ? "de Desenhos" : "arquivo enviado", "slate") : badge("enviado", "blue");
-    const papel = p.nome && ver ? `<div class="psd-papel"><img alt="${rot}: ${esc(p.nome)}" src="/api/eco/${E.id}/img/${i}/${lado}.jpg?u=${ver}"></div>`
+    const it = D().itens[i], ehPar = !!(it && it.par_de && pl()), novo = lado === "proposto";
+    const drop = `<label class="psd-drop" data-drop="${i}:${lado}" tabindex="0">${ico("upload", "lg")}<b>${lado === "atual" ? "Enviar o desenho vigente" : ehPar ? `Solte o desenho novo do ${esc(pl().lado)}` : "Enviar o desenho novo"}</b><span>PDF, PNG ou JPG</span><input type="file" accept="${ACEITA}" data-up="${i}:${lado}" hidden></label>`;
+    const papel = p.nome && ver ? `<div class="psd-papel${novo && marcando != null && !ro() ? " armado" : ""}"${novo ? ` data-mpar="${i}"` : ""}><img alt="${rot}: ${esc(p.nome)}" src="/api/eco/${E.id}/img/${i}/${lado}.jpg?u=${ver}">${novo ? `<div class="psd-eco-mkc" aria-hidden="true">${mksHtml(i)}</div>` : ""}</div>`
       : ro() ? `<div class="psd-eco-semd">Sem desenho</div>`
-      : `<label class="psd-drop" data-drop="${i}:${lado}" tabindex="0">${ico("upload", "lg")}<b>${lado === "atual" ? "Enviar o desenho vigente" : "Enviar o desenho novo"}</b><span>PDF, PNG ou JPG</span><input type="file" accept="${ACEITA}" data-up="${i}:${lado}" hidden></label>`;
+      : novo && ehPar && D().pares[0] && D().pares[0].proposto.nome ? `<div class="psd-eco-dzv">${drop}<span class="psd-eco-ou">ou</span><button type="button" class="psd-btn sm" data-copiar="${i}">${ico("copy", "sm")}Usar o mesmo desenho do ${esc(pl().meu || "item 1")}</button></div>`
+      : drop;
     const acoes = ro() ? "" : `<span class="acoes">${lado === "atual" ? `<button type="button" class="psd-link" data-desenhos="${i}">Desenhos</button>` : ""}${p.nome ? `<label class="psd-link">Trocar<input type="file" accept="${ACEITA}" data-up="${i}:${lado}" hidden></label><button type="button" class="psd-link" data-tirar="${i}:${lado}" aria-label="Tirar o ${rot.toLowerCase()}">${ico("x", "sm")}</button>` : ""}</span>`;
     return `<div class="psd-eco-dz${lado === "proposto" ? " novo" : ""}"><div class="t"><span class="rot">${rot}</span>${tag}</div>${papel}
       <div class="p"><span title="${esc(p.nome || "")}">${p.nome ? `<b>${esc(p.forn_code || "sem código")}</b> REV.${rv(p.rev)}` : lado === "atual" ? "do mesmo fornecedor" : "do fornecedor"}</span>${acoes}</div></div>`; };
   const meioHtml = i => { const it = itemDoPar(i);
     return `<div class="rv"><s>${rv(it.rev_atual)}</s></div><div class="seta">${ico("arrow-right")}</div><div class="rv">${rv(it.rev_nova)}</div>
       <div class="cf"><b>${esc(it.forn_atual || "–")} → ${esc(it.forn_novo || "–")}</b>código do fornecedor</div>`; };
-  const trocaHtml = i => `<div class="psd-eco-troca">${D().pares.length > 1 ? `<div class="psd-eco-parn">Par ${i + 1}${!ro() && i > 0 && i === D().pares.length - 1 ? ` <button type="button" class="psd-link" data-menospar>Tirar este par</button>` : ""}</div>` : ""}
+  const trocaHtml = i => `<div class="psd-eco-troca">${itemRot(i) || (D().pares.length > 1 ? `<div class="psd-eco-parn">Par ${i + 1}${!ro() && i > 0 && i === D().pares.length - 1 && !(D().itens[i] || {}).par_de ? ` <button type="button" class="psd-link" data-menospar>Tirar este par</button>` : ""}</div>` : "")}
       ${dzHtml(i, "atual")}<div class="psd-eco-meio" data-meio="${i}" aria-label="Revisão e código do fornecedor">${meioHtml(i)}</div>${dzHtml(i, "proposto")}</div>`;
   const reconHtml = () => { const it = D().itens[0], dis = ro() ? "disabled" : "";
     return `<div class="psd-eco-recon" data-recon>${it.code ? `<span class="${it.desc ? "ok" : "av"}">${ico(it.desc ? "check" : "triangle-alert", "sm")}${it.desc ? "Reconhecido" : "Fora do catálogo"}</span><span>${PSD.fcod(null, it.code)} ${esc(it.desc || "")}</span>` : `<span class="av">${ico("triangle-alert", "sm")}Sem código</span>`}
@@ -190,16 +255,17 @@
       <div class="psd-eco-tw"><table><thead><tr><th>Código</th><th>Descrição</th><th>Posição (inglês)</th><th>Cód. fornecedor atual</th><th>Rev.</th><th>Código novo</th><th>Cód. fornecedor novo</th><th>Rev.</th><th>Observação</th><th></th></tr></thead>
       <tbody>${its.map((_, i) => `<tr><td>${inp(i, "code", { l: "Código" })}</td><td>${inp(i, "desc", { l: "Descrição" })}</td><td>${inp(i, "pos_en", { l: "Posição" })}</td><td>${inp(i, "forn_atual", { l: "Código do fornecedor atual" })}</td>
         <td>${inp(i, "rev_atual", { l: "Revisão atual", n: 1 })}</td><td>${inp(i, "code_novo", { l: "Código novo", ph: its[i].code || "" })}</td><td>${inp(i, "forn_novo", { l: "Código do fornecedor novo" })}</td><td>${inp(i, "rev_nova", { l: "Revisão nova", n: 1 })}</td>
-        <td>${inp(i, "obs", { l: "Observação" })}</td><td>${!ro() && i > 0 ? `<button type="button" class="psd-link" data-tiraitem="${i}" aria-label="Tirar o item ${i + 1}">${ico("x", "sm")}</button>` : ""}</td></tr>`).join("")}</tbody></table></div>
+        <td>${inp(i, "obs", { l: "Observação" })}</td><td>${!ro() && i > 0 && !its[i].par_de ? `<button type="button" class="psd-link" data-tiraitem="${i}" aria-label="Tirar o item ${i + 1}">${ico("x", "sm")}</button>` : ""}</td></tr>`).join("")}</tbody></table></div>
       ${!ro() && its.length < C.max_itens ? `<button type="button" class="psd-link" data-maisitem>+ item</button>` : ""}</details>`; };
   const textosHtml = () => { const d = D(), dis = ro() ? "disabled" : "", ia = C.ia || {};
     return `<div class="psd-eco-bloco"><h3>O que mudou</h3>
       <textarea data-f="descricao" rows="2" ${dis} aria-label="Descrição da alteração (vai no F-101)" placeholder="Ex.: inclusão da cota entre o suporte e a capa protetora, 13 mm mínimo">${esc(d.descricao)}</textarea>
       <div class="psd-eco-ia">
-        <span class="rot">Overview (inglês)</span><textarea data-f="overview" rows="2" ${dis} class="${d._sug_ov ? "sug" : ""}" aria-label="Overview em inglês (aba SUPPLIER)">${esc(d.overview)}</textarea>
-        <span class="rot">Resumo do e-mail</span><input data-f="resumo" value="${esc(d.resumo)}" ${dis} class="${d._sug_rs ? "sug" : ""}" aria-label="Resumo para o assunto e o texto do e-mail">
-        ${ro() ? "" : `<span></span><span class="psd-eco-iab"><button type="button" class="psd-btn sm" data-sugerir ${d.descricao ? "" : "disabled"}>${ico("sparkles", "sm")}${ia.ok ? "Sugerir com IA" : "Sugerir o resumo"}</button>
-          ${ia.ok ? "" : `<small title="${esc(ia.motivo || "")}">${ia.ligada === false ? "IA desligada em Configurações: escreva o overview." : /chave/i.test(ia.motivo || "") ? "Falta a chave da API do Claude no .env: escreva o overview." : "IA indisponível: escreva o overview."}</small>`}</span>`}</div></div>`; };
+        <span class="rot">Overview (inglês)</span><textarea data-f="overview" rows="2" ${dis} class="${d.overview_fonte ? "sug" : ""}" aria-label="Overview em inglês (aba SUPPLIER)">${esc(d.overview)}</textarea>
+        <span class="rot">Resumo do e-mail</span><input data-f="resumo" value="${esc(d.resumo)}" ${dis} class="${d.resumo && d.resumo === d.resumo_auto ? "sug" : ""}" aria-label="Resumo para o assunto e o texto do e-mail">
+        ${ro() ? (d.overview_fonte ? `<span></span><span class="psd-eco-trad">${ovFonte()}</span>` : "") : `<span></span><span class="psd-eco-trad"><span data-ovf>${ovLead()}</span><a href="${esc(linkGoogle())}" target="_blank" rel="noopener" data-trad>Traduzir no Google</a> abre a página com o texto pronto.</span>
+          <span></span><span class="psd-eco-iab"><button type="button" class="psd-btn sm" data-sugerir ${d.descricao ? "" : "disabled"}>${ico(ia.ok ? "sparkles" : "languages", "sm")}${ia.ok ? "Sugerir com IA" : "Traduzir e resumir"}</button>
+          ${ia.ok ? "" : `<small title="${esc(ia.motivo || "")}">Sem a IA do Claude: a tradução vem do Google Tradutor.</small>`}</span>`}</div></div>`; };
   const faltamImp = () => { const its = itensCod().length ? itensCod() : [D().itens[0]]; return its.reduce((a, it) => a + C.impactos.filter(m => !it.imp[m.k]).length, 0); };
   const impBadge = () => { const f = faltamImp(), tot = (itensCod().length || 1) * C.impactos.length; return `<span data-impb>${f ? badge(`faltam ${f} de ${tot}`, "amber") : badge("completo", "green")}</span>`; };
   const impactosHtml = () => { const d = D(), dis = ro() ? "disabled" : "", its = D().itens.map((it, i) => [it, i]).filter(([it, i]) => it.code || i === 0);
@@ -252,7 +318,8 @@
   /* ---------- saída: arquivos, e-mail e o botão ---------- */
   const anexosPrev = () => { const d = D(), out = [];
     d.pares.forEach((p, n) => { const it = itensCod()[n] || itensCod()[0]; if (!it) return; const code = it.code_novo || it.code;
-      if (p.proposto.nome) out.push([nomeAnexo(code, d.fornecedor, p.proposto.forn_code || it.forn_novo, it.rev_nova, p.proposto.ext || ".pdf"), d.subir ? "novo, sobe para Desenhos" : "novo"]);
+      if (p.proposto.nome) { const mk = marcadoNo(n);
+        out.push([nomeAnexo(code, d.fornecedor, p.proposto.forn_code || it.forn_novo, it.rev_nova, mk ? ".png" : p.proposto.ext || ".pdf"), (mk ? "novo, com a medida marcada" : "novo") + (d.subir ? "; o limpo sobe para Desenhos" : "")]); }
       if (p.atual.nome) out.push([nomeAnexo(code, d.fornecedor, p.atual.forn_code || it.forn_atual, it.rev_atual, p.atual.ext || ".pdf"), "anterior"]); });
     return out; };
   const arqHtml = () => { const gerada = ro(), ext = n => esc((n.split(".").pop() || "").toUpperCase());
@@ -275,8 +342,10 @@
     const resumoFalta = f.length ? `${f.slice(0, 2).join("; ")}${f.length > 2 ? ` e mais ${f.length - 2}` : ""}` : "";
     return `${gerada ? `
           <div class="psd-eco-st">${ico(E.status === "rejeitada" ? "folder-x" : "folder-check", "sm")}<span>ECO ${esc(d.numero)} ${E.status === "rejeitada" ? "rejeitada" : "gerada"}${E.gerada_em ? ` em ${dmy(E.gerada_em)}` : ""}</span></div>
+          ${E.situacao === "enviada" ? `<div class="psd-eco-st env">${ico("send", "sm")}<span>Enviada ao Douglas em ${dmy(d.enviada_em)}</span><button type="button" class="psd-link" data-desenviar>Desfazer</button></div>` : ""}
           ${E.aviso ? notice(esc(E.aviso), "amber") : ""}
           <div class="psd-eco-bts"><button type="button" class="psd-btn prim" data-gmail>${ico("mail", "sm")}Abrir rascunho no Gmail</button><button type="button" class="psd-btn" data-anexos>${ico("folder-open", "sm")}Abrir pasta dos anexos</button>
+            ${E.situacao === "aguardando" ? `<button type="button" class="psd-btn" data-enviada>${ico("send", "sm")}Marcar como enviada</button>` : ""}
             <button type="button" class="psd-btn" data-pastag>${ico("folder", "sm")}Abrir a pasta no G:</button>${E.status === "gerada" ? `<button type="button" class="psd-btn" data-rejeitar>${ico("folder-x", "sm")}Marcar como rejeitada</button>` : ""}
             <button type="button" class="psd-btn" data-apartir>${ico("copy-plus", "sm")}Nova ECO a partir desta</button></div>`
       : `
@@ -293,16 +362,22 @@
       z.addEventListener("drop", e => { e.preventDefault(); z.classList.remove("sobre"); up(z.dataset.drop, e.dataTransfer.files[0]); });
       z.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); z.querySelector("input").click(); } }); });
     if (el.dataset.ligado) return; el.dataset.ligado = "1";          /* os ouvintes delegados ficam no #ecoc, uma vez só (a bancada redesenha o conteúdo) */
+    el.addEventListener("load", e => { if (e.target.tagName === "IMG") ajustarMk(); }, true);
     el.addEventListener("change", async e => {
       const t = e.target;
       if (t.dataset.up) return up(t.dataset.up, t.files[0]);
       if (t.matches("[data-subir]")) { D().subir = t.checked; vivosSaida(); return salvar({ subir: t.checked }); }
+      if (t.matches("[data-par]")) { if (ro()) return; await salvar({ par: t.checked }); bancada(); carregarDicas();
+        TW.toast(t.checked ? `${pl().code} voltou como 2º item.` : `${pl().code} saiu da ECO.`); return; }
+      if (t.dataset.medk) { const [k, c] = t.dataset.medk.split(":"), m = D().medidas[+k]; if (!m || ro()) return;
+        m[c] = t.value.trim(); return salvarMedidas(c === "nome"); }
       if (t.dataset.f) { const k = t.dataset.f; let v = t.value;
         if (k === "corpo") { v = v.trim() === corpoPadrao(D().resumo).trim() ? "" : v; D().corpo = v; return salvar({ corpo: v }); }
         if (ro()) return;
         D()[k] = v; if (k === "overview") D()._sug_ov = false; if (k === "resumo") D()._sug_rs = false;
         const p = salvar({ [k]: v });
-        if (k === "descricao" && v.trim() && !D().overview && !D().resumo) { await p; sugerir(false); }
+        if (k === "familia") { await p; todasMed = false; return bancada(); }
+        if (k === "descricao" && v.trim() && (!D().overview || D().overview === D().overview_auto)) { await p; sugerir(false); }
         if (k === "fornecedor") { await p; D().pares.forEach((_, i) => usarVigente(i)); carregarDicas(); }
         return; }
       if (t.dataset.it) { const [i, k] = t.dataset.it.split(":"), it = D().itens[+i]; if (!it || ro()) return;
@@ -317,7 +392,26 @@
       if (t.dataset.imps) { const [i, k] = t.dataset.imps.split(":"); escolher(+i, k, t.value); }
     });
     el.addEventListener("click", async e => {
+      const pm = e.target.closest("[data-mpar]");
+      if (pm && marcando != null && !ro()) {          /* marca da medida no ponto clicado do desenho novo (coordenadas da imagem, 0–1) */
+        const c = pm.querySelector(".psd-eco-mkc"), r = c.getBoundingClientRect(), x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height, m = D().medidas[marcando];
+        if (!m || x < 0 || x > 1 || y < 0 || y > 1) return;
+        m.pos = { ...(m.pos || {}), [pm.dataset.mpar]: [+x.toFixed(4), +y.toFixed(4)] }; marcando = null; return salvarMedidas(true); }
       const b = e.target.closest("button,[data-drop]"); if (!b) return;
+      if (b.hasAttribute("data-partira")) { await salvar({ par: false }); bancada(); TW.toast(`${pl().code} saiu da ECO.`); return; }
+      if (b.dataset.copiar) { try { await fila; E = await JS(`/${E.id}/desenho/${b.dataset.copiar}/proposto`, "POST", { copiar_de: 0 }); bancada(); } catch (x) { TW.erro(x); } return; }
+      if (b.dataset.medn) { const nome = b.dataset.medn, ms = D().medidas, k = ms.findIndex(m => !m.livre && m.nome.toUpperCase() === nome.toUpperCase());
+        if (k >= 0) { ms.splice(k, 1); if (marcando === k) marcando = null; } else ms.push({ n: ms.length + 1, nome, atual: "", nova: "", livre: false, pos: {} });
+        await salvarMedidas(true); if (k < 0) { const i = $(`[data-medk="${D().medidas.length - 1}:atual"]`); if (i) i.focus(); } return; }
+      if (b.hasAttribute("data-medlivre")) { D().medidas.push({ n: D().medidas.length + 1, nome: "", atual: "", nova: "", livre: true, pos: {} }); await salvarMedidas(true);
+        const i = $(`[data-medk="${D().medidas.length - 1}:nome"]`); if (i) i.focus(); return; }
+      if (b.hasAttribute("data-medtodas")) { todasMed = true; return bancada(); }
+      if (b.dataset.medx) { D().medidas.splice(+b.dataset.medx, 1); marcando = null; return salvarMedidas(true); }
+      if (b.dataset.medmarca) { marcando = +b.dataset.medmarca; bancada(); TW.toast("Clique no desenho novo onde está a medida (Esc cancela).", { tom: "info" }); return; }
+      if (b.hasAttribute("data-medcanc")) { marcando = null; return bancada(); }
+      if (b.dataset.medtira) { const m = D().medidas[+b.dataset.medtira]; if (m) m.pos = {}; return salvarMedidas(true); }
+      if (b.hasAttribute("data-enviada")) return enviada(false);
+      if (b.hasAttribute("data-desenviar")) return enviada(true);
       if (b.dataset.prio) { D().prioridade = b.dataset.prio; bancada(); return salvar({ prioridade: b.dataset.prio }); }
       if (b.dataset.imp) { const [i, k] = b.dataset.imp.split(":"); return escolher(+i, k, D().itens[+i].imp[k] === b.dataset.v ? "" : b.dataset.v); }
       if (b.dataset.sug) { const s = b.closest("[data-dica]"); if (s) return escolher(+s.dataset.dica.split(":")[0], b.dataset.sug, b.dataset.v); return; }
@@ -330,14 +424,14 @@
       if (b.dataset.tiraitem) { D().itens.splice(+b.dataset.tiraitem, 1); await salvarItens(); return bancada(); }
       if (b.hasAttribute("data-sugerir")) return sugerir(true);
       if (b.hasAttribute("data-gerar")) return gerar(false);
-      if (b.hasAttribute("data-gmail")) return gmail();
+      if (b.hasAttribute("data-gmail")) { gmail(); if (E.situacao === "aguardando") doca(E, true); return; }
       if (b.hasAttribute("data-anexos")) return abrirPasta({ id: E.id, anexos: true });
       if (b.hasAttribute("data-pastag")) return abrirPasta({ id: E.id });
       if (b.hasAttribute("data-rejeitar")) return rejeitar();
       if (b.hasAttribute("data-apartir")) return aPartir({ de_id: E.id });
       if (b.hasAttribute("data-descartar")) return descartar();
     });
-    el.addEventListener("keydown", e => { if (e.key === "Enter" && e.target.matches("input[data-f],input[data-it]")) { e.preventDefault(); e.target.blur(); } });
+    el.addEventListener("keydown", e => { if (e.key === "Enter" && e.target.matches("input[data-f],input[data-it],input[data-medk]")) { e.preventDefault(); e.target.blur(); } });
   }
   const vivosSaida = () => { const s = $("#ecosaida"); if (s) s.innerHTML = saidaHtml(); };
   /* impacto escolhido; o Estoque também sugere Production e Stock da aba SUPPLIER (A = segue; B = para e retrabalha) */
@@ -349,13 +443,15 @@
   async function sugerir(pedido) {
     const d = D(); if (!d.descricao.trim()) return;
     if (pedido && (d.overview || d.resumo) && !(await TW.confirmar({ titulo: "Trocar o overview e o resumo?", texto: "O que está escrito nos dois campos dá lugar à sugestão.", botao: "Trocar", icone: "sparkles" }))) return;
-    const b = $("[data-sugerir]"); if (b) { b.disabled = true; b.innerHTML = `${ico("loader-circle", "sm psd-gira")}Sugerindo…`; }
-    try { await fila; const r = await JS(`/${E.id}/textos`, "POST");
-      const patch = { resumo: r.resumo }; if (r.overview) patch.overview = r.overview;
-      Object.assign(d, patch, { _sug_ov: !!r.overview, _sug_rs: !!r.resumo }); await salvar(patch); bancada();
-      if (r.aviso) TW.toast(r.aviso, { tom: "aviso", titulo: "Sugestão sem a IA" });
-      else if (!r.overview) TW.toast("Resumo sugerido pela descrição. Escreva o overview em inglês.", { tom: "info" });
-    } catch (e) { TW.erro(e); bancada(); }
+    const b = pedido && $("[data-sugerir]"); if (b) { b.disabled = true; b.innerHTML = `${ico("loader-circle", "sm psd-gira")}Sugerindo…`; }
+    try { await fila; const r = await JS(`/${E.id}/textos`, "POST"), x = D(), auto = (v, a) => !v || v === a, patch = {};
+      /* pedido no botão: troca os dois; automático (descrição ou medida mudou): só o que está vazio ou ainda é do app, sem redesenhar (o foco fica) */
+      if (r.overview && (pedido || auto(x.overview, x.overview_auto))) { patch.overview = r.overview; patch.overview_fonte = r.fonte === "regra" ? "" : r.fonte; }
+      if (r.resumo && (pedido || auto(x.resumo, x.resumo_auto))) { patch.resumo = r.resumo; patch.resumo_sug = true; }
+      if (Object.keys(patch).length) await salvar(patch);
+      if (pedido) bancada();
+      if (r.aviso && !r.overview) TW.toast(`${esc(r.aviso)} <a class="psd-link" href="${esc(r.traduzir)}" target="_blank" rel="noopener">Traduzir no Google</a>`, { tom: "aviso", titulo: "Overview sem tradução automática", html: true, ms: 9000 });
+    } catch (e) { TW.erro(e); if (pedido) bancada(); }
   }
 
   /* ---------- gerar ---------- */
@@ -385,24 +481,34 @@
     marca(j, (g.anexos || []).length ? "ok" : "erro"); if ((g.copiados || []).length) pasta.classList.add("ok");
     await esperar(450);
     E = r; nLista = nLista == null ? null : nLista + 1; pintarAbas();
-    await msgFim(r); bancada();
+    bancada(); doca(r, false);
   }
-  const msgFim = r => new Promise(res => {
-    const g = r.gerou || {}, foi = (g.copiados || []).length, d = document.createElement("dialog");
-    d.className = "psd-confirm psd-vmsg" + (foi ? "" : " av");
-    d.innerHTML = `<div class="c-body"><span class="c-ico">${ico(foi ? "folder-check" : "triangle-alert", "lg")}</span><div class="min-w-0 flex-1">
-        <h3>ECO ${esc(r.dados.numero)} ${r.status === "rejeitada" ? "rejeitada" : "gerada"}</h3><p>${foi ? "Salva em" : "Os arquivos ficaram só no app."}</p>
-        ${foi ? `<div class="cam">${esc(camPartes().slice(0, -1).join(" › "))} › <b>${esc(camPartes().slice(-1)[0] || "")}</b></div>` : ""}
-        <ul>${(g.copiados || []).map(n => `<li>${ico("file", "sm")}<span>${esc(n)}</span><em>no G:</em></li>`).join("")}${(g.anexos || []).filter(n => !n.startsWith("F-101")).map(n => `<li>${ico("file", "sm")}<span>${esc(n)}</span><em>anexo</em></li>`).join("")}</ul>
-        ${r.aviso ? `<p class="c-note">${esc(r.aviso)}</p>` : ""}</div></div>
-      <div class="c-acts"><button type="button" class="psd-btn" data-f>Fechar</button><button type="button" class="psd-btn" data-anexos>${ico("folder-open", "sm")}Abrir pasta dos anexos</button><button type="button" class="psd-btn prim" data-gmail>${ico("mail", "sm")}Abrir rascunho no Gmail</button></div>`;
-    const fim = () => { d.close(); d.remove(); res(); };
-    d.addEventListener("cancel", e => { e.preventDefault(); fim(); });
-    d.addEventListener("click", e => { if (e.target === d || e.target.closest("[data-f]")) return fim();
-      if (e.target.closest("[data-gmail]")) { gmail(); return fim(); }
-      if (e.target.closest("[data-anexos]")) abrirPasta({ id: E.id, anexos: true }); });
-    document.body.appendChild(d); d.showModal(); d.querySelector("[data-gmail]").focus();
-  });
+  /* update 27 · Q7: no fim, a doca sobe de baixo (roteiro do IPI, cores do app): nº da ECO rolando e «Abrir rascunho no Gmail» com brilho;
+     depois de abrir o Gmail, pergunta se já enviou ao Douglas. Marcar = «Enviada» (o app só registra; nada é enviado por ele). */
+  function doca(r, pergunta) {
+    fecharDoca(); const g = r.gerou || {}, foi = (g.copiados || []).length, na = (g.anexos || []).filter(n => !n.startsWith("F-101")).length, rej = r.status === "rejeitada";
+    const el = docaEl = Object.assign(document.createElement("div"), { className: "psd-doca psd-eco-doca" }); el.setAttribute("role", "region");
+    const passo1 = () => `<div class="psd-dn"><span class="psd-dnum"><span class="v sobe">${esc(r.dados.numero)}</span></span><span class="psd-drot"><b>ECO ${rej ? "rejeitada" : "gerada"}</b>${foi ? "xlsx e pdf no G:" : "arquivos só no app"}${g.anexos ? `, ${na} anexo${na === 1 ? "" : "s"}` : ""}</span></div>
+      <div class="psd-dbt"><button type="button" class="psd-btn" data-danexos>${ico("folder-open", "sm")}Anexos</button><button type="button" class="psd-btn prim psd-dprim" data-dgmail>${ico("mail", "sm")}Abrir rascunho no Gmail</button><button type="button" class="psd-btn psd-dlimpa" data-dfecha aria-label="Fechar">${ico("x", "sm")}</button></div>`;
+    const passo2 = () => `<div class="psd-dn"><span class="psd-drot"><b>Enviou ao Douglas?</b>marque depois de enviar o e-mail</span></div>
+      <div class="psd-dbt"><button type="button" class="psd-btn psd-dlimpa" data-dfecha>Agora não</button><button type="button" class="psd-btn prim psd-dprim" data-denviada>${ico("check", "sm")}Marcar enviada</button></div>`;
+    const vai = p => { el.innerHTML = p === 2 ? passo2() : passo1(); el.setAttribute("aria-label", p === 2 ? "Enviou ao Douglas?" : `ECO ${r.dados.numero} ${rej ? "rejeitada" : "gerada"}`); const f = el.querySelector(".prim"); if (f) f.focus(); };
+    el.addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return;
+      if (b.hasAttribute("data-dfecha")) return fecharDoca();
+      if (b.hasAttribute("data-danexos")) return abrirPasta({ id: E.id, anexos: true });
+      if (b.hasAttribute("data-dgmail")) { gmail(); return rej ? fecharDoca() : vai(2); }
+      if (b.hasAttribute("data-denviada")) { fecharDoca(); return enviada(false); } });
+    el.addEventListener("keydown", e => { if (e.key === "Escape") fecharDoca(); });
+    document.body.appendChild(el); document.body.classList.add("psd-com-doca"); vai(pergunta ? 2 : 1);
+    if (r.aviso && !pergunta) TW.toast(r.aviso, { tom: "aviso", titulo: "Atenção" });
+  }
+  async function enviada(desfazer) {
+    try { await fila; E = await JS(`/${E.id}/enviada`, "POST", { desfazer }); if (aba !== "lista") bancada();
+      if (desfazer) { TW.toast(`ECO ${D().numero} voltou para «Aguardando o Doug».`); return; }
+      const t = TW.toast(`ECO ${esc(D().numero)} marcada como enviada. <button type="button" data-undo class="psd-link">Desfazer</button>`, { html: true, titulo: "Enviada ao Douglas", ms: 9000 });
+      t.querySelector("[data-undo]").onclick = () => { t.remove(); enviada(true); };
+    } catch (e) { TW.erro(e); }
+  }
   /* o rascunho abre no Gmail (texto, Para e Cc preenchidos); os 3 anexos ficam na pasta que abre junto, para arrastar */
   async function gmail() {
     if (!E.email) return; window.open(E.email.gmail, "_blank", "noopener");
@@ -424,8 +530,8 @@
   }
 
   /* ======================= ECOs do ano (pasta do G: e rascunhos do app) ======================= */
-  const SIT = { rascunho: ["Rascunho", "amber"], app: ["Aguardando o Doug", "blue"], pasta: ["Na pasta", "slate"], rejeitada: ["Rejeitada", "red"] };
-  const sit = l => l.status === "rascunho" ? "rascunho" : l.status === "rejeitada" ? "rejeitada" : l.id ? "app" : "pasta";
+  const SIT = { rascunho: ["Rascunho", "amber"], app: ["Aguardando o Doug", "blue"], enviada: ["Enviada", "green"], pasta: ["Na pasta", "slate"], rejeitada: ["Rejeitada", "red"] };
+  const sit = l => l.status === "rascunho" ? "rascunho" : l.status === "rejeitada" ? "rejeitada" : l.id ? (l.enviada ? "enviada" : "app") : "pasta";
   async function lista() {
     const el = $("#ecoc"); let st = { ano: new URLSearchParams(location.search).get("ano") || "", q: "", forn: "", sit: "" }, d = null;
     el.innerHTML = `<div id="ecobar"></div><div id="ecometa" class="mb-2 text-sm text-mute"></div><div id="ecolista">${TW.esqueleto(6)}</div>`;
