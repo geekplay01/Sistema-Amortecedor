@@ -416,6 +416,33 @@ Um cartão (`.psd-banc`): cabeçalho com o código, a descrição e os dados do 
   2 colunas (1 no celular); cotação `.am-cot` com «Escolhida» em pílula verde (uma só); rodapé fixo com Excluir (contorno vermelho, à esquerda),
   Cancelar e «Salvar pedido» (principal). Esc, Cancelar ou clique no fundo fecham e devolvem o foco. Substitui o diálogo antigo (`dlg`) só nesta tela.
 
+### 6.4l ECO (update 26, /frontend-design, maquete `maquetes/eco_maquete.html` aprovada em 08/12/2026; `telas/eco.js`, `.psd-eco*` em marca.css)
+- **Menu**: «ECO» em Desenvolvimento, entre Validação e Desenhos, com o ícone próprio `eco` (dois documentos e setas de troca, traço 1,75 como os Lucide).
+- **Abas** `.psd-seg` com `?aba=` (F-101 · ECO rápida · ECOs de &lt;ano&gt; com a contagem `.psd-vn`); a ECO rápida é a padrão. O rascunho aberto vai em `?e=<id>`.
+- **A troca** é o elemento que marca o módulo, e só ela tem ênfase: `.psd-eco-troca` = desenho vigente | meio | desenho novo. Cada lado é `.psd-eco-dz`
+  (rótulo + selo «de Desenhos»/«enviado», o desenho em `.psd-papel` 220 px com `object-fit:contain`, rodapé com código do fornecedor, REV e
+  «Desenhos»/«Trocar»/×); o novo tem a borda azul. O meio `.psd-eco-meio`: revisão antiga em cinza, seta num círculo `--b600`, revisão nova em Barlow 700 30 px
+  e o código do fornecedor «antigo → novo». Sem desenho, o lado é um `.psd-drop`.
+- **Cabeçalho** `.psd-eco-cab`: «ECO Nº» com o número em Barlow 700 26 px sobre um tracejado (é editável), prioridade em fichas S/A/B/C/D `.psd-eco-chips`
+  (marcada = `--b600`), elaborador em lista e o revisor em texto.
+- **Impactos** `.psd-eco-op`: um grupo de opções por coluna do F-101 (letra numa caixinha + rótulo curto; a legenda inteira no `title`). Vazio = borda tracejada
+  laranja. A dica dos dados `.psd-eco-dica` fica ao lado, em cinza; quando sugere um valor que ainda não foi marcado, fica âmbar com «Marcar S».
+- **Texto sugerido** (IA ou regra) fica em itálico azul (`.sug`) até ser editado.
+- **Coluna da direita** `.psd-eco-saida` (360 px, presa ao rolar): o que vai sair antes do clique — caminho no G:, os dois arquivos (`.psd-eco-arq` com a
+  etiqueta XLSX verde / PDF vermelha), os desenhos do e-mail e o rascunho do Gmail (Para, Cc «Time da ECO (n)», assunto e o texto editável). Embaixo, a chave
+  «Subir o desenho novo para Desenhos» (`.psd-switch`), «Gerar ECO &lt;nº&gt;» (principal, desabilitado enquanto falta algo) e o que falta em âmbar ao lado.
+- **Ao gerar**: os botões dão lugar às etapas e à pasta animada da Validação (`.psd-vsalva` + `.psd-vpasta`); no fim, a caixa `.psd-vmsg` com os arquivos
+  e «Abrir rascunho no Gmail» (principal), «Abrir pasta dos anexos» e «Fechar». Gerada, a coluna da direita vira os links dos arquivos e as ações
+  (Gmail, pastas, «Marcar como rejeitada», «Nova ECO a partir desta»); os campos ficam travados, só o texto do e-mail continua editável.
+- **F-101** `.psd-eco-folha`: a folha do modelo em papel branco nos dois temas (`--papel`, texto `#1B2238`), grade de 14 colunas com bordas `#9AA3B5`,
+  cabeçalhos `#E9EDF5`, células para escrever em azul-claro `#F3F7FF` com texto azul; impacto vazio = célula laranja-clara com «?». «ECO - PERFECT |
+  ECO - SUPPLIER» troca a folha (`.psd-seg sm`); na SUPPLIER, o que vem da PERFECT aparece como texto (espelho), como as fórmulas do modelo.
+- **Lista** `.psd-eco-tab`: barra de filtros padrão (busca, Fornecedor, Situação, Ano, «Nova ECO»), linhas agrupadas por mês (`tr.mes` em Barlow cinza),
+  nº em Barlow 700, situação em selo (Rascunho âmbar, Aguardando o Doug azul, Na pasta cinza, Rejeitada vermelho) e ações em botões-ícone `.psd-eco-ib`
+  32 px (abrir no app, abrir arquivo, abrir pasta, nova a partir desta).
+- **Começo** `.psd-eco-ini`: sem rascunho aberto, um `.psd-drop` grande «Solte o desenho novo do fornecedor», «Começar em branco» e os rascunhos do app.
+- Abaixo de 1180 px a coluna da direita desce; no celular (só consulta, aviso `.psd-mobaviso`) a troca e os impactos viram uma coluna.
+
 ### 6.5 Retorno e estados
 - Carregando: `PSDTW.esqueleto(linhas, kpis)` no lugar do conteúdo (preferir a texto «Carregando…»); `carregando()` para blocos pequenos.
 - Vazio: `PSDTW.empty(texto)` — frase curta com o que fazer.

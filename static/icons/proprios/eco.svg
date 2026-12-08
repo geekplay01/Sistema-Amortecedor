@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <!-- ECO (update 26): dois desenhos com as setas de troca — o desenho vigente dá lugar ao novo -->
+  <path d="M2.5 10.5A1.5 1.5 0 0 1 4 9h3.2L9.5 11.3v7.2A1.5 1.5 0 0 1 8 20H4a1.5 1.5 0 0 1-1.5-1.5z"/>
+  <path d="M14.5 5.5A1.5 1.5 0 0 1 16 4h3.2l2.3 2.3v7.2A1.5 1.5 0 0 1 20 15h-4a1.5 1.5 0 0 1-1.5-1.5z"/>
+  <path d="M4.5 6.2C6.4 3.9 9.4 3.3 12 4.4"/>
+  <path d="M12.3 2.2l.1 2.5-2.4.6"/>
+  <path d="M19.5 17.8c-1.9 2.3-4.9 2.9-7.5 1.8"/>
+  <path d="M11.7 21.8l-.1-2.5 2.4-.6"/>
+</svg>

@@ -1294,3 +1294,134 @@ dialog.psd-convite .psd-qr img{width:132px;height:132px}
 .psd-ulk>a:not([class]){font-weight:600;color:var(--b600);text-decoration:none;word-break:break-all;margin-right:auto}.psd-ulk>a:not([class]):hover{text-decoration:underline}
 [data-theme=dark] .psd-ulk>a:not([class]){color:var(--b300,#93b4ff)}
 .psd-ulk>button,.psd-ulk>a[class]{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
+
+/* ===== update 26 · ECO (DESIGN.md §6.4l): a «troca» Atual → Proposto é o elemento que marca o módulo; o resto fica quieto ===== */
+.psd-eco .psd-link{color:var(--cobalt);background:none;border:0;padding:0;cursor:pointer;display:inline-flex;align-items:center;gap:4px}
+.psd-eco :where(input:not([type=checkbox],[type=file],[type=search]),select,textarea){min-height:38px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--tx);font:15px/1.4 "Segoe UI",system-ui,sans-serif;padding:7px 11px;width:100%}
+.psd-eco :where(textarea){resize:vertical;line-height:1.5}
+.psd-eco :where(input,select,textarea):focus-visible{outline:none;border-color:var(--focus);box-shadow:0 0 0 2px color-mix(in srgb,var(--focus) 30%,transparent)}
+.psd-eco :where(input,select,textarea):disabled{background:var(--zebra);color:var(--tx);opacity:1;cursor:default}
+.psd-eco .sug{color:var(--t-blue-600);font-style:italic}[data-theme=dark] .psd-eco .sug{color:var(--cobalt)}
+.psd-eco-card{background:var(--card);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow)}
+.psd-eco h3{font:600 16px/1.2 var(--fontd);margin:0 0 10px;display:flex;align-items:center;gap:8px;color:var(--tx)}
+.psd-eco h4{font:600 14px/1.2 var(--fontd);margin:12px 0 8px;color:var(--mut)}
+.psd-eco .rot{font:600 13px/1.3 var(--fontd);color:var(--mut)}
+/* começo: soltar o desenho novo */
+.psd-eco-ini{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:20px;align-items:start}
+.psd-eco-ini > .psd-drop{min-height:300px;background:var(--card)}.psd-eco-ini > .psd-drop .psd-ico{width:40px;height:40px;color:var(--cobalt)}
+.psd-eco-ini-l{display:flex;flex-direction:column;gap:16px;align-items:flex-start}
+.psd-eco-rasc{width:100%}.psd-eco-rasc ul{list-style:none;margin:0;padding:0;border:1px solid var(--line);border-radius:12px;background:var(--card)}
+.psd-eco-rasc li{display:flex;align-items:center;gap:12px;padding:10px 12px;border-top:1px solid var(--line)}.psd-eco-rasc li:first-child{border-top:0}
+.psd-eco-rasc .n{font:700 16px/1 var(--fontd);font-variant-numeric:tabular-nums;min-width:3.2em}
+.psd-eco-rasc .m{flex:1;min-width:0;font-size:13.5px}.psd-eco-rasc .m small{display:block;color:var(--mut);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* ECO rápida */
+.psd-eco-rap{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:20px;align-items:start}
+.psd-eco-cab{display:flex;flex-wrap:wrap;align-items:center;gap:14px 20px;padding:14px 18px;border-bottom:1px solid var(--line)}
+.psd-eco-num{display:flex;align-items:baseline;gap:8px}.psd-eco-num .k{font:600 13px/1 var(--fontd);color:var(--mut);white-space:nowrap}
+.psd-eco .psd-eco-num input{width:5.2em;min-height:0;padding:0 0 2px;border:0;border-bottom:1.5px dashed color-mix(in srgb,var(--b500) 55%,transparent);border-radius:0;background:transparent;font:700 26px/1 var(--fontd);font-variant-numeric:tabular-nums}
+.psd-eco .psd-eco-num input:disabled{background:transparent;border-bottom-color:transparent}
+.psd-eco-pes{display:flex;align-items:center;gap:8px}.psd-eco .psd-eco-pes select{width:auto;min-height:34px;padding:4px 10px;font-size:14px}
+.psd-eco-chips{display:inline-flex;gap:4px}
+.psd-eco-chips button{width:32px;height:32px;display:grid;place-items:center;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--mut);font:700 13px/1 var(--fontd);cursor:pointer}
+.psd-eco-chips button:hover{color:var(--tx);background:var(--hover)}.psd-eco-chips button[aria-checked=true]{background:var(--b600);border-color:var(--b600);color:#fff}
+.psd-eco-chips button:disabled{cursor:default}.psd-eco-chips button:disabled:hover{background:var(--card)}.psd-eco-chips button[aria-checked=true]:disabled{background:var(--b600)}
+.psd-eco-rev{margin-left:auto;color:var(--mut);font-size:13px}.psd-eco-rev b{color:var(--tx);font-weight:600}
+.psd-eco-troca{display:grid;grid-template-columns:1fr 168px 1fr;padding:18px 18px 12px}
+.psd-eco-parn{grid-column:1/-1;margin:-4px 0 8px;font:600 13px/1 var(--fontd);color:var(--mut);display:flex;gap:12px;align-items:center}
+.psd-eco-dz{border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--card);display:flex;flex-direction:column;min-width:0}
+.psd-eco-dz.novo{border-color:color-mix(in srgb,var(--b500) 45%,var(--line))}
+.psd-eco-dz .t{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 12px;border-bottom:1px solid var(--line)}.psd-eco-dz .t .rot{color:var(--tx)}
+.psd-eco-dz .psd-papel{border:0;border-radius:0;height:220px;display:grid;place-items:center}
+.psd-eco-dz .psd-papel img{width:100%;height:100%;object-fit:contain}
+.psd-eco-dz .psd-drop{min-height:220px;border-radius:0;border-width:0;border-bottom:1px dashed var(--line);margin:0}
+.psd-eco-semd{height:220px;display:grid;place-items:center;color:var(--mut);font-size:13px;background:var(--zebra)}
+.psd-eco-dz .p{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 12px;font-size:12.5px;color:var(--mut);min-height:38px}
+.psd-eco-dz .p > span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.psd-eco-dz .p b{color:var(--tx);font-weight:600}
+.psd-eco-dz .acoes{display:flex;align-items:center;gap:10px;flex:none}
+.psd-eco-meio{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center;padding:0 8px}
+.psd-eco-meio .rv{font:700 30px/1 var(--fontd);font-variant-numeric:tabular-nums}.psd-eco-meio .rv s{text-decoration:none;color:var(--mut)}
+.psd-eco-meio .seta{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:var(--b600);color:#fff}
+.psd-eco-meio .cf{font-size:12px;color:var(--mut);line-height:1.5;word-break:break-word}.psd-eco-meio .cf b{display:block;color:var(--tx);font:600 13px/1.3 var(--fontd)}
+.psd-eco-recon{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;padding:0 18px 16px;font-size:13px}
+.psd-eco-recon .ok,.psd-eco-recon .av{display:inline-flex;align-items:center;gap:6px;font-weight:600}.psd-eco-recon .ok{color:var(--t-emerald-600)}.psd-eco-recon .av{color:var(--t-amber-700)}
+.psd-eco-recon .k{color:var(--mut)}.psd-eco-recon .sep{width:1px;height:16px;background:var(--line)}
+.psd-eco-recon label{display:inline-flex;align-items:center;gap:6px}.psd-eco .psd-eco-recon input{width:9rem;min-height:30px;padding:3px 9px;font-size:14px}
+.psd-eco-recon > .psd-link{margin-left:auto}
+.psd-eco-bloco{padding:16px 18px;border-top:1px solid var(--line)}
+.psd-eco-itens > summary{list-style:none;cursor:pointer}.psd-eco-itens > summary::-webkit-details-marker{display:none}
+.psd-eco-itens > summary h3{margin:0}.psd-eco-itens > summary h3::after{content:"";width:8px;height:8px;margin-left:2px;border-right:2px solid var(--mut);border-bottom:2px solid var(--mut);transform:rotate(-45deg);transition:transform .15s}
+.psd-eco-itens[open] > summary h3::after{transform:rotate(45deg)}.psd-eco-itens[open] > summary{margin-bottom:10px}
+.psd-eco-tw{overflow-x:auto}.psd-eco-tw table{border-collapse:collapse;width:100%;min-width:900px;font-size:13px}
+.psd-eco-tw th{font:600 12.5px/1.2 var(--fontd);color:var(--mut);text-align:left;padding:0 4px 6px;white-space:nowrap}.psd-eco-tw td{padding:3px 4px}
+.psd-eco .psd-eco-tw input{min-height:32px;padding:4px 8px;font-size:13.5px}.psd-eco .psd-eco-tw input.n{width:3.6em;text-align:center}
+.psd-eco-itens > .psd-link{margin-top:8px}
+.psd-eco-ia{display:grid;grid-template-columns:140px 1fr;gap:8px 14px;margin-top:12px;align-items:center}.psd-eco-ia .rot{text-align:right}
+.psd-eco-iab{display:flex;flex-wrap:wrap;align-items:center;gap:10px}.psd-eco-iab small{color:var(--mut);font-size:12.5px}
+.psd-eco-imp{display:grid;grid-template-columns:100px auto 1fr;gap:8px 14px;align-items:center}.psd-eco-imp .rot{color:var(--tx)}
+.psd-eco-op{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--card)}
+.psd-eco-op button{display:flex;align-items:center;gap:7px;height:36px;padding:0 12px;border:0;border-left:1px solid var(--line);background:transparent;font-size:13px;color:var(--tx);white-space:nowrap;cursor:pointer}
+.psd-eco-op button:first-child{border-left:0}.psd-eco-op button:hover{background:var(--hover)}.psd-eco-op button:disabled{cursor:default}.psd-eco-op button:disabled:hover{background:transparent}
+.psd-eco-op b{font:700 13px/1 var(--fontd);width:22px;height:22px;display:grid;place-items:center;border-radius:6px;background:var(--thead);color:var(--mut)}
+.psd-eco-op button[aria-checked=true]{background:color-mix(in srgb,var(--b500) 12%,var(--card))}.psd-eco-op button[aria-checked=true] b{background:var(--b600);color:#fff}
+.psd-eco-op.vazio{border-style:dashed;border-color:color-mix(in srgb,var(--pf-orange) 70%,var(--line))}
+.psd-eco-dica{font-size:12.5px;color:var(--mut);display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap}.psd-eco-dica .psd-ico{flex:none}
+.psd-eco-dica.a > span{color:var(--t-amber-700);font-weight:600}
+.psd-eco-forn{margin-top:14px;padding:12px 14px;border-radius:12px;background:var(--zebra);border:1px solid var(--line);display:grid;grid-template-columns:110px 1fr;gap:8px 12px;align-items:center;font-size:13px}
+.psd-eco-forn .k{color:var(--mut);font:600 13px/1.4 var(--fontd)}.psd-eco-forn select{font-style:italic}
+.psd-eco-up{display:flex;gap:8px}.psd-eco .psd-eco-up input:first-child{flex:1}.psd-eco .psd-eco-up input[type=date]{width:11rem;flex:none}
+/* coluna da direita: o que sai antes do clique */
+.psd-eco-saida,.psd-eco-lado{display:flex;flex-direction:column;gap:16px;position:sticky;top:12px}
+.psd-eco-saida .psd-eco-card,.psd-eco-lado .psd-eco-card{padding:16px}
+.psd-eco h3.mt{margin-top:16px}
+.psd-eco-cam{display:flex;flex-wrap:wrap;align-items:center;gap:4px;font-size:12.5px;color:var(--mut);margin:0 0 8px}.psd-eco-cam b{color:var(--tx);font-weight:600}
+.psd-eco-arq{display:flex;align-items:flex-start;gap:10px;padding:8px 0;border-top:1px solid var(--line);font-size:13px;color:var(--tx);text-decoration:none}
+.psd-eco-cam + .psd-eco-arq,h3 + .psd-eco-arq{border-top:0}
+a.psd-eco-arq:hover .nm{text-decoration:underline}a.psd-eco-arq > .psd-ico{margin-left:auto;color:var(--mut);flex:none}
+.psd-eco-arq .ex{font:700 11px/1 var(--fontd);min-width:34px;height:20px;padding:0 4px;border-radius:5px;display:grid;place-items:center;flex:none;margin-top:1px;background:color-mix(in srgb,var(--pf-red) 13%,transparent);color:var(--t-red-600)}
+.psd-eco-arq .ex.xlsx{background:color-mix(in srgb,var(--ok) 15%,transparent);color:var(--t-emerald-700)}
+.psd-eco-arq .nm{word-break:break-word;min-width:0}.psd-eco-arq .nm small{display:block;color:var(--mut);font-size:12px}
+.psd-eco-mail{font-size:13px}.psd-eco-mailc{display:grid;grid-template-columns:58px 1fr;gap:6px 10px}.psd-eco-mailc .k{color:var(--mut);font:600 13px/1.5 var(--fontd)}
+.psd-eco .psd-eco-mail textarea{margin-top:10px;background:var(--zebra);font-size:13px;line-height:1.55}
+.psd-eco-fim{display:flex;flex-direction:column;gap:12px}.psd-eco-fim .psd-switch{margin:0}
+.psd-eco-bts{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
+.psd-eco-falta{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--t-amber-700);font-weight:600}
+.psd-eco-st{display:flex;align-items:center;gap:8px;font:600 15px/1.3 var(--fontd);color:var(--tx)}.psd-eco-st .psd-ico{color:var(--t-emerald-600)}
+.psd-eco-desc{align-self:flex-start;color:var(--mut)!important;font-weight:500!important}
+.psd-eco-dl{display:grid;grid-template-columns:84px 1fr;gap:8px;padding:5px 0;border-top:1px solid var(--line);font-size:12.5px}.psd-eco-dl:first-of-type{border-top:0}.psd-eco-dl .k{color:var(--mut);font:600 12.5px/1.4 var(--fontd)}
+/* F-101 em papel: branco nos dois temas (--papel), células para escrever em azul */
+.psd-eco-f101{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:20px;align-items:start}
+.psd-eco-folhas{margin-bottom:12px}
+.psd-eco-folha{background:var(--papel);color:#1B2238;border-radius:6px;box-shadow:0 0 0 1px var(--line),var(--shadow);padding:18px 20px 16px;font:12.5px/1.3 "Segoe UI",system-ui,sans-serif;overflow-x:auto}
+.psd-eco-folha .gr{display:grid;grid-template-columns:repeat(14,minmax(48px,1fr));border-left:1px solid #9AA3B5;border-top:1px solid #9AA3B5;min-width:700px}
+.psd-eco-folha .gr > div{border-right:1px solid #9AA3B5;border-bottom:1px solid #9AA3B5;padding:4px 6px;min-height:30px;display:flex;align-items:center;min-width:0}
+.psd-eco-folha .h{background:#E9EDF5;font-weight:700}.psd-eco-folha .h.sm{font-size:11px;line-height:1.2}
+.psd-eco-folha .c{justify-content:center;text-align:center}
+.psd-eco-folha .tt{font:700 15px/1.25 var(--fontd);justify-content:center;text-align:center;letter-spacing:.01em}
+.psd-eco-folha .flogo{justify-content:center}.psd-eco-folha .flogo img{width:100%;height:auto;max-height:44px;object-fit:contain}
+.psd-eco-folha .x{font-weight:700}
+.psd-eco-folha .in{padding:2px}.psd-eco-folha .in.st{flex-direction:column;align-items:stretch;gap:2px}
+.psd-eco .psd-eco-folha .in input,.psd-eco .psd-eco-folha .in select,.psd-eco .psd-eco-folha .in textarea{min-height:26px;border:1.5px solid transparent;border-radius:3px;background:#F3F7FF;color:#2F4A8C;font:12.5px/1.3 "Segoe UI",system-ui,sans-serif;padding:3px 5px}
+.psd-eco .psd-eco-folha .in :is(input,select,textarea):focus-visible{border-color:#2F8FCB;background:#fff;color:#1B2238;box-shadow:none}
+.psd-eco .psd-eco-folha .in :is(input,select,textarea):disabled{background:transparent;color:#1B2238}
+.psd-eco .psd-eco-folha select.vz{background:#FFF6E5;color:#8A5200;font-weight:700}
+.psd-eco .psd-eco-folha .in select,.psd-eco .psd-eco-folha .in select:focus-visible{appearance:none;-webkit-appearance:none;padding-right:14px;text-overflow:ellipsis;cursor:pointer;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%235A6378' stroke-width='1.6' stroke-linecap='round'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 4px center;background-size:8px 5px}
+.psd-eco .psd-eco-folha .in select:disabled{background-image:none;padding-right:5px;cursor:default}
+.psd-eco .psd-eco-folha .in select[data-imps]{text-align:center;text-align-last:center;padding-left:2px}
+.psd-eco-folha .gr > .h.sm{font-size:9.5px;letter-spacing:-.01em;padding:3px 2px}
+.psd-eco-folha .fig{min-height:160px;justify-content:center;background:#fff;padding:6px}
+.psd-eco-figs{display:flex;gap:6px;width:100%;justify-content:center}.psd-eco-figs img{max-width:100%;max-height:220px;object-fit:contain;flex:1;min-width:0}
+.psd-eco-folha .psd-drop{min-height:120px;width:100%;color:#5A6378;border-color:#C9D0DC}.psd-eco-folha .psd-drop b{color:#1B2238}
+.psd-eco-folha > .psd-link{margin-top:10px;color:#2F4A8C}
+.psd-eco-folha .leg{font-size:11.5px;color:#5A6378;margin-top:12px;columns:2;column-gap:28px}.psd-eco-folha .leg p{margin:0 0 4px;break-inside:avoid}.psd-eco-folha .leg b{color:#1B2238}
+/* lista das ECOs do ano */
+.psd-eco-tab tr.mes td{background:var(--card)!important;font:600 13px/1 var(--fontd);color:var(--mut);padding:14px 16px 6px}
+.psd-eco-tab td{padding:8px 16px;vertical-align:middle;color:var(--tx)}.psd-eco-tab td.n{font:700 15px/1 var(--fontd);font-variant-numeric:tabular-nums}
+.psd-eco-tab td small{display:block;color:var(--mut);font-size:12px;max-width:22rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.psd-eco-tab tr[data-linha]{cursor:pointer}.psd-eco-tab tr[data-linha]:hover td{background:var(--hover)}
+.psd-eco-tab .rvs{font-variant-numeric:tabular-nums;white-space:nowrap}.psd-eco-tab .rvs s{text-decoration:none;color:var(--mut)}
+.psd-eco-acoes{display:flex;gap:6px;justify-content:flex-end}
+.psd-eco-ib{width:32px;height:32px;border-radius:8px;border:1px solid var(--line);display:grid;place-items:center;color:var(--mut);background:var(--card);cursor:pointer}
+.psd-eco-ib:hover{color:var(--tx);background:var(--hover)}.psd-eco-ib:focus-visible{outline:none;box-shadow:0 0 0 2px var(--focus)}
+.psd-ecomenu{max-width:26rem}
+@media (max-width:1180px){.psd-eco-rap,.psd-eco-f101,.psd-eco-ini{grid-template-columns:1fr}.psd-eco-saida,.psd-eco-lado{position:static}}
+@media (max-width:700px){.psd-eco-troca{grid-template-columns:1fr}.psd-eco-meio{flex-direction:row;padding:10px 0}.psd-eco-imp{grid-template-columns:1fr}.psd-eco-op{flex-wrap:wrap}.psd-eco-ia{grid-template-columns:1fr}.psd-eco-ia .rot{text-align:left}}

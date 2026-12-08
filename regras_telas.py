@@ -205,6 +205,32 @@ def lista():
             "(falta a assinatura dela; para a Mariana, também os que faltam enviar ou esperam a Prexx). Ao marcar, a barra sobe de baixo com o número e «Assinar N», "
             "«Enviar para a Prexx» e «Aprovado Prexx». Para a Mariana, os filtros «Enviar para a Prexx», «Esperando a Prexx» e «Pode assinar». "
             "Assinar em lote pede confirmação e tem «Desfazer»."]),
+        ("eco", "ECO", [
+            "ECO = notificação de alteração de engenharia de um desenho vigente, no formulário <b>F-101</b> (modelo REV.02 em <code>bases_exemplo\\ECO</code>): "
+            "aba «ECO - PERFECT» em português para a aprovação do Douglas e aba «ECO - SUPPLIER» em inglês para o fornecedor. As abas «F-101» e «ECO rápida» editam o mesmo rascunho.",
+            "<b>ECO rápida</b>: solte o desenho novo do fornecedor. O nome do arquivo dá código, fornecedor, código do fornecedor e revisão (como «AMD0128 - EWIN - DYF51676 - REV.05»); "
+            "o desenho vigente vem de Desenhos: o de maior revisão entre os do código cujo nome traz o mesmo fornecedor («Desenhos» troca por outro, «Trocar» envia um arquivo). "
+            "Descrição, posição em inglês (TRAS. LD/LE → REAR RH/LH) e código do fornecedor vêm do catálogo; o que já foi escrito fica.",
+            "<b>Nº da ECO</b>: o maior número das pastas «ECO &lt;ano&gt;» deste ano e do anterior (e das ECOs geradas no app) + 1; pode ser trocado. Ao gerar, o app confere de novo: se outro "
+            "arquivo usou o número nesse meio-tempo, propõe o seguinte livre antes de gravar.",
+            "<b>Impactos</b> (colunas I–N, legenda do F-101): nenhum vem marcado. Ao lado de cada um, os dados do app: estoque (Situação), vendas de 12 meses, embarques em trânsito sem chegada, "
+            "pedidos em aberto (pendente ou em trânsito), fornecedores cadastrados e garantias procedentes de 12 meses. Trânsito e Pedidos sugerem S ou N pelos dados («Marcar S»). "
+            "Estoque A sugere «No need to stop the current production» e «You can ship the stock from the old project»; B, «Stop the production immediately» e «Rework them». "
+            "<b>Last order</b> = o último pedido em aberto do item com esse fornecedor.",
+            "<b>Textos</b>: a descrição vai na aba PERFECT. O overview em inglês e o resumo do e-mail podem vir do Claude (Opus 5.5, Configurações › Regras de negócio, padrão ligada; só o texto da "
+            "descrição sai do PC); sem a IA, o resumo sai da própria descrição e o overview é digitado. Tudo continua editável.",
+            "<b>Gerar ECO</b> só com tudo preenchido (a lista do que falta fica ao lado do botão). Grava <b>F-101 ECO - &lt;nº&gt; - &lt;códigos&gt; - &lt;FORN&gt; - &lt;cód. fornecedor novo&gt; - REV.&lt;rr&gt;</b> "
+            "em .xlsx e .pdf (o PDF pelo Excel do PC, uma página por aba) na pasta do mês do dia da geração: <code>ECO - Control\\ECO &lt;ano&gt;\\&lt;AAAA.MM - Mês&gt;</code>, criada se faltar. "
+            "Arquivo de mesmo nome na pasta: o app pergunta antes de substituir. A ECO sai com X em «Aprovado».",
+            "Ao gerar, o desenho novo sobe para Desenhos (fonte «ECO», uma revisão acima da maior do código; desmarque «Subir o desenho novo para Desenhos» para não subir) e os anexos do e-mail "
+            "ficam numa pasta do app: o desenho novo e o anterior com o nome do padrão (<b>AMD0128 - EWIN - DYF51676 - REV.05.pdf</b>) e o PDF da ECO. Só o xlsx e o pdf vão para o G:.",
+            "<b>E-mail</b>: «Abrir rascunho no Gmail» abre a janela de escrever com Para (douglas.jose@perfectbrasil.com.br), Cc (Time da ECO, em Configurações › Regras de negócio), "
+            "assunto «ECO Nº &lt;n&gt; - &lt;código&gt; (&lt;resumo&gt;) - &lt;FORN&gt;» e o texto (Bom dia, Boa tarde ou Boa noite pela hora); a pasta dos anexos abre junto para arrastar. "
+            "Nada é enviado pelo app.",
+            "<b>Rejeitada</b>: «Marcar como rejeitada» refaz o xlsx e o pdf com X em «Rejeitado», no mesmo lugar e com o mesmo nome; o assunto ganha «REJEITADA». "
+            "Para uma nova alteração, «Nova ECO a partir desta»: mesmos itens e fornecedor, e o desenho novo de lá vira o vigente daqui.",
+            "<b>ECOs de &lt;ano&gt;</b>: os F-101 das pastas do mês (o xlsx e o pdf de mesmo nome viram uma linha) e os rascunhos do app. Situação: «Rascunho» (no app), «Aguardando o Doug» "
+            "(gerada pelo app), «Na pasta» (feita fora do app) e «Rejeitada»."]),
         ("amostras", "Compra de amostras", [
             "<b>Sugestões</b>: itens PERFECT em DESENVOLVIMENTO marcados PENDENTE COMPRAS, sem amostra comprada, fora do catálogo e com status diferente de ITEM RECEBIDO (só Amortecedor). "
             "Redesenvolvimento não tem sugestão: para comprar amostra de um item já desenvolvido, use «Nova amostra». Cada referência abre a consulta do menor preço.",

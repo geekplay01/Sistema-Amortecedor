@@ -601,5 +601,55 @@ Pedido: «Aprovação da Prexx vem antes, a mariana precisa deles para aprovar, 
   `prexx_itens` = falta enviar; saíram `pxp`/`pxok` de `sit`; `ensure` cria a coluna `ipi`. Texto do e-mail: «novos itens da PERFECT».
 - [x] Telas: `aprovacao_ipi.js` (r.px, chips, pílula, célula dela) e `telas/ipi.js` (linha da Prexx, cartão, ações em Em aprovação).
 - [x] Testes (`test_integration`), REGRAS_DE_NEGOCIO.md, DESIGN.md 6.4d, regras_telas.py.
-- [ ] Conferir na cópia (5055), commit e reinício do app real com aprovação do usuário.
+- [x] Conferido na cópia (5055); commit 52c4b4f; app real reiniciado (coluna `ipi` criada no banco real).
+
+## Update 26 (08/12/2026) — módulo ECO (F-101, alteração de desenho vigente)
+
+Pedido: módulo novo para ECO, na base da Validação, gerando Excel e PDF do F-101 na pasta do mês em
+`G:\Drives compartilhados\DESENVOLVIMENTO\CONTROLE\10 - PROJETOS (DESENHOS)\ECO - Control\ECO <ano>`; uma aba no formato atual e outra
+mais rápida (skills grilling e frontend-design).
+
+### Fatos levantados
+- Modelo: `ECO - Control\F-101 ECO MODEL - REV.02.xlsx`, abas «ECO - PERFECT» (área A1:N34, paisagem) e «ECO - SUPPLIER» (inglês, com fórmulas
+  ligadas à PERFECT). PERFECT: C3 nº, G3 prioridade (S/A/B/C, os arquivos usam D), C4 elaborador, G4 `=TODAY()`, C5 revisor, N4/N5 X
+  Aprovado/Rejeitado, C6 descrição, E7 fornecedor; linha 10 código/descrição, D Rv, E novo, H `=D+1`, I Estoque A/B, J Mercado D/E/F,
+  K Trânsito S/N, L Pedidos S/N, M Fornecedor S/N, N Garantia 1/2/3; Atual A13 / Proposto I13, imagens da linha 14; legenda 15–29; rodapé I34.
+  SUPPLIER: G3 Serious/High/Normal/Low; E6 visão geral em inglês; E7 Production (2 frases), E8 Stock (3 frases), E9 último pedido, H9 data;
+  linha 12 código/posição, C cód. fornecedor atual, E rev, H cód. novo, J `=E12+1`, K Observation; Current/New da linha 15.
+- Nomes reais: `F-101 ECO - <nº> - <códigos> - <FORN> - <cód forn> - REV.<rr>.xlsx/.pdf`; pastas `2026.01 - Janeiro` … `2026.12 - Dezembro`.
+  Última: 19608 (dezembro) → próxima 19609. ECOs com par LD/LE têm dois pares de imagens (ex.: 19594).
+- E-mail real da 19598 (25/11): assunto «ECO 19598 - AMD0128 (Medida entre o suporte e a capa protetora) - EWIN», para o Douglas Shiraishi
+  (`douglas.jose@`), 6 pessoas em cópia. Não há marcador «TIME» no Gmail (é grupo de contatos; o conector não lê contatos).
+
+### Decisões (grill, rodadas 1–3, todas aceitas)
+| # | Tema | Decisão |
+|---|---|---|
+| Q1 | Itens | Qualquer código (amortecedor, PP, FECT, BDJ…); preenche o que o app conhece, o resto digitado |
+| Q2 | Pessoas | Elaborador em lista com «Italo Cuellas» primeiro (Kenzo Kian, Ana Júlia Barreto, Pedro Morais, Leticia Lemos); revisor sempre Douglas Shiraishi |
+| Q3 | Número | Maior nº nas pastas do ano + 1, editável; confere de novo antes de gravar |
+| Q4 | Modelo | Gerado do F-101 REV.02 real, fiel (duas abas, fórmulas, listas, legenda) |
+| Q5 | Desenhos | «Atual» = revisão vigente em Desenhos (trocável); «Proposto» enviado (PDF/imagem); um par, «+ outro par» |
+| Q6 | Inglês | Descrição traduzida pela IA (como a Validação), editável; posição do catálogo (TRAS. LD/LE → REAR RH/LH); Production/Stock pelas frases do modelo; último pedido = último em Pedidos em aberto daquele item com aquele fornecedor (`MP-<código>`) |
+| Q7 | Impactos | Nada pré-marcado; cada impacto em branco com as opções da legenda; o app mostra dicas dos dados (pedidos em aberto, trânsito, estoque); gerar exige todos marcados |
+| Q8 | Pasta | `ECO <ano>\<AAAA.MM - Mês>` do dia em que gera; cria pasta se faltar; pergunta antes de sobrescrever; PDF pelo Excel do PC; testes redirecionam a pasta |
+| Q9 | Desenhos | O Proposto sobe para Desenhos como revisão nova (marcado por padrão); a ECO fica no histórico do app |
+| Q10 | Abas | «F-101» = formulário que imita o papel; «ECO rápida» = arrastar desenho atual e novo, o app reconhece código/rev/fornecedor e preenche tudo, descrição em uma linha, impactos, gerar. Mesmos arquivos. Lógica da rápida revista ao máximo |
+| Q11 | Lista | ECOs do ano (lidas da pasta) com busca, abrir PDF e «Nova ECO a partir desta», junto das duas abas |
+| Q12 | Menu | «ECO» no menu lateral, ícone de dois documentos com seta de troca |
+| Q13 | E-mail | Gmail: o app abre o rascunho (texto) e a pasta com os 3 arquivos para arrastar; nada é enviado sozinho |
+| Q14/Q19 | Para | Douglas Shiraishi, `douglas.jose@perfectbrasil.com.br` |
+| Q15/Q21 | Assunto | «ECO Nº <nº> - <código> (<resumo>) - <FORN>», fornecedor como nos arquivos (EWIN, ZS, XGM); resumo sugerido pela IA e editável; saudação pela hora |
+| Q16 | Anexos | Desenho novo `AMD0128 - EWIN - DYF51676 - REV.05.pdf`, anterior `… - REV.04.pdf`, guardados numa pasta do app (não no G:); no G: só o xlsx e o pdf da ECO |
+| Q17 | Aprovação | Gerada com X em Aprovado; se o Doug rejeitar, marca «Rejeitada» no histórico e gera de novo com X em Rejeitado |
+| Q20 | Cópia («TIME») | As 6 pessoas da cópia da ECO 19598 (sem o Kleber), gravadas como «Time da ECO», editáveis em Configurações |
+| Q22 | Marcador | O app não mexe no Gmail; o usuário aplica o marcador «ECO» depois de enviar |
+
+### Checkpoints
+- [x] Grill fechado (rodadas 1–3).
+- [x] Maquete das telas (lista, F-101, ECO rápida, menu) nos dois temas, aprovada («Aprovo, pode programar», `maquetes/eco_maquete.html`).
+- [x] `eco.py` (tabela `ecos`), rotas `/api/eco…`, tela `telas/eco.js` (abas F-101 · ECO rápida · ECOs do ano), menu com o ícone `eco`, `.psd-eco*` em marca.css,
+  Configurações › Regras de negócio («Sugerir textos da ECO com o Claude» e «Time da ECO»). Tabela `ecos` criada sob demanda (`eco.ensure`).
+- [x] `tests/test_eco.py` (regras, fluxo completo com dublê do Claude e G: falso); REGRAS §14, DESIGN §6.4l, regras_telas «eco».
+- [x] Suíte inteira verde (10/10), mapa do código, conferido na cópia: ECO 19609 (AMD0128, E-WIN) gerada com xlsx + PDF pelo Excel do PC em «2026.12 - Dezembro», anexos, link do Gmail (Para, 6 em Cc, assunto), Rejeitar (X em Rejeitado, assunto «REJEITADA»), «Nova ECO a partir desta» (19610, REV.05→06), lista com busca, F-101 e rápida no claro e no escuro. Corrigido na conferência: logo da folha (classe `.logo` colidia com a do app → `.flogo`), folha cabendo na coluna, selects da folha sem a seta nativa que cortava a letra, «Forn.» no cabeçalho, resumo em minúscula no meio da frase do e-mail (`meio_frase`).
+- [ ] Commit e reinício do app com aprovação.
 

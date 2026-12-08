@@ -38,7 +38,7 @@
     <a class="gear" href="/configuracoes" aria-label="Configurações">{{ ico("settings") }}</a></header>
   <main id="psd-main" class="max-w-none flex-1 overflow-y-auto p-8">
     <div class="ptitle-row"><h2 class="ptitle">{{ cur[1] }}</h2>{% if cur[0] in regras_slugs %}<a class="ptitle-regras" href="/configuracoes#telas-{{ cur[0] }}" title="Como esta tela calcula e o que entra nela">{{ ico("info", "sm") }}Regras da tela</a>{% endif %}</div>
-    {% if cur[0] in ('validacao', 'damping', 'desenhos', 'atualizacao') %}<div class="psd-mobaviso" role="note">{{ ico("info", "sm") }}<span>No celular esta tela é só para consulta. Para trabalhar nela, use o computador.</span></div>{% endif %}{# update 11: só aparece em tela pequena #}
+    {% if cur[0] in ('validacao', 'eco', 'damping', 'desenhos', 'atualizacao') %}<div class="psd-mobaviso" role="note">{{ ico("info", "sm") }}<span>No celular esta tela é só para consulta. Para trabalhar nela, use o computador.</span></div>{% endif %}{# update 11: só aparece em tela pequena #}
     {% if cur[0]=='dashboard' %}
     <div id="empty" class="notice" hidden>Nenhum dado cadastrado ainda. Importe uma base na página <a href="/importacao">Importação de Excel</a> para preencher estes indicadores.</div>
     <section class="cards compactc psd-atl" aria-label="Atalhos">
@@ -59,7 +59,7 @@
     <script src="{{ url_for('static', filename='js/core.js') }}"></script>
     {% if cur[0] in ('garantia', 'vendas') %}<script src="{{ url_for('static', filename='js/brasil_uf.js') }}"></script>{# contorno dos estados (IBGE) para os mapas da Garantia e de Vendas #}{% endif %}
     {# uma tela por arquivo (static/js/telas); cada uma se registra com PSD.tela(slug, desenhar) #}
-    {% for t in ['dashboard', 'catalogo','produtos', 'desenvolvimento', 'metas', 'desenhos', 'damping', 'amostras', 'envio', 'lados', 'brands', 'anomalias', 'garantia', 'estoque', 'pendencias', 'fontes', 'configuracoes', 'atualizacao', 'guia', 'item', 'cobertura', 'validacao', 'ipi'] %}
+    {% for t in ['dashboard', 'catalogo','produtos', 'desenvolvimento', 'metas', 'desenhos', 'damping', 'amostras', 'envio', 'lados', 'brands', 'anomalias', 'garantia', 'estoque', 'pendencias', 'fontes', 'configuracoes', 'atualizacao', 'guia', 'item', 'cobertura', 'validacao', 'ipi', 'eco'] %}
     <script src="{{ url_for('static', filename='js/telas/' ~ t ~ '.js') }}"></script>
     {% endfor %}
     <script>PSD.iniciar();</script>

@@ -44,6 +44,7 @@ PAGES = [
  ("desenvolvimento", "Desenvolvimento", "amortecedor", 3),
  ("redesenvolvimento", "Redesenvolvimento", "rotate-ccw", 3),
  ("validacao", "Validação", "clipboard-check", 24),          # etapa 24: validação de desenho (PERFECT × fornecedor) que gera o F-008
+ ("eco", "ECO", "eco", 24),          # update 26: notificação de alteração de engenharia (F-101) de um desenho vigente
  ("amostras", "Compra de amostras", "shopping-cart", 3),
  ("damping", "Damping force", "activity", 3),
  ("monitoramento-ipi", "Monitoramento de IPI", "file-spreadsheet", 24),          # update 9: aprovação do IPI dos itens em desenvolvimento
@@ -69,7 +70,7 @@ CARDS = [  # chave, rótulo, destino, dica — produtos, DES e R-D ficam só na 
 PRIMARY = ["metas", "pedidos-aberto", "vendas", "estoque", "garantia"]     # menu fixo da sidebar (Metas & Validação · Pedidos em Aberto · Vendas (Curva A) · Estoque · Garantia)
 # Menu na ordem do FLUXO do produto: desenvolve → compra amostra → entra no catálogo → compra/importa → vende. Update 23: cada grupo tem ícone (sem número)
 MENU = [("Visão geral", "eye", ["dashboard", "brands"]),
-        ("Desenvolvimento", "lightbulb", ["desenvolvimento", "redesenvolvimento", "validacao", "desenhos", "damping", "monitoramento-ipi"]),
+        ("Desenvolvimento", "lightbulb", ["desenvolvimento", "redesenvolvimento", "validacao", "eco", "desenhos", "damping", "monitoramento-ipi"]),
         ("Amostras", "caixa-amortecedor", ["amostras", "envio"]),
         ("Catálogo", "layers", ["pesquisa", "produtos", "aplicacoes", "lados", "comparacao", "cobertura", "anomalias"]),
         ("Compras", "ship", ["fob"]),
@@ -584,6 +585,81 @@ def api_val_arquivo(vid, tipo):
     if not p: abort(404)
     return send_file(p, as_attachment=True, download_name=nome)
 
+# ---- ECO (update 26): F-101 de alteração de desenho vigente; xlsx e pdf na pasta do mês, rascunho do e-mail no Gmail ----
+import eco
+@app.get("/api/eco/config")
+@_val
+def api_eco_config(): return jsonify(eco.config())
+@app.get("/api/eco")
+@_val
+def api_eco_lista(): return jsonify(eco.listagem(request.args.get("ano")))
+@app.post("/api/eco")
+@_val
+def api_eco_novo():
+    b = request.get_json(force=True, silent=True) or {}
+    if b.get("de_id") or b.get("de_arquivo"): return jsonify(id=eco.nova_a_partir(_quem(), eid=b.get("de_id"), rel=b.get("de_arquivo")))
+    return jsonify(id=eco.novo(_quem()))
+@app.get("/api/eco/item/<path:code>")
+@_val
+def api_eco_item(code): return jsonify(eco.item(code, request.args.get("fornecedor") or ""))
+@app.get("/api/eco/dicas/<path:code>")
+@_val
+def api_eco_dicas(code): return jsonify(eco.dicas(code, request.args.get("fornecedor") or ""))
+@app.get("/api/eco/<int:eid>")
+@_val
+def api_eco_obter(eid): return jsonify(eco.obter(eid))
+@app.patch("/api/eco/<int:eid>")
+@_val
+def api_eco_salvar(eid): return jsonify(eco.salvar(eid, request.get_json(force=True) or {}))
+@app.delete("/api/eco/<int:eid>")
+@_val
+def api_eco_descartar(eid): eco.descartar(eid); return jsonify(ok=True)
+@app.post("/api/eco/<int:eid>/desenho/<int:i>/<lado>")
+@_val
+def api_eco_desenho(eid, i, lado):
+    f = request.files.get("file")
+    if f and f.filename: return jsonify(eco.enviar_desenho(eid, i, lado, f))
+    b = request.get_json(force=True, silent=True) or {}
+    if b.get("file_id") and lado == "atual": return jsonify(eco.usar_desenho(eid, i, b["file_id"]))
+    raise ValueError("Escolha o arquivo do desenho.")
+@app.delete("/api/eco/<int:eid>/desenho/<int:i>/<lado>")
+@_val
+def api_eco_desenho_tirar(eid, i, lado): return jsonify(eco.tirar_desenho(eid, i, lado))
+@app.get("/api/eco/<int:eid>/img/<int:i>/<lado>.jpg")
+def api_eco_img(eid, i, lado):
+    try: p = eco.imagem(eid, i, lado)
+    except LookupError: p = None
+    if not p: abort(404)
+    r = send_file(p, mimetype="image/jpeg"); r.headers["Cache-Control"] = "private, max-age=604800" if request.args.get("u") else "no-store"
+    return r
+@app.post("/api/eco/<int:eid>/textos")
+@_val
+def api_eco_textos(eid): return jsonify(eco.sugerir_textos(eid))
+@app.get("/api/eco/<int:eid>/destino")
+@_val
+def api_eco_destino(eid): return jsonify(eco.destino(eid))
+@app.post("/api/eco/<int:eid>/gerar")
+@_val
+def api_eco_gerar(eid):
+    b = request.get_json(force=True, silent=True) or {}; return jsonify(eco.gerar(eid, _quem(), sobrescrever=bool(b.get("sobrescrever"))))
+@app.post("/api/eco/<int:eid>/rejeitar")
+@_val
+def api_eco_rejeitar(eid): return jsonify(eco.rejeitar(eid, _quem()))
+@app.post("/api/eco/pasta/abrir")
+@_val
+def api_eco_pasta():
+    b = request.get_json(force=True, silent=True) or {}; eco.abrir_pasta(b.get("id"), b.get("rel"), bool(b.get("anexos"))); return jsonify(ok=True)
+@app.get("/api/eco/arquivo")
+@_val
+def api_eco_arquivo():
+    p = eco.arquivo(request.args.get("rel"))
+    return send_file(p, as_attachment=request.args.get("baixar") == "1", download_name=os.path.basename(p))
+@app.get("/api/eco/<int:eid>/arquivo/<path:nome>")
+@_val
+def api_eco_arquivo_app(eid, nome):
+    p = eco.arquivo_app(eid, nome)
+    return send_file(p, as_attachment=request.args.get("baixar") == "1", download_name=os.path.basename(p))
+
 # ---- Plotly servido localmente (pip install plotly) — sem CDN, funciona atrás do firewall da empresa ----
 @app.get("/vendor/plotly.min.js")
 def vendor_plotly():
@@ -616,7 +692,9 @@ def api_pipe_runs():
 @app.get("/api/settings")
 def api_settings():
     admin_only(); return jsonify(only_description=rules.only_desc(), goal_valid_user=rules.valid_user(), goal_basis=rules.goal_basis(), leadtime_meta_dias=__import__("leadtime").meta_dias(), validacao_ia=rules.validacao_ia(),
-                                 defaults={"only_description": "AMORTECEDOR", "goal_valid_user": "ITALOC", "goal_basis": "validacao", "leadtime_meta_dias": 180, "validacao_ia": False})
+                                 eco_ia=eco.ia_ligada(), eco_time="\n".join(eco.time_eco()),
+                                 defaults={"only_description": "AMORTECEDOR", "goal_valid_user": "ITALOC", "goal_basis": "validacao", "leadtime_meta_dias": 180, "validacao_ia": False,
+                                           "eco_ia": True, "eco_time": "\n".join(eco.TIME_PADRAO)})
 @app.put("/api/settings")
 def api_settings_set():
     admin_only(); b = request.get_json(force=True) or {}; u = (auth.current_user() or {}).get("username")
@@ -635,8 +713,16 @@ def api_settings_set():
         if not 30 <= v <= 720: return jsonify(error="Meta de lead time inválida (use de 30 a 720 dias; padrão 180 = 6 meses)."), 400
         rules.set_setting("leadtime_meta_dias", str(v), u)
     if "validacao_ia" in b: rules.set_setting("validacao_ia", "1" if str(b["validacao_ia"]).strip().lower() in ("1", "true", "sim", "on") else "0", u)      # etapa 24: leitura pelo Claude (padrão desligada)
+    if "eco_ia" in b: rules.set_setting("eco_ia", "1" if str(b["eco_ia"]).strip().lower() in ("1", "true", "sim", "on") else "0", u)      # update 26: tradução e resumo da ECO pelo Claude (padrão ligada)
+    if "eco_time" in b:          # update 26: «Time da ECO» = cópia do e-mail
+        import re as _re
+        lst = [x.strip().lower() for x in _re.split(r"[\s,;]+", str(b["eco_time"] or "")) if x.strip()]
+        ruins = [x for x in lst if not _re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", x)]
+        if ruins: return jsonify(error=f"E-mail inválido no Time da ECO: {ruins[0]}"), 400
+        rules.set_setting("eco_time", "\n".join(dict.fromkeys(lst)), u)
     db.rebuild_flags_view(); _memo.clear()
-    return jsonify(only_description=rules.only_desc(), goal_valid_user=rules.valid_user(), goal_basis=rules.goal_basis(), leadtime_meta_dias=__import__("leadtime").meta_dias(), validacao_ia=rules.validacao_ia())
+    return jsonify(only_description=rules.only_desc(), goal_valid_user=rules.valid_user(), goal_basis=rules.goal_basis(), leadtime_meta_dias=__import__("leadtime").meta_dias(), validacao_ia=rules.validacao_ia(),
+                   eco_ia=eco.ia_ligada(), eco_time="\n".join(eco.time_eco()))
 
 # ---- Metas e validações ----
 @app.get("/api/goals")
