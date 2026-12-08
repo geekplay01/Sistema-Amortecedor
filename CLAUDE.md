@@ -8,6 +8,11 @@ App Flask de uso interno (um usuário, um PC Windows) para amortecedores PERFECT
 - Textos que explicam uma tela não vão na tela: ficam em `regras_telas.py` (Configurações › Regras das telas; a tela mostra só o link «Regras da tela»).
 - **Design:** antes de qualquer mudança visual (cor, layout, componente, gráfico, texto de interface), leia [`DESIGN.md`](DESIGN.md) e siga-o. Decisão de design nova ou que muda uma regra de lá entra no `DESIGN.md` no mesmo commit.
 
+## Modo de trabalho
+
+- **Ponytail (nível full) em toda sessão:** siga `.claude/skills/ponytail/SKILL.md`, a menor mudança que resolve a tarefa inteira. Ele corta código e texto sobrando, nunca os passos do projeto: perguntas antes do pedido, maquete antes de mudança visual, REGRAS/DESIGN/`regras_telas.py`, testes verdes antes do commit, mapa graphify.
+- **Agente pela complexidade:** busca só de leitura em vários arquivos → `explorador` (Haiku). Mudança com especificação já fechada (CSS, coluna de Excel, texto, documentação) → `executor` (Sonnet), e a sessão principal confere o resultado. Perguntas, regra de negócio, design e conferência final ficam na sessão principal. Edição pequena, de poucos arquivos, também fica nela: o agente começa sem o contexto da conversa.
+
 ## Rodar e testar
 
 - Python: sempre `.venv\Scripts\python.exe` (o Python global não tem pandas). Não há pytest nem node.
