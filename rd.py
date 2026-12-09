@@ -238,7 +238,7 @@ def flag_counts(kind, f=None):
 
 def detail(kind, code):
     cols = ",".join(f"{c} s_{k}" for k, c, _ in statuses.SUBS)
-    rows = q(f"SELECT make,vehicle,application_text,year_from,year_to,status,{cols},supplier,substr(sample_bought,1,10) bought,substr(sample_sent,1,10) sent,description,product_id,curtiu,nao_curtiu FROM rd_projects WHERE code=? AND suggestion=? ORDER BY make,vehicle,year_from", (code, kind))
+    rows = q(f"SELECT make,vehicle,application_text,year_from,year_to,year_note,status,{cols},supplier,substr(sample_bought,1,10) bought,substr(sample_sent,1,10) sent,description,product_id,curtiu,nao_curtiu FROM rd_projects WHERE code=? AND suggestion=? ORDER BY make,vehicle,year_from", (code, kind))
     if not rows: return None
     for r in rows: r["subs"] = [{"k": k, "l": lab, "v": v} for k, _, lab in statuses.SUBS for v in statuses.split_sub(r.pop("s_" + k))]
     pid = max([r["product_id"] for r in rows if r["product_id"]] or [0])

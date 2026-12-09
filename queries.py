@@ -153,7 +153,7 @@ def ficha(pid):
     p["components"] = P("SELECT component_code,component_desc,seq,qty,date_from,date_to FROM product_components WHERE product_id=? ORDER BY seq")
     p["certificates"] = P("SELECT c.inmetro_number,c.family,c.cert_description,s.name source FROM certificates c LEFT JOIN sources s ON s.id=c.source_id WHERE c.product_id=?")
     p["supplier_items"] = P("SELECT supplier_name,erp_code,item_type,supplier_code,supplier_code2 FROM supplier_items WHERE product_id=?")
-    p["rd"] = P("SELECT code,suggestion,status,drawing_substatus,validation_substatus,supplier,make,vehicle,application_text,year_from,year_to FROM rd_projects WHERE product_id=?")
+    p["rd"] = P("SELECT code,suggestion,status,drawing_substatus,validation_substatus,supplier,make,vehicle,application_text,year_from,year_to,year_note FROM rd_projects WHERE product_id=?")
     p["pendencies"] = P("SELECT id,kind,field,description,status FROM pendencies WHERE product_id=? ORDER BY status,kind")
     p["equivalences"] = P("""SELECT e.id,e.score,e.confidence,e.status,pa.perfect_code a_code,pb.perfect_code b_code FROM equivalence_suggestions e
         JOIN products pa ON pa.id=e.product_a JOIN products pb ON pb.id=e.product_b WHERE e.product_a=? OR e.product_b=? ORDER BY e.score DESC""", 2)
@@ -175,7 +175,7 @@ def applications(f):
     st.update({("side", "direito"): sd.get("direito", 0) + sd.get("ambos", 0), ("side", "esquerdo"): sd.get("esquerdo", 0) + sd.get("ambos", 0), ("side", "sem"): sd.get("sem", 0)})
     return {"total": k["n"], "size": size, "kpis": {"products": k["products"], "makes": k["makes"], "models": k["models"]},
             "stats": {f"{g}:{v}": st.get((g, v), 0) for g, vs in (("axle", ("dianteiro", "traseiro", "sem")), ("side", ("direito", "esquerdo", "sem"))) for v in vs},
-            "rows": q(f"SELECT a.id,a.make,a.model,a.version,a.application_text,a.year_from,a.year_to,a.axle,a.side,p.id product_id,p.perfect_code,p.description,p.catalog_position {b} ORDER BY a.make,a.model,a.year_from LIMIT {size} OFFSET {off}", p)}
+            "rows": q(f"SELECT a.id,a.make,a.model,a.version,a.application_text,a.year_from,a.year_to,a.year_note,a.axle,a.side,p.id product_id,p.perfect_code,p.description,p.catalog_position {b} ORDER BY a.make,a.model,a.year_from LIMIT {size} OFFSET {off}", p)}
 
 PEND_STATUS = ("aberta", "resolvida", "ignorada")
 def pendencies(f):

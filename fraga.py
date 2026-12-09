@@ -89,6 +89,7 @@ def load(path, name, confirm, conn):
     conn.execute(f"DELETE FROM {tbl}")
     if k == "lancamentos":
         conn.executemany("INSERT INTO fraga_veiculos(codigo_fraga,marca,veiculo,modelo,ano_venda,inicio,fim,status,classificacao,frota,frota_ano,source_file) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)", [(*r, name) for r in rows])
+        import anos; anos.preencher(conn)          # update 29: o ano final derivado acompanha a Fraga nova
         msgs = [f"{len(rows)} linha(s) de veículo × ano de venda; frota de {rows[0][-1] if rows else '—'} ({sum(r[9] for r in rows):,.0f} veículos)".replace(",", ".")]
     else:
         conn.executemany("INSERT INTO fraga_pecas(codigo_fraga,ano_venda,marca,veiculo,frota,perfect,cofap,classificacao,modelo,source_file) VALUES(?,?,?,?,?,?,?,?,?,?)", [(*r, name) for r in rows])

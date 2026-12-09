@@ -28,8 +28,15 @@
       <div id="ak" class="grid grid-cols-2 gap-4 lg:grid-cols-4"></div>
       <div id="abar"></div>
       <div id="am" class="text-sm text-mute"></div>
-      <div id="at"></div><div id="ap" class="flex items-center justify-center gap-3 text-sm text-mute"></div>
+      <div class="psd-apl3d"><div class="min-w-0"><div id="at"></div><div id="ap" class="mt-3 flex items-center justify-center gap-3 text-sm text-mute"></div></div><div id="a3d"></div></div>
     </div>`;
+    /* update 29 · Q7: a linha escolhida aparece no carro-base da montadora (posicao3d.js) */
+    const p3 = window.PSD3D ? PSD3D.painel($("#a3d")) : null;
+    const escolher3d = i => { const a = d && d.rows[i]; if (!a || !p3) return;
+      $("#at").querySelectorAll("tr[data-apl]").forEach(t => { const on = +t.dataset.apl === i; t.classList.toggle("psd-sel3d", on); t.setAttribute("aria-selected", String(on)); });
+      p3.mostrar({ make: a.make, model: a.model, anos: a.year_from ? `${a.year_from}–${a.year_to || ""}` : "", axle: a.axle, side: a.side, code: a.perfect_code }); };
+    $("#at").addEventListener("click", e => { if (e.target.closest("a,button,input")) return; const tr = e.target.closest("tr[data-apl]"); if (tr) escolher3d(+tr.dataset.apl); });
+    $("#at").addEventListener("keydown", e => { const tr = e.target.closest("tr[data-apl]"); if (tr && (e.key === "Enter" || e.key === " ") && e.target === tr) { e.preventDefault(); escolher3d(+tr.dataset.apl); } });
     const topo = () => {
       const s = d.stats, f = F.get(), k = d.kpis;
       $("#ak").innerHTML = kpi("Aplicações", nf(d.total), Object.keys(f).length ? "com os filtros atuais" : "todas as cadastradas", "blue") + kpi("Produtos", nf(k.products), "com ao menos uma aplicação aqui", "green")
@@ -57,8 +64,10 @@
       $("#am").innerHTML = metaLinha(d.total, "aplicação(ões)", F, pg, "");
       $("#at").innerHTML = TW.table([{ h: "Montadora" }, { h: "Modelo" }, { h: "Aplicação", nw: false }, { h: "Anos" }, { h: "Eixo" }, { h: "Lado" }, { h: "Código PERFECT" }],
         d.rows.map(a => [esc(a.make || "") || meio, `${esc(a.model || "") || meio}${a.version ? ` <span class="text-xs text-mute">${esc(a.version)}</span>` : ""}`, `<span class="block min-w-[14rem] max-w-[30rem]">${esc(a.application_text || "")}</span>`,
-          yr(a), a.axle ? esc(EIXO[a.axle] || a.axle) : badge("não informado", "amber"), a.side ? esc(LADO[a.side] || a.side) : badge("não informado", "amber"),
+          PSD.yrH(a), a.axle ? esc(EIXO[a.axle] || a.axle) : badge("não informado", "amber"), a.side ? esc(LADO[a.side] || a.side) : badge("não informado", "amber"),
           `${ficha(a.product_id, a.perfect_code)}<span class="block max-w-[16rem] truncate text-xs text-mute" title="${esc(a.description || "")}">${esc(a.description || "")}</span>`]), { h: "max-h-[65vh]" });
+      if (p3) { [...$("#at").querySelectorAll("tbody tr")].slice(0, d.rows.length).forEach((tr, i) => { tr.dataset.apl = i; tr.tabIndex = 0; });
+        $("#a3d").hidden = !d.rows.length; if (d.rows.length) escolher3d(0); }
       $("#ap").innerHTML = pager(pg, Math.max(1, Math.ceil(d.total / d.size)));
     } catch (e) { $("#at").innerHTML = notice(esc(e.message), "red"); } };
     const aplicar = (patch, logo) => { if (patch) F.set(patch); pg = 1; filtrosF(); clearTimeout(timer); timer = setTimeout(carregar, logo ? 0 : 300); };

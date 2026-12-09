@@ -10,6 +10,10 @@
   const num = (v, d = 0) => v == null ? "–" : Number(v).toLocaleString("pt-BR", { maximumFractionDigits: d });
   const brl = v => "R$ " + Number(v || 0).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const SYS = { gas: "FORCE GAS", oleo: "FORCE OIL" }, yr = a => a.year_from ? a.year_from + (a.year_to && a.year_to !== a.year_from ? "–" + a.year_to : "") : "–";
+  /* update 29 · Q1: ano final que não veio do servidor (anos.py) leva a dica da origem; «em produção» ganha a etiqueta */
+  const ANO_NOTA = { fraga: "Ano final pela Fraga (fim de fabricação); o servidor não tem", producao: "Em produção pela Fraga: ano corrente", sem_fim: "Sem ano final no servidor nem na Fraga: ano corrente" };
+  const yrH = a => { const n = a.year_from && ANO_NOTA[a.year_note]; if (!n) return esc(yr(a));
+    return `${a.year_from}–<span class="psd-ano" title="${n}">${a.year_to}</span>${a.year_note === "producao" && window.PSDTW ? " " + PSDTW.badge("em produção", "slate") : ""}`; };
   const T = (h, rows) => `<div class="tbl"><table><tr>${h.map(x => `<th>${x}</th>`).join("")}</tr>${rows.join("")}</table></div>`;
   const lnk = (id, t) => `<a href="#" data-ficha="${id}">${esc(t)}</a>`;
   const empty = m => `<div class="notice soon"><img src="/static/img/amortecedor-desenho.png" alt="" width="72"><div>${m}</div></div>`;
@@ -50,7 +54,7 @@
         <div class="corpo">${m.lmax_mm ? sil(m) : "<span></span>"}<div><dl class="dl"><dt>Linha</dt><dd>${esc(cap((p.linha || "—").replace(/^LINHA\s*/i, "")))}</dd><dt>IPI</dt><dd>${p.ipi != null ? n(p.ipi, 1) + "%" : "—"}</dd>
           <dt>Comprimento</dt><dd>${m.lmax_mm ? `${n(m.lmin_mm)} a ${n(m.lmax_mm)} mm` : "—"}</dd><dt>Haste</dt><dd>${m.rod_diameter_mm ? `Ø ${n(m.rod_diameter_mm, 1)} mm` : "—"}</dd>
           <dt>Sistema</dt><dd>${SYS[p.sistema] || cap(p.sistema || "—")}</dd><dt>Peso</dt><dd>${p.peso != null ? n(p.peso, 2) + " kg" : "—"}</dd><dt>Estoque</dt><dd>${p.cob != null ? n(p.cob, 1) + " meses" : "—"}</dd></dl>
-          ${ap.length ? `<div class="apl"><ul>${ap.map(a => `<li><b>${esc(cap(a.make))} ${esc(cap(a.model))}</b> ${a.year_from || ""}${a.year_to ? "–" + a.year_to : a.year_from ? "→" : ""}${a.axle ? ", " + esc(a.axle) : ""}</li>`).join("")}</ul>
+          ${ap.length ? `<div class="apl"><ul>${ap.map(a => `<li><b>${esc(cap(a.make))} ${esc(cap(a.model))}</b> ${a.year_from ? yrH(a) : ""}${a.axle ? ", " + esc(a.axle) : ""}</li>`).join("")}</ul>
           ${p.napl > ap.length ? `<span class="mais">e mais ${n(p.napl - ap.length)} ${p.napl - ap.length === 1 ? "aplicação" : "aplicações"}</span>` : ""}</div>` : ""}</div></div>`; };
     const cache = new Map(), card = document.createElement("div"); card.className = "psd-fprev"; card.setAttribute("role", "dialog"); card.setAttribute("aria-label", "Prévia da ficha");
     let alvo = null, tA = 0, tF = 0;
@@ -132,7 +136,7 @@
       <div data-dwblock="${esc(d.code)}" data-dwkind="projeto"></div>
       ${d.product ? "" : `<div data-dwblock="${esc(d.code)}"></div>`}
       ${d.info && Object.keys(d.info).length ? `<details class="sec"><summary><b>Todas as informações do servidor</b> <span class="badge">${Object.keys(d.info).length}</span></summary><div class="infogrid">${Object.entries(d.info).map(([k, v]) => `<div><small>${esc(k)}</small><b>${esc(v)}</b></div>`).join("")}</div></details>` : ""}
-      <h4>Aplicações (${d.rows.length})</h4>` + T(["Montadora", "Veículo", "Aplicação", "Anos", "Status", "Sub status", "Fornecedor", "Amostra comprada", "Amostra enviada"], d.rows.map(r => `<tr><td>${esc(r.make || "")}</td><td>${esc(r.vehicle || "")}</td><td>${esc(r.application_text || "")}</td><td>${yr(r)}</td><td>${esc(r.status || "")}</td><td>${esc(subsTxt(r))}</td><td>${esc(r.supplier || "")}</td><td>${r.bought || ""}</td><td>${r.sent || ""}</td></tr>`)) +
+      <h4>Aplicações (${d.rows.length})</h4>` + T(["Montadora", "Veículo", "Aplicação", "Anos", "Status", "Sub status", "Fornecedor", "Amostra comprada", "Amostra enviada"], d.rows.map(r => `<tr><td>${esc(r.make || "")}</td><td>${esc(r.vehicle || "")}</td><td>${esc(r.application_text || "")}</td><td>${yrH(r)}</td><td>${esc(r.status || "")}</td><td>${esc(subsTxt(r))}</td><td>${esc(r.supplier || "")}</td><td>${r.bought || ""}</td><td>${r.sent || ""}</td></tr>`)) +
       `<h4>Compras de amostra ligadas (${d.samples.length})</h4>` + (d.samples.length ? d.samples.map(x => `SC ${esc(x.sc_number || "–")}, ${esc(x.sample_code || "")}, ${esc(x.supplier || "")}, ${esc(x.stage)}`).join("<br>") + ` <a href="/amostras?q=${encodeURIComponent(d.code)}">abrir em Compra de amostras</a>` : '<p class="muted">Nenhuma.</p>') +
       `<h4>Ensaios de damping force (${d.damping.length})</h4>` + (d.damping.length ? `<a href="/damping">ver em Damping force</a>` : '<p class="muted">Nenhum.</p>'); dlg.showModal(); dwBlocks(dlg); } catch (e) { PSDTW.erro(e); } };
   dlg.addEventListener("click", async e => {   // validação enviada (REDESENVOLVIMENTO)
@@ -189,5 +193,5 @@
     Object.entries(window.PSD_EXEC({ J, post, $, $$, esc, num, root, fail, empty }).pages).forEach(([s, f]) => pages[s] = pages[s] || f);   // Pedidos em Aberto · Vendas (Curva A) · Garantia (Tailwind)
     (pages[page] || (() => root.innerHTML = empty("Página sem conteúdo.")))();
   };
-  window.PSD = { $, $$, esc, J, post, qs, num, brl, SYS, yr, T, lnk, fcod, fcodrd, empty, root, page, url, fail, dlg, kv, usd, openFicha, listView, inp, sel, prodRow, prodHead, fillSel, initLists, tag, clip, AX, SD, FLG, FGROUPS, flagSel, flagChips, xchips, rdOpen, FMT, fext, dwTile, kb, dmy, KL, dwBlocks, dwFill, dwCol, dwCollect, dwPrevOk, dwNav, NEW, pages, tela, iniciar };
+  window.PSD = { $, $$, esc, J, post, qs, num, brl, SYS, yr, yrH, T, lnk, fcod, fcodrd, empty, root, page, url, fail, dlg, kv, usd, openFicha, listView, inp, sel, prodRow, prodHead, fillSel, initLists, tag, clip, AX, SD, FLG, FGROUPS, flagSel, flagChips, xchips, rdOpen, FMT, fext, dwTile, kb, dmy, KL, dwBlocks, dwFill, dwCol, dwCollect, dwPrevOk, dwNav, NEW, pages, tela, iniciar };
 })();

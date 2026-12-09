@@ -16,7 +16,7 @@ def _estoque(code, today=None):
 
 def _timeline(code):
     """Desenvolvimento: aplicações por tipo (status, fornecedor, datas) + mudanças de status registradas pela sincronização, da mais nova para a mais antiga."""
-    rows = q("""SELECT suggestion tipo, status, supplier, make, vehicle, application_text, year_from, year_to, substr(sample_bought,1,10) amostra_comprada, substr(sample_sent,1,10) amostra_enviada,
+    rows = q("""SELECT suggestion tipo, status, supplier, make, vehicle, application_text, year_from, year_to, year_note, substr(sample_bought,1,10) amostra_comprada, substr(sample_sent,1,10) amostra_enviada,
                        drawing_substatus, validation_substatus FROM rd_projects WHERE upper(code)=? ORDER BY suggestion, make, vehicle""", (code,))
     try:          # datas do servidor (DESENVOLVIMENTO_PRODUTOS) por aplicação: início do desenvolvimento e pedido confirmado
         dt = {(r["kind"], (r["make"] or "").upper(), (r["vehicle"] or "").upper()): r for r in q("SELECT kind, make, vehicle, MIN(substr(date_start,1,10)) ini, MAX(substr(pedido_confirmado,1,10)) ped FROM dev_rows WHERE upper(code)=? GROUP BY 1,2,3", (code,))}
@@ -63,7 +63,7 @@ def previa(pid):
     if not p: return None
     code = p["perfect_code"]
     d = q1("SELECT lmin_mm, lmax_mm, rod_diameter_mm FROM dimensions WHERE product_id=?", (pid,)) or {}
-    apl = q("SELECT make, model, year_from, year_to, axle FROM applications WHERE product_id=? ORDER BY make, model, year_from", (pid,))
+    apl = q("SELECT make, model, year_from, year_to, year_note, axle FROM applications WHERE product_id=? ORDER BY make, model, year_from", (pid,))
     try: cob = ((_estoque(code)["row"]) or {}).get("cobertura")
     except Exception: cob = None
     try: ipi = bi03.ipi(code)
@@ -110,7 +110,7 @@ def ficha(code):
             "medidas": {k: d.get(k) for k in ("lmin_mm", "lmax_mm", "stroke_mm", "rod_diameter_mm", "body_length_mm", "tube_diameter_mm", "upper_mount", "lower_mount")},
             "classe": cls, "situacao": (est["row"] or {}).get("situacao")}
     return {"topo": topo,
-            "aplicacoes": {"catalogo": f.get("applications", []), "desenvolvimento": [{k: r[k] for k in ("tipo", "make", "vehicle", "application_text", "year_from", "year_to", "status")} for r in rd_rows]},
+            "aplicacoes": {"catalogo": f.get("applications", []), "desenvolvimento": [{k: r[k] for k in ("tipo", "make", "vehicle", "application_text", "year_from", "year_to", "year_note", "status")} for r in rd_rows]},
             "lados": f.get("pair", []),
             "concorrentes": concorrentes.para_item(code),
             "codigos": [c for c in f.get("codes", []) if c["code_type"] == "fornecedor"],

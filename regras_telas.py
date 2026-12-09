@@ -117,7 +117,9 @@ def lista():
             "Itens agrupados pelo código: <b>AMD…</b> = PERFECT · <b>1BP…</b> = BPROAUTO · <b>somente números</b> = MOTRIO · itens da base ItensMotorcraft (PN Ford e a mesma família de código) = MOTORCRAFT.",
             "Reúne catálogo, desenvolvimento, redesenvolvimento, base de marcas e pedidos de amostra.",
             "<b>Código PERFECT</b>: vem do cross, da base de marcas e das amostras. O lápis da célula vincula manualmente o item PERFECT relativo "
-            "(um ou mais códigos AMD… do catálogo ou de DES/R-D; vazio = sem relação); o vínculo vale sobre a base, aparece como «vinculado no app» e tem «Desfazer»."]),
+            "(um ou mais códigos AMD… do catálogo ou de DES/R-D; vazio = sem relação); o vínculo vale sobre a base, aparece como «vinculado no app» e tem «Desfazer».",
+            "Item de montadora sem relação na base recebe o código PERFECT pelo <b>OEM do servidor</b> (Concorrentes › OEM), com o selo «OEM». Ordem: vínculo no app, depois a base, depois o OEM.",
+            "<b>PERFECT</b> (lista e cartão): só os itens que estão no catálogo <b>e</b> em Desenvolvimento ao mesmo tempo."]),
         ("desenvolvimento", "Desenvolvimento", _des_rd(c, "des") + VALIDAR),
         ("redesenvolvimento", "Redesenvolvimento", _des_rd(c, "rd") + VALIDAR),
         ("validacao", "Validação", [
@@ -155,6 +157,10 @@ def lista():
             "Antes do clique, a faixa acima dos botões mostra o caminho e se a pasta é nova; os botões dizem «Aprovar, gerar F-008 e salvar na pasta» e «Reprovar, gerar F-008 e salvar na pasta». "
             "Ao concluir, o progresso mostra as etapas e a caixa de mensagem lista os arquivos, com «Abrir pasta». Outro fornecedor: só «Aprovar e gerar F-008», sem cópia. "
             "Se o G: não abrir, o F-008 sai igual e a validação concluída mostra «Copiar para a pasta» para tentar de novo.",
+            "<b>Desenvolvimento (DES)</b>: o passo 1 pede só o projeto PERFECT e tem o quadro <b>Fotos e diferenças</b> (até 6: solte os arquivos ou cole com Ctrl+V; legenda curta opcional). "
+            "O fornecedor é obrigatório e o código dele, opcional (sem ele, sai do nome do F-008). No F-008 as fotos ocupam a região do fornecedor da 1ª aba (A37:R57): 1 inteira, 2 lado a lado, "
+            "3–4 em 2×2, 5–6 em 3×2, cada uma na proporção, centrada, com a legenda embaixo; os números das medidas ficam no desenho PERFECT e o damping leva só o PERFECT. Aprovar não sobe nada a Desenhos. "
+            "Pasta: <code>…\\Amortecedores\\DESENVOLVIMENTO\\1 - Projetos e validacoes\\&lt;nº&gt;- &lt;código&gt;\\VALIDAÇÃO</code> (o item ou o par LD/LE que já tem pasta usa a dela; senão o nº é o maior + 1; reprovada em REPROVA).",
             "<b>Conclusão do F-008</b>: a 1ª aba recebe o X de APPROVED ou DISAPPROVED pelo botão (Aprovar ou Reprovar). A aba de damping conclui pelo Ap do próprio damping "
             "(Pf e Py, com o Ap à mão valendo): algum R = DISAPPROVED, sem R e com algum A = APPROVED; sem valores de damping, segue o botão. O X fica verde no APPROVED e vermelho no DISAPPROVED.",
             "Aba de damping do F-008: arraste sobre a tabela de damping de cada desenho e use «Manter só a seleção»; sem recorte, vai o desenho inteiro. "
@@ -276,7 +282,13 @@ def lista():
             "<b>Divergências</b>: família (algum certificado de outra família, como em Anomalias), Ø da haste (diferença maior que 0,05 mm) e código de barras do catálogo fora dos do certificado.",
             "<b>Descrição padronizada</b>: material, categoria, tratamento térmico e Ø da haste escritos de um jeito só para os dois fornecedores; o texto original aparece ao passar o mouse. "
             "O código de barras e a marca de cada certificado entram ao reimportar as planilhas Inmetro (Atualização de dados)."]),
-        ("aplicacoes", "Aplicações veiculares", ["Veículos em que cada amortecedor do catálogo é aplicado (um produto pode ter várias aplicações). Clique no código para abrir a ficha."]),
+        ("aplicacoes", "Aplicações veiculares", ["Veículos em que cada amortecedor do catálogo é aplicado (um produto pode ter várias aplicações). Clique no código para abrir a ficha.",
+            "<b>Ano final</b>: quando o servidor não traz, vem da Fraga pelo mesmo veículo (marca + veículo, início ±2 anos): fora de linha = fim da Fraga; ainda em linha = ano corrente («em produção»); "
+            "sem casamento = ano corrente. O ano derivado aparece sublinhado; passar o mouse diz a origem. O do servidor sempre prevalece.",
+            "<b>Posição no veículo</b>: clique numa linha para ver, em 3D, onde fica o amortecedor (eixo × lado) no carro-base da montadora — o veículo dela mais frequente no app, desenhado "
+            "com uma carroceria genérica (sedã, hatch, SUV, picape, van ou caminhão). Azul = este item; cinza = as outras posições. Arraste para girar, a roda aproxima; botões 3/4, Lateral e De cima "
+            "(de cima, a frente fica para cima). Um arquivo <code>static/modelos3d/&lt;montadora&gt;.glb</code> (ex.: toyota.glb) troca a carroceria genérica daquela montadora. A ficha do item mostra o mesmo painel; "
+            "em DES/R-D o eixo e o lado saem da descrição (DIANT/TRAS, LD/LE)."]),
         ("comparacao", "Comparação técnica", ["Escolha de 2 a 4 produtos para comparar os dados lado a lado. As linhas que diferem ficam destacadas; dimensões parecidas não bastam para afirmar intercambialidade."]),
         ("lados", "Lados", ["Amortecedores do catálogo (CatalogoAMD.xlsx). O par LD × LE vem da planilha «Lados - Amortecedores.xlsx»; se ela não cobrir, dos Produtos Relacionados ou da aplicação."]),
         ("anomalias", "Anomalias", [

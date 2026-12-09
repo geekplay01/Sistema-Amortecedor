@@ -207,14 +207,15 @@ def _related(x, rows):
     x.n["relacionados"] = n
 
 RD_KEY = ("code", "suggestion", "make", "vehicle", "application_text", "year_from", "year_to")
+_YT = "CASE WHEN year_note IS NULL THEN year_to END"          # update 29: ano final derivado (anos.py) não conta na chave da planilha, que veio sem ele
 RD_UPD = ("status", "drawing_substatus", "validation_substatus", "supplier", "sample_bought", "sample_sent", "description", "product_id", "project_substatus", "brand", "extra")
 
 def L_desenvolvimento(x, rows):
     x.replace("rd_projects"); x.replace("applications"); seen = set()
-    have_apps = {tuple(r) for r in x.c.execute("SELECT product_id,make,model,application_text,year_from,year_to,axle,side FROM applications")} if x.sync else set()
+    have_apps = {tuple(r) for r in x.c.execute(f"SELECT product_id,make,model,application_text,year_from,{_YT},axle,side FROM applications")} if x.sync else set()
     existing = {}
     if x.sync:   # linhas já cadastradas, agrupadas pela chave natural (cada ocorrência da chave casa com uma linha do banco)
-        for r in x.c.execute("SELECT id,%s,%s FROM rd_projects" % (",".join(RD_KEY), ",".join(RD_UPD))).fetchall():
+        for r in x.c.execute("SELECT id,%s,%s FROM rd_projects" % (",".join(_YT + " year_to" if k == "year_to" else k for k in RD_KEY), ",".join(RD_UPD))).fetchall():
             existing.setdefault(tuple(r[k] for k in RD_KEY), []).append(r)
     used = {}
     for r in rows:
@@ -245,6 +246,7 @@ def L_desenvolvimento(x, rows):
         if key in seen or tuple(key) in have_apps: x.n["duplicates"] += (key in seen); continue
         seen.add(key)
         x.c.execute("INSERT INTO applications(product_id,make,model,application_text,year_from,year_to,axle,side,source_id) VALUES(?,?,?,?,?,?,?,?,?)", (pid, key[1], key[2], key[3], yf, yt, ax, sd, x.src))
+    import anos; anos.preencher(x.c)
 
 def L_oem(x, rows):
     x.replace("codes"); x.replace("applications"); x.replace("unlinked_rows")
@@ -252,7 +254,7 @@ def L_oem(x, rows):
     seen = set(); motor = "motorcraft" in (x.name or "").lower()
     if motor and not x.sync: x.c.execute("DELETE FROM brand_items WHERE source_id=?", (x.src,))
     have_b = {(b[0], b[1]) for b in x.c.execute("SELECT brand,norm_code FROM brand_items")} if motor else set()
-    have = {(r[0], r[1], r[2], r[3], r[4]) for r in x.c.execute("SELECT product_id,model,application_text,year_from,year_to FROM applications")} if x.sync else set()
+    have = {(r[0], r[1], r[2], r[3], r[4]) for r in x.c.execute(f"SELECT product_id,model,application_text,year_from,{_YT} FROM applications")} if x.sync else set()
     for r in rows:
         if motor and _s(r.get("oem_code")):   # base MOTORCRAFT: guarda o item (PN Ford) com seus dados, vinculado ao código PERFECT correspondente
             nb, _ = normalize_code(r.get("oem_code"))
@@ -273,6 +275,7 @@ def L_oem(x, rows):
             have.add(ak)
             x.c.execute("INSERT INTO applications(product_id,model,application_text,year_from,year_to,source_id) VALUES(?,?,?,?,?,?)", (pid, ak[1], ak[2], yf, yt, x.src)); x.n["new"] += 1
         _merge(x, pid, {"family": (_s(r.get("family")) or "").upper() or None, "package_code": _s(r.get("box_code"))})
+    import anos; anos.preencher(x.c)
 
 def L_referencia_cruzada(x, rows):
     """'Números Referência': uma referência por linha, no formato 'CÓDIGO (MARCA)' — ex.: 16470 (MONROE). Vira código do produto: marca OEM -> tipo 'oem'; demais marcas -> 'concorrente'."""

@@ -69,11 +69,14 @@
     const src = n => `/api/validacao/${vid}/img/${n}.png?tela=1&u=${v.img_ver[n] || 0}`;
     const imgPerfect = () => v.imagens.perfect_limpo ? "perfect_limpo" : "perfect";
     const PASSOS = ["Desenhos", "Família", "Medidas", "Revisão e aprovação"];
-    const sub = i => { const c = conta(v.dados.linhas);
-      return [v.imagens.perfect && v.imagens.fornecedor ? (v.dados.mascara.length ? "máscara limpa" : "PERFECT e fornecedor") : "falta enviar", FAM(v.family) || "modelo F-008",
+    /* update 29 · Q3: em DESENVOLVIMENTO o passo 1 é o projeto PERFECT + «Fotos e diferenças» (sem desenho do fornecedor) */
+    const des = () => v.kind === "des", fotos = () => v.dados.fotos || [];
+    const pronto1 = () => v.imagens.perfect && (des() || v.imagens.fornecedor);
+    const sub = i => { const c = conta(v.dados.linhas), nfo = fotos().length;
+      return [!pronto1() ? "falta enviar" : des() ? `projeto${nfo ? `, ${nfo} foto${nfo === 1 ? "" : "s"}` : ""}` : v.dados.mascara.length ? "máscara limpa" : "PERFECT e fornecedor", FAM(v.family) || "modelo F-008",
               c.linhas ? `${nf(c.conferidas)} de ${nf(c.linhas)} conferidas` : "leitura e conferência", ro() ? ST[v.status][0] : "F-008 em xlsx e pdf"][i]; };
-    const feito = i => { const c = conta(v.dados.linhas); return [v.imagens.perfect && v.imagens.fornecedor, !!v.family, c.linhas > 0 && c.conferidas === c.linhas, ro()][i]; };
-    const inicial = () => ro() ? 3 : !(v.imagens.perfect && v.imagens.fornecedor) ? 0 : !v.family ? 1 : 2;
+    const feito = i => { const c = conta(v.dados.linhas); return [pronto1(), !!v.family, c.linhas > 0 && c.conferidas === c.linhas, ro()][i]; };
+    const inicial = () => ro() ? 3 : !pronto1() ? 0 : !v.family ? 1 : 2;
 
     const topo = () => `<div class="psd-banc-top">
         ${o.voltar ? `<a class="psd-vvolta" href="${o.voltar}">${ico("chevron-right", "sm")}<span>Voltar à lista</span></a>` : ""}
@@ -108,21 +111,38 @@
 
     /* ---------- passo 1: desenhos ---------- */
     const passo1 = () => `<div class="psd-vdois">
-      <section><h3>Desenho PERFECT</h3><p class="psd-vsub">Vai no F-008 em «Drawing image and/or picture of OEM/Reference»</p>
+      <section><h3>${des() ? "Projeto PERFECT" : "Desenho PERFECT"}</h3><p class="psd-vsub">Vai no F-008 em «Drawing image and/or picture of OEM/Reference»${des() ? ", com os números das medidas" : ""}</p>
         ${v.imagens.perfect ? `${ro() ? "" : `<div class="psd-ferr"><span class="psd-ferr-dica">${ico("square-dashed", "sm")}Arraste para selecionar</span>
             <button type="button" class="psd-btn sm" data-m="apagar" title="Delete">${ico("eraser", "sm")}Apagar seleção</button><button type="button" class="psd-btn sm" data-m="manter">${ico("crop", "sm")}Manter só a seleção</button>
             <button type="button" class="psd-btn sm" data-m="desfazer" ${v.dados.mascara.length ? "" : "disabled"}>${ico("rotate-ccw", "sm")}Desfazer</button><span class="ml-auto">${trocar("perfect")}</span></div>`}
           <div class="psd-papel psd-masc" id="vpm" tabindex="0" aria-label="Desenho PERFECT: arraste para selecionar a área da máscara"><canvas></canvas><div class="psd-sel" hidden></div></div>` : drop("perfect", "o desenho PERFECT")}</section>
-      <section><h3>Desenho do fornecedor</h3><p class="psd-vsub">Vai no F-008 em «Drawing image and/or Sample received»</p>
-        ${v.imagens.fornecedor ? `${ro() ? "" : `<div class="psd-ferr"><span class="ml-auto">${trocar("fornecedor")}</span></div>`}<div class="psd-papel"><img alt="Desenho do fornecedor" src="${src("fornecedor")}"></div>` : drop("fornecedor", "o desenho do fornecedor")}
+      ${des() ? `<section><h3>Fotos e diferenças <span class="psd-vsub-n">${nf(fotos().length)} de 6</span></h3><p class="psd-vsub">Vão no F-008 em «Drawing image and/or Sample received», em grade</p>
+        <div class="psd-vfotos">${fotos().map((f, k) => `<div class="psd-vfoto"><img alt="Foto ${k + 1}" src="/api/validacao/${vid}/img/foto_${f.n}.png?tela=1&u=${f.n}"><span class="n">${k + 1}</span>
+            ${ro() ? (f.legenda ? `<span class="leg">${esc(f.legenda)}</span>` : "") : `<button type="button" class="x" data-ftira="${f.n}" aria-label="Tirar a foto ${k + 1}" title="Tirar a foto">${ico("x", "sm")}</button><input data-fleg="${f.n}" value="${esc(f.legenda || "")}" maxlength="80" placeholder="Legenda (opcional)" aria-label="Legenda da foto ${k + 1}">`}</div>`).join("")}
+          ${ro() || fotos().length >= 6 ? "" : `<label class="psd-drop" data-fdrop>${ico("image", "lg")}<b>Soltar fotos aqui</b><span>ou Ctrl+V; PNG ou JPG</span><input type="file" accept=".png,.jpg,.jpeg,.bmp,.webp" multiple data-fup hidden></label>`}</div>
+        ${ro() && !fotos().length ? empty("Sem fotos.") : ""}`
+      : `<section><h3>Desenho do fornecedor</h3><p class="psd-vsub">Vai no F-008 em «Drawing image and/or Sample received»</p>
+        ${v.imagens.fornecedor ? `${ro() ? "" : `<div class="psd-ferr"><span class="ml-auto">${trocar("fornecedor")}</span></div>`}<div class="psd-papel"><img alt="Desenho do fornecedor" src="${src("fornecedor")}"></div>` : drop("fornecedor", "o desenho do fornecedor")}`}
         <div class="psd-vcampos">
           <label><span>Fornecedor</span><input data-c="supplier" list="vforn" value="${esc(v.supplier || "")}" ${ro() ? "disabled" : ""}><datalist id="vforn">${(v.info.suppliers || []).map(s => `<option value="${esc(s)}">`).join("")}</datalist></label>
-          <label><span>Código do fornecedor</span><input data-c="supplier_code" value="${esc(v.supplier_code || "")}" placeholder="Nº do desenho, ex.: DQ41746" ${ro() ? "disabled" : ""}></label>
+          <label><span>Código do fornecedor${des() ? " (opcional)" : ""}</span><input data-c="supplier_code" value="${esc(v.supplier_code || "")}" placeholder="Nº do desenho, ex.: DQ41746" ${ro() ? "disabled" : ""}></label>
           <label><span>Recebido em</span><input data-c="received_at" type="date" value="${esc(v.received_at || "")}" ${ro() ? "disabled" : ""}></label>
         </div></section></div>${rodape(1, "Próximo: família")}`;
+    /* fotos (update 29): várias de uma vez, uma por envio; a lista volta do servidor a cada uma */
+    const enviarFotos = async fs => { const lista = [...(fs || [])].filter(f => /^image\//.test(f.type) || /\.(png|jpe?g|bmp|webp)$/i.test(f.name)); if (!lista.length) return;
+      const livres = 6 - fotos().length; if (lista.length > livres) TW.toast(`Cabem mais ${livres} foto(s): as outras ficaram de fora.`, { tom: "aviso" });
+      for (const f of lista.slice(0, Math.max(0, livres))) { const fd = new FormData(); fd.append("file", f, f.name || "foto.png");
+        try { v = await TW.enviar(`/api/validacao/${vid}/foto`, fd, [f]); } catch (e) { TW.erro(e); break; } }
+      redesenharTopo(); corpo(); };
+    const listaFotos = () => fotos().map(f => ({ n: f.n, legenda: f.legenda || "" }));
     const ligar1 = c => {
       ligarEnvio(c);
       c.querySelectorAll("[data-c]").forEach(i => i.addEventListener("change", () => salvar({ [i.dataset.c]: i.value })));
+      c.querySelectorAll("[data-fup]").forEach(i => i.addEventListener("change", () => enviarFotos(i.files)));
+      c.querySelectorAll("[data-fdrop]").forEach(z => { z.addEventListener("dragover", e => { e.preventDefault(); z.classList.add("sobre"); }); z.addEventListener("dragleave", () => z.classList.remove("sobre"));
+        z.addEventListener("drop", e => { e.preventDefault(); z.classList.remove("sobre"); enviarFotos(e.dataTransfer.files); }); });
+      c.querySelectorAll("[data-fleg]").forEach(i => i.addEventListener("change", () => { const f = fotos().find(x => x.n === +i.dataset.fleg); if (f) f.legenda = i.value; salvar({ fotos: listaFotos() }); }));
+      c.querySelectorAll("[data-ftira]").forEach(b => b.addEventListener("click", () => salvar({ fotos: listaFotos().filter(f => f.n !== +b.dataset.ftira) }, true)));
       const box = $("#vpm", c); if (!box) return;
       const cv = box.querySelector("canvas"), sx = box.querySelector(".psd-sel"), ctx = cv.getContext("2d");
       base = new Image(); base.src = src("perfect");
@@ -191,11 +211,11 @@
       return `<button type="button" class="psd-vnav ant" data-nav="-1" aria-label="Medida anterior">${ico("chevron-right")}</button>
         <div class="qual"><span class="psd-mk${estMk(l)} atual"><b>${l.n}</b></span><div><b>${esc(l.nome)}</b><span>Medida ${i + 1} de ${L.length}${armado === i && !ro() ? ", clique a cota no desenho" : ""}</span></div></div>
         <div class="campos">${campo("p", "PERFECT")}${campo("tm", "Tol. +", "tol")}${campo("tn", "Tol. −", "tol")}${campo("f", "Fornecedor")}<label><span>Ap</span><span class="ap" data-fap>${apCel(l, i)}</span></label>
-          <span class="pos" aria-label="Número nos desenhos"><span class="${l.pp ? "on" : ""}">PERFECT</span><span class="${l.pf ? "on" : ""}">Fornecedor</span></span></div>
+          <span class="pos" aria-label="Número nos desenhos"><span class="${l.pp ? "on" : ""}">PERFECT</span>${des() ? "" : `<span class="${l.pf ? "on" : ""}">Fornecedor</span>`}</span></div>
         <div class="dir"><button type="button" class="psd-vconf" data-fconf aria-pressed="${!!l.conferida}" ${dis}>${ico("check", "sm")}Conferida</button>
           <button type="button" class="psd-vnav" data-nav="1" aria-label="Próxima medida">${ico("chevron-right")}</button></div>`; };
     const modoSeg = () => ro() ? "" : `<span class="psd-seg sm" role="group" aria-label="Ao clicar a cota"><button type="button" data-modo="marcar" aria-pressed="${modo === "marcar"}">Só marcar</button><button type="button" data-modo="digitar" aria-pressed="${modo === "digitar"}">Marcar e digitar</button></span>`;
-    const passo3 = () => { const c = conta(v.dados.linhas), lida = v.leitura_em, podeLer = v.ia.ok && !ro() && v.imagens.perfect && v.imagens.fornecedor && v.family;
+    const passo3 = () => { const c = conta(v.dados.linhas), lida = v.leitura_em, podeLer = v.ia.ok && !ro() && pronto1() && v.family;
       if (cur3 == null || cur3 >= v.dados.linhas.length) { const k = v.dados.linhas.findIndex(l => !l.conferida); cur3 = k < 0 ? 0 : k; }
       return `<div class="psd-vmedidas"><div class="min-w-0">
         <div class="psd-vleit"><span class="info">${lida ? `<b>${nf(c.linhas)} ${c.linhas === 1 ? "medida" : "medidas"}</b>, lidas pelo Claude em ${dmy(lida)} às ${String(lida).slice(11, 16)}; <b>${nf(c.conferidas)}</b> ${c.conferidas === 1 ? "conferida" : "conferidas"}`
@@ -214,7 +234,7 @@
           return `<div class="psd-vaviso">${ico("history", "sm")}<span>Dá para reaproveitar as posições dos números: ${esc(de)}. Só entram nas linhas sem número; depois é só corrigir arrastando.</span><button type="button" class="psd-btn sm" data-reap="${ks.join(",")}">Reaproveitar posições</button></div>`; })()}
         <div class="psd-vpilha">
           ${papel("pp", "Desenho PERFECT", v.dados.mascara.length ? "máscara limpa" : "", v.imagens.perfect ? src(imgPerfect()) : "")}
-          ${papel("pf", "Desenho do fornecedor", esc([v.supplier, v.supplier_code].filter(Boolean).join(" ")), v.imagens.fornecedor ? src("fornecedor") : "")}
+          ${des() ? "" : papel("pf", "Desenho do fornecedor", esc([v.supplier, v.supplier_code].filter(Boolean).join(" ")), v.imagens.fornecedor ? src("fornecedor") : "")}
         </div>
         <div class="psd-vleg" aria-hidden="true"><span><i class="psd-mk"></i>falta conferir</span><span><i class="psd-mk ok"></i>conferida</span><span><i class="psd-mk rep"></i>reprovada</span><span><i class="psd-mk atual"></i>medida atual</span><span class="psd-vmodo" id="vmodo">${modoSeg()}</span></div>
         ${v.dados.linhas.length ? `<div class="psd-vfaixa" id="vfaixa">${faixa3()}</div>
@@ -464,7 +484,8 @@
     const camHtml = t => (t || []).map((p, i, a) => i < a.length - 1 ? `<span>${esc(p)}</span>${ico("chevron-right", "sm")}` : `<b>${esc(p)}</b>`).join("");
     const semPasta = f => `${ico("folder-x", "sm")}<span><b>${esc(f || "Este fornecedor")}</b> não tem pasta de controle no G:. O F-008 fica só no app.</span>`;
     const destCls = d => "psd-vdest" + (d && d.sem_pasta ? " sem" : d && d.erro ? " erro" : "");
-    const destHtml = d => !d ? `${ico("folder", "sm")}<span>Procurando a pasta do fornecedor no G:…</span>`
+    const ondeG = () => des() ? "do projeto" : "do fornecedor";          /* update 29: DES vai para a pasta do projeto, qualquer fornecedor */
+    const destHtml = d => !d ? `${ico("folder", "sm")}<span>Procurando a pasta ${ondeG()} no G:…</span>`
       : d.sem_pasta ? semPasta(d.fornecedor)
       : d.erro ? `${ico("triangle-alert", "sm")}<span>${esc(d.erro)} O F-008 é gerado mesmo assim; depois use «Copiar para a pasta».</span>`
       : `${ico("folder", "sm")}<span>Vai para</span><span class="cam">${camHtml(d.trecho)}</span><span class="fim"><span class="text-xs">ao reprovar, na subpasta REPROVA</span>${badge(d.nova ? "pasta nova" : "pasta do item", d.nova ? "blue" : "slate")}</span>`;
@@ -472,8 +493,8 @@
     const G_FORN = ["ZS", "EWIN", "XGM"], chaveF = s => String(s || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
     const feitoPasta = () => { const g = v.dados.pasta_g;
       if (g && g.ok) return `<div class="psd-vdest feito">${ico("folder-check", "sm")}<span>Salvo em</span><span class="cam">${camHtml(g.trecho)}</span><span class="fim"><button type="button" class="psd-btn sm" data-gabre>${ico("folder-open", "sm")}Abrir pasta</button></span></div>`;
-      if ((g && g.sem_pasta) || !G_FORN.includes(chaveF(v.supplier))) return `<div class="psd-vdest sem">${semPasta(v.supplier)}</div>`;
-      return `<div class="psd-vdest${g ? " erro" : ""}">${ico(g ? "triangle-alert" : "folder", "sm")}<span>${g && g.erro ? esc(g.erro) : "Esta validação ainda não foi para a pasta do fornecedor no G:."}</span><span class="fim"><button type="button" class="psd-btn sm prim" data-gcopia>${ico("folder", "sm")}Copiar para a pasta</button></span></div>`; };
+      if ((g && g.sem_pasta) || (!des() && !G_FORN.includes(chaveF(v.supplier)))) return `<div class="psd-vdest sem">${semPasta(v.supplier)}</div>`;
+      return `<div class="psd-vdest${g ? " erro" : ""}">${ico(g ? "triangle-alert" : "folder", "sm")}<span>${g && g.erro ? esc(g.erro) : `Esta validação ainda não foi para a pasta ${ondeG()} no G:.`}</span><span class="fim"><button type="button" class="psd-btn sm prim" data-gcopia>${ico("folder", "sm")}Copiar para a pasta</button></span></div>`; };
     /* caixa de mensagem do fim: caminho, arquivos (novo/substituído) e «Abrir pasta»; G: fora do ar = aviso e «Tentar de novo». Resolve ao fechar. */
     const msgPasta = (g, ok, texto, nota) => new Promise(res => {
       const d = document.createElement("dialog"), foi = g && g.ok, av = g && !g.ok && !g.sem_pasta, est = ok ? "aprovado" : "reprovado";
@@ -490,7 +511,7 @@
       d.addEventListener("click", async e => { if (e.target === d || e.target.closest("[data-f]")) return fim();
         if (e.target.closest("[data-gabre]")) { try { await JS(`/${vid}/pasta/abrir`, "POST"); fim(); } catch (x) { TW.erro(x); } return; }
         const b = e.target.closest("[data-gde-novo]"); if (!b) return; b.disabled = true;
-        try { const g2 = await JS(`/${vid}/pasta/copiar`, "POST"); v.dados.pasta_g = g2; fim(); await msgPasta(g2, ok, g2.ok ? "Agora os arquivos estão na pasta do fornecedor." : texto, nota); } catch (x) { TW.erro(x); b.disabled = false; } });
+        try { const g2 = await JS(`/${vid}/pasta/copiar`, "POST"); v.dados.pasta_g = g2; fim(); await msgPasta(g2, ok, g2.ok ? `Agora os arquivos estão na pasta ${ondeG()}.` : texto, nota); } catch (x) { TW.erro(x); b.disabled = false; } });
       document.body.appendChild(d); d.showModal(); d.querySelector(foi || av ? ".c-acts .prim" : "[data-f]").focus();
     });
     const passo4 = () => { const c = conta(v.dados.linhas), dm = v.dados.damping, dis = ro() ? "disabled" : "", falta = c.linhas - c.conferidas;
@@ -513,7 +534,7 @@
           <div class="psd-varq">
             ${["xlsx", "pdf"].map(t => ro() && v[t] ? `<a href="/api/validacao/${vid}/arquivo/${t}" class="psd-varq-l"><span class="ext ${t}">${t.toUpperCase()}</span><span>${esc(v[t])}</span>${ico("download", "sm")}</a>`
               : `<div class="psd-varq-l mudo"><span class="ext ${t}">${t.toUpperCase()}</span><span>${esc(v.nome_f008)}.${t}</span></div>`).join("")}
-            <div class="text-sm text-mute">${ro() ? (v.status === "aprovada" ? (v.drawing_file_id ? `Desenho do fornecedor enviado para <a class="font-semibold text-blue-600" href="/desenhos?open=${encodeURIComponent(v.code)}">Desenhos</a>.`
+            <div class="text-sm text-mute">${des() ? "Desenvolvimento: o F-008 leva o projeto PERFECT e as fotos; nada vai para Desenhos." : ro() ? (v.status === "aprovada" ? (v.drawing_file_id ? `Desenho do fornecedor enviado para <a class="font-semibold text-blue-600" href="/desenhos?open=${encodeURIComponent(v.code)}">Desenhos</a>.`
               : v.dados.desenho_retirado ? `O desenho saiu de Desenhos quando a Rev.${String(v.dados.desenho_retirado.pela_revisao).padStart(2, "0")} foi reprovada, em ${dmy(v.dados.desenho_retirado.em)}.` : "") : "Reprovada: o desenho não foi para Desenhos.") : `Ao aprovar: o desenho do fornecedor vai para Desenhos como ${esc((v.kind === "rd" ? "RED" : "DES") + " - " + v.code + " - " + (v.supplier || "FORNECEDOR") + " - " + (v.supplier_code || "CÓDIGO") + " - REV.00")}.`}</div>
           </div>
           ${v.aviso ? notice(esc(v.aviso), "amber") : ""}
@@ -522,7 +543,7 @@
               ${r.id === v.id ? `<b>Rev.${String(r.revisao).padStart(2, "0")}</b>` : `<a href="#" data-irpar="${r.id}">Rev.${String(r.revisao).padStart(2, "0")}</a>`}${badge(ST[r.status][0], ST[r.status][1])}<span class="text-mute">${r.concluida_em ? dmy(r.concluida_em) : dmy(r.updated_at)}</span>
               <span class="ml-auto flex gap-1.5">${r.xlsx ? `<a class="psd-vfile" href="/api/validacao/${r.id}/arquivo/xlsx">xlsx</a>` : ""}${r.pdf ? `<a class="psd-vfile" href="/api/validacao/${r.id}/arquivo/pdf">pdf</a>` : ""}</span></div>`).join("")}</div>` : ""}
         </section></div>
-        ${v.imagens.perfect || v.imagens.fornecedor ? `<div class="psd-vrecs"><div class="psd-rot">Imagens da aba de damping do F-008</div>          <div class="psd-vrecs-g">${["pp", "pf"].filter(k => v.imagens[k === "pp" ? "perfect" : "fornecedor"]).map(k => { const r = (v.dados.recorte || {})[k];
+        ${v.imagens.perfect || v.imagens.fornecedor ? `<div class="psd-vrecs"><div class="psd-rot">Imagens da aba de damping do F-008</div>          <div class="psd-vrecs-g">${["pp", "pf"].filter(k => k === "pp" ? v.imagens.perfect : v.imagens.fornecedor && !des()).map(k => { const r = (v.dados.recorte || {})[k];
             /* update 13: as imagens do damping grandes, lado a lado (como no passo 3), com zoom e mover; a seleção acompanha o zoom */
             return `<div class="psd-vrec psd-vdes" data-des="r${k}"><h4><span class="tt"><b>${k === "pp" ? "PERFECT" : "Fornecedor"}</b><small>${r ? "só a tabela" : "desenho inteiro"}</small></span>
                 <span class="psd-zctl"><button type="button" data-z="mais" aria-label="Aproximar">${ico("plus", "sm")}</button><button type="button" data-z="menos" aria-label="Afastar"><b>−</b></button><button type="button" data-z="ajustar">Ajustar</button><button type="button" data-z="cheia">Tela cheia</button></span></h4>
@@ -588,7 +609,7 @@
       const dv = c.querySelector("[data-vdest]");
       if (dv && !pastaG) J(`/api/validacao/${vid}/pasta`).then(d => { pastaG = d; if (!dv.isConnected) return; dv.className = destCls(d); dv.innerHTML = destHtml(d);
           c.querySelectorAll("[data-dec]").forEach(b => { b.querySelector("span").textContent = rotDec(b.dataset.dec, d); const i = b.querySelector("use"); if (i && !d.sem_pasta) i.setAttribute("href", i.getAttribute("href").replace(/#i-.*/, "#i-folder-check")); }); })
-        .catch(() => { if (dv.isConnected) { dv.className = "psd-vdest erro"; dv.innerHTML = destHtml({ erro: "Não deu para ver a pasta do fornecedor no G:." }); } });
+        .catch(() => { if (dv.isConnected) { dv.className = "psd-vdest erro"; dv.innerHTML = destHtml({ erro: `Não deu para ver a pasta ${ondeG()} no G:.` }); } });
       const ab = c.querySelector("[data-gabre]");
       if (ab) ab.addEventListener("click", async () => { try { await JS(`/${vid}/pasta/abrir`, "POST"); } catch (e) { TW.erro(e); } });
       const cp = c.querySelector("[data-gcopia]");
@@ -598,7 +619,7 @@
         catch (e) { TW.erro(e); corpo(); } });
       c.querySelectorAll("[data-dec]").forEach(b => b.addEventListener("click", async () => { const ok = b.dataset.dec === "aprovada", dg = pastaG, vai = dg && !dg.sem_pasta && !dg.erro;
         if (!(await TW.confirmar({ titulo: ok ? "Aprovar o desenho e gerar o F-008?" : "Reprovar o desenho e gerar o F-008?", texto: `${v.nome_f008}.xlsx e .pdf`, botao: ok ? "Aprovar e gerar" : "Reprovar e gerar", perigo: !ok, icone: ok ? "circle-check" : "",
-          nota: (ok ? "O desenho do fornecedor vai para Desenhos. A validação fica fechada para edição."
+          nota: (des() ? "A validação fica fechada para edição; nada vai para Desenhos." : ok ? "O desenho do fornecedor vai para Desenhos. A validação fica fechada para edição."
             : `A validação fica fechada para edição; para validar de novo, abra uma nova revisão.${v.revisoes.some(r => r.id < v.id && r.status === "aprovada") ? " O desenho que uma revisão anterior aprovada mandou para Desenhos sai de lá." : ""}`)
             + (vai ? ` Os arquivos vão para a pasta ${dg.pasta}${ok ? "" : "\\REPROVA"} no G:.` : "") }))) return;
         clearTimeout(timer);
@@ -629,14 +650,14 @@
           const pp = v.par_preparado;          // item com lados: oferece o outro lado, já preenchido
           if (pp && pp.ja) { TW.toast(`${pp.code} (${pp.lado}) já tem validação ${pp.ja.status === "aprovada" ? "aprovada" : "reprovada"}${pp.ja.em ? " em " + dmy(pp.ja.em) : ""}: não foi mexida. Para validar de novo, abra a Rev.${String(pp.ja.revisao + 1).padStart(2, "0")} nela.`, { tom: "aviso", titulo: "Par já validado" }); return; }
           if (pp && await TW.confirmar({ titulo: `Validar também ${pp.code} (${pp.lado})?`, icone: "arrow-left-right", botao: `Abrir ${pp.code}`, cancelar: "Agora não",
-            texto: `A bancada do outro lado já está com a família, as medidas, a conferência e as posições dos números${pp.perfect ? " e com o desenho PERFECT vigente dele" : ""}. Falta enviar o desenho do fornecedor deste lado (o código sai do nome do arquivo) e concluir.` })) irPara(pp.id); }
+            texto: `A bancada do outro lado já está com a família, as medidas, a conferência e as posições dos números${pp.perfect ? " e com o desenho PERFECT vigente dele" : ""}. ${des() ? "Faltam as fotos deste lado e concluir." : "Falta enviar o desenho do fornecedor deste lado (o código sai do nome do arquivo) e concluir."}` })) irPara(pp.id); }
         catch (e) { TW.erro(e); corpo(); } }));
       const ppb = c.querySelector("[data-prepar]");          // validação concluída sem o par preparado (p. ex. par achado pela aplicação depois)
       if (ppb) ppb.addEventListener("click", async () => { ppb.disabled = true;
         try { const pp = await JS(`/${vid}/preparar-par`, "POST");
           if (!pp.id) { TW.toast("Não foi possível preparar o outro lado.", { tom: "aviso" }); ppb.disabled = false; return; }
           if (pp.ja) { TW.toast(`${pp.code} (${pp.lado}) já tem validação: não foi mexida.`, { tom: "aviso" }); return irPara(pp.id); }
-          TW.toast(`${pp.code} (${pp.lado}) pronto: falta o desenho do fornecedor deste lado e concluir.`); irPara(pp.id); }
+          TW.toast(`${pp.code} (${pp.lado}) pronto: ${des() ? "faltam as fotos" : "falta o desenho do fornecedor"} deste lado e concluir.`); irPara(pp.id); }
         catch (e) { TW.erro(e); ppb.disabled = false; } });
       const nv = c.querySelector("[data-nova]");
       if (nv) nv.addEventListener("click", async () => { try { const r = await JS(`/${vid}/nova`, "POST"); location.href = (o.base || location.pathname) + "?" + new URLSearchParams({ ...(o.params || {}), v: r.id }); } catch (e) { TW.erro(e); } });
@@ -663,6 +684,10 @@
     document.addEventListener("keydown", e => { if (!el.isConnected) return;          // bancada que saiu da tela (troca de aba sem recarregar) não responde mais
       if (passo === 2 && tecla3 && tecla3(e)) return; if (e.key !== "Escape") return; if (esc3 && esc3()) return;          // Esc: fecha o campo, depois a tela cheia, depois para a digitação
       if (armado != null && passo === 2) { const b = el.querySelector("[data-parar]"); if (b) b.click(); } });
+    /* update 29: Ctrl+V de uma imagem no passo 1 de DES vira foto (texto colado num campo segue normal) */
+    document.addEventListener("paste", e => { if (!el.isConnected || !v || passo !== 0 || !des() || ro()) return;
+      const fs = [...((e.clipboardData && e.clipboardData.files) || [])].filter(f => /^image\//.test(f.type)); if (!fs.length) return;
+      e.preventDefault(); enviarFotos(fs.map((f, k) => new File([f], f.name && f.name !== "image.png" ? f.name : `colada_${Date.now()}_${k}.png`, { type: f.type }))); });
     el.innerHTML = TW.esqueleto(8);
     J(`/api/validacao/${vid}`).then(r => { v = r; passo = inicial(); desenhar(); }).catch(e => { el.innerHTML = notice(esc(e.message), "red"); });
   }

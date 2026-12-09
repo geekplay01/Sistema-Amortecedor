@@ -640,6 +640,7 @@ class Store:
                     seen.add(k); n_app += 1
                     c.execute("INSERT INTO applications(product_id,make,model,application_text,year_from,year_to,axle,side,source_id) VALUES(?,?,?,?,?,?,?,?,?)", (pid, k[1], k[2], k[3], k[4], k[5], ax, sd, src_id))
         c.executemany("INSERT INTO rd_projects(code,product_id,suggestion,status,drawing_substatus,validation_substatus,supplier,sample_bought,sample_sent,source_id,batch_id,make,vehicle,application_text,year_from,year_to,description,brand,project_substatus,inmetro_substatus,curtiu,nao_curtiu,extra,line,negotiation_substatus,sales_substatus,cit_substatus,family) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)", out)
+        import anos; anos.preencher(c)          # update 29: ANO_FINAL vazio → Fraga / ano corrente
         return {"publicado": True, "linhas": len(out), "itens": int(new_items), "sem_tipo": int(skipped), "aplicacoes": n_app}
 
     def _last_scope(self, c, key):

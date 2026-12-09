@@ -68,6 +68,7 @@ def build(path, n_products=400, seed=11):
                 seq = [s for _, _, s in sorted((j / qty, i, s) for i, (s, qty) in enumerate(plan) for j in range(qty))]   # status intercalados na ordem dos códigos
                 for k, status in enumerate(seq):
                     if kind == "REDESENVOLVIMENTO" and k % 10 == 0 and k // 10 < n_products: add(prods[k // 10][0], kind, status, k, True)      # R-D de item que já está no catálogo
+                    elif kind == "DESENVOLVIMENTO" and k % 25 == 0 and k // 25 < n_products // 2: add(prods[-1 - k // 25][0], kind, status, k, True)   # update 29: DES que já entrou no catálogo (lista PERFECT do Brands)
                     else: add(f"AMD{base + k:04d}", kind, status, k, False)
             rows.append(("COX0001", None, "DESENVOLVIMENTO", "EM COTAÇÃO", None, "PENDENTE COMPRAS", "ZS", "FIAT", "UNO", None, "COXIM DO AMORTECEDOR", 2010, 2015, "PERFECT", 0, 0, "{}", "COX"))   # fora do universo
             c.executemany("INSERT INTO rd_projects(code,product_id,suggestion,status,drawing_substatus,validation_substatus,supplier,make,vehicle,application_text,description,year_from,year_to,brand,curtiu,nao_curtiu,extra,line) "

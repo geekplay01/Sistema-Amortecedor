@@ -1072,6 +1072,46 @@ class Fluxo(unittest.TestCase):
         self.assertFalse(C.put("/api/settings", json={"validacao_ia": "0"}).json["validacao_ia"])
         self.assertEqual(C.delete(f"/api/validacao/{vid}").status_code, 200)
 
+    def test_39_update29_ano_final_oem_menu_e_3d(self):
+        """Update 29: ano final nunca vazio (servidor > Fraga > ano corrente); OEM do servidor dá o código PERFECT da montadora só sem relação na base;
+        lista PERFECT = catálogo E DES; Compra/Envio de amostra no grupo Desenvolvimento; painel 3D em Aplicações e na ficha (Three.js e modelos no app)."""
+        import anos, datetime, concorrentes
+        ano = datetime.date.today().year
+        idx = {("FORD", "KA"): [(2014, 2021, False)], ("FIAT", "UNO"): [(2010, None, True)]}
+        self.assertEqual(anos.fim(idx, "Ford", " ka ", 2015), (2021, "fraga")); self.assertEqual(anos.fim(idx, "FIAT", "UNO", 2011), (ano, "producao"))
+        self.assertEqual(anos.fim(idx, "FORD", "KA", 2019), (ano, "sem_fim")); self.assertEqual(anos.fim(idx, "VW", "GOL", ano + 1), (ano + 1, "sem_fim"))
+        con = sqlite3.connect(DB)
+        try:
+            pid = con.execute("SELECT product_id FROM applications LIMIT 1").fetchone()[0]
+            con.execute("INSERT INTO applications(product_id,make,model,year_from,year_to,source_id) VALUES(?,'T39','T39',2012,NULL,1)", (pid,))
+            con.execute("INSERT INTO applications(product_id,make,model,year_from,year_to,source_id) VALUES(?,'T39','T39S',2012,2016,1)", (pid,))
+            anos.preencher(con); con.commit()
+            self.assertEqual(con.execute("SELECT year_to, year_note FROM applications WHERE make='T39' ORDER BY model").fetchall(), [(ano, "sem_fim"), (2016, None)])   # o do servidor fica
+            self.assertEqual(con.execute("SELECT COUNT(*) FROM applications WHERE year_from IS NOT NULL AND year_to IS NULL").fetchone()[0], 0)
+        finally: con.execute("DELETE FROM applications WHERE make='T39'"); con.commit(); con.close()
+        rows = C.get("/api/brands/MOTORCRAFT/items?all=1").json["rows"]; sem = next((r for r in rows if not r["perfect_codes"] and not r["vinculo_manual"]), None)
+        if sem:
+            import brands
+            con = sqlite3.connect(DB)
+            try:
+                con.executescript(concorrentes.TABLE); con.execute("INSERT INTO concorrentes(code, kind, competitor, reference, ref_key, is_oem) VALUES('AMD3939','DES','OEM',?,?,1)", (sem["code"], brands._k(sem["code"]))); con.commit()
+                x = next(r for r in C.get("/api/brands/MOTORCRAFT/items?all=1").json["rows"] if r["code"] == sem["code"])
+                self.assertEqual((x["perfect_codes"], x["pelo_oem"]), (["AMD3939"], True))
+                com = next(r for r in rows if r["perfect_codes"]); con.execute("INSERT INTO concorrentes(code, kind, competitor, reference, ref_key, is_oem) VALUES('AMD3940','DES','OEM',?,?,1)", (com["code"], brands._k(com["code"]))); con.commit()
+                y = next(r for r in C.get("/api/brands/MOTORCRAFT/items?all=1").json["rows"] if r["code"] == com["code"])
+                self.assertEqual((y["perfect_codes"], y["pelo_oem"]), (com["perfect_codes"], False))          # a base vale sobre o OEM
+            finally: con.execute("DELETE FROM concorrentes WHERE code IN ('AMD3939','AMD3940')"); con.commit(); con.close()
+        self.assertTrue(all(r["catalog"] and r["des"] for r in C.get("/api/brands/PERFECT/items?all=1").json["rows"]))
+        dev = next(g for g in A.MENU if g[0] == "Desenvolvimento")[2]; self.assertLess(dev.index("redesenvolvimento"), dev.index("amostras")); self.assertLess(dev.index("amostras"), dev.index("envio"))
+        self.assertEqual(C.get("/api/modelos3d").json, [])           # só as carrocerias genéricas do kit
+        con = sqlite3.connect(DB)
+        try: pc = con.execute("SELECT perfect_code FROM products LIMIT 1").fetchone()[0]
+        finally: con.close()
+        for u in ("/aplicacoes", "/item/" + pc):
+            pg = C.get(u).get_data(as_text=True); self.assertIn("js/posicao3d.js", pg, u); self.assertIn('"three": "/static/vendor/three/three.module.js', pg, u)
+        for f in ("vendor/three/three.module.js", "vendor/three/three.core.js", "vendor/three/addons/loaders/GLTFLoader.js", "vendor/three/addons/controls/OrbitControls.js", "modelos3d/sedan.glb", "modelos3d/Textures/colormap.png"):
+            self.assertTrue(os.path.isfile(os.path.join(ROOT, "static", f)), f)
+
     def test_30_nome_do_arquivo_e_filtros_limpos(self):
         """Etapa 17 · Q8/Q16/Q26: arquivo «PerfectAmortecedores - <tela do menu> - dd-mm.xlsx», sem filtros no nome (eles ficam na aba «Filtros aplicados»);
         nenhuma tela guarda filtros da última visita; posição no catálogo fora da interface."""

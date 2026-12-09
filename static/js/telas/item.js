@@ -9,7 +9,7 @@
   const linha = l => cap(String(l || "").replace(/^LINHA\s+/, ""));
   const SIT = { ruptura: ["Ruptura", "red"], risco: ["Risco", "amber"], ok: ["OK", "green"], excesso: ["Excesso", "violet"], sem_giro: ["Sem giro", "slate"] };
   const mes = m => { const [y, mo] = String(m).split("-"); return ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"][+mo - 1] + "/" + String(y).slice(2); };
-  const anos = r => r.year_from || r.year_to ? `${r.year_from || "…"}–${r.year_to || "…"}` : "–";
+  const anos = r => r.year_from && r.year_note ? PSD.yrH(r) : r.year_from || r.year_to ? `${r.year_from || "…"}–${r.year_to || "…"}` : "–";
   const vazio = (t = "Sem registro.") => `<p class="m-0 text-sm text-mute">${t}</p>`;
 
   /* seção: card com ícone e contador; sem dado = <details> fechado («sem registro») */
@@ -55,9 +55,10 @@
         ${kv("Caixa", esc([t.caixa, t.caixa_dim].filter(Boolean).join(", ")))}${kv("Lmin (mm)", m.lmin_mm == null ? "" : mm(m.lmin_mm))}${kv("Lmax (mm)", m.lmax_mm == null ? "" : mm(m.lmax_mm))}${kv("Curso (mm)", m.stroke_mm == null ? "" : mm(m.stroke_mm))}
         ${kv("Ø haste (mm)", m.rod_diameter_mm == null ? "" : mm(m.rod_diameter_mm))}${kv("Fixação sup.", esc(m.upper_mount || ""))}${kv("Fixação inf.", esc(m.lower_mount || ""))}</div>`)}
       ${secao("aplicacoes", "car", "Aplicações e lados", nAp + d.lados.length, `${d.lados.length ? `<div class="mb-3 flex flex-wrap items-center gap-2 text-sm"><b class="text-ink">Par:</b>${d.lados.map(x => `${PSD.fcod(null, x.perfect_code)} <span class="text-mute">(${esc(x.lado)})</span>`).join(", ")}</div>` : ""}
-        ${TW.table([{ h: "Origem" }, { h: "Montadora" }, { h: "Veículo" }, { h: "Aplicação", nw: false }, { h: "Anos" }, { h: "Eixo / lado" }],
+        <div class="psd-apl3d"><div id="i-apl" class="min-w-0">${TW.table([{ h: "Origem" }, { h: "Montadora" }, { h: "Veículo" }, { h: "Aplicação", nw: false }, { h: "Anos" }, { h: "Eixo / lado" }],
           [...ap.catalogo.map(a => [badge("Catálogo", "blue"), esc(a.make || "–"), esc(a.model || "–"), esc(a.application_text || ""), anos(a), esc([a.axle, a.side].filter(Boolean).join(", ") || "–")]),
-           ...ap.desenvolvimento.map(a => [badge(a.tipo === "REDESENVOLVIMENTO" ? "R-D" : "DES", a.tipo === "REDESENVOLVIMENTO" ? "green" : "amber"), esc(a.make || "–"), esc(a.vehicle || "–"), esc(a.application_text || ""), anos(a), `<span class="text-xs text-mute">${esc(a.status || "")}</span>`])], { h: "max-h-[50vh]" })}`)}
+           ...ap.desenvolvimento.map(a => [badge(a.tipo === "REDESENVOLVIMENTO" ? "R-D" : "DES", a.tipo === "REDESENVOLVIMENTO" ? "green" : "amber"), esc(a.make || "–"), esc(a.vehicle || "–"), esc(a.application_text || ""), anos(a), `<span class="text-xs text-mute">${esc(a.status || "")}</span>`])], { h: "max-h-[50vh]" })}</div>
+          <div id="i-3d"${nAp && window.PSD3D ? "" : " hidden"}></div></div>`)}
       ${secao("concorrentes", "swords", "Concorrentes e código original", cc.concorrentes.length + cc.oem.length, `<p class="mb-3 mt-0 text-xs text-mute">Fonte: <b>${cc.fonte === "CrossCatalogo" ? "CrossCatalogo.xlsx (catálogo)" : "servidor — DESENVOLVIMENTO_CONCORRENTES"}</b>.</p>
         <div class="grid grid-cols-1 gap-4 lg:grid-cols-2"><div><div class="mb-2 psd-rot">Concorrentes (${nf(cc.concorrentes.length)})</div><div class="flex flex-wrap gap-2">${cc.concorrentes.map(x => `<span class="rounded-lg border border-line px-2.5 py-1 text-sm"><b class="text-xs text-mute">${esc(x.marca)}</b> <span class="font-semibold text-ink">${esc(x.codigo)}</span></span>`).join("") || vazio("Nenhum.")}</div></div>
         <div><div class="mb-2 psd-rot">Código original da montadora (${nf(cc.oem.length)})</div><div class="flex flex-wrap gap-2">${cc.oem.map(x => `<span class="rounded-lg border border-line px-2.5 py-1 text-sm font-semibold text-ink">${esc(x.codigo)}</span>`).join("") || vazio("Nenhum.")}</div></div></div>
@@ -82,6 +83,17 @@
       ${secao("pendencias", "circle-alert", "Pendências e anomalias", d.pendencias.length + d.anomalias.length, `<div class="flex flex-col gap-2">${d.anomalias.map(a => `<a href="/anomalias?tab=${a.tab}&q=${encodeURIComponent(t.code)}" class="flex items-center gap-2 rounded-xl border border-amber-500 bg-amber-500/10 px-3 py-2 text-sm text-ink no-underline">${ico("triangle-alert", "sm")}${esc(a.texto)}</a>`).join("")}
         ${d.pendencias.map(x => `<div class="rounded-xl border border-line px-3 py-2 text-sm"><b class="text-ink">${esc(x.field || x.kind)}</b> <span class="text-mute">${esc(x.description || "")}</span></div>`).join("")}</div>`)}
     </div>`;
+    /* update 29 · Q7: posição no veículo da aplicação escolhida (a 1ª ao abrir). DES/R-D não tem eixo/lado no servidor: saem da descrição do item */
+    if (nAp && window.PSD3D) {
+      const desc = String(t.description || "").toUpperCase(), eixoD = /DIANT/.test(desc) ? "dianteiro" : /TRAS/.test(desc) ? "traseiro" : null, ladoD = /\bLD\b/.test(desc) ? "direito" : /\bLE\b/.test(desc) ? "esquerdo" : "ambos";
+      const per = a => a.year_from ? `${a.year_from}–${a.year_to || ""}` : "";
+      const apls = [...ap.catalogo.map(a => ({ make: a.make, model: a.model, anos: per(a), axle: a.axle, side: a.side, code: t.code })),
+                    ...ap.desenvolvimento.map(a => ({ make: a.make, model: a.vehicle, anos: per(a), axle: eixoD, side: ladoD, code: t.code }))];
+      const p3 = PSD3D.painel($("#i-3d"), { mini: true }), trs = [...$("#i-apl").querySelectorAll("tbody tr")].slice(0, apls.length);
+      const escolher = i => { trs.forEach((tr, k) => { tr.classList.toggle("psd-sel3d", k === i); tr.setAttribute("aria-selected", String(k === i)); }); p3.mostrar(apls[i]); };
+      trs.forEach((tr, i) => { tr.dataset.apl = i; tr.tabIndex = 0; tr.addEventListener("click", () => escolher(i)); tr.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); escolher(i); } }); });
+      escolher(0);
+    }
     if (d.vendas.available && d.vendas.total_qty) grafico($("#g-vendas"), { type: "bar", altura: 240, titulo: "Vendas por mês", data: { labels: d.vendas.months.map(x => mes(x.month)), datasets: [{ label: "Peças", data: d.vendas.months.map(x => x.qty) }] },
       options: { plugins: { tooltip: { callbacks: { afterLabel: c => "Faturado: " + brl0(d.vendas.months[c.dataIndex].value) } } } } });
     if (e) grafico($("#g-proj"), { type: "bar", altura: 240, titulo: "Projeção de estoque", data: { labels: d.estoque.meses.map(mes), datasets: [

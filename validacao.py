@@ -8,7 +8,9 @@ Regras do F-008 (modelo intocado: fórmulas, logo e formatação ficam como est�
 - T. Validação: linhas 10–34; B = medida (inglês), F = desenho PERFECT («OEM or Reference»), I = fornecedor, L/M = tolerância +/−, N = Ap (fórmula), O = Improve.
   Imagem PERFECT em S10:AJ34; do fornecedor (com os números das medidas) em A37:R57. Conclusão: X em S50 (aprovado) ou S52 (reprovado).
 - DampingForce: Pf na linha 11 e Py na 12; C–G = PERFECT, H–L = fornecedor; imagens em R11:AI25 e A28:Q48; X em R41 / R43.
-- Dados: B9 código … B26 tipo («DRAWING»). Nome: «F-008 - Validation Test - Rev.00 - <CÓD> - <FORNECEDOR> - <CÓD FORNECEDOR> - REV.00»."""
+- Dados: B9 código … B26 tipo («DRAWING»). Nome: «F-008 - Validation Test - Rev.00 - <CÓD> - <FORNECEDOR> - <CÓD FORNECEDOR> - REV.00».
+- Update 29 · DESENVOLVIMENTO: só o projeto PERFECT (com os números das medidas) + até 6 fotos na região do fornecedor (A37:R57, em grade); código do
+  fornecedor opcional; aprovar não sobe nada para Desenhos; cópia para a pasta do projeto no G: (`_pasta_projeto`)."""
 import os, re, io, json, glob, shutil, datetime, subprocess
 import database as db
 from queries import q, q1
@@ -18,7 +20,12 @@ MODELOS = os.path.join(db.BASE, "bases_exemplo", "VALIDATION")
 # update 23: ao concluir, o F-008 (e o desenho aprovado) também vai para a pasta de controle do fornecedor no G:. Com o banco de teste (PSD_DB numa cópia),
 # a raiz fica ao lado do banco, como DIR; PSD_REDES_DIR troca a raiz de propósito.
 G_REAL = r"G:\Drives compartilhados\DESENVOLVIMENTO\EQUIPE\ITALO CUELLAS\Amortecedores\Redesenvolvimento"
-G_RAIZ = os.environ.get("PSD_REDES_DIR") or (G_REAL if os.path.normcase(db.DATA_DIR) == os.path.normcase(os.path.join(db.BASE, "data")) else os.path.join(db.DATA_DIR, "redesenvolvimento"))
+_BANCO_REAL = os.path.normcase(db.DATA_DIR) == os.path.normcase(os.path.join(db.BASE, "data"))
+G_RAIZ = os.environ.get("PSD_REDES_DIR") or (G_REAL if _BANCO_REAL else os.path.join(db.DATA_DIR, "redesenvolvimento"))
+# update 29 · Q5: DESENVOLVIMENTO vai para a pasta do projeto («<nº>- <código>\VALIDAÇÃO»), para qualquer fornecedor
+G_DES_REAL = r"G:\Drives compartilhados\DESENVOLVIMENTO\EQUIPE\ITALO CUELLAS\Amortecedores\DESENVOLVIMENTO\1 - Projetos e validacoes"
+G_DES_RAIZ = os.environ.get("PSD_DES_DIR") or (G_DES_REAL if _BANCO_REAL else os.path.join(db.DATA_DIR, "desenvolvimento"))
+MAX_FOTOS = 6
 G_FORNECEDORES = ("ZS", "EWIN", "XGM")          # só estes têm pasta de controle; a comparação ignora hífen e espaço (E-WIN = EWIN)
 KINDS = {"rd": "REDESENVOLVIMENTO", "des": "DESENVOLVIMENTO"}
 STATUS = {"andamento": "Em andamento", "aprovada": "Aprovada", "reprovada": "Reprovada"}
@@ -326,7 +333,8 @@ def obter(vid):
 
 def nome_f008(v):
     """O primeiro «Rev.00» é a revisão do formulário F-008 (fixa); o último é a revisão do teste (Rev.00, Rev.01… — «Nova revisão»)."""
-    return (f"F-008 - Validation Test - Rev.00 - {_seguro(v['code'])} - {_seguro(v.get('supplier') or 'FORNECEDOR')} - {_seguro(v.get('supplier_code') or 'CÓDIGO DO FORNECEDOR')}"
+    cf = v.get("supplier_code") or ("" if v.get("kind") == "des" else "CÓDIGO DO FORNECEDOR")          # update 29: em DES o código do fornecedor é opcional
+    return (f"F-008 - Validation Test - Rev.00 - {_seguro(v['code'])} - {_seguro(v.get('supplier') or 'FORNECEDOR')}{' - ' + _seguro(cf) if cf else ''}"
             f" - REV.{int(v.get('revisao') or 0):02d}")
 
 def _gravar(vid, **campos):
@@ -407,6 +415,15 @@ def salvar(vid, patch, por=None):
         for g, val in patch["damping_manual"].items():
             if g not in ("pf", "py"): continue
             m = _manual(val); dman[g] = {"v": m, "por": por or "", "em": _agora()} if m else None
+    if isinstance(patch.get("fotos"), list):          # update 29: legendas, ordem e fotos tiradas (a que não vem na lista sai, com o arquivo)
+        ant = {f["n"]: f for f in d.get("fotos") or []}; novas = []
+        for x in patch["fotos"]:
+            f = ant.pop(x.get("n") if isinstance(x, dict) else None, None)
+            if f: novas.append({**f, "legenda": str(x.get("legenda") or "").strip()[:80]})
+        for f in ant.values():
+            try: os.remove(os.path.join(DIR, str(int(vid)), f"foto_{f['n']}.png"))
+            except OSError: pass
+        d["fotos"] = novas
     campos["dados"] = d; _gravar(vid, **campos)
     return obter(vid)
 
@@ -449,6 +466,25 @@ def desenho(vid, lado, storage):
     out = obter(vid); out["lido_do_nome"] = lido
     return out
 
+def foto(vid, storage):
+    """Update 29 · Q3: foto ou imagem das diferenças (só DESENVOLVIMENTO), até 6, em foto_<n>.png na pasta da validação; vai para a região do
+    fornecedor do F-008 (A37:R57). O número n nunca se repete na validação (o endereço da imagem fica em cache)."""
+    v = _row(vid); _so_andamento(v); d = v["dados"]; fotos = d.setdefault("fotos", [])
+    if v["kind"] != "des": raise ValueError("Fotos só na validação de desenvolvimento.")
+    if len(fotos) >= MAX_FOTOS: raise ValueError(f"Já são {MAX_FOTOS} fotos: tire uma antes de pôr outra.")
+    nome = os.path.basename((storage.filename or "foto.png").replace("\\", "/")); ext = os.path.splitext(nome)[1].lower() or ".png"
+    if ext not in (".png", ".jpg", ".jpeg", ".bmp", ".webp"): raise ValueError("Envie a foto em PNG ou JPG.")
+    n = d["fotos_seq"] = int(d.get("fotos_seq") or 0) + 1
+    p = _pasta(vid); tmp = os.path.join(p, f"foto_{n}_envio{ext}"); storage.save(tmp)
+    try: img = _png_de(tmp, ext)
+    except Exception as e: raise ValueError(f"Não foi possível abrir a foto ({e}).")
+    finally:
+        try: os.remove(tmp)
+        except OSError: pass
+    img.save(os.path.join(p, f"foto_{n}.png"), optimize=True)
+    fotos.append({"n": n, "legenda": "", "nome": nome}); _gravar(vid, dados=d)
+    return obter(vid)
+
 def _aplicar_mascara(vid, ops):
     """Desenho PERFECT com a máscara limpa = perfect.png + as operações da ferramenta de seleção, na ordem: «apagar» pinta o retângulo de branco;
     «manter» deixa só o retângulo. Coordenadas em fração da imagem. Sem operações, não há versão limpa (vale o desenho como veio)."""
@@ -479,7 +515,7 @@ def _ops_mascara(lst):
 TELA = 1600
 def imagem(vid, nome, tela=False):
     """PNG cheio (F-008) ou, com `tela`, a versão leve da bancada (JPEG de 1600 px, refeita quando o PNG muda)."""
-    if nome not in ("perfect", "perfect_limpo", "fornecedor"): return None
+    if nome not in ("perfect", "perfect_limpo", "fornecedor") and not re.fullmatch(r"foto_\d+", nome): return None
     p = _arquivo(vid, nome + ".png")
     if not p or not tela: return p
     t = os.path.join(os.path.dirname(p), nome + "_tela.jpg")
@@ -496,6 +532,17 @@ def _versoes(vid):
     out = {}
     for k in ("perfect", "perfect_limpo", "fornecedor"):
         p = _arquivo(vid, k + ".png"); out[k] = int(os.path.getmtime(p) * 1000) if p else 0
+    return out
+
+def _fotos(vid, d):
+    """[(imagem PIL, legenda)] das fotos da validação, na ordem da bancada (as que sumiram da pasta ficam de fora)."""
+    from PIL import Image
+    out = []
+    for f in d.get("fotos") or []:
+        p = _arquivo(vid, f"foto_{f['n']}.png")
+        if p:
+            with Image.open(p) as im: img = im.convert("RGB"); img.load()
+            out.append((img, f.get("legenda") or ""))
     return out
 
 def _img_perfect(vid): return _arquivo(vid, "perfect_limpo.png") or _arquivo(vid, "perfect.png")
@@ -580,13 +627,15 @@ def ler(vid):
     v = _row(vid); _so_andamento(v); d = v["dados"]
     if not v["family"]: raise ValueError("Escolha a família antes de ler as medidas.")
     pp, pf = _img_perfect(vid), _arquivo(vid, "fornecedor.png")
-    if not pp or not pf: raise ValueError("Envie os dois desenhos antes de ler as medidas.")
+    if v["kind"] == "des": pf = None          # update 29: em DES só o projeto PERFECT é lido; os valores do fornecedor são digitados
+    if not pp or (not pf and v["kind"] != "des"): raise ValueError("Envie os dois desenhos antes de ler as medidas.")
     disp = ia_disponivel()
     if not disp["ok"]: raise ValueError(disp["motivo"] or "A leitura pelo Claude está desligada (Configurações › Regras de negócio). Digite as medidas no desenho.")
     nomes = [l["nome"] for l in d["linhas"]] or _medidas(v["family"])
-    texto = ("Medidas do modelo F-008 da família " + v["family"] + " (nome exato, uma por linha):\n" + "\n".join(nomes) +
-             "\n\nImagem 1 = desenho PERFECT (referência). Imagem 2 = desenho do fornecedor " + (v["supplier"] or "") + ". Devolva uma entrada para cada medida da lista.")
-    r = _chamar_claude([("Imagem 1: desenho PERFECT (referência)", _png_para_ia(pp)), ("Imagem 2: desenho do fornecedor", _png_para_ia(pf))], texto)
+    texto = ("Medidas do modelo F-008 da família " + v["family"] + " (nome exato, uma por linha):\n" + "\n".join(nomes) + "\n\nImagem 1 = desenho PERFECT (referência). " +
+             ("Imagem 2 = desenho do fornecedor " + (v["supplier"] or "") + "." if pf else "Não há desenho do fornecedor: em «fornecedor» devolva valor \"\" e x, y = -1.") +
+             " Devolva uma entrada para cada medida da lista.")
+    r = _chamar_claude([("Imagem 1: desenho PERFECT (referência)", _png_para_ia(pp))] + ([("Imagem 2: desenho do fornecedor", _png_para_ia(pf))] if pf else []), texto)
     por_nome = {(m.get("nome") or "").strip().upper(): m for m in (r.get("medidas") or [])}
     pos = lambda x: [float(x["x"]), float(x["y"])] if isinstance(x, dict) and 0 <= float(x.get("x", -1)) <= 1 and 0 <= float(x.get("y", -1)) <= 1 else None
     n_lidas = 0
@@ -595,14 +644,14 @@ def ler(vid):
         m = por_nome.get(l["nome"].upper())
         if not m: continue
         p, f = m.get("perfect") or {}, m.get("fornecedor") or {}
-        l.update(p=str(p.get("valor") or "").strip(), f=str(f.get("valor") or "").strip(), tm=str(p.get("tol_mais") or "").strip(), tn=str(p.get("tol_menos") or "").strip(),
-                 pp=pos(p), pf=pos(f), obs=str(m.get("observacao") or "").strip(), lida=True, conferida=False)
+        l.update(p=str(p.get("valor") or "").strip(), f=str(f.get("valor") or "").strip() if pf else l.get("f") or "", tm=str(p.get("tol_mais") or "").strip(), tn=str(p.get("tol_menos") or "").strip(),
+                 pp=pos(p), pf=pos(f) if pf else l.get("pf"), obs=str(m.get("observacao") or "").strip(), lida=True, conferida=False)
         t = num(l["tn"])
         if t is not None and t > 0: l["tn"] = "-" + l["tn"]
         l["melhoria"] = _melhoria_padrao(l)
         if l["p"] or l["f"]: n_lidas += 1
     dm = r.get("damping") or {}
-    for lado, k in (("p", "perfect"), ("f", "fornecedor")):
+    for lado, k in (("p", "perfect"), ("f", "fornecedor")) if pf else (("p", "perfect"),):
         for g in ("pf", "py"):
             vals = [str(x or "").strip() for x in ((dm.get(k) or {}).get(g) or [])][:5]
             if any(vals): d["damping"][lado][g] = vals + [""] * (5 - len(vals))
@@ -632,12 +681,36 @@ def _px_linha(ws, r):
     h = rd.height if rd is not None and rd.height else (ws.sheet_format.defaultRowHeight or 15)
     return int(round(h * 96 / 72))
 
+def _regiao_px(ws, faixa):
+    """Largura e altura úteis (px, com 6 px de folga em cada lado) da área mesclada `faixa`."""
+    from openpyxl.utils import range_boundaries, get_column_letter
+    c1, r1, c2, r2 = range_boundaries(faixa)
+    return sum(_px_coluna(ws, get_column_letter(c)) for c in range(c1, c2 + 1)) - 12, sum(_px_linha(ws, r) for r in range(r1, r2 + 1)) - 12
+
+def _grade_fotos(fotos, W, H):
+    """Update 29 · Q4: as fotos numa imagem só, na proporção da região: 1 inteira, 2 lado a lado, 3–4 em 2×2, 5–6 em 3×2. Cada foto mantém a proporção,
+    centrada na sua célula, com a legenda (opcional) embaixo."""
+    from PIL import Image, ImageDraw
+    n = len(fotos); cols, rows = (1, 1) if n == 1 else (2, 1) if n == 2 else (2, 2) if n <= 4 else (3, 2)
+    k = 2400 / max(W, 1); W, H = round(W * k), round(H * k)
+    tela = Image.new("RGB", (W, H), (255, 255, 255)); dr = ImageDraw.Draw(tela)
+    gap = round(W * 0.012); cw, ch = (W - gap * (cols + 1)) / cols, (H - gap * (rows + 1)) / rows
+    tam = max(16, round(min(ch * 0.055, cw * 0.05))); ft = _fonte(tam)
+    for i, (img, leg) in enumerate(fotos):
+        x0, y0 = gap + (i % cols) * (cw + gap), gap + (i // cols) * (ch + gap); lh = tam * 1.6 if leg else 0
+        e = min(cw / img.width, (ch - lh) / img.height); w, h = max(1, round(img.width * e)), max(1, round(img.height * e))
+        tela.paste(img.resize((w, h), Image.LANCZOS), (round(x0 + (cw - w) / 2), round(y0 + (ch - lh - h) / 2)))
+        if leg:
+            while len(leg) > 1 and dr.textlength(leg, font=ft) > cw: leg = leg[:-2] + "…"
+            dr.text((x0 + cw / 2, y0 + ch - lh / 2), leg, fill=(32, 45, 86), font=ft, anchor="mm")
+    return tela
+
 def _por_imagem(ws, pil, faixa):
     """Põe a imagem dentro da área mesclada `faixa` (ex.: S10:AJ34), mantendo a proporção, com 6 px de folga."""
     from openpyxl.drawing.image import Image as XLImage
     from openpyxl.utils import range_boundaries, get_column_letter
     c1, r1, c2, r2 = range_boundaries(faixa)
-    W = sum(_px_coluna(ws, get_column_letter(c)) for c in range(c1, c2 + 1)) - 12; H = sum(_px_linha(ws, r) for r in range(r1, r2 + 1)) - 12
+    W, H = _regiao_px(ws, faixa)
     esc = min(W / pil.width, H / pil.height)
     b = io.BytesIO(); pil.save(b, "PNG"); b.seek(0)
     xi = XLImage(b); xi.width, xi.height = int(pil.width * esc), int(pil.height * esc)
@@ -701,9 +774,12 @@ def gerar(vid, decisao, by=None, pdf=True):
     v = _row(vid); _so_andamento(v); d = v["dados"]
     if decisao not in ("aprovada", "reprovada"): raise ValueError("Decisão inválida.")
     if not v["family"]: raise ValueError("Escolha a família.")
-    if not v.get("supplier") or not v.get("supplier_code"): raise ValueError("Informe o fornecedor e o código do fornecedor (vão no nome do F-008).")
+    des = v["kind"] == "des"          # update 29 · Q3: DES = projeto PERFECT + fotos; código do fornecedor opcional; nada sobe para Desenhos
+    if not v.get("supplier"): raise ValueError("Informe o fornecedor (vai no nome do F-008).")
+    if not des and not v.get("supplier_code"): raise ValueError("Informe o fornecedor e o código do fornecedor (vão no nome do F-008).")
     pp, pf = _img_perfect(vid), _arquivo(vid, "fornecedor.png")
-    if not pp or not pf: raise ValueError("Envie os dois desenhos.")
+    if not pp: raise ValueError("Envie o projeto PERFECT." if des else "Envie os dois desenhos.")
+    if not pf and not des: raise ValueError("Envie os dois desenhos.")
     usadas = [l for l in d["linhas"] if str(l.get("p") or "").strip() or str(l.get("f") or "").strip()]
     if not usadas: raise ValueError("Nenhuma medida preenchida.")
     falta = [l["n"] for l in usadas if not l.get("conferida")]
@@ -714,13 +790,14 @@ def gerar(vid, decisao, by=None, pdf=True):
     # com o Excel do PC (pdf=True), os números entram como caixas de texto por cima do desenho — dá para mexer neles no Excel; sem Excel, ficam pintados
     _montar_f008(modelo, v, d, decisao, pp, pf, xlsx, caixas=pdf)
     if pdf:
-        marcadores = [{"n": l["n"], "x": l["pf"][0], "y": l["pf"][1]} for l in d["linhas"] if l.get("pf") and (str(l.get("p") or "").strip() or str(l.get("f") or "").strip())]
+        marcadores = [] if des else [{"n": l["n"], "x": l["pf"][0], "y": l["pf"][1]} for l in d["linhas"] if l.get("pf") and (str(l.get("p") or "").strip() or str(l.get("f") or "").strip())]
         try: _pdf(xlsx, os.path.join(pasta, base + ".pdf"), marcadores); pdf_nome = base + ".pdf"
         except Exception as e:
             _montar_f008(modelo, v, d, decisao, pp, pf, xlsx, caixas=False)
             aviso = f"O Excel não respondeu ({e}): o xlsx está pronto, com os números pintados no desenho, e o PDF não foi gerado."
     fid = None; retirados = []
-    if decisao == "aprovada":
+    if des: pass
+    elif decisao == "aprovada":
         try: fid = subir_desenho(v)
         except Exception as e: aviso = ((aviso + " ") if aviso else "") + f"O desenho não subiu para Desenhos ({e})."
     else:
@@ -799,11 +876,17 @@ def _montar_f008(modelo, v, d, decisao, pp, pf, xlsx, caixas):
         m = _manual((dman.get(g) or {}).get("v"))
         if m: dmp.cell(r, 13).value = m          # update 12: Ap do damping decidido à mão (coluna M)
     with Image.open(pp) as im: ip = im.convert("RGB"); ip.load()
-    with Image.open(pf) as im: fr = im.convert("RGB"); fr.load()
-    ifn = fr if caixas else marcar(pf, d["linhas"], "pf")          # com caixas de texto (Excel), o desenho vai limpo e os números por cima
     rec = d.get("recorte") or {}
-    _por_imagem(ws, ip, "S10:AJ34"); _por_imagem(ws, ifn, "A37:R57")
-    _por_imagem(dmp, _recortar(ip, rec.get("pp")), "R11:AI25"); _por_imagem(dmp, _recortar(fr, rec["pf"]) if rec.get("pf") else ifn, "A28:Q48")          # aba de damping: só a tabela, se recortada
+    if v.get("kind") == "des":          # update 29 · Q4: números no projeto PERFECT; fotos na região do fornecedor; aba de damping sem imagem do fornecedor
+        _por_imagem(ws, marcar(pp, d["linhas"], "pp"), "S10:AJ34")
+        fotos = _fotos(v["id"], d)
+        if fotos: _por_imagem(ws, _grade_fotos(fotos, *_regiao_px(ws, "A37:R57")), "A37:R57")
+        _por_imagem(dmp, _recortar(ip, rec.get("pp")), "R11:AI25")
+    else:
+        with Image.open(pf) as im: fr = im.convert("RGB"); fr.load()
+        ifn = fr if caixas else marcar(pf, d["linhas"], "pf")          # com caixas de texto (Excel), o desenho vai limpo e os números por cima
+        _por_imagem(ws, ip, "S10:AJ34"); _por_imagem(ws, ifn, "A37:R57")
+        _por_imagem(dmp, _recortar(ip, rec.get("pp")), "R11:AI25"); _por_imagem(dmp, _recortar(fr, rec["pf"]) if rec.get("pf") else ifn, "A28:Q48")          # aba de damping: só a tabela, se recortada
     ws["S50" if decisao == "aprovada" else "S52"] = "X"
     dd = decisao_damping(v, d) or decisao          # update 22: a aba de damping conclui pelo Ap do próprio damping; sem damping, pela decisão das medidas
     dmp["R41" if dd == "aprovada" else "R43"] = "X"
@@ -893,6 +976,7 @@ def _numeradas(p):
 def pasta_destino(v, decisao=None):
     """Para onde o F-008 vai no G:, sem criar nada. Fornecedor fora de G_FORNECEDORES → {sem_pasta}; pasta de controle que não abre → {erro}.
     Senão {pasta, numero, nova, caminho, trecho}: a pasta mais recente do item, se houver, ou «<maior nº + 1>- <código>»; reprovar acrescenta REPROVA."""
+    if v.get("kind") == "des": return _pasta_projeto(v, decisao)
     f = _chave(v.get("supplier"))
     if f not in G_FORNECEDORES: return {"sem_pasta": True, "fornecedor": v.get("supplier") or ""}
     alvo = _chave("ControleRedesenvolvimento" + f)
@@ -912,6 +996,24 @@ def pasta_destino(v, decisao=None):
     trecho = [os.path.basename(G_RAIZ.rstrip("\\/"))] + os.path.relpath(cam, G_RAIZ).split(os.sep)
     return {"fornecedor": f, "pasta": nome, "numero": n, "nova": nova, "caminho": cam, "trecho": trecho}
 
+def _pasta_projeto(v, decisao=None):
+    """Update 29 · Q5: DESENVOLVIMENTO → «1 - Projetos e validacoes\\<nº>- <código>\\VALIDAÇÃO», qualquer fornecedor. Reaproveita a pasta do item ou,
+    sem ela, a do par LD/LE (o nome da pasta pode trazer os dois códigos); senão, «<maior nº + 1>- <código>». Reprovar acrescenta REPROVA."""
+    try: nums = _numeradas(G_DES_RAIZ) if os.path.isdir(G_DES_RAIZ) else None
+    except OSError: nums = None
+    if nums is None: return {"projeto": True, "erro": f"A pasta dos projetos não abriu ({G_DES_RAIZ}). Confira se o G: está conectado."}
+    cods = lambda resto: {_chave(t) for t in re.split(r"[\s,/+&]+", resto) if t}
+    pr = par(v["code"]); meus = []
+    for k in [_chave(v["code"])] + ([_chave(pr["code"])] if pr else []):
+        meus = [x for x in nums if k in cods(x[2])]
+        if meus: break
+    if meus: n, nome, _ = max(meus); nova = False
+    else: n = max([x[0] for x in nums], default=0) + 1; nome = f"{n}- {_seguro(v['code'])}"; nova = True
+    cam = os.path.join(G_DES_RAIZ, nome, "VALIDAÇÃO")
+    if (decisao or v.get("status")) == "reprovada": cam = os.path.join(cam, "REPROVA")
+    trecho = [os.path.basename(G_DES_RAIZ.rstrip("\\/"))] + os.path.relpath(cam, G_DES_RAIZ).split(os.sep)
+    return {"projeto": True, "pasta": nome, "numero": n, "nova": nova, "caminho": cam, "trecho": trecho}
+
 def destino(vid, decisao=None): return pasta_destino(_row(vid), decisao)
 
 def copiar_para_pasta(vid):
@@ -922,7 +1024,7 @@ def copiar_para_pasta(vid):
     res = {**pasta_destino(v), "em": _agora(), "arquivos": [], "ok": False}
     if not res.get("sem_pasta") and not res.get("erro"):
         arqs = [(os.path.join(DIR, str(vid), v[t]), v[t]) for t in ("xlsx", "pdf") if v.get(t)]
-        if v["status"] == "aprovada":
+        if v["status"] == "aprovada" and v["kind"] != "des":
             orig = next(iter(glob.glob(os.path.join(DIR, str(vid), "fornecedor_original.*"))), None)
             if orig: arqs.append((orig, nome_desenho(v, os.path.splitext(orig)[1].lower())))
         arqs = [(s, n) for s, n in arqs if os.path.isfile(s)]
@@ -940,9 +1042,9 @@ def copiar_para_pasta(vid):
 
 def abrir_pasta(vid):
     """Abre no Explorer a pasta do G: para onde a validação copiou os arquivos (só dentro de G_RAIZ)."""
-    cam = (_row(vid)["dados"].get("pasta_g") or {}).get("caminho")
+    v = _row(vid); cam = (v["dados"].get("pasta_g") or {}).get("caminho"); raiz = G_DES_RAIZ if v["kind"] == "des" else G_RAIZ
     if not cam or not os.path.isdir(cam): raise ValueError("A pasta não foi encontrada. Use «Copiar para a pasta» de novo.")
-    if not os.path.normcase(os.path.abspath(cam)).startswith(os.path.normcase(os.path.abspath(G_RAIZ)) + os.sep): raise ValueError("Pasta fora do redesenvolvimento.")
+    if not os.path.normcase(os.path.abspath(cam)).startswith(os.path.normcase(os.path.abspath(raiz)) + os.sep): raise ValueError("Pasta fora da pasta de controle.")
     os.startfile(cam)
 
 def arquivo_gerado(vid, tipo):

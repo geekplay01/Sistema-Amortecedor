@@ -728,5 +728,55 @@ preenchimento); Validação também para itens em desenvolvimento; pesquisar as 
 - [x] Maquete (região na ECO, aba no Desenvolvimento, caixa em Produtos) nos dois temas, aprovada.
 - [x] Programar; testes; docs (REGRAS §2/§13/§14.1, DESIGN §6.4l, regras_telas). ECO: `eco.py` (`_regiao`, `_png_marcado`) + `eco.js` (zoom e região no document, porque a tela cheia tira o desenho do `#ecoc`). DES e caixas feitos pelo `executor`, conferidos aqui.
 - [x] Conferido na cópia: região no vigente e no novo (com zoom), tela cheia, Esc, Delete, anexos marcados; aba DES (261 pendentes); Pendentes «R-D 61 · Desenv. 261»; Produtos `q=pp025`, `caixa=PP041` (151) e a coluna com as medidas.
-- [ ] Suíte verde, mapa; commit e reinício com aprovação.
+- [x] Suíte verde, mapa; commit `4f76d72` e reinício (09/12/2026).
+
+## Update 29 (09/12/2026) — anos finais · Brands pelo OEM · Validação DES com fotos · menu · posição 3D no veículo
+
+Pedido: revisar os anos de aplicação (ano final vazio não pode) em Aplicações e Produtos; Brands com o item PERFECT pelo OEM do servidor;
+validação de Desenvolvimento só com o projeto PERFECT e imagens (diferenças, fotos) arrumadas na região do Excel; Compra e Envio de amostra
+no grupo Desenvolvimento; a ideia do update 23 (Q14) do 3D com a posição do item no veículo em Aplicações. Grill em 2 rodadas.
+
+### Fatos levantados (agentes `explorador` + cópia de 27/11)
+- Anos: só o servidor deixa ANO_FINAL vazio — 315 de 963 `applications` (304 produtos) e 678 de 2.985 `rd_projects`; os 1.898
+  `catalog_vehicles` (CatalogoAMD) estão completos. A Fraga (`fraga_veiculos`, 75.850) casa 301 das 315 por marca + veículo + início ±2
+  (270 Inativo com fim, 31 Ativo); 14 sem casamento. `applications.year_note` existe e está vazio.
+- Brands: o servidor liga montadora → PERFECT em DESENVOLVIMENTO_CONCORRENTES, CONCORRENTE='OEM' (ID → DESENVOLVIMENTO_PRODUTOS.ID cujo
+  CODIGO é AMD; REFERENCIA = código da montadora), já em `ds_concorrentes`. MOTORCRAFT: 4 dos 6 sem PERFECT ganham, 33 confirmados, 0
+  divergências; BPROAUTO (todos já têm) e MOTRIO (10 sem) não têm OEM. Lista PERFECT: 1.286; catálogo **e** DES = 517.
+- Validação: DES e R-D exigem PERFECT + fornecedor (`gerar`); F-008 aba 1 PERFECT em S10:AJ34, fornecedor em A37:R57 (≈ 900×380 px);
+  aba 2 PERFECT R11:AI25, fornecedor A28:Q48. Não há fotos extras. G: do DES: `Amortecedores\DESENVOLVIMENTO\1 - Projetos e validacoes`,
+  78 pastas «Nº- AMD…» (última 77), F-008 na subpasta `VALIDAÇÃO`, par LD/LE na mesma pasta.
+- Menu: grupo «Amostras» (amostras, envio) em `app.MENU`.
+- 3D: sem modelos livres de carro por marca na web (os nomeados são pagos ou sem licença clara); livres e genéricos: Kenney Car Kit e
+  Quaternius (CC0). Veículo mais frequente por montadora: Toyota Corolla, Honda Civic, Citroën C3, Fiat Uno, Ford Ka, Jeep Compass,
+  Chevrolet Tracker, VW Saveiro, Renault Sandero, Mercedes Sprinter, Scania R124… Eixo/lado em 931 das 963 aplicações.
+
+### Decisões
+| # | Tema | Decisão |
+|---|---|---|
+| Q1 | Ano final | Servidor vazio → Fraga: Inativo = fim da Fraga; Ativo = ano corrente («em produção»); sem casamento = ano corrente («sem ano final no servidor nem na Fraga»). Servidor com valor prevalece. Vale em Aplicações, Produtos, ficha, Excel e DES/R-D; refeito a cada sincronização |
+| Q2 | Brands | OEM do servidor como 3ª fonte do Código PERFECT (vínculo manual > base de marcas > OEM), dica «pelo OEM do servidor». **Lista e cartão PERFECT: só itens no catálogo E no DES ao mesmo tempo** (517) |
+| Q3 | Validação DES | Passo 1 só com o projeto PERFECT + quadro «Fotos e diferenças» (soltar ou Ctrl+V); fornecedor obrigatório, código do fornecedor opcional; aprovar não sobe nada a Desenhos. R-D não muda |
+| Q4 | Fotos no F-008 | Até 6, na região do fornecedor (A37:R57): 1 inteira · 2 lado a lado · 3–4 em 2×2 · 5–6 em 3×2; proporção mantida, centradas, legenda curta opcional; aba 2 sem a região do fornecedor; números das medidas no desenho PERFECT |
+| Q5 | G: do DES | `DESENVOLVIMENTO\1 - Projetos e validacoes\<Nº>- <AMD>\VALIDAÇÃO`: nº = maior + 1; item ou par com pasta usa a dela; reprovada em `REPROVA`; G: fora = aviso + «Copiar para a pasta»; copia xlsx e pdf |
+| Q6 | Menu | Sai o grupo Amostras; Desenvolvimento: Desenvolvimento, Redesenvolvimento, Compra de amostras, Envio de amostra, Validação, ECO, Itens alterados, Desenhos, Damping force, Monitoramento de IPI (contadores ficam) |
+| Q7 | Posição 3D | Three.js em Aplicações e na ficha: carroceria semitransparente, 4 rodas, amortecedores do item em azul na posição (eixo × lado), outros cinza; girar com o mouse; vistas lateral, de cima e 3/4. **Base por montadora** = o veículo dela mais frequente no app, com a carroceria do kit livre (hatch, sedã, SUV, picape, van, caminhão), «Base: Toyota Corolla»; sem base = sedã; `static/modelos3d/<montadora>.glb` troca o genérico por um modelo real |
+| Q8 | Download | Three.js (MIT, npm) + GLTFLoader em `static/vendor/`; Kenney Car Kit (CC0) — só as 6 carrocerias em `static/modelos3d/`; tamanhos informados |
+
+### Checkpoints
+- [x] Grill (2 rodadas; Q2 mudou para «catálogo e DES ao mesmo tempo», Q5 pasta do projeto no G:, Q7 base por montadora).
+- [x] Downloads conferidos (09/12): three 0.187.0 (npm, MIT; tgz 4,57 MB; usados `three.module.js` 643 KB + `three.core.js` 1.440 KB +
+  GLTFLoader 117 KB + BufferGeometryUtils 38 KB + SkeletonUtils + OrbitControls 40 KB) e Kenney Car Kit 3.1 (CC0; zip 4,59 MB; 7 .glb de
+  168–235 KB + `Textures/colormap.png` 12 KB). Rodas nomeadas `wheel-(front|back)-(left|right)`, frente +Z, esquerda +X (lado do motorista,
+  conferido). Cópia só da maquete em `maquetes/update29/` (3,56 MB).
+- [x] Maquete `maquetes/update29_maquete.html` (dois temas) aprovada («Aprovada, programe», 09/12/2026).
+- [x] Programar; testes; docs (REGRAS §15, DESIGN §6.4m, regras_telas «aplicacoes», «brands», «validacao»).
+  - [x] Q1 `anos.py` (+ database, data_pipeline, fraga, loaders; `yrH`/`ANO_NOTA` em core.js). Q2 `brands._oem_index` + selo OEM; PERFECT = catálogo e DES.
+  - [x] Q3–Q5 `validacao.py` (fotos, `_grade_fotos`, `_pasta_projeto`, `G_DES_RAIZ`), rota `/api/validacao/<id>/foto`, `validacao.js` (quadro de fotos, Ctrl+V). Q6 `app.MENU`.
+  - [x] Q7 `static/js/posicao3d.js` (`PSD3D.painel`, tabela `BASE`), import map em page.html (só carrega em Aplicações e na ficha), `/api/modelos3d`,
+    ganchos em `catalogo.js` e `item.js`, `.psd-3d` / `.psd-apl3d` e tokens `--palco` `--amort` `--amort-out` em marca.css. A classe do painel da ficha
+    é `.psd-3d-mini` (`.mini` colidia com `.mini div{display:flex}` antigo e empilhava o cabeçalho).
+  - [x] Testes: `test_validacao.test_desenvolvimento_projeto_e_fotos`; `test_integration.test_39_update29_ano_final_oem_menu_e_3d`. Seed: DES de 1 em 25
+    códigos usa um produto do catálogo (sem isso a lista PERFECT ficava vazia).
+- [ ] Suíte verde, mapa, conferido na cópia; commit e reinício com aprovação.
 

@@ -71,8 +71,7 @@ CARDS = [  # chave, rótulo, destino, dica — produtos, DES e R-D ficam só na 
 PRIMARY = ["metas", "pedidos-aberto", "vendas", "estoque", "garantia"]     # menu fixo da sidebar (Metas & Validação · Pedidos em Aberto · Vendas (Curva A) · Estoque · Garantia)
 # Menu na ordem do FLUXO do produto: desenvolve → compra amostra → entra no catálogo → compra/importa → vende. Update 23: cada grupo tem ícone (sem número)
 MENU = [("Visão geral", "eye", ["dashboard", "brands"]),
-        ("Desenvolvimento", "lightbulb", ["desenvolvimento", "redesenvolvimento", "validacao", "eco", "itens-alterados", "desenhos", "damping", "monitoramento-ipi"]),
-        ("Amostras", "caixa-amortecedor", ["amostras", "envio"]),
+        ("Desenvolvimento", "lightbulb", ["desenvolvimento", "redesenvolvimento", "amostras", "envio", "validacao", "eco", "itens-alterados", "desenhos", "damping", "monitoramento-ipi"]),  # update 29: Amostras entrou aqui
         ("Catálogo", "layers", ["pesquisa", "produtos", "aplicacoes", "lados", "comparacao", "cobertura", "anomalias"]),
         ("Compras", "ship", ["fob"]),
         ("Dados", "database", ["atualizacao", "importacao", "fontes", "pendencias"])]
@@ -380,6 +379,10 @@ def api_item_previa_codigo(code):
     """Update 21: a mesma prévia pelo código (etiqueta nas telas que não têm o id do produto); fora do catálogo diz se está em DES/R-D."""
     import item
     return jsonify(item.previa_codigo(code) or abort(404))
+@app.get("/api/modelos3d")          # update 29 · Q7: carrocerias próprias por montadora (static/modelos3d/<montadora>.glb) trocam a genérica
+def api_modelos3d():
+    d = os.path.join(app.static_folder, "modelos3d"); kit = {"sedan", "hatchback-sports", "suv", "truck", "van", "delivery", "truck-flat"}
+    return jsonify(sorted(n for n in (os.path.splitext(f)[0] for f in os.listdir(d) if f.lower().endswith(".glb")) if n not in kit) if os.path.isdir(d) else [])
 @app.get("/item/<path:code>")
 def item_page(code):
     """Página do item (etapa 17 · Q9): aberta pela Pesquisa e por qualquer código clicável."""
@@ -551,6 +554,12 @@ def api_val_desenho(vid, lado):
     f = request.files.get("file")
     if not f or not f.filename: raise ValueError("Escolha o arquivo do desenho.")
     return jsonify(validacao.desenho(vid, lado, f))
+@app.post("/api/validacao/<int:vid>/foto")          # update 29: fotos e diferenças da validação de desenvolvimento
+@_val
+def api_val_foto(vid):
+    f = request.files.get("file")
+    if not f: raise ValueError("Escolha a foto.")
+    return jsonify(validacao.foto(vid, f))
 @app.get("/api/validacao/<int:vid>/img/<nome>.png")
 def api_val_img(vid, nome):
     tela = request.args.get("tela") == "1"; p = validacao.imagem(vid, nome, tela)

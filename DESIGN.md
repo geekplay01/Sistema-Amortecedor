@@ -470,6 +470,21 @@ Um cartão (`.psd-banc`): cabeçalho com o código, a descrição e os dados do 
   - **Desenvolvimento:** abas «Itens» · «Validar itens» iguais às do R-D. Tela Validação: o 1º contador vira «Pendentes» com «R-D n · Desenv. n» embaixo.
   - **Produtos:** coluna «Caixa» (código em texto normal, medidas no `title`) e o filtro «Caixa» em «Mais filtros».
 
+### 6.4m Update 29 (maquete `maquetes/update29_maquete.html` aprovada em 09/12/2026)
+- **Ano derivado** (`.psd-ano`): o ano final que não veio do servidor sai com sublinhado pontilhado `--mut`, cursor de ajuda e a origem no `title`
+  (`ANO_NOTA` em core.js: pela Fraga, em produção, sem ano final). Não muda cor nem peso; o do servidor fica como sempre.
+- **Brands:** selo `badge("OEM", "slate")` ao lado do Código PERFECT que veio do OEM do servidor (dica «Pelo OEM do servidor»), no lugar do «vinculado no app».
+- **Validação DES · Fotos e diferenças** (`.psd-vfotos`): grade de 3 colunas de cartões `.psd-vfoto` (foto de 120 px de altura em `object-fit:cover`, nº no
+  canto, «×» de 28 px para tirar, legenda em campo de 34 px) e, enquanto couber, o cartão de soltar `.psd-drop` (ícone `image`, «Soltar fotos aqui» · «ou Ctrl+V; PNG ou JPG»).
+  Título com o contador `.psd-vsub-n` («3 de 6»). O papel e o chip do fornecedor somem no DES.
+- **Posição no veículo** (`static/js/posicao3d.js`, `.psd-3d` em marca.css): cartão com cabeçalho («Posição no veículo» + «Base: Toyota Corolla / sedã» à direita,
+  em `--mut`), palco de 300 px (220 px na ficha, `.psd-3d-mini`) com fundo `--palco` e o canvas, vistas em `psd-seg sm` no canto inferior esquerdo (3/4 · Lateral ·
+  De cima, `aria-pressed`), e o rodapé com o lugar («Traseiro, lado esquerdo» em Barlow 600 + veículo, anos e código em 12,5 px) e a legenda em barras de 10×22 px.
+  Carroceria translúcida nos tons do app (corpo `0x7d8aa6` a 18 %, escuro `0x9aa4b8`; arestas `0x4a5570` / `0xc8d0e6`), rodas escuras a 50 %, sem a cor do kit.
+  Amortecedor do item em `--amort` (`#2F4A8C` / escuro `#8FA9EE`) com leve brilho; os outros em `--amort-out` (`#A9B2C4` / `#4A5570`) a 70 %. Troca de tema
+  (`psd-theme`) redesenha. Em Aplicações: grade `.psd-apl3d` (tabela + painel de 440 px fixo ao rolar; uma coluna abaixo de 1280 px); a linha escolhida
+  ganha `.psd-sel3d` (fundo `--hover` e filete de 3 px `--b600` à esquerda), as linhas têm `cursor:pointer`, `tabindex` e Enter/Espaço.
+
 ### 6.5 Retorno e estados
 - Carregando: `PSDTW.esqueleto(linhas, kpis)` no lugar do conteúdo (preferir a texto «Carregando…»); `carregando()` para blocos pequenos.
 - Vazio: `PSDTW.empty(texto)` — frase curta com o que fazer.

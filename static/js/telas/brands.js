@@ -53,7 +53,7 @@
         d.rows.map(i => [
           i.catalog && i.product_id ? `${PSD.fcod(i.product_id, i.code)}` : i.des || i.rd ? PSD.fcodrd(i.des ? "des" : "rd", i.code) : PSD.fcod(null, i.code),
           (() => { const pcs = i.perfect_codes || [], txt = pcs.length ? pcs.map(c => `<a class="font-semibold text-blue-600" href="/pesquisa?q=${encodeURIComponent(c)}">${esc(c)}</a>`).join(" ") : `<span class="text-mute">${i.brand === "PERFECT" ? "é o próprio" : "sem relação"}</span>`;
-            return i.brand === "PERFECT" ? txt : editavel(i.code, pcs.join(", "), txt + (i.vinculo_manual ? ` ${badge("vinculado no app", "amber")}` : "")); })(),
+            return i.brand === "PERFECT" ? txt : editavel(i.code, pcs.join(", "), txt + (i.vinculo_manual ? ` ${badge("vinculado no app", "amber")}` : i.pelo_oem ? ` <span title="Pelo OEM do servidor (Concorrentes › OEM)">${badge("OEM", "slate")}</span>` : "")); })(),
           i.description ? `<span class="block max-w-[18rem] truncate" title="${esc(i.description)}">${esc(i.description)}</span>` : meio,
           i.vehicle ? `<span class="block max-w-[18rem] truncate" title="${esc(i.vehicle)}">${esc(i.vehicle)}</span>` : meio,
           [i.catalog && badge("Catálogo", "blue"), i.des && badge("DES", "violet"), i.rd && badge("R-D", "green"), i.base && badge("Base Motorcraft", "slate"), i.fora_base && badge("PN Ford fora da base", "amber")].filter(Boolean).join(" ") || meio,

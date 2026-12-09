@@ -57,7 +57,7 @@ class Bancada(unittest.TestCase):
         self.tmp = tempfile.mkdtemp(prefix="psd_val_"); self.db = db
         self.ps = [mock.patch.object(db, "DB_PATH", os.path.join(self.tmp, "app.db")), mock.patch.object(V, "DIR", os.path.join(self.tmp, "validacoes")),
                    mock.patch.object(drawings, "DIR", os.path.join(self.tmp, "drawings")), mock.patch.object(drawings, "TMP", os.path.join(self.tmp, "uploads")),
-                   mock.patch.object(V, "G_RAIZ", os.path.join(self.tmp, "redes"))]          # update 23: nunca o G: real
+                   mock.patch.object(V, "G_RAIZ", os.path.join(self.tmp, "redes")), mock.patch.object(V, "G_DES_RAIZ", os.path.join(self.tmp, "projetos"))]          # update 23/29: nunca o G: real
         for p in self.ps: p.start()
         os.makedirs(os.path.join(self.tmp, "redes", "ControleRedesenvolvimento - ZS", "80- AMD9000"))          # só ZS: E-WIN sem pasta = G: fora do ar
         db.init_db(); c = db.conn(); c.executescript(dp.SCHEMA); c.commit(); c.close()
@@ -69,6 +69,52 @@ class Bancada(unittest.TestCase):
     def tearDown(self):
         for p in self.ps: p.stop()
         shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def test_desenvolvimento_projeto_e_fotos(self):
+        """Update 29 · Q3/Q4/Q5: DES = projeto PERFECT + até 6 fotos (sem desenho do fornecedor), código do fornecedor opcional; o F-008 leva as fotos em
+        A37:R57 e a aba de damping fica sem imagem do fornecedor; nada vai para Desenhos; cópia para «<nº>- <código>\\VALIDAÇÃO» (pasta do par reaproveitada)."""
+        import validacao as V, openpyxl
+        with self.db.session() as c:
+            c.executemany("INSERT INTO rd_projects(code,suggestion,description,status,supplier,make,vehicle,application_text,year_from,year_to) VALUES(?,?,?,?,?,?,?,?,?,?)",
+                          [(k, "DESENVOLVIMENTO", f"AMORTECEDOR TRAS. {s}", "EM DESENVOLVIMENTO", "EWIN", "BYD", "DOLPHIN", "TRASEIRO", 2023, 2026) for k, s in (("AMD2500", "LD"), ("AMD2501", "LE"))])
+        raiz = V.G_DES_RAIZ; os.makedirs(os.path.join(raiz, "77 - AMD2500", "VALIDAÇÃO")); os.makedirs(os.path.join(raiz, "12- AMD0001"))
+        with self.assertRaises(ValueError): V.foto(V.criar("rd", "AMD0100"), _Arq("f.png", _png()))          # fotos só em DES
+        vid = V.criar("des", "AMD2501"); V.salvar(vid, {"family": "ESTRUTURAL", "supplier": "EWIN"})
+        V.desenho(vid, "perfect", _Arq("PROJETO.png", _png()))
+        for k in range(6): V.foto(vid, _Arq(f"f{k}.jpg", _png((k * 30, 0, 0), (400, 300 + k * 40))))
+        with self.assertRaises(ValueError): V.foto(vid, _Arq("f7.png", _png()))          # até 6
+        v = V.salvar(vid, {"fotos": [{"n": 3, "legenda": " Olhal maior "}, {"n": 1}, {"n": 2}]})          # ordem e legenda; 4 a 6 saem com o arquivo
+        self.assertEqual([(f["n"], f["legenda"]) for f in v["dados"]["fotos"]], [(3, "Olhal maior"), (1, ""), (2, "")])
+        self.assertIsNone(V.imagem(vid, "foto_5")); self.assertTrue(V.imagem(vid, "foto_3", tela=True))
+        self.assertEqual(V.foto(vid, _Arq("colada.png", _png()))["dados"]["fotos"][-1]["n"], 7)          # o número não se repete (cache do navegador)
+        # leitura pelo Claude: só o projeto PERFECT; o valor do fornecedor digitado fica
+        ls = V.obter(vid)["dados"]["linhas"]; ls[1].update(f="400"); V.salvar(vid, {"linhas": ls})
+        resp = {"medidas": [{"nome": "LMIN", "perfect": {"valor": "401", "tol_mais": "2", "tol_menos": "2", "x": 0.4, "y": 0.2}, "fornecedor": {"valor": "", "tol_mais": "", "tol_menos": "", "x": -1, "y": -1}, "observacao": ""}],
+                "damping": {"perfect": {"pf": ["1", "2", "3", "4", "5"], "py": [""] * 5}, "fornecedor": {"pf": [""] * 5, "py": [""] * 5}}}
+        with mock.patch.object(V, "ia_disponivel", return_value={"ok": True, "motivo": ""}), mock.patch.object(V, "_chamar_claude", return_value=resp) as chamada:
+            v = V.ler(vid)
+        self.assertEqual(len(chamada.call_args[0][0]), 1)
+        L = {l["nome"]: l for l in v["dados"]["linhas"]}; self.assertEqual((L["LMIN"]["p"], L["LMIN"]["f"], L["LMIN"]["pp"]), ("401", "400", [0.4, 0.2]))
+        ls = v["dados"]["linhas"]
+        for l in ls: l["conferida"] = True
+        V.salvar(vid, {"linhas": ls})
+        v = V.gerar(vid, "aprovada", by="teste", pdf=False)          # sem código do fornecedor
+        self.assertEqual((v["status"], v["xlsx"], v["drawing_file_id"]), ("aprovada", "F-008 - Validation Test - Rev.00 - AMD2501 - EWIN - REV.00.xlsx", None))
+        wb = openpyxl.load_workbook(V.arquivo_gerado(vid, "xlsx")[0]); ws, dm = wb.worksheets[0], wb.worksheets[1]
+        self.assertEqual((len(ws._images), len(dm._images)), (3, 2))          # logo + projeto + grade de fotos; damping: logo + projeto
+        c = self.db.conn()
+        try: self.assertEqual(c.execute("SELECT COUNT(*) FROM drawing_files").fetchone()[0], 0)
+        finally: c.close()
+        pg = v["pasta_g"]; dst = os.path.join(raiz, "77 - AMD2500", "VALIDAÇÃO")          # pasta do par LD/LE
+        self.assertEqual((pg["ok"], pg["caminho"], pg["nova"], [a["nome"] for a in pg["arquivos"]]), (True, dst, False, [v["xlsx"]]))
+        # item sem pasta: maior nº + 1; reprovar acrescenta REPROVA; G: fora do ar = erro (a conclusão vale; «Copiar para a pasta» depois)
+        d = V.pasta_destino({"kind": "des", "code": "AMD3000", "status": "reprovada"})
+        self.assertEqual((d["pasta"], d["nova"], d["caminho"]), ("78- AMD3000", True, os.path.join(raiz, "78- AMD3000", "VALIDAÇÃO", "REPROVA")))
+        with mock.patch.object(V, "G_DES_RAIZ", os.path.join(self.tmp, "nao_existe")): self.assertIn("erro", V.pasta_destino({"kind": "des", "code": "AMD3000"}))
+        # a grade: 5 fotos = 3 × 2, cada uma na proporção, dentro da região
+        from PIL import Image
+        g = V._grade_fotos([(Image.new("RGB", (400, 300), (200, 0, 0)), "uma legenda bem comprida que não cabe na célula" * 3)] * 5, 1200, 600)
+        self.assertEqual(g.size, (2400, 1200)); self.assertEqual(g.getpixel((2399, 1199)), (255, 255, 255))
 
     def test_fluxo_completo(self):
         import validacao as V, openpyxl

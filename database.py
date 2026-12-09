@@ -155,6 +155,7 @@ NEW_COLUMNS.setdefault("rd_projects", []).extend([("brand", "TEXT"), ("project_s
 # etapa 20: os três sub status que só iam para o `extra` ganham coluna (as telas filtram por eles)
 NEW_COLUMNS["rd_projects"] += [("negotiation_substatus", "TEXT"), ("sales_substatus", "TEXT"), ("cit_substatus", "TEXT")]
 NEW_COLUMNS["rd_projects"] += [("family", "TEXT")]      # etapa 21: FAMILIA do servidor (amortecedor / de moto / linha pesada), o universo das telas
+NEW_COLUMNS["rd_projects"] += [("year_note", "TEXT")]   # update 29: origem do ano final quando o servidor não tem (anos.py)
 NEW_COLUMNS["ds_situacao"] = [("stock_total", "REAL"), ("priv_pa", "REAL"), ("priv_mp", "REAL"), ("fect_pa", "REAL"), ("fect_mp", "REAL")]      # estoque da tela Estoque (etapa 20 · Q5)
 SUB_EXTRA = {"negotiation_substatus": "SUB STATUS NEGOCIAÇÃO", "sales_substatus": "SUB STATUS VENDAS", "cit_substatus": "SUB STATUS CIT", "family": "FAMILIA"}
 NEW_COLUMNS["certificates"] = [("ean", "TEXT")]          # update 8: código de barras de cada certificado (aba Inmetro de Produtos e códigos)
@@ -188,6 +189,7 @@ def migrate():
         c.execute("CREATE INDEX IF NOT EXISTS ix_rd_code ON rd_projects(code)")
         c.execute("CREATE INDEX IF NOT EXISTS ix_cert_code ON certificates(upper(trim(perfect_code_raw)))")          # update 8: situação Inmetro de cada item (inmetro.py)
         import bi03, concorrentes, fraga; bi03.ensure(c); concorrentes.ensure(c); fraga.ensure(c)          # etapa 17: cadastro Protheus, concorrentes do servidor e Fraga
+        import anos; anos.preencher(c)          # update 29: ano final nunca vazio (servidor > Fraga > ano corrente)
         # caixa «PP025M» × «PP025»: só o sufixo da marca (M Motorcraft, B BPROAUTO) difere → não é conflito (etapa 16 · D); fecha os abertos antes da regra
         for pid_, d in c.execute("SELECT id,description FROM pendencies WHERE kind='conflito' AND field='package_code' AND status='aberta'").fetchall():
             m = _re.match(r"Valor atual «(.*?)» × importado «(.*?)»", d or "")
