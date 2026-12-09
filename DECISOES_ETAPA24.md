@@ -778,5 +778,7 @@ no grupo Desenvolvimento; a ideia do update 23 (Q14) do 3D com a posição do it
     é `.psd-3d-mini` (`.mini` colidia com `.mini div{display:flex}` antigo e empilhava o cabeçalho).
   - [x] Testes: `test_validacao.test_desenvolvimento_projeto_e_fotos`; `test_integration.test_39_update29_ano_final_oem_menu_e_3d`. Seed: DES de 1 em 25
     códigos usa um produto do catálogo (sem isso a lista PERFECT ficava vazia).
-- [ ] Suíte verde, mapa, conferido na cópia; commit e reinício com aprovação.
+- [x] Suíte verde (10/10; o «banco real alterado» da rodada foi o app real aberto às 17:13 durante os testes), mapa, conferido na cópia
+  (3D em Aplicações e na ficha nos dois temas, DES AMD01113 «Dianteiro, lado direito» pela descrição, quadro de fotos com 3 fotos).
+- [x] Commit `c1e522e` e app real reiniciado («Sim, commit e reinicie», 09/12/2026).
 
