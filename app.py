@@ -379,10 +379,10 @@ def api_item_previa_codigo(code):
     """Update 21: a mesma prévia pelo código (etiqueta nas telas que não têm o id do produto); fora do catálogo diz se está em DES/R-D."""
     import item
     return jsonify(item.previa_codigo(code) or abort(404))
-@app.get("/api/modelos3d")          # update 29 · Q7: carrocerias próprias por montadora (static/modelos3d/<montadora>.glb) trocam a genérica
+@app.get("/api/modelos3d")          # update 30: modelos próprios (static/modelos3d/<montadora>-<modelo>.glb) trocam a carroceria gerada pelas medidas
 def api_modelos3d():
-    d = os.path.join(app.static_folder, "modelos3d"); kit = {"sedan", "hatchback-sports", "suv", "truck", "van", "delivery", "truck-flat"}
-    return jsonify(sorted(n for n in (os.path.splitext(f)[0] for f in os.listdir(d) if f.lower().endswith(".glb")) if n not in kit) if os.path.isdir(d) else [])
+    d = os.path.join(app.static_folder, "modelos3d")
+    return jsonify(sorted(os.path.splitext(f)[0] for f in os.listdir(d) if f.lower().endswith(".glb")) if os.path.isdir(d) else [])
 @app.get("/item/<path:code>")
 def item_page(code):
     """Página do item (etapa 17 · Q9): aberta pela Pesquisa e por qualquer código clicável."""

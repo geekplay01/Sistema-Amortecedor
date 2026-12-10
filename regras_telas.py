@@ -285,9 +285,11 @@ def lista():
         ("aplicacoes", "Aplicações veiculares", ["Veículos em que cada amortecedor do catálogo é aplicado (um produto pode ter várias aplicações). Clique no código para abrir a ficha.",
             "<b>Ano final</b>: quando o servidor não traz, vem da Fraga pelo mesmo veículo (marca + veículo, início ±2 anos): fora de linha = fim da Fraga; ainda em linha = ano corrente («em produção»); "
             "sem casamento = ano corrente. O ano derivado aparece sublinhado; passar o mouse diz a origem. O do servidor sempre prevalece.",
-            "<b>Posição no veículo</b>: clique numa linha para ver, em 3D, onde fica o amortecedor (eixo × lado) no carro-base da montadora — o veículo dela mais frequente no app, desenhado "
-            "com uma carroceria genérica (sedã, hatch, SUV, picape, van ou caminhão). Azul = este item; cinza = as outras posições. Arraste para girar, a roda aproxima; botões 3/4, Lateral e De cima "
-            "(de cima, a frente fica para cima). Um arquivo <code>static/modelos3d/&lt;montadora&gt;.glb</code> (ex.: toyota.glb) troca a carroceria genérica daquela montadora. A ficha do item mostra o mesmo painel; "
+            "<b>Posição no veículo (Raio-X)</b>: clique numa linha para ver, em 3D, onde fica o amortecedor (eixo × lado) no carro da aplicação, desenhado com as medidas reais "
+            "do modelo e da geração que cobre os anos da linha (comprimento, largura, altura, entre-eixos; a fonte aparece no rodapé). Medida que a pesquisa não achou usa a típica "
+            "da carroceria e aparece com «≈»; modelo sem medida vira um sedã típico; moto não desenha carro. Laranja = este item; cinza = as outras posições. Arraste para girar, "
+            "a roda aproxima; botões Foco, 3/4, Lateral e De cima (de cima, a frente fica para cima), Repetir a animação e Tela cheia (Esc fecha). Um arquivo "
+            "<code>static/modelos3d/&lt;montadora&gt;-&lt;modelo&gt;.glb</code> (ex.: honda-civic.glb) troca a carroceria desenhada daquele modelo. A ficha do item mostra o mesmo painel; "
             "em DES/R-D o eixo e o lado saem da descrição (DIANT/TRAS, LD/LE)."]),
         ("comparacao", "Comparação técnica", ["Escolha de 2 a 4 produtos para comparar os dados lado a lado. As linhas que diferem ficam destacadas; dimensões parecidas não bastam para afirmar intercambialidade."]),
         ("lados", "Lados", ["Amortecedores do catálogo (CatalogoAMD.xlsx). O par LD × LE vem da planilha «Lados - Amortecedores.xlsx»; se ela não cobrir, dos Produtos Relacionados ou da aplicação."]),

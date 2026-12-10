@@ -58,7 +58,8 @@
     <script src="{{ url_for('static', filename='js/pages_exec.js') }}"></script>
     <script src="{{ url_for('static', filename='js/pages_new.js') }}"></script>
     <script src="{{ url_for('static', filename='js/core.js') }}"></script>
-    {% if cur[0] in ('aplicacoes', 'item') %}<script src="{{ url_for('static', filename='js/posicao3d.js') }}"></script>{% endif %}
+    {% if cur[0] in ('aplicacoes', 'item') %}<script src="{{ url_for('static', filename='vendor/gsap/gsap.min.js') }}"></script>{# update 30: GSAP 3.15.1 (licença padrão GSAP, gratuita), animação do Raio-X #}
+    <script src="{{ url_for('static', filename='js/posicao3d.js') }}"></script>{% endif %}
     {% if cur[0] in ('garantia', 'vendas') %}<script src="{{ url_for('static', filename='js/brasil_uf.js') }}"></script>{# contorno dos estados (IBGE) para os mapas da Garantia e de Vendas #}{% endif %}
     {# uma tela por arquivo (static/js/telas); cada uma se registra com PSD.tela(slug, desenhar) #}
     {% for t in ['dashboard', 'catalogo','produtos', 'desenvolvimento', 'metas', 'desenhos', 'damping', 'amostras', 'envio', 'lados', 'brands', 'anomalias', 'garantia', 'estoque', 'pendencias', 'fontes', 'configuracoes', 'atualizacao', 'guia', 'item', 'cobertura', 'validacao', 'ipi', 'eco', 'eco_itens'] %}

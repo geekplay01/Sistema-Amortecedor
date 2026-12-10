@@ -782,3 +782,39 @@ no grupo Desenvolvimento; a ideia do update 23 (Q14) do 3D com a posição do it
   (3D em Aplicações e na ficha nos dois temas, DES AMD01113 «Dianteiro, lado direito» pela descrição, quadro de fotos com 3 fotos).
 - [x] Commit `c1e522e` e app real reiniciado («Sim, commit e reinicie», 09/12/2026).
 
+
+## Update 30 (09/12/2026) — o carro da aplicação em 3D, GSAP e o painel «Raio-X»
+
+Pedido: «use o /ui-ux-pro-max e um motor de animação melhor para mostrar exatamente o carro da aplicação e melhore o design para ficar
+surpreendente». A skill ui-ux-pro-max está instalada só com o SKILL.md (sem o script de busca nem as referências): valem as regras da tabela
+de prioridades dela (acessibilidade, movimento reduzido, contraste nos dois temas, desempenho). Grill em 1 rodada, todas aceitas.
+
+### Fatos levantados
+- 963 aplicações em 277 modelos (catálogo); com DES/R-D, 380 modelos. Cauda longa: 25 modelos = 28 %, 100 = 64 %.
+- Modelos 3D livres de carros reais não existem para quase nenhum (os nomeados são pagos ou sem licença clara; Sketchfab CC-BY exige login).
+- GSAP 3.15.1 (npm): licença Standard «no charge» (gratuita, inclusive plugins); pacote descompactado 5,98 MB, usado só o `gsap.min.js`.
+
+### Decisões
+| # | Tema | Decisão |
+|---|---|---|
+| Q1 | Carro exato | Carroceria gerada pelo app com as medidas reais do modelo **e da geração** (comprimento, largura, altura, entre-eixos, carroceria), pesquisadas na web para os 380 modelos, em tabela no app com a fonte; rótulo «Honda Civic 2017–2021 · 4,64 m · sedã». `static/modelos3d/<montadora>-<modelo>.glb` (modelo real baixado pelo usuário) troca a gerada |
+| Q2 | Motor | Three.js (fica) + **GSAP 3** para a animação; iluminação de estúdio com reflexos, sombra macia, brilho no amortecedor do item; desenha só enquanto algo se move |
+| Q3 | Visual | **Raio-X**: carroceria de vidro com bordas acesas (fresnel), suspensão inteira à vista, amortecedor do item em azul aceso, fundo azul-marinho com grade no piso; cotas da planta técnica no chão (comprimento e entre-eixos); dois temas |
+| Q4 | Animação | Ao escolher a linha: câmera voa até o canto do item, a carroceria nasce das linhas do piso, o amortecedor faz um curso completo (comprime e estende, a roda acompanha) e uma etiqueta ancorada aponta «AMD3301 · Traseiro esquerdo»; depois repouso com pulso lento. «Reduzir movimento» do Windows = tudo aparece sem movimento |
+| Q5 | Onde | Aplicações e ficha (como hoje) + botão «Tela cheia» (Esc fecha), vistas 3/4, Lateral, De cima |
+
+### Checkpoints
+- [x] Grill (1 rodada, todas aceitas: «Sim, todas»).
+- [x] Medidas pesquisadas em 3 rodadas (18 agentes; todo número de página aberta, URL na fonte; 1ª tentativa «de memória» descartada). 545 linhas de geração (`scratchpad\dimensoes_todas.csv`). 374 modelos (6 de montadora vazia eram duplicatas): 309 completos, 25 parciais, 40 sem nada (quase todos caminhões/ônibus antigos, fichas só em PDF ou «N/I») = 94% das aplicações com as 4 medidas, 97% com alguma. Descartadas larguras impossíveis (Monza/Opala no carzin, Silverado com retrovisores); Logus = sedã. Amostra conferida (Strada, Gol, Onix, Focus, Hilux, Tracker, Polo): plausível. Lacunas: medida que faltar usa a típica da carroceria, rotulada «medida típica»; geração sem linha usa a geração mais próxima; moto (CG 150) não desenha carro.
+- [x] Download do GSAP aprovado («Sim, baixe»): gsap-3.15.1.tgz 1,62 MB, sha1 conferido com o npm; no app só `static/vendor/gsap/gsap.min.js` (72 KB) + LICENCA.txt.
+- [x] Maquete `maquetes/update30_maquete.html` (dois temas) aprovada («Aprovo, programe», 09/12/2026).
+- [x] Programar; testes; docs (10/12/2026): `posicao3d.js` reescrito (cartão Raio-X, achar/geracao/medida típica, moto, fonte, Tela cheia/Esc), GSAP em page.html,
+  CSS `.psd-3d`/`.rx-*` + tokens `--rx-*` (saíram `--palco/--amort`), kit Kenney apagado, `/api/modelos3d` lista `<montadora>-<modelo>.glb`, test_39 estendido,
+  DESIGN §6.4n, REGRAS §16, regras_telas. Conferido na cópia: EcoSport sem montadora, Corolla E210 traseiro esquerdo, City na ficha (escuro), Tela cheia/Esc.
+  Histórico: addons em `static/vendor/three/addons/{environments,postprocessing,shaders}`; `static/modelos3d/dimensoes.json`
+  (374 modelos, 545 gerações; chave «MONTADORA|MODELO»; valor [ano_ini, ano_fim, geração, carroceria, [C,L,A,EE] mm|null, fonte]; casa 942/963 aplicações da cópia;
+  montadora vazia → procurar por «|MODELO»); `static/js/raiox.js` (módulo ES, motor portado da maquete; `painel(raiz)` → mostrar(c,{axle,side,code,texto}),
+  irPara, repetir; c = {id,tipo,L,W,H,WB em m, tip:[bool×4] medida típica, glb?}). Falta: reescrever `posicao3d.js` (marcação .rx-palco/.rx-hud/.rx-ctl/.rx-pe da
+  maquete, geração pelos anos, medida típica por carroceria, moto sem carro, fonte no rodapé, Tela cheia/Esc, import dinâmico de raiox.js mantendo o ?v),
+  `<script>` do GSAP em page.html, CSS `.psd-3d` + tokens --rx-*, apagar o kit Kenney, testes (test_39 + novo), REGRAS/DESIGN §6.4n/regras_telas.
+- [ ] Suíte verde, mapa, conferido na cópia; commit e reinício com aprovação.

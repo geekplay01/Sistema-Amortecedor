@@ -24,7 +24,9 @@
      azul, laranja, azul-claro, vermelho, violeta, verde; --chart-7 é o cinza de fundo (não é série); --chart-1s é o degrau claro do azul (escala A > B > C);
      --chart-trilho é o trilho do medidor de meta (tom claro do mesmo azul) */
   --chart-1:#3A57A3;--chart-2:#D27800;--chart-3:#2E9FD0;--chart-4:#D62E3D;--chart-5:#7B5CE0;--chart-6:#0E9F6E;--chart-7:#A3AEC2;--chart-1s:#93A3CC;--chart-trilho:#DCE4F5;--chart-banda:rgb(58 87 163/.07);
-  --palco:#EEF2F8;--amort:#2F4A8C;--amort-out:#A9B2C4;          /* update 29 · Q7: painel 3D (fundo, amortecedor do item, outras posições) */
+  /* update 30: palco «Raio-X» da posição no veículo — azul-marinho da marca nos dois temas; o amortecedor do item em laranja PERFECT */
+  --rx-fundo:#1A2650;--rx-vidro:#2A5BB0;--rx-aresta:#9ADCF8;--rx-linha:#64C4E9;--rx-grade:#64C4E9;--rx-pneu:#1D2C5C;
+  --rx-amort:#F6A019;--rx-amort-out:#8A97BA;--rx-cota:#64C4E9;--rx-tx:#EAF1FF;--rx-mut:#A9B8DA;
 }
 /* ---------- tokens: tema escuro (etapa 22: reformulado) ----------
    Superfícies neutras (tinta, pouco saturadas) em degraus que clareiam com a elevação: página → barra → cartão → cabeçalho/hover → menu suspenso.
@@ -41,7 +43,7 @@
   --ok:#34D399;--chart-grid:#1F2738;--chart-track:#252E42;--chart-legend:#C3CAD9;
   /* no escuro: degraus próprios, validados sobre o cartão (#141A28), não uma inversão automática */
   --chart-1:#6F8EE6;--chart-2:#CC7E12;--chart-3:#2493C6;--chart-4:#E8505C;--chart-5:#9479EE;--chart-6:#1FAE7E;--chart-7:#4A5468;--chart-1s:#465A90;--chart-trilho:#26324F;--chart-banda:rgb(111 142 230/.09);
-  --palco:#192132;--amort:#8FA9EE;--amort-out:#4A5570;
+  --rx-fundo:#080E20;--rx-vidro:#2450A0;--rx-aresta:#8AD2F5;--rx-pneu:#16224A;--rx-amort-out:#6C7BA3;
 }
 /* etapa 23 · Q7: a faixa inclinada do logo (paralelogramo) — o único destaque de marca nas telas: marca o que está selecionado */
 :root{--inc:polygon(0 0,100% 0,45% 100%,0 100%)}
@@ -1495,22 +1497,48 @@ a.psd-eco-arq:hover .nm{text-decoration:underline}a.psd-eco-arq > .psd-ico{margi
 /* update 29 · Q1: ano final que não veio do servidor (anos.py): sublinhado pontilhado com a dica da origem */
 .psd-ano{border-bottom:1px dotted var(--mut);cursor:help}
 
-/* update 29 · Q7: posição no veículo (static/js/posicao3d.js). Carroceria translúcida nos tons do app; amortecedor do item em --amort, os outros em --amort-out */
-.psd-3d{overflow:hidden;border:1px solid var(--line);border-radius:12px;background:var(--card)}
-.psd-3d .cab{display:flex;align-items:center;gap:10px;padding:14px 16px 10px}
-.psd-3d .cab h3{margin:0;font:600 16px/1.2 var(--fontd);color:var(--tx)}
-.psd-3d .cab .base{margin-left:auto;font-size:12.5px;color:var(--mut);text-align:right}.psd-3d .cab .base b{color:var(--tx);font-weight:600}
-.psd-3d .palco{position:relative;height:300px;background:var(--palco);border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
-.psd-3d.psd-3d-mini .palco{height:220px}
-.psd-3d .palco canvas{display:block;width:100%;height:100%;cursor:grab;touch-action:none}.psd-3d .palco canvas:active{cursor:grabbing}
-.psd-3d .palco .vistas{position:absolute;left:12px;bottom:12px}
-.psd-3d .palco .carregando{position:absolute;inset:0;display:grid;place-items:center;padding:16px;text-align:center;color:var(--mut);font:600 13px/1.3 var(--fontd)}
-.psd-3d .palco .carregando[hidden]{display:none}
-.psd-3d .pe{display:flex;flex-wrap:wrap;align-items:center;gap:14px;padding:12px 16px;font-size:13px}
-.psd-3d .pe .onde{font:600 14px/1 var(--fontd);color:var(--tx)}.psd-3d .pe .onde small{display:block;margin-top:4px;font:400 12.5px/1.2 "Segoe UI",sans-serif;color:var(--mut)}
-.psd-3d .pe .lg{display:inline-flex;align-items:center;gap:6px;color:var(--mut)}.psd-3d .pe .lgs{display:flex;gap:14px;margin-left:auto;white-space:nowrap}
-.psd-3d .pe .lg i{display:inline-block;width:10px;height:22px;border-radius:3px}
-.psd-apl3d{display:grid;grid-template-columns:minmax(0,1fr) 440px;gap:20px;align-items:start}.psd-apl3d > .psd-3d{position:sticky;top:16px}
+/* update 30: posição no veículo em «Raio-X» (static/js/posicao3d.js + raiox.js; maquete update30 aprovada). Palco azul-marinho nos dois temas,
+   carroceria de vidro gerada pelas medidas do modelo, amortecedor do item em --rx-amort (laranja PERFECT) com etiqueta presa a ele */
+.psd-3d{overflow:hidden;border:1px solid var(--line);border-radius:16px;background:var(--card);box-shadow:var(--shadow)}
+.psd-3d .rx-palco{position:relative;height:380px;background:var(--rx-fundo);isolation:isolate}
+.psd-3d.psd-3d-mini .rx-palco{height:270px}
+.psd-3d .rx-palco canvas{display:block;width:100%;height:100%;cursor:grab;touch-action:none}.psd-3d .rx-palco canvas:active{cursor:grabbing}
+.psd-3d .rx-palco::after{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(120% 90% at 50% 40%,transparent 55%,rgb(4 8 20/.55) 100%)}
+.psd-3d .rx-hud{position:absolute;inset:0;pointer-events:none;z-index:2;color:var(--rx-tx)}
+.psd-3d .rx-tit{position:absolute;left:16px;top:14px;max-width:62%}
+.psd-3d .rx-tit b{display:block;font:700 20px/1.1 var(--fontd);letter-spacing:-.01em;color:#fff}
+.psd-3d .rx-tit span{display:block;margin-top:4px;font:600 12.5px/1.2 var(--fontd);color:var(--rx-linha)}
+.psd-3d.psd-3d-mini .rx-tit b{font-size:17px}
+.psd-3d .rx-med{position:absolute;right:14px;top:14px;text-align:right;font:500 12px/1.35 var(--fontd);color:var(--rx-mut)}
+.psd-3d .rx-med b{font:700 13px/1 var(--fontd);color:#fff;font-variant-numeric:tabular-nums}
+.psd-3d.psd-3d-mini .rx-med{display:none}
+.psd-3d .rx-hud .cota{position:absolute;left:0;top:0;font:600 11.5px/1 var(--fontd);color:var(--rx-cota);background:rgb(8 14 32/.72);border:1px solid rgb(100 196 233/.3);padding:4px 7px;border-radius:6px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.psd-3d .rx-rot{position:absolute;left:0;top:0;min-width:150px;background:rgb(10 17 38/.86);border:1px solid rgb(246 160 25/.55);border-radius:10px;padding:8px 12px 9px;box-shadow:0 8px 24px -8px rgb(0 0 0/.6);backdrop-filter:blur(4px)}
+.psd-3d .rx-rot b{display:block;font:700 15px/1.1 var(--fontd);color:#fff;letter-spacing:.01em}.psd-3d .rx-rot b:empty{display:none}
+.psd-3d .rx-rot span{display:block;margin-top:3px;font:600 12.5px/1.2 var(--fontd);color:var(--rx-amort)}
+.psd-3d .rx-fio{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.psd-3d .rx-fio line{stroke:var(--rx-amort);stroke-width:1.5;stroke-dasharray:3 3}.psd-3d .rx-fio circle{fill:var(--rx-amort);stroke:#fff;stroke-width:1.5}
+.psd-3d .rx-aviso{position:absolute;inset:0;z-index:3;display:grid;place-items:center;padding:24px;text-align:center;color:var(--rx-mut);font:600 13.5px/1.4 var(--fontd);background:var(--rx-fundo)}
+.psd-3d .rx-aviso[hidden]{display:none}
+.psd-3d .rx-ctl{position:absolute;left:12px;right:12px;bottom:12px;display:flex;align-items:center;gap:8px;z-index:4}
+.psd-3d .rx-seg{display:inline-flex;gap:2px;padding:3px;border-radius:999px;background:rgb(8 14 32/.62);border:1px solid rgb(154 220 248/.22);backdrop-filter:blur(6px)}
+.psd-3d .rx-seg button,.psd-3d .rx-bt{font:600 13px/1 var(--fontd);padding:8px 13px;border-radius:999px;color:var(--rx-mut);border:0;background:none;cursor:pointer;min-height:32px}
+.psd-3d .rx-seg button[aria-pressed=true]{background:#fff;color:var(--navy)}
+.psd-3d .rx-seg button[aria-pressed=false]:hover,.psd-3d .rx-bt:hover{color:#fff}
+.psd-3d .rx-bt{background:rgb(8 14 32/.62);border:1px solid rgb(154 220 248/.22);backdrop-filter:blur(6px)}
+.psd-3d .rx-ctl .dir{margin-left:auto;display:flex;gap:6px}
+.psd-3d.psd-3d-mini .rx-seg button,.psd-3d.psd-3d-mini .rx-bt{padding:7px 10px;font-size:12.5px}
+.psd-3d :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.psd-3d .rx-pe{display:flex;align-items:center;gap:14px;padding:12px 16px}
+.psd-3d .rx-pe svg{flex:none}
+.psd-3d .rx-onde{min-width:0;font:700 15px/1.15 var(--fontd);color:var(--tx)}
+.psd-3d .rx-onde small{display:block;margin-top:3px;font:400 12.5px/1.25 "Segoe UI",sans-serif;color:var(--mut)}
+.psd-3d .rx-lg{margin-left:auto;display:flex;gap:14px;font-size:12.5px;color:var(--mut);white-space:nowrap}
+.psd-3d .rx-lg i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.psd-3d.psd-3d-mini .rx-lg{display:none}
+.psd-3d.cheio{position:fixed;inset:12px;z-index:60;display:flex;flex-direction:column}
+.psd-3d.cheio .rx-palco{flex:1;height:auto}
+.psd-apl3d{display:grid;grid-template-columns:minmax(0,1fr) clamp(420px,40%,600px);gap:20px;align-items:start}.psd-apl3d > .psd-3d:not(.cheio){position:sticky;top:16px}
 .psd-apl3d:has(> [hidden]){grid-template-columns:minmax(0,1fr)}
 .psd-apl3d tr[data-apl]{cursor:pointer}.psd-apl3d tr.psd-sel3d td{background:var(--hover)}.psd-apl3d tr.psd-sel3d td:first-child{box-shadow:inset 3px 0 0 var(--b600)}
 @media (max-width:1280px){.psd-apl3d{grid-template-columns:minmax(0,1fr)}.psd-apl3d > .psd-3d{position:static}}

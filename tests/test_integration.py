@@ -1103,14 +1103,28 @@ class Fluxo(unittest.TestCase):
             finally: con.execute("DELETE FROM concorrentes WHERE code IN ('AMD3939','AMD3940')"); con.commit(); con.close()
         self.assertTrue(all(r["catalog"] and r["des"] for r in C.get("/api/brands/PERFECT/items?all=1").json["rows"]))
         dev = next(g for g in A.MENU if g[0] == "Desenvolvimento")[2]; self.assertLess(dev.index("redesenvolvimento"), dev.index("amostras")); self.assertLess(dev.index("amostras"), dev.index("envio"))
-        self.assertEqual(C.get("/api/modelos3d").json, [])           # só as carrocerias genéricas do kit
+        self.assertEqual(C.get("/api/modelos3d").json, [])           # update 30: nenhum modelo próprio (<montadora>-<modelo>.glb) no repositório
         con = sqlite3.connect(DB)
         try: pc = con.execute("SELECT perfect_code FROM products LIMIT 1").fetchone()[0]
         finally: con.close()
         for u in ("/aplicacoes", "/item/" + pc):
             pg = C.get(u).get_data(as_text=True); self.assertIn("js/posicao3d.js", pg, u); self.assertIn('"three": "/static/vendor/three/three.module.js', pg, u)
-        for f in ("vendor/three/three.module.js", "vendor/three/three.core.js", "vendor/three/addons/loaders/GLTFLoader.js", "vendor/three/addons/controls/OrbitControls.js", "modelos3d/sedan.glb", "modelos3d/Textures/colormap.png"):
+            self.assertIn("vendor/gsap/gsap.min.js", pg, u)
+        self.assertNotIn("vendor/gsap/gsap.min.js", C.get("/").get_data(as_text=True))          # só nas duas telas do painel
+        for f in ("vendor/three/three.module.js", "vendor/three/three.core.js", "vendor/three/addons/loaders/GLTFLoader.js", "vendor/three/addons/controls/OrbitControls.js",
+                  "vendor/three/addons/environments/RoomEnvironment.js", "vendor/three/addons/postprocessing/UnrealBloomPass.js", "vendor/three/addons/postprocessing/OutputPass.js",
+                  "vendor/gsap/gsap.min.js", "js/raiox.js"):
             self.assertTrue(os.path.isfile(os.path.join(ROOT, "static", f)), f)
+        # update 30: tabela de medidas do Raio-X (montadora|modelo → gerações com carroceria, [C, L, A, EE] em mm e a fonte)
+        with open(os.path.join(ROOT, "static", "modelos3d", "dimensoes.json"), encoding="utf-8") as fh: D = json.load(fh)
+        self.assertGreaterEqual(len(D), 300); self.assertIn("HONDA|CIVIC", D)
+        tipos = {"sedan", "hatch", "suv", "picape", "van", "caminhao", "onibus", "moto"}
+        for k, gens in D.items():
+            self.assertEqual(k.count("|"), 1, k)
+            for ini, fim, ger, tipo, med, fonte in gens:
+                self.assertIn(tipo, tipos, k); self.assertEqual(len(med), 4, k)
+                self.assertTrue(all(v is None or 300 < v < 20000 for v in med), k)
+                self.assertTrue(ini is None or fim is None or ini <= fim, k)
 
     def test_30_nome_do_arquivo_e_filtros_limpos(self):
         """Etapa 17 · Q8/Q16/Q26: arquivo «PerfectAmortecedores - <tela do menu> - dd-mm.xlsx», sem filtros no nome (eles ficam na aba «Filtros aplicados»);

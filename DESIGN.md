@@ -477,13 +477,26 @@ Um cartão (`.psd-banc`): cabeçalho com o código, a descrição e os dados do 
 - **Validação DES · Fotos e diferenças** (`.psd-vfotos`): grade de 3 colunas de cartões `.psd-vfoto` (foto de 120 px de altura em `object-fit:cover`, nº no
   canto, «×» de 28 px para tirar, legenda em campo de 34 px) e, enquanto couber, o cartão de soltar `.psd-drop` (ícone `image`, «Soltar fotos aqui» · «ou Ctrl+V; PNG ou JPG»).
   Título com o contador `.psd-vsub-n` («3 de 6»). O papel e o chip do fornecedor somem no DES.
-- **Posição no veículo** (`static/js/posicao3d.js`, `.psd-3d` em marca.css): cartão com cabeçalho («Posição no veículo» + «Base: Toyota Corolla / sedã» à direita,
-  em `--mut`), palco de 300 px (220 px na ficha, `.psd-3d-mini`) com fundo `--palco` e o canvas, vistas em `psd-seg sm` no canto inferior esquerdo (3/4 · Lateral ·
-  De cima, `aria-pressed`), e o rodapé com o lugar («Traseiro, lado esquerdo» em Barlow 600 + veículo, anos e código em 12,5 px) e a legenda em barras de 10×22 px.
-  Carroceria translúcida nos tons do app (corpo `0x7d8aa6` a 18 %, escuro `0x9aa4b8`; arestas `0x4a5570` / `0xc8d0e6`), rodas escuras a 50 %, sem a cor do kit.
-  Amortecedor do item em `--amort` (`#2F4A8C` / escuro `#8FA9EE`) com leve brilho; os outros em `--amort-out` (`#A9B2C4` / `#4A5570`) a 70 %. Troca de tema
-  (`psd-theme`) redesenha. Em Aplicações: grade `.psd-apl3d` (tabela + painel de 440 px fixo ao rolar; uma coluna abaixo de 1280 px); a linha escolhida
-  ganha `.psd-sel3d` (fundo `--hover` e filete de 3 px `--b600` à esquerda), as linhas têm `cursor:pointer`, `tabindex` e Enter/Espaço.
+- **Posição no veículo**: substituída pelo Raio-X do update 30 (§6.4n). Em Aplicações a linha escolhida segue com `.psd-sel3d` (fundo `--hover` e filete de 3 px
+  `--b600` à esquerda), `cursor:pointer`, `tabindex` e Enter/Espaço.
+
+### 6.4n Posição no veículo em «Raio-X» (update 30, /ui-ux-pro-max; maquete `maquetes/update30_maquete.html` aprovada em 09/12/2026)
+- **Onde**: Aplicações (grade `.psd-apl3d`: tabela + painel `clamp(420px, 40%, 600px)` fixo ao rolar; uma coluna abaixo de 1280 px) e a ficha do item (`.psd-3d-mini`).
+  Arquivos: `static/js/posicao3d.js` (cartão, escolha do carro) e `static/js/raiox.js` (módulo ES: Three.js 0.187 + GSAP 3.15.1 em `static/vendor/gsap`, só nessas duas telas).
+- **Palco** `.rx-palco` de 380 px (270 px na ficha), fundo azul-marinho `--rx-fundo` nos **dois temas** (`#1A2650`; escuro `#080E20`) com vinheta radial. Grade de piso
+  em `--rx-grade` que some na distância. Carroceria de **vidro** (fresnel aditivo: miolo `--rx-vidro` quase transparente, bordas acesas `--rx-aresta`), linhas de planta
+  técnica `--rx-linha` a 20 %, pneus de vidro `--rx-pneu`, aros e chassi em linha. Luz de estúdio (RoomEnvironment), ACES e brilho (bloom .5) só no que é claro.
+- **Amortecedor do item** em `--rx-amort` (laranja PERFECT `#F6A019`, emissivo, com halo e anel no piso sob a roda); os outros em `--rx-amort-out` a 50 %. É o único
+  laranja do painel. Etiqueta `.rx-rot` presa à peça (código em branco 15 px, posição em laranja), fio tracejado `.rx-fio` até ela.
+- **HUD**: nome (Barlow 700, 20 px, branco) e «geração · anos · carroceria» em `--rx-linha` no alto à esquerda; C × L × A no alto à direita (some na ficha). Cotas
+  no piso: comprimento e entre-eixos (`.cota`, «≈» quando é a medida típica). Controles no pé do palco em pílulas de vidro: Foco · 3/4 · Lateral · De cima
+  (`aria-pressed`, selecionada em branco com texto `--navy`), Repetir e Tela cheia (`.cheio`: fixo, 12 px da borda; Esc ou «Fechar» sai).
+- **Rodapé** `.rx-pe`: planta 30×52 com as 4 rodas (as do item em `--rx-amort`), «Traseiro · lado esquerdo» (Barlow 700, 15 px), código e a fonte das medidas
+  (link para o site; «medida típica de <carroceria>» quando não há medida), legenda «este item / outras posições» (some na ficha).
+- **Movimento** (GSAP): o carro nasce do piso subindo um plano de corte (1 s) → as cotas se estendem → a câmera voa até o canto do item (1,5 s, power3) → halo e
+  anel acendem → o amortecedor faz um curso (comprime power2.in, volta elastic) e a roda acompanha → etiqueta aparece → pulso lento do brilho. Trocar de
+  linha no mesmo carro: só o voo e o curso. `prefers-reduced-motion`: tudo já no lugar, sem voo, curso nem pulso. Desenha só quando algo mexe; fora da
+  tela para; ao sair da página libera a placa de vídeo. Sem WebGL: aviso no palco; moto: aviso e só o rodapé.
 
 ### 6.5 Retorno e estados
 - Carregando: `PSDTW.esqueleto(linhas, kpis)` no lugar do conteúdo (preferir a texto «Carregando…»); `carregando()` para blocos pequenos.
