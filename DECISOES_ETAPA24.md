@@ -851,4 +851,4 @@ amortecedor e no anel; o carro pousa no piso em vez de subir do corte. Maquete a
   Ajuste no app: o painel real tem ~490 px e a pílula não cabia no pé do palco; foi para o alto à direita (medidas a 56 px, etiqueta abaixo de 100 px).
   Palco que ficou transparente uma vez (esmaecer interrompido, não reproduzido): cada `mostrar` agora zera o esmaecer antes de começar.
 - [x] Os 26 modelos refeitos com cor: todos até 5 MB (o redutor aperta e refaz até caber); Compass 130 mil e Ranger 1998 104 mil triângulos (peças soltas).
-- [ ] Suíte, mapa, commit e reinício com aprovação (piloto + carro pintado no mesmo commit).
+- [x] Suíte verde (10/10, 252 s), mapa, commit 0238207 (piloto + carro pintado) e app real iniciado na porta 5000 (10/12/2026).
