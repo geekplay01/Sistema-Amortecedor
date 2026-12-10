@@ -497,6 +497,20 @@ Um cartão (`.psd-banc`): cabeçalho com o código, a descrição e os dados do 
   anel acendem → o amortecedor faz um curso (comprime power2.in, volta elastic) e a roda acompanha → etiqueta aparece → pulso lento do brilho. Trocar de
   linha no mesmo carro: só o voo e o curso. `prefers-reduced-motion`: tudo já no lugar, sem voo, curso nem pulso. Desenha só quando algo mexe; fora da
   tela para; ao sair da página libera a placa de vídeo. Sem WebGL: aviso no palco; moto: aviso e só o rodapé.
+- **Modelo real** (piloto, 10/12/2026): a carroceria do arquivo entra no mesmo vidro, mais fraco (base .005, força .4), porque o modelo tem várias camadas
+  (interior, motor) que somariam até o branco; acima de 1,6 camada (área dos triângulos ÷ área da caixa, o Corolla de referência) o vidro enfraquece
+  na mesma proporção (`uK`), para a Hilux e o Pajero não estourarem. As rodas e o chassi desenhados somem. O rodapé ganha «modelo 3D: <nome com link>, <autor> (<licença>)».
+- **Pintura** (update 31; maquete `maquetes/update31_maquete.html` aprovada em 10/12/2026): é o modo padrão; o vidro acima vira o modo «Raio-X». Pílula
+  `.rx-modo` «Pintura | Raio-X» no alto à direita do palco (as medidas C × L × A descem para 56 px; a etiqueta do item nunca sobe acima de 100 px).
+  O motor põe `.rx-pint` no painel e desenha sem bloom e com fundo transparente: o **estúdio** é do CSS (`--rx-p-fundo`, radial branco → `#D8DDE5`; no tema
+  escuro grafite `#3D424B` → `#1A1C21`, vinheta leve), sem grade. Sombra real no piso (luz direcional, `ShadowMaterial` .26) mais a sombra de contato a 45 %.
+  Modelo real com as **cores do arquivo** (lataria, faróis, emblemas, pneus, vidros); carro desenhado em prata perolada `--rx-perola` (clearcoat) com pneus
+  borracha e rodas de alumínio. **Amortecedor do item** sólido em `--rx-amort` (emissivo .35, pulso até .9) e uma cópia a 50 % desenhada por cima de tudo
+  (vê-se através da lataria); anel no piso em laranja normal (não aditivo). O laranja continua só no amortecedor e no anel. Texto do HUD escuro
+  (`--rx-p-tx` / `--rx-p-mut`); cotas em linha fina `--rx-cota-p` com rótulo em pílula branca (`--rx-p-vidro`), do lado da câmera, o do comprimento
+  mais à frente (não cobre o do entre-eixos na lateral). Etiqueta `.rx-rot` branca com filete laranja de 3 px à esquerda e texto escuro; pílulas brancas com a
+  selecionada em `--rx-p-tx`. **Entrada**: o carro pousa no piso (desce 45 cm, 1,2 s, power3.out) enquanto o palco aparece (.5 s) e a sombra firma; o resto
+  da sequência é a do Raio-X. Trocar de modo: o palco esmaece e volta (.18 s + .35 s).
 
 ### 6.5 Retorno e estados
 - Carregando: `PSDTW.esqueleto(linhas, kpis)` no lugar do conteúdo (preferir a texto «Carregando…»); `carregando()` para blocos pequenos.

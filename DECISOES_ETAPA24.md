@@ -817,4 +817,38 @@ de prioridades dela (acessibilidade, movimento reduzido, contraste nos dois tema
   irPara, repetir; c = {id,tipo,L,W,H,WB em m, tip:[bool×4] medida típica, glb?}). Falta: reescrever `posicao3d.js` (marcação .rx-palco/.rx-hud/.rx-ctl/.rx-pe da
   maquete, geração pelos anos, medida típica por carroceria, moto sem carro, fonte no rodapé, Tela cheia/Esc, import dinâmico de raiox.js mantendo o ?v),
   `<script>` do GSAP em page.html, CSS `.psd-3d` + tokens --rx-*, apagar o kit Kenney, testes (test_39 + novo), REGRAS/DESIGN §6.4n/regras_telas.
-- [ ] Suíte verde, mapa, conferido na cópia; commit e reinício com aprovação.
+- [x] Suíte verde, mapa, conferido na cópia; commit `620ef9d` e reinício (10/12/2026).
+
+#### Update 30 · piloto de modelos 3D reais (10/12/2026)
+Decisões (Q1–Q7 aceitas): 20 veículos mais usados; um `.glb` por geração (`<montadora>-<modelo>-<ano_ini>.glb`), senão desenho; download pela API com
+`SKETCHFAB_TOKEN` no `.env` (o usuário cria a conta); folha de aprovação `maquetes/piloto3d_candidatos.html` (27 escolhas aprovadas; Mobi, Fiorino, Novo Uno,
+Palio 2011, EcoSport 1ª, Fit 2ª e Fusion 2006 ficam desenhados); redução por `tools/modelo3d.py` (pygltflib + fast-simplification no .venv, ≤ 80 mil triângulos,
+sem texturas); rodas/chassi desenhados somem com modelo real; `.glb` fora do Git, `creditos.json` no Git, autor no rodapé.
+Lista aprovada (uid de cada escolha): scratchpad `lista_aprovada.json` (gerada da folha).
+- [x] Código: `tools/modelo3d.py`, `posicao3d.js` (arquivo por geração, créditos), `raiox.js` (vidro mais fraco, rodas somem; correção: outra linha do mesmo
+  carro durante o «nascer» deixava a carroceria presa no piso), `.gitignore`, `creditos.json` vazio, test_39, REGRAS §16, DESIGN §6.4n, regras_telas.
+- [x] Token gravado pelo usuário; 27 baixados (download agora confere o tamanho e tenta de novo: o Sentra veio cortado na 1ª vez).
+- [x] Conferência (silhueta de lado de todos + painel na cópia): `_limpar` no `reduzir` (piso, cenário, peças soltas, estepe abaixo do chão, chão
+  escaneado), triângulos repetidos fora (Hilux tinha metade em dobro e estourava no branco), vidro proporcional às camadas (`uK` no raiox.js).
+  Girados 180°: Palio, Civic 2011, Fit, Compass, Fiesta 2002; Pajero 1999 vinha com Z para cima. Saíram: Ka 2008 (Forza Horizon 2) e Sentra 2007
+  (rodas fora do lugar). Focus 2014 = cópia do 2013 (duas linhas da mesma geração na tabela). Lista aprovada em `tools/modelo3d_lista.json`.
+- [ ] Suíte, mapa, commit e reinício com aprovação.
+
+### Update 31: carro pintado (pedido de 10/12/2026, antes do commit do piloto)
+
+«Deixe com as cores, não nesse formato de luz, faça um polimento». Perguntas Q1–Q6 aceitas («Sim, todas»): estúdio claro (grafite no escuro), sombra no piso,
+sem grade nem brilho; pílula «Pintura | Raio-X» (Pintura é o padrão; o amortecedor do item em laranja através da lataria); cores do próprio arquivo,
+carro desenhado em prata perolada; imagens até 1024 px, até 80 mil triângulos, até 5 MB por modelo; cotas escuras com rótulo branco; laranja só no
+amortecedor e no anel; o carro pousa no piso em vez de subir do corte. Maquete antes do app.
+- [x] `tools/modelo3d.py` reduz material a material: guarda cor, metal, rugosidade, emissão, transparência e a imagem de cor (Pillow, 1024 px, JPEG ou PNG);
+  leva a coordenada de textura na simplificação (`replay_simplification` dá o mapa vértice antigo → novo); normais com vinco de 50°; faces dos dois lados
+  (a Hilux tinha lataria virada para dentro); sai também a face deitada rente ao piso (resto de chão escaneado). 4º argumento: pasta de saída.
+  Corolla 3,8 MB, Hilux 2016 2,9 MB, Fusion 2,4 MB, Focus 2,5 MB.
+- [x] Maquete `maquetes/update31_maquete.html` (motor real copiado em `maquetes/update31/`): Corolla, Hilux 2016, Fusion e Onix desenhado, nos dois temas e modos.
+  Cotas do lado da câmera (o rótulo não cai em cima do carro) e o do comprimento mais à frente (não cobre o do entre-eixos na lateral).
+  Testado e descartado: vidro escuro no carro desenhado por cor de vértice (borda serrilhada).
+- [x] Maquete aprovada (10/12/2026). No app: raiox.js e posicao3d.js da maquete, estilos `.rx-pint` em marca.css, DESIGN §6.4n, REGRAS §16, regras_telas.
+  Ajuste no app: o painel real tem ~490 px e a pílula não cabia no pé do palco; foi para o alto à direita (medidas a 56 px, etiqueta abaixo de 100 px).
+  Palco que ficou transparente uma vez (esmaecer interrompido, não reproduzido): cada `mostrar` agora zera o esmaecer antes de começar.
+- [x] Os 26 modelos refeitos com cor: todos até 5 MB (o redutor aperta e refaz até caber); Compass 130 mil e Ranger 1998 104 mil triângulos (peças soltas).
+- [ ] Suíte, mapa, commit e reinício com aprovação (piloto + carro pintado no mesmo commit).

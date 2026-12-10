@@ -1103,7 +1103,11 @@ class Fluxo(unittest.TestCase):
             finally: con.execute("DELETE FROM concorrentes WHERE code IN ('AMD3939','AMD3940')"); con.commit(); con.close()
         self.assertTrue(all(r["catalog"] and r["des"] for r in C.get("/api/brands/PERFECT/items?all=1").json["rows"]))
         dev = next(g for g in A.MENU if g[0] == "Desenvolvimento")[2]; self.assertLess(dev.index("redesenvolvimento"), dev.index("amostras")); self.assertLess(dev.index("amostras"), dev.index("envio"))
-        self.assertEqual(C.get("/api/modelos3d").json, [])           # update 30: nenhum modelo próprio (<montadora>-<modelo>.glb) no repositório
+        import re
+        self.assertTrue(all(re.fullmatch(r"[a-z0-9-]+", n) for n in C.get("/api/modelos3d").json))          # update 30: modelos reais (fora do Git) por nome de arquivo
+        with open(os.path.join(ROOT, "static", "modelos3d", "creditos.json"), encoding="utf-8") as fh: cred = json.load(fh)
+        for k, v in cred.items():          # CC BY: todo modelo real tem nome, autor, licença e link para o rodapé
+            self.assertRegex(k, r"^[a-z0-9-]+-\d{4}$"); self.assertTrue(all(v.get(x) for x in ("nome", "autor", "licenca", "url")), k)
         con = sqlite3.connect(DB)
         try: pc = con.execute("SELECT perfect_code FROM products LIMIT 1").fetchone()[0]
         finally: con.close()

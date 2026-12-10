@@ -3,7 +3,9 @@
    (módulo ES, Three.js 0.187 + GSAP 3.15), carregado só quando o primeiro painel aparece.
    O carro sai das medidas reais do modelo e da geração (static/modelos3d/dimensoes.json, pesquisadas na web, com a fonte de cada linha).
    Medida que falta usa a típica da carroceria (marcada «≈»); modelo fora da tabela vira sedã típico; moto não desenha carro.
-   Um arquivo static/modelos3d/<montadora>-<modelo>.glb (ex.: honda-civic.glb) troca só a carroceria gerada.
+   Modelo real (piloto): static/modelos3d/<montadora>-<modelo>-<ano de início da geração>.glb (ex.: honda-civic-2011.glb; tools/modelo3d.py baixa e reduz)
+   troca a carroceria gerada só nessa geração; <montadora>-<modelo>.glb vale para todas. O autor (creditos.json) aparece no rodapé.
+   Update 31: pílula «Pintura | Raio-X» no canto de baixo (Pintura é o padrão; o motor troca em m.modo).
    Uso: const p = PSD3D.painel(el, { mini }); p.mostrar({ make, model, anos, axle, side, code }). */
 (function () {
   "use strict";
@@ -22,10 +24,11 @@
   const slug = k => k.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
   const m2 = n => (n / 1000).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
-  let motor = null, dims = null, proprios = null;
+  let motor = null, dims = null, proprios = null, creditos = null;
   const carregarMotor = () => motor || (motor = import(URL_RX));
   const tabela = () => dims || (dims = fetch(URL_DIM).then(r => r.ok ? r.json() : {}).catch(() => ({})));
   const modelosProprios = () => proprios || (proprios = fetch("/api/modelos3d").then(r => r.ok ? r.json() : []).catch(() => []));
+  const autores = () => creditos || (creditos = fetch(DIR + "creditos.json").then(r => r.ok ? r.json() : {}).catch(() => ({})));
 
   /* a linha da tabela: montadora|modelo exatos; senão o modelo sem a última palavra (versão); sem montadora, o modelo único com esse nome */
   function achar(D, make, model) {
@@ -53,16 +56,17 @@
     const t = TIPICO[tipo] || TIPICO.sedan, m = g ? g[4] : [null, null, null, null], tip = m.map(v => v == null);
     let [L, W, H, WB] = m.map((v, i) => v == null ? t[i] : v);
     if (tip[0] && !tip[3]) L = Math.max(L, WB / .6); if (tip[3]) WB = Math.min(WB, L * .62); WB = Math.min(WB, L * .72);
-    const k = r ? r.k : "", s = slug(k.replace("|", "-"));
+    const k = r ? r.k : "", s = slug(k.replace("|", "-")), sg = s && g && g[0] ? s + "-" + g[0] : "", arq = [sg, s].find(x => x && glbs.includes(x)) || "";
     return { id: [k || up(a.make) + "|" + up(a.model), g && g[0], g && g[2]].join("~"), tipo, L: L / 1000, W: W / 1000, H: H / 1000, WB: WB / 1000, tip,
-      glb: s && glbs.includes(s) ? DIR + s + ".glb" : null, ger: g ? g[2] : "", per: g && g[0] ? `${g[0]}–${g[1] || ""}` : (a.anos || ""), fonte: g ? g[5] : "", achou: !!r };
+      glb: arq ? DIR + arq + ".glb" : null, arq, ger: g ? g[2] : "", per: g && g[0] ? `${g[0]}–${g[1] || ""}` : (a.anos || ""), fonte: g ? g[5] : "", achou: !!r };
   }
 
   function painel(el, o = {}) {
     el.classList.add("psd-3d"); if (o.mini) el.classList.add("psd-3d-mini");
-    el.innerHTML = `<div class="rx-palco"><canvas aria-label="Veículo em Raio-X: arraste para girar, use a roda para aproximar"></canvas>
+    el.innerHTML = `<div class="rx-palco"><canvas aria-label="Veículo em 3D: arraste para girar, use a roda para aproximar"></canvas>
         <div class="rx-hud"><div class="rx-tit"><b data-nome></b><span data-ger></span></div><div class="rx-med" data-med></div></div>
         <div class="rx-aviso" data-aviso>Carregando o veículo…</div>
+        <span class="rx-seg rx-modo" role="group" aria-label="Aparência"><button type="button" data-m="pintura" aria-pressed="true">Pintura</button><button type="button" data-m="raiox" aria-pressed="false">Raio-X</button></span>
         <div class="rx-ctl"><span class="rx-seg" role="group" aria-label="Vista">${[["foco", "Foco"], ["tres", "3/4"], ["lado", "Lateral"], ["cima", "De cima"]].map(([v, l], i) => `<button type="button" data-v="${v}" aria-pressed="${i === 0}">${l}</button>`).join("")}</span>
           <span class="dir"><button type="button" class="rx-bt" data-rep>Repetir</button><button type="button" class="rx-bt" data-cheio aria-pressed="false">Tela cheia</button></span></div></div>
       <div class="rx-pe"><svg width="30" height="52" viewBox="0 0 30 52" aria-hidden="true" data-planta></svg><div class="rx-onde" data-onde></div>
@@ -71,6 +75,7 @@
     let m = null, mp = null, pedido = 0;
     const vistas = v => el.querySelectorAll(".rx-seg [data-v]").forEach(x => x.setAttribute("aria-pressed", String(x.dataset.v === v)));
     $(".rx-seg").addEventListener("click", e => { const b = e.target.closest("[data-v]"); if (!b || !m) return; vistas(b.dataset.v); m.irPara(b.dataset.v); });
+    $(".rx-modo").addEventListener("click", e => { const b = e.target.closest("[data-m]"); if (!b || !m) return; el.querySelectorAll(".rx-modo [data-m]").forEach(x => x.setAttribute("aria-pressed", String(x === b))); m.modo(b.dataset.m); });
     $("[data-rep]").addEventListener("click", () => { if (m) { vistas("foco"); m.repetir(); } });
     const cheio = on => { el.classList.toggle("cheio", on); btCheio.textContent = on ? "Fechar" : "Tela cheia"; btCheio.setAttribute("aria-pressed", String(on)); if (on) btCheio.focus(); };
     btCheio.addEventListener("click", () => cheio(!el.classList.contains("cheio")));
@@ -79,7 +84,7 @@
 
     /* a = aplicação: { make, model, anos, axle: dianteiro|traseiro, side: direito|esquerdo|ambos, code } */
     async function mostrar(a) {
-      const n = ++pedido, [D, glbs] = await Promise.all([tabela(), modelosProprios()]); if (n !== pedido) return;
+      const n = ++pedido, [D, glbs, cr] = await Promise.all([tabela(), modelosProprios(), autores()]); if (n !== pedido) return;
       const c = carro(a, D, glbs), lado = a.side || null;
       const texto = a.axle ? `${cap(a.axle)} · ${lado ? LADO[lado] || lado : "lado não informado"}` : "Eixo não informado";
       $("[data-nome]").textContent = [cap(a.make), cap(a.model)].filter(Boolean).join(" ") || "Veículo";
@@ -89,12 +94,13 @@
       const host = c.fonte ? c.fonte.replace(/^https?:\/\/(www\.)?/, "").split("/")[0] : "";
       const origem = c.moto ? "" : !c.achou ? "modelo sem medida pesquisada · sedã típico" : tips.every(Boolean) ? `medida típica de ${NOME[c.tipo]}`
         : `medidas: <a href="${esc(c.fonte)}" target="_blank" rel="noopener">${esc(host)}</a>${tips.some(Boolean) ? " (≈ típica)" : ""}`;
-      $("[data-onde]").innerHTML = `${esc(texto)}<small>${[esc(a.code || ""), origem].filter(Boolean).join(" · ")}</small>`;
+      const au = c.arq && cr[c.arq], modelo = au ? `modelo 3D: <a href="${esc(au.url)}" target="_blank" rel="noopener">${esc(au.nome)}</a>, ${esc(au.autor)} (${esc(au.licenca)})` : "";          /* CC BY: citar o autor */
+      $("[data-onde]").innerHTML = `${esc(texto)}<small>${[esc(a.code || ""), origem, modelo].filter(Boolean).join(" · ")}</small>`;
       const on = (e, l) => a.axle === e && (!lado || lado === "ambos" || lado === l);
       $("[data-planta]").innerHTML = `<rect x="5" y="2" width="20" height="48" rx="8" fill="none" stroke="var(--mut)" stroke-width="1.5"/>` +
         [["dianteiro", "esquerdo", 5, 12], ["dianteiro", "direito", 25, 12], ["traseiro", "esquerdo", 5, 40], ["traseiro", "direito", 25, 40]]
           .map(([e, l, x, y]) => `<circle cx="${x}" cy="${y}" r="4.2" fill="${on(e, l) ? "var(--rx-amort)" : "var(--card)"}" stroke="${on(e, l) ? "var(--rx-amort)" : "var(--mut)"}" stroke-width="1.5"/>`).join("");
-      $("canvas").setAttribute("aria-label", `${$("[data-nome]").textContent} em Raio-X; amortecedor do item: ${texto}`);
+      $("canvas").setAttribute("aria-label", `${$("[data-nome]").textContent} em 3D; amortecedor do item: ${texto}`);
       vistas("foco");
       if (c.moto) { aviso.hidden = false; aviso.textContent = "Moto: o painel desenha só carros, utilitários, caminhões e ônibus. A posição está no rodapé."; return; }
       if (!m) {
