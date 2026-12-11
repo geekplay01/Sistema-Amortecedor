@@ -737,6 +737,7 @@ dialog.psd-vmsg.av .c-ico{color:var(--t-amber-700)}
 .psd-dmleg .ln{width:14px;height:2px;background:var(--chart-1)}.psd-dmleg .ln.c2{background:var(--chart-2)}
 .psd-dmleg .pt{width:9px;height:9px;border-radius:50%;background:var(--ok)}.psd-dmleg .pt.fora{background:var(--pf-red)}
 .psd-vdcurvas{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px;margin-top:12px}
+.psd-vcurvas-a{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;margin-top:12px}          /* update 34 · Q7: «Gerar gráficos» e o PDF das curvas */
 @media (prefers-reduced-motion:reduce){.psd-vpasta *,.psd-vpasta *::before,.psd-vsalva li .st,.psd-vmsg[open]{animation:none!important;transition:none!important}}
 .psd-vfile{padding:2px 8px;border:1px solid var(--line);border-radius:8px;font-size:12.5px;font-weight:600;color:var(--cobalt);text-decoration:none}.psd-vfile:hover{background:var(--hover)}
 @media (max-width:1100px){.psd-vdois,.psd-vmedidas,.psd-vrev{grid-template-columns:minmax(0,1fr)}.psd-passos{grid-template-columns:repeat(2,minmax(0,1fr))}.psd-vcampos{grid-template-columns:minmax(0,1fr)}}
@@ -1603,11 +1604,38 @@ a.psd-eco-arq:hover .nm{text-decoration:underline}a.psd-eco-arq > .psd-ico{margi
 .psd-eco-arq .ex.psd-env-pasta{background:transparent;border:1px dashed var(--line);color:var(--mut);font-size:10px}
 .psd-env-doca .psd-dbt{flex-wrap:wrap}.psd-env-data{display:flex;align-items:center;gap:8px}.psd-env-data .rot{font:600 13px/1 var(--fontd);color:var(--mut)}
 .psd-env-data input{min-height:40px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--tx);padding:0 10px;font:14px "Segoe UI",system-ui,sans-serif}
-/* Acompanhamento: molde do Lead time (.flowx, .psd-dot, .psd-pvt, .psd-pvbar); barra pintada pela situação da linha */
-.psd-pvbar i.vencida{background:var(--pf-red)}.psd-pvbar i.ok{background:#22C55E}.psd-pvbar i.parado{background:#94A3B8}
-.flowx .psd-acp-gap{flex:0 0 18px}
-.flowx .st.psd-acp-warn{border-color:color-mix(in srgb,var(--pf-red) 45%,var(--line))}.flowx .st.psd-acp-warn b{color:var(--t-red-600)}
-.flowx .st.psd-acp-cinza b{color:var(--mut)}
-.flowx .st:focus-visible{outline:none;box-shadow:0 0 0 2px var(--focus)}
-.psd-acp tbody tr{cursor:pointer}.psd-acp tbody tr:hover td{background:var(--hover)}.psd-acp tbody tr:focus-visible{outline:2px solid var(--focus);outline-offset:-2px}
-.psd-acp .psd-dot{width:12px;height:12px}.psd-acp .psd-pvbar{width:88px;min-width:88px}
+/* Acompanhamento (update 34, maquete maquetes/update34_maquete.html): aba do Envio de amostra. Estágios .psd-est que filtram; régua do prazo por fornecedor
+   (média contra a meta, traço da meta); lista agrupada por lote com a linha do tempo de cada amostra (envio ▪, FOB ●, desenho ●, espera tracejada até hoje) */
+.psd-regua{display:grid;grid-template-columns:120px minmax(0,1fr) 76px;align-items:center;row-gap:6px;column-gap:14px}
+.psd-regua .fo{grid-row:span 2;align-self:center;display:flex;flex-direction:column;align-items:flex-start;gap:6px;background:none;border:0;padding:0;text-align:left;cursor:pointer}
+.psd-regua .fo small{font-size:12px;color:var(--mut)}.psd-regua .fo[aria-pressed=true]>span:first-child{box-shadow:0 0 0 2px var(--pf-sky)}
+.psd-regua .et{display:flex;justify-content:space-between;gap:8px;font-size:12.5px;color:var(--mut);margin-bottom:3px}
+.psd-regua .v{font:500 15px/1 var(--fontd);font-variant-numeric:tabular-nums;text-align:right;color:var(--tx)}.psd-regua .v.fora{color:var(--t-red-600)}.psd-regua .v small{font:400 11.5px "Segoe UI",system-ui,sans-serif;color:var(--mut)}
+.psd-regua .sep{grid-column:1/-1;height:1px;background:var(--line);margin:6px 0}
+.psd-regua .esc{grid-column:2;position:relative;height:16px;font:500 11px/1 var(--fontd);color:var(--mut)}.psd-regua .esc span{position:absolute;transform:translateX(-50%);white-space:nowrap}
+.psd-trilho{position:relative;height:14px;border-radius:4px;background:var(--chart-trilho)}
+.psd-trilho>b{position:absolute;left:0;top:0;bottom:0;border-radius:0 4px 4px 0;background:var(--chart-1)}.psd-trilho>b.fora{background:var(--chart-4)}
+.psd-trilho>i{position:absolute;top:-5px;bottom:-5px;width:2px;margin-left:-1px;background:var(--tx)}
+.psd-trilho.sm{height:8px}.psd-trilho.sm>i{top:-3px;bottom:-3px}
+.psd-leg{display:flex;flex-wrap:wrap;align-items:center;gap:6px 16px;font-size:12.5px;color:var(--mut)}.psd-leg i.q{display:inline-block;width:12px;height:10px;border-radius:2px;margin-right:6px;vertical-align:-1px}
+.psd-acp tbody tr[data-id]{cursor:pointer}.psd-acp tbody tr[data-id]:hover td{background:var(--hover)}.psd-acp tbody tr:focus-visible{outline:2px solid var(--focus);outline-offset:-2px}
+.psd-acp .psd-dot{width:10px;height:10px}
+.psd-acp tr.lote td{background:var(--zebra,var(--thead));font:600 13px/1.2 var(--fontd);color:var(--tx);padding-top:9px;padding-bottom:9px}.psd-acp tr.lote td span.mut{font:400 12.5px "Segoe UI",system-ui,sans-serif;color:var(--mut);margin-left:8px}
+.psd-tl{position:relative;width:240px;height:22px}
+.psd-tl .b{position:absolute;left:0;right:0;top:10px;height:2px;border-radius:2px;background:var(--chart-trilho)}
+.psd-tl .m{position:absolute;top:3px;bottom:3px;width:2px;background:var(--mut);opacity:.7}
+.psd-tl .ok{position:absolute;top:9px;height:4px;border-radius:2px;background:var(--chart-1)}.psd-tl .ok.cinza{background:var(--chart-7)}
+.psd-tl .esp{position:absolute;top:9px;height:4px;border-radius:2px;background:repeating-linear-gradient(90deg,var(--pf-orange) 0 6px,transparent 6px 9px)}
+.psd-tl .esp.fora{background:repeating-linear-gradient(90deg,var(--pf-red) 0 6px,transparent 6px 9px)}
+.psd-tl .ini{position:absolute;left:0;top:6px;width:10px;height:10px;margin-left:-5px;border-radius:2px;background:var(--mut)}
+.psd-tl .pt{position:absolute;top:5px;width:12px;height:12px;margin-left:-6px;border-radius:50%;border:2px solid var(--card)}
+.psd-tl .pt.fob{background:var(--chart-1)}.psd-tl .pt.des{background:var(--ok)}.psd-tl .pt.des.fora{background:var(--pf-red)}
+.psd-acp .fora{color:var(--t-red-600);font-weight:600}.psd-acp .esp-t{color:var(--t-amber-700);font-weight:600}
+/* Dashboard › Retorno das amostras: as duas médias contra a meta e uma mini-régua por fornecedor */
+.psd-ret .nums{display:grid;grid-template-columns:1fr 1fr;border:1px solid var(--line);border-radius:12px;overflow:hidden;margin-bottom:14px}
+.psd-ret .nums>a{display:block;padding:12px 14px;color:inherit;text-decoration:none}.psd-ret .nums>a+a{border-left:1px solid var(--line)}.psd-ret .nums>a:hover{background:var(--hover)}
+.psd-ret .nums small{display:block;font:600 12.5px/1.1 var(--fontd);color:var(--mut)}.psd-ret .nums b{font:500 28px/1.15 var(--fontd);font-variant-numeric:tabular-nums;color:var(--tx)}.psd-ret .nums b.fora{color:var(--t-red-600)}
+.psd-ret .nums span{display:block;font-size:12px;color:var(--mut)}
+.psd-ret .mini{display:grid;grid-template-columns:64px minmax(0,1fr) 40px minmax(0,1fr) 40px;gap:8px;align-items:center;font-size:12.5px}
+.psd-ret .mini .h{font:600 12px/1 var(--fontd);color:var(--mut)}.psd-ret .mini .v{font:500 13px/1 var(--fontd);text-align:right;font-variant-numeric:tabular-nums}.psd-ret .mini .v.fora{color:var(--t-red-600)}
+.psd-ret .rod{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:14px;font-size:13px}.psd-ret .rod a{color:var(--t-blue-600,var(--blue));font-weight:600;text-decoration:none}

@@ -63,7 +63,8 @@
       $("#dg").innerHTML = [
         card(`Metas ${y}`, `<div class="grid grid-cols-1 gap-3"><div id="dg-des"></div><div id="dg-rd"></div></div>
           <p class="m-0 mt-2 text-xs text-mute">${tr.since ? "Transições rastreadas desde " + dmy(tr.since) : "O rastreio começa na 1ª sincronização com o servidor"}.</p>`, `<a class="${botao}" href="/metas">Detalhes e validações</a>`),
-        card(`Evolução mensal das metas <span class="text-sm font-normal text-mute">${vb ? `validações ${u}` : "item recebido"}</span>`, '<div id="dg-evo" class="chart"></div>'),
+        `<div id="dret"></div>`,          // update 34 · Q3: retorno das amostras enviadas, ao lado de Metas
+        card(`Evolução mensal das metas <span class="text-sm font-normal text-mute">${vb ? `validações ${u}` : "item recebido"}</span>`, '<div id="dg-evo" class="chart"></div>', "", "xl:col-span-2"),
         funil(DES), funil(RD),
         `<div id="dfl" class="xl:col-span-2"></div>`,
         card("Vendas nos últimos 12 meses", d.sales.available ? '<div id="dg-sales" class="chart"></div>' : vazio("Vendas ainda não chegaram do servidor. Sincronize em Configurações.")),
@@ -77,7 +78,7 @@
         card("Sistema: FORCE GAS × FORCE OIL", TW.rosca(sys.map(r => ({ l: LAB[r.s] || r.s, v: r.n, cor: ({ gas: "--chart-1", oleo: "--chart-2" })[r.s] || "--chart-7", href: r.s !== "nd" ? `/produtos?system=${r.s}` : "" })),
           { rotulo: "itens no catálogo" })),
       ].join("");
-      flagsCard();
+      flagsCard(); retorno();
       // anel com o ritmo do ano (update 5) + meses, rebobinar e projeção (update 7)
       const gg = (id, k, sub) => PSDCharts.gauge($(id), { value: g[k].done, target: g[k].target, title: k, subtitle: sub, year: y, serie: (g[k].series || {}).main, inicio: g[k].prior_aplica === false ? 0 : g[k].prior_done });
       gg("#dg-des", DES, vb ? `validações ${u} em ${y}` : `item recebido em ${y}`);          // a meta já aparece no medidor («de N»)
@@ -86,6 +87,25 @@
       // update 6: nomes curtos (o visor mostra «DES 23  R-D 64»); a base da contagem vai no título do cartão
       PSDCharts.line($("#dg-evo"), { x: g[DES].series.main.map(m => m.month), series: [DES, RD].map(k => ({ name: k === DES ? "DES" : "R-D", y: g[k].series.main.map(m => m.n), color: COR[k] })), height: 260 });
       if (d.sales.available) PSDCharts.bars($("#dg-sales"), { x: d.sales.months.map(m => m.month), series: [{ name: "Peças vendidas", y: d.sales.months.map(m => m.qty) }], height: 250 });
+    };
+
+    /* update 34 · Q3: as mesmas médias e a mesma meta da aba Acompanhamento do Envio de amostra; o número abre a aba */
+    const FORN = { "ZS": "blue", "E-WIN": "green", "XGM": "violet" }, ACOMP = "/envio?vista=acomp";
+    const retorno = async () => {
+      const box = $("#dret"); box.innerHTML = card("Retorno das amostras", '<div class="skel h-40"></div>');
+      let A; try { A = await J("/api/envios/acompanhamento"); } catch (e) { box.innerHTML = card("Retorno das amostras", vazio(esc(e.message))); return; }
+      if (!A.linhas.length) { box.innerHTML = card("Retorno das amostras", vazio("Nenhuma amostra de amortecedor enviada desde 2026 ainda.")); return; }
+      const M = A.metas, G = A.geral, at = A.atrasados.total;
+      const ESC = Math.max(120, Math.ceil(Math.max(0, ...A.por_fornecedor.flatMap(f => [f.fob.media || 0, f.desenho.media || 0])) / 30) * 30), pct = v => Math.min(100, 100 * v / ESC);
+      const num = (rot, s, meta) => `<a href="${ACOMP}" title="Abrir o Acompanhamento"><small>${rot}</small><b class="${s.media != null && s.media > meta ? "fora" : ""}">${s.media != null ? nf(s.media) + " d" : "–"}</b>
+        <span>média · ${nf(s.n)} ${s.n === 1 ? "amostra medida" : "amostras medidas"}</span></a>`;
+      const tri = (s, meta) => `<div class="psd-trilho sm">${s.media != null ? `<b class="${s.media > meta ? "fora" : ""}" style="width:${pct(s.media)}%"></b>` : ""}<i style="left:${pct(meta)}%"></i></div>
+        <span class="v ${s.media != null && s.media > meta ? "fora" : ""}">${s.media != null ? nf(s.media) + " d" : '<span class="text-mute">–</span>'}</span>`;
+      box.innerHTML = card(`Retorno das amostras <span class="text-sm font-normal text-mute">desde 2026 · meta ${M.fob === M.desenho ? nf(M.fob) + " dias" : `${nf(M.fob)} d (FOB) e ${nf(M.desenho)} d (desenho)`}</span>`,
+        `<div class="psd-ret"><div class="nums">${num("Envio → FOB", G.fob, M.fob)}${num("Envio → desenho", G.desenho, M.desenho)}</div>
+          <div class="mini"><span></span><span class="h">FOB</span><span></span><span class="h">Desenho</span><span></span>
+            ${A.por_fornecedor.map(f => `<a href="${ACOMP}&fornecedor=${encodeURIComponent(f.fornecedor)}" class="no-underline" title="Abrir o Acompanhamento de ${esc(f.fornecedor)}">${TW.badge(f.fornecedor, FORN[f.fornecedor] || "slate")}</a>${tri(f.fob, M.fob)}${tri(f.desenho, M.desenho)}`).join("")}</div>
+          <div class="rod">${at ? `<a href="${ACOMP}&atrasado=1">${TW.badge(`${nf(at)} ${at === 1 ? "passou" : "passaram"} da meta`, "red")}</a>` : TW.badge("nenhuma passou da meta", "green")}<a href="${ACOMP}">Abrir o acompanhamento ›</a></div></div>`);
     };
 
     root.addEventListener("click", e => { const b = e.target.closest("[data-pk]"); if (!b) return; F.set({ pk: b.dataset.pk }); flagsCard(); });

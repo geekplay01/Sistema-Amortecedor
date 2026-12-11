@@ -185,6 +185,8 @@ Um cartão (`.psd-banc`): cabeçalho com o código, a descrição e os dados do 
 - **F-008 (update 14)**: os números no desenho do fornecedor mantêm o desenho do modelo (quadrado branco, borda vermelha, número vermelho em negrito),
   mas pequenos para não cobrir as cotas: caixa do Excel com ~1,3 % da largura da imagem (mín. 8 pt), número ≥ 6 pt, borda 0,75 pt; na imagem pintada
   (sem Excel) ~0,9 % da largura (mín. 14 px). Ficam logo acima do ponto marcado (ou abaixo, sem espaço em cima).
+- **F-008 da Desenvolvimento com desenho do fornecedor (update 34 · Q8):** embaixo (A37:R57) o desenho do fornecedor inteiro, sem números; em cima (S10:AJ34)
+  uma imagem só: projeto PERFECT numerado à esquerda (~60 % da largura) e as fotos em 2 colunas à direita (`_perfect_e_fotos`). Sem desenho do fornecedor, fica como antes.
 - **Sobrepor** (`.psd-vsob`, tela inteira): PERFECT em vermelho `--sob-p`, fornecedor em azul `--sob-f`, coincidência escura `--sob-e` (cores do desenho,
   iguais nos dois temas), legenda no topo; arrastar move e a roda muda o tamanho do desenho do fornecedor.
 - **Item com mola** no passo 2: chave liga/desliga `.psd-switch` (rótulo em negrito + linha de apoio).
@@ -530,6 +532,16 @@ Um cartão (`.psd-banc`): cabeçalho com o código, a descrição e os dados do 
   mais «Passaram da meta» com borda vermelha e «Antes do acompanhamento» em cinza), etapas por fornecedor com mediana e `.rng` p25–p75, e a lista `.psd-pvt` com a
   bolinha da situação (`.psd-dot` ok / atrasar / vencida / parado), a barra dias ÷ meta pintada pela mesma situação, FOB e desenho («aguardando» vermelho
   quando passou da meta, âmbar no prazo). Linha clicável abre a marcação manual (`dialog.psd-confirm`). Passaram da meta primeiro na ordem.
+- **Update 34 (/ui-ux-pro-max sem a base de dados do plugin, regras de prioridade + este documento; maquete `maquetes/update34_maquete.html` aprovada em 11/12/2026):
+  o Acompanhamento vira a **4ª visão** do `.psd-seg` de Envio de amostra (sai do menu; `/acompanhamento-envios` e «Enviadas no ano» abrem a aba) e substitui o
+  molde do Lead time acima: estágios `.psd-est` (Aguardando FOB, Aguardando desenho, Retorno completo, Passaram da meta em vermelho) que filtram a lista;
+  **assinatura = a régua** `.psd-regua` «Prazo do retorno por fornecedor»: por fornecedor, duas barras `.psd-trilho` (FOB e desenho, média em dias) com o traço
+  da meta (`>i`), barra e número vermelhos acima da meta, escala comum (mín. 120 d, de 30 em 30); o fornecedor é botão que filtra. Lista `.psd-acp` agrupada
+  por lote (lote com atraso primeiro) com a **linha do tempo** `.psd-tl` por amostra (envio → FOB → desenho, tracejado enquanto espera, vermelho passado da meta,
+  traço da meta). Só média; sem mediana nem faixas.
+- **Cartão «Retorno das amostras» no Dashboard** (`.psd-ret`, ao lado de Metas): dois números-link (Envio → FOB, Envio → desenho; vermelho acima da meta, «média ·
+  N amostras medidas»), mini-régua por fornecedor com as mesmas barras `.psd-trilho.sm`, e no rodapé o selo «N passaram da meta» e «Abrir o acompanhamento ›».
+  Tudo abre a aba (fornecedor e atraso já filtrados).
 - Fornecedores (Configurações › Regras de negócio): um cartão por fornecedor (EX, endereço, CEP, telefone, contatos; o 1º com o selo «Dear»), campo vazio em âmbar «preencher».
 
 ### 6.5 Retorno e estados
@@ -645,6 +657,11 @@ reage ao cursor como um mostrador de ensaio. Vale para todo gráfico de barras o
 
 Trocar o tema repinta **na hora, sem animação** (`update("none")` — a onda fotografa a tela logo depois): as cores dos eixos são lidas do token a cada
 desenho e o cache de opções do Chart.js é limpo. Gráfico leva `aria-label` (`titulo`); barra segmentada, anel e rosca têm nome acessível com todos os valores.
+
+- **PDF das curvas da validação** (update 34 · Q7, `validacao._desenhar_curvas`, PIL): A4 deitada, Pf e Py lado a lado; faixa de tolerância azul-clara, linha
+  PERFECT azul 6 px, fornecedor em traço cinza fino com pontos verde (dentro) / vermelho (fora) de contorno branco; selo Aprovada/Reprovada no canto; tabela
+  m/s · PERFECT · Mín. · Máx. · Fornecedor (fornecedor em negrito, colorido pelo mesmo critério); legenda e data no rodapé. Fica no passo 4 da bancada como
+  «Gerar gráficos» (`.psd-vcurvas-a`) com o arquivo para baixar ao lado.
 
 ### 6.7 Planilhas Excel (update 25 · Q7/Q8, maquete aprovada em 04/12/2026; `xlsx_estilo.py`)
 Um padrão só para todo «Baixar Excel» (`exporter.build`, Anomalias, Equivalências, Dados avulsos), em `xlsx_estilo.folha(wb, nome, cab, linhas, faixa, grupos, congela)`:

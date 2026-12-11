@@ -1,91 +1,117 @@
-/* Tela · Acompanhamento dos envios (update 32, molde do Lead time de Pedidos em aberto; regras em envios.acompanhamento e regras_telas.py).
-   Faixa de números, esteira de etapas clicável (filtra a lista) com o tempo típico entre as etapas, etapas por fornecedor (mediana e p25–p75)
-   e a lista das amostras enviadas desde 2026: bolinha da situação, barra (dias desde o envio ÷ meta da etapa), dias, FOB e desenho.
-   Clicar na linha abre a marcação manual (datas do FOB e do desenho). Filtros na URL; Excel com os mesmos filtros. */
+/* Envio de amostra › aba «Acompanhamento» (update 34, maquete maquetes/update34_maquete.html; regras em envios.acompanhamento e regras_telas.py).
+   Uma pergunta por bloco: em que etapa estão (estágios que filtram a lista) → quem demora mais (régua do prazo: média de dias do envio ao FOB e ao desenho
+   por fornecedor, contra a meta) → qual amostra cobrar (lista agrupada por lote, com a linha do tempo de cada amostra). Clicar na linha abre a marcação
+   manual. Filtros na URL (a busca é «aq»: «q» é a de Todos os envios); Excel com os mesmos filtros. Desenhada por envio.js (PSDACOMP.view). */
 (function () {
-  const { $, esc, J, root, fail, dmy } = PSD;
+  const { $, esc, J, dmy } = PSD;
   const TW = window.PSDTW, { nf, badge, notice, ico } = TW;
   const FORN = { "ZS": "blue", "E-WIN": "green", "XGM": "violet" };
-  const SIT = { fob: "Aguardando FOB", desenho: "Pendente desenho fornecedor", completo: "Retorno completo", antes: "Antes do acompanhamento" };
+  const SIT = { fob: "Aguardando FOB", desenho: "Aguardando desenho", completo: "Retorno completo" };
+  const FONTE = { g: "pasta do item no G:", servidor: "data de aprovação do servidor", foto: "sincronização do app", manual: "marcada à mão" };
+  const ORD = { fob: 0, desenho: 1, completo: 2 };
   const put = (u, b) => J(u, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(b || {}) });
-  const dd = v => v == null ? "–" : nf(v, 0) + " d";
   const dm = s => s ? `${s.slice(8, 10)}/${s.slice(5, 7)}` : "";
 
-  async function pagina() {
-    const F = TW.filtros("acompanhamento-envios", ["q", "fornecedor", "situacao", "lote", "atrasado"]);
-    root.innerHTML = `<div class="flex flex-col gap-5"><div id="ab">${PSDTW.carregando("Carregando o acompanhamento…")}</div></div>`;
-    let A;
+  async function view(box) {
+    const F = TW.filtros("envio", ["vista", "aq", "fornecedor", "situacao", "lote", "atrasado"]);
+    box.innerHTML = TW.carregando("Carregando o acompanhamento…");
+    let A, ESC = 120, ER = 120, MAXD = 0;          /* ESC: linha do tempo de cada amostra; ER: régua das médias (marcas de 30 em 30, ou 60 em 60 acima de 180 d) */
+    const pct = d => Math.max(0, Math.min(100, 100 * (d || 0) / ESC)), pctR = d => Math.max(0, Math.min(100, 100 * (d || 0) / ER));
     const carregar = async () => { A = await J("/api/envios/acompanhamento"); desenhar(); };
     const desenhar = () => {
-      const M = A.metas, G = A.geral, c = A.contagem, at = A.atrasados;
-      if (!A.linhas.length) { $("#ab").innerHTML = TW.empty("Nenhuma amostra de amortecedor enviada desde 2026 ainda. Ao marcar um lote como enviado em <a class=\"text-blue-600\" href=\"/envio\">Envio de amostra</a>, as amostras aparecem aqui."); return; }
-      const rg = s => s && s.mediana != null ? `<b>${nf(s.mediana, 0)}</b> <span class="rng">${nf(s.p25, 0)}–${nf(s.p75, 0)}</span>` : "–";
-      const tip = (s, txt) => s.mediana == null ? "sem medida ainda" : `típico ${dd(s.mediana)} ${txt}`;
-      const st = (k, l, n, sub, cls = "") => `<div class="st ${cls}" data-et="${k}" role="button" tabindex="0"><small>${l}</small><b>${nf(n)}</b><span>${sub}</span></div>`;
-      $("#ab").innerHTML = TW.card(`Retorno do fornecedor <span class="ml-2 text-sm font-normal text-mute">meta ${nf(M.fob)} dias para o FOB e ${nf(M.desenho)} dias para o desenho, contados do envio</span>`, `<div class="flex flex-col gap-5">
-          ${A.desde ? "" : TW.notice("O app passa a fotografar o Desenvolvimento a cada sincronização a partir de hoje: os tempos aparecem quando os primeiros FOBs chegarem.", "blue")}
-          <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-            ${TW.kpi("Envio → FOB (mediano)", dd(G.fob.mediana), `meta ${M.fob} d · ${nf(G.fob.n)} ${G.fob.n === 1 ? "amostra medida" : "amostras medidas"}`, G.fob.mediana != null && G.fob.mediana > M.fob ? "red" : "blue")}
-            ${TW.kpi("FOB → desenho (mediano)", dd(G.fob_desenho.mediana), `depois do preço · ${nf(G.fob_desenho.n)} ${G.fob_desenho.n === 1 ? "amostra" : "amostras"}`, "slate")}
-            ${TW.kpi("Envio → retorno completo", dd(G.total.mediana), `mediana · p90 ${dd(G.total.p90)}`, "green")}
-            ${TW.kpi("Passaram da meta", nf(at.total), `cobrar o fornecedor · ${nf(at.fob)} sem FOB, ${nf(at.desenho)} sem desenho`, at.total ? "red" : "green")}</div>
-          <div class="flowx" id="afx">${st("fob", "1 · Aguardando FOB", c.fob, tip(G.fob, "até o preço"))}<i class="cn"><em>preço</em></i>${st("desenho", "2 · Pendente desenho fornecedor", c.desenho, tip(G.fob_desenho, "do preço ao desenho"))}<i class="cn"><em>desenho</em></i>${st("completo", "3 · Retorno completo", c.completo, tip(G.total, "do envio ao desenho"))}
-            <span class="psd-acp-gap"></span>${st("atrasado", "Passaram da meta", at.total, "cobrar o fornecedor", "warn psd-acp-warn")}<span class="psd-acp-gap"></span>${st("antes", "Antes do acompanhamento", c.antes, "FOB já existia, fora das médias", "psd-acp-cinza")}</div></div>`)
-        + TW.card(`Etapas por fornecedor <span class="ml-2 text-sm font-normal text-mute">dias: mediana e faixa p25–p75</span>`, TW.table([{ h: "Fornecedor" }, { h: "Envio → FOB", r: 1 }, { h: "FOB → desenho", r: 1 }, { h: "Total", r: 1 }, { h: "p90 total", r: 1 }, { h: "FOB dentro da meta", r: 1 }, { h: "Amostras medidas", r: 1 }],
-            [...A.por_fornecedor.map(f => ({ ...f, rot: TW.badge(f.fornecedor, FORN[f.fornecedor] || "slate") })), { ...G, rot: "<b>Geral</b>" }].map(f => [f.rot, rg(f.fob), rg(f.fob_desenho), rg(f.total), f.total.p90 == null ? "–" : nf(f.total.p90, 0),
-              f.na_meta == null ? "–" : badge(nf(f.na_meta) + "%", f.na_meta >= 70 ? "green" : f.na_meta >= 40 ? "amber" : "red"), nf(f.amostras)]), { h: "max-h-[40vh]" }))
-        + TW.card("Amostras enviadas", `<div id="afb" class="mb-4"></div><div id="alt"></div>`, `<span id="an" class="text-sm text-mute"></span>`);
-      TW.ligarBarra($("#afb"), { set: (k, v) => { F.set({ [k]: v }); lista(); }, busca: t => { F.set({ q: t }); lista(); }, limpar: () => { F.clear(); lista(); } });
-      const fx = $("#afx"), alvo = e => e.target.closest(".st[data-et]");
-      fx.onclick = e => { const s = alvo(e); if (!s) return; if (s.dataset.et === "atrasado") F.toggle("atrasado", "1"); else { F.set({ atrasado: "" }); F.toggle("situacao", s.dataset.et); } lista(); };
-      fx.onkeydown = e => { if ((e.key === "Enter" || e.key === " ") && alvo(e)) { e.preventDefault(); alvo(e).click(); } };
+      const M = A.metas, c = A.contagem, at = A.atrasados;
+      if (!A.linhas.length) { box.innerHTML = TW.empty("Nenhuma amostra de amortecedor enviada desde 2026 ainda. Ao marcar um lote como enviado, as amostras aparecem aqui."); return; }
+      const maxd = MAXD = Math.max(0, ...A.linhas.map(l => l.situacao === "completo" ? (l.desenho_dias ?? l.fob_dias ?? 0) : (l.dias ?? 0)));
+      ESC = Math.min(180, Math.max(120, Math.ceil(maxd / 30) * 30));          /* acima de 180 d a barra enche; os dias ficam escritos em FOB/Desenho */
+      ER = Math.max(120, Math.ceil(Math.max(M.fob, M.desenho, ...A.por_fornecedor.flatMap(f => [f.fob.media || 0, f.desenho.media || 0])) / 30) * 30);
+      const passo = ER > 180 ? 60 : 30, marcas = Array.from({ length: Math.floor(ER / passo) + 1 }, (_, i) => i * passo);
+      const est = (k, t, n, l, cls = "") => `<button type="button" data-et="${k}" class="${cls}"><span class="t">${t}</span><span class="n">${nf(n)}</span><span class="l">${l}</span></button>`;
+      const passaram = (n, meta) => n ? `${nf(n)} ${n === 1 ? "passou" : "passaram"}${meta ? ` de ${nf(meta)} dias` : ""}` : "dentro do prazo";
+      const linha = (rot, s, meta, dir = "") => `<div><div class="et"><span>${rot}</span><span>${dir}</span></div><div class="psd-trilho">${s.media != null ? `<b class="${s.media > meta ? "fora" : ""}" style="width:${pctR(s.media)}%"></b>` : ""}<i style="left:${pctR(meta)}%"></i></div></div>
+        <div class="v ${s.media != null && s.media > meta ? "fora" : ""}" title="${s.n ? `média de ${nf(s.n)} ${s.n === 1 ? "amostra medida" : "amostras medidas"}` : "nenhuma amostra medida ainda"}">${s.media != null ? nf(s.media) + " d" : "<small>sem medida</small>"}</div>`;
+      const antesF = f => A.linhas.some(l => l.fornecedor === f && l.antes);
+      const regua = A.por_fornecedor.map(f => `<button type="button" class="fo" data-fo="${esc(f.fornecedor)}" title="Filtrar a lista por ${esc(f.fornecedor)}">${badge(f.fornecedor, FORN[f.fornecedor] || "slate")}<small>${nf(f.amostras)} ${f.amostras === 1 ? "amostra" : "amostras"}</small></button>
+          ${linha("Envio → FOB", f.fob, M.fob, !f.fob.n && antesF(f.fornecedor) ? "FOB antes do acompanhamento" : "")}
+          ${linha("Envio → desenho", f.desenho, M.desenho, f.atrasados ? `${nf(f.atrasados)} ${f.atrasados === 1 ? "passou" : "passaram"} da meta` : "")}<div class="sep"></div>`).join("");
+      box.innerHTML = `<div class="flex flex-col gap-5">
+        ${A.desde ? "" : notice("O app passa a fotografar o Desenvolvimento a cada sincronização a partir de hoje: os tempos aparecem quando os primeiros FOBs chegarem.", "blue")}
+        <div id="aest" class="psd-est" role="group" aria-label="Etapas do retorno">${est("fob", "Aguardando FOB", c.fob, passaram(at.fob, M.fob), at.fob ? "amb" : "")}${est("desenho", "Aguardando desenho", c.desenho, `já têm o FOB · ${passaram(at.desenho)}`, at.desenho ? "amb" : "")}${est("completo", "Retorno completo", c.completo, "desenho recebido", "fim")}${est("atrasado", "Passaram da meta", at.total, at.total ? "cobrar o fornecedor" : "nenhuma", at.total ? "red" : "")}</div>
+        ${TW.card(`Prazo do retorno por fornecedor <span class="ml-2 text-sm font-normal text-mute">média de dias contados do envio · meta ${nf(M.fob)} dias para o FOB e ${nf(M.desenho)} para o desenho</span>`,
+          `<div class="psd-regua" id="areg">${regua}<div class="esc">${marcas.map(m => `<span style="left:${pctR(m)}%">${nf(m)}${m === marcas[marcas.length - 1] ? " d" : ""}</span>`).join("")}</div></div>
+          <div class="psd-leg mt-3"><span><i class="q" style="background:var(--chart-1)"></i>média dentro da meta</span><span><i class="q" style="background:var(--chart-4)"></i>média acima da meta</span><span><i class="q" style="background:var(--tx);width:2px"></i>meta</span><span>Clicar no fornecedor filtra a lista.</span></div>`)}
+        ${TW.card("Amostras enviadas", `<div id="afb" class="mb-4"></div><div id="alt"></div>`, `<span id="an" class="text-sm text-mute"></span>`)}</div>`;
+      TW.ligarBarra($("#afb"), { set: (k, v) => { F.set({ [k === "q" ? "aq" : k]: v }); lista(); }, busca: t => { F.set({ aq: t }); lista(); }, limpar: () => { F.set({ aq: "", fornecedor: "", situacao: "", lote: "", atrasado: "" }); lista(); } });
+      $("#aest").onclick = e => { const b = e.target.closest("[data-et]"); if (!b) return;
+        if (b.dataset.et === "atrasado") F.toggle("atrasado", "1"); else { F.set({ atrasado: "" }); F.toggle("situacao", b.dataset.et); } lista(); };
+      $("#areg").onclick = e => { const b = e.target.closest("[data-fo]"); if (b) { F.toggle("fornecedor", b.dataset.fo); lista(); } };
       $("#alt").onclick = e => { const tr = e.target.closest("tr[data-id]"); if (tr && !e.target.closest("a")) marcar(A.linhas.find(l => l.id === +tr.dataset.id)); };
       $("#alt").onkeydown = e => { const tr = e.target.closest("tr[data-id]"); if (tr && e.key === "Enter") marcar(A.linhas.find(l => l.id === +tr.dataset.id)); };
       lista();
     };
     const filtradas = s => A.linhas.filter(l => (!s.fornecedor || l.fornecedor === s.fornecedor) && (!s.situacao || l.situacao === s.situacao) && (!s.lote || l.lote === s.lote) && (!s.atrasado || l.atrasado)
-      && (s.q || "").split(/\s+/).filter(Boolean).every(t => `${l.code} ${l.sc} ${l.lote} ${l.aplicacao}`.toUpperCase().includes(t.toUpperCase())))
-      .sort((a, b) => (b.atrasado - a.atrasado) || (ORD[a.situacao] - ORD[b.situacao]) || ((b.dias ?? 0) - (a.dias ?? 0)));   /* passaram da meta primeiro, depois as que aguardam, as completas e as de antes */
-    const ORD = { fob: 0, desenho: 1, completo: 2, antes: 3 };
-    const lote = l => l.fornecedor && l.lote.startsWith(l.fornecedor + ", ") ? l.lote.slice(l.fornecedor.length + 2) : l.lote.replace(/^Sem fornecedor, /, "");
+      && (s.aq || "").split(/\s+/).filter(Boolean).every(t => `${l.code} ${l.sc} ${l.lote} ${l.aplicacao}`.toUpperCase().includes(t.toUpperCase())));
+    const rotLote = l => l.fornecedor && l.lote.startsWith(l.fornecedor + ", ") ? l.lote.slice(l.fornecedor.length + 2) : l.lote.replace(/^Sem fornecedor, /, "");
     const conta = (k, ls) => { const o = {}; ls.forEach(l => { const v = l[k] || ""; o[v] = (o[v] || 0) + 1; }); return o; };
-    const situ = l => l.situacao === "completo" ? "ok" : l.situacao === "antes" ? "parado" : l.atrasado ? "vencida" : "atrasar";
-    const dica = l => l.situacao === "completo" ? "Retorno completo" : l.situacao === "antes" ? "Retorno antes do acompanhamento: fora das médias"
+    const dot = l => l.situacao === "completo" ? "ok" : l.atrasado ? "vencida" : "atrasar";
+    const dica = l => l.situacao === "completo" ? `Retorno completo${l.desenho_fonte ? " · data do desenho: " + FONTE[l.desenho_fonte] : ""}`
       : l.atrasado ? `Passou da meta ${l.situacao === "fob" ? "do FOB" : "do desenho"}: cobrar o fornecedor` : `${SIT[l.situacao]}: ${nf(l.dias)} de ${nf(l.meta)} dias`;
-    const fobTx = l => l.fob_em || l.antes ? `${l.fob_valor != null ? "US$ " + nf(l.fob_valor, 2) : "FOB"} · ${l.antes ? "antes" : `${dm(l.fob_em)} (${nf(l.fob_dias)} d)`}`
-      : `<span class="${l.atrasado ? "font-semibold text-red-600" : "font-semibold text-amber-700"}">aguardando</span>`;
-    const desTx = l => l.desenho_em ? (l.antes ? "recebido" : `${dm(l.desenho_em)} (${nf(l.desenho_dias)} d)`) : l.situacao === "fob" ? '<span class="text-mute">–</span>' : `<span class="${l.atrasado ? "font-semibold text-red-600" : "font-semibold text-amber-700"}">aguardando</span>`;
+    /* linha do tempo: ▪ envio no zero; trecho cheio até o último retorno; tracejado = esperando até hoje; traço fino = meta da etapa */
+    const tl = l => { const M = A.metas, meta = l.situacao === "fob" ? M.fob : M.desenho; let h = `<div class="b"></div><div class="ini"></div>`;
+      if (l.situacao === "completo") {
+        if (l.desenho_dias != null) h += `<div class="ok ${l.fob_dias == null ? "cinza" : ""}" style="left:0;width:${pct(l.desenho_dias)}%"></div>`;
+        if (l.fob_dias != null) h += `<div class="pt fob" style="left:${pct(l.fob_dias)}%"></div>`;
+        if (l.desenho_dias != null) h += `<div class="pt des ${l.desenho_dias > M.desenho ? "fora" : ""}" style="left:${pct(l.desenho_dias)}%"></div>`;
+      } else {
+        const ini = l.situacao === "desenho" && l.fob_dias != null ? l.fob_dias : 0;
+        if (ini) h += `<div class="ok" style="left:0;width:${pct(ini)}%"></div><div class="pt fob" style="left:${pct(ini)}%"></div>`;
+        h += `<div class="esp ${l.atrasado ? "fora" : ""}" style="left:${pct(ini)}%;width:${Math.max(0, pct(l.dias) - pct(ini))}%"></div>`;
+      }
+      return `<div class="psd-tl" aria-hidden="true">${h}<div class="m" style="left:${pct(meta)}%"></div></div>`; };
+    const espera = l => `<span class="${l.atrasado ? "fora" : "esp-t"}">aguardando · ${nf(l.dias)} d</span>`;
+    const fobTx = l => l.antes ? `<span class="text-mute">antes do acompanhamento${l.fob_valor != null ? " · US$ " + nf(l.fob_valor, 2) : ""}</span>`
+      : l.fob_em ? `${l.fob_valor != null ? "US$ " + nf(l.fob_valor, 2) + " · " : ""}<span class="${l.fob_dias > A.metas.fob ? "fora" : ""}">${nf(l.fob_dias)} d</span>` : espera(l);
+    const desTx = l => l.desenho_em ? `${dm(l.desenho_em)}${l.desenho_dias != null ? ` · <span class="${l.desenho_dias > A.metas.desenho ? "fora" : ""}">${nf(l.desenho_dias)} d</span>` : ' <span class="text-mute">· sem medida</span>'}`
+      : l.situacao === "fob" ? '<span class="text-mute">–</span>' : espera(l);
+    const resumo = ls => { const atr = ls.filter(l => l.atrasado).length, des = ls.filter(l => l.desenho_dias != null).map(l => l.desenho_dias);
+      return [`enviada em ${dm(ls[0].enviada)}`, `${nf(ls.length)} ${ls.length === 1 ? "amostra" : "amostras"}`,
+        atr ? `${nf(atr)} ${atr === 1 ? "passou" : "passaram"} da meta` : des.length ? `desenho em média ${nf(Math.round(des.reduce((a, b) => a + b, 0) / des.length))} d` : ""].filter(Boolean).join(" · "); };
     const lista = () => {
       const s = F.get(), ls = filtradas(s), base = A.linhas, todos = [{ v: "", l: "Todos" }];
-      $("#afx").querySelectorAll(".st").forEach(x => x.classList.toggle("on", x.dataset.et === "atrasado" ? !!s.atrasado : !!s.situacao && x.dataset.et === s.situacao));
+      $("#aest").querySelectorAll("[data-et]").forEach(x => x.setAttribute("aria-pressed", x.dataset.et === "atrasado" ? !!s.atrasado : !!s.situacao && x.dataset.et === s.situacao));
+      $("#areg").querySelectorAll("[data-fo]").forEach(x => x.setAttribute("aria-pressed", s.fornecedor === x.dataset.fo));
       const cf = conta("fornecedor", base), cs = conta("situacao", base), cl = conta("lote", base);
       TW.pintarBarra($("#afb"), {
-        busca: { valor: s.q, ph: "Código, SC ou lote…" },
+        busca: { valor: s.aq, ph: "Código, SC ou lote…" },
         principais: [{ k: "fornecedor", rotulo: "Fornecedor", tipo: "lista", atual: s.fornecedor || "", opcoes: [...todos, ...Object.entries(cf).map(([v, n]) => ({ v, l: v || "Sem fornecedor", n }))] },
                      { k: "situacao", rotulo: "Etapa", tipo: "lista", atual: s.situacao || "", opcoes: [...todos, ...Object.keys(SIT).map(v => ({ v, l: SIT[v], n: cs[v] || 0 }))] },
                      { k: "lote", rotulo: "Lote", tipo: "lista", atual: s.lote || "", opcoes: [...todos, ...Object.entries(cl).map(([v, n]) => ({ v, l: v, n }))] }],
         atalhos: [{ k: "atrasado", v: "1", l: "Passaram da meta", n: A.atrasados.total, on: !!s.atrasado, forte: true }],
-        etiquetas: TW.etiquetas(s, { fornecedor: "Fornecedor", situacao: "Etapa", lote: "Lote", atrasado: "Passaram da meta", q: "Busca" }, (k, v) => k === "situacao" ? SIT[v] : k === "atrasado" ? "sim" : v),
-        acoes: TW.botao("Baixar Excel", { href: "/api/export/acompanhamento-envios.xlsx?" + new URLSearchParams(Object.fromEntries(Object.entries(s).filter(x => x[1]))), icone: "download" })
+        etiquetas: TW.etiquetas({ ...s, vista: "", q: s.aq, aq: "" }, { fornecedor: "Fornecedor", situacao: "Etapa", lote: "Lote", atrasado: "Passaram da meta", q: "Busca" }, (k, v) => k === "situacao" ? SIT[v] : k === "atrasado" ? "sim" : v),
+        acoes: TW.botao("Baixar Excel", { href: "/api/export/acompanhamento-envios.xlsx?" + new URLSearchParams(Object.fromEntries([["q", s.aq], ["fornecedor", s.fornecedor], ["situacao", s.situacao], ["lote", s.lote], ["atrasado", s.atrasado]].filter(x => x[1]))), icone: "download" })
       });
-      $("#an").innerHTML = `${nf(ls.length)} ${ls.length === 1 ? "amostra" : "amostras"} <span class="psd-dot ok"></span> retorno completo <span class="psd-dot atrasar"></span> aguardando, no prazo <span class="psd-dot vencida"></span> passou da meta <span class="psd-dot parado"></span> antes do acompanhamento`;
-      $("#alt").innerHTML = `<div class="max-h-[60vh] overflow-y-auto overflow-x-auto rounded-xl border border-line bg-card"><table class="psd-tbl psd-pvt psd-acp w-full border-collapse text-sm">
-        <thead class="sticky top-0 z-10 bg-thead"><tr class="border-b border-line"><th title="Situação">${ico("clock", "sm")}</th><th>Código</th><th>Fornecedor</th><th>Lote</th><th>SC</th><th>Enviada em</th><th></th><th class="text-right">Dias / meta</th><th>FOB</th><th>Desenho</th></tr></thead>
-        <tbody class="divide-y divide-line">${ls.length ? ls.map(l => { const sit = situ(l), pct = l.meta ? Math.min(100, 100 * l.dias / l.meta) : 100;
-          return `<tr data-id="${l.id}" tabindex="0" title="${esc(dica(l))}${l.manual ? `\nMarcado à mão${l.manual.por ? " por " + esc(l.manual.por) : ""}` : ""}"><td><span class="psd-dot ${sit}"></span></td><td>${PSD.fcod(null, l.code)}</td>
-            <td>${l.fornecedor ? badge(l.fornecedor, FORN[l.fornecedor] || "slate") : '<span class="text-mute" title="Sem fornecedor">–</span>'}</td><td class="whitespace-nowrap" title="${esc(l.lote)}">${esc(lote(l))}</td>
+      /* lotes com amostra que passou da meta primeiro, depois os mais recentes; dentro do lote, quem passou da meta e quem aguarda */
+      const grupos = {}; ls.forEach(l => (grupos[l.lote] = grupos[l.lote] || []).push(l));
+      const gs = Object.values(grupos).map(g => g.sort((a, b) => (b.atrasado - a.atrasado) || (ORD[a.situacao] - ORD[b.situacao]) || a.code.localeCompare(b.code)))
+        .sort((a, b) => (b.some(l => l.atrasado) - a.some(l => l.atrasado)) || b[0].enviada.localeCompare(a[0].enviada));
+      $("#an").innerHTML = `${nf(ls.length)} ${ls.length === 1 ? "amostra" : "amostras"}`;
+      const linhaTr = l => `<tr data-id="${l.id}" tabindex="0" title="${esc(dica(l))}${l.manual ? `\nMarcado à mão${l.manual.por ? " por " + esc(l.manual.por) : ""}` : ""}"><td><span class="psd-dot ${dot(l)}"></span></td><td>${PSD.fcod(null, l.code)}</td>
             <td class="tabular-nums">${esc(l.sc || "–")}${l.order_id ? ` <a class="text-blue-600" href="/amostras?tab=pedidos&q=${encodeURIComponent(l.code)}" title="Abrir na Compra de amostras">↗</a>` : ""}</td>
-            <td class="tabular-nums">${dmy(l.enviada)}</td><td><span class="psd-pvbar"><i class="${sit}" style="width:${pct}%"></i></span></td>
-            <td class="whitespace-nowrap text-right tabular-nums"><b>${nf(l.dias)}</b> <span class="text-mute">/ ${l.meta ? nf(l.meta) : "–"}</span></td>
-            <td class="tabular-nums">${fobTx(l)}</td><td class="tabular-nums">${desTx(l)}${l.manual ? ` <span class="text-mute" title="Marcado à mão">${ico("pencil", "sm")}</span>` : ""}</td></tr>`; }).join("")
-          : '<tr><td colspan="10" class="px-4 py-10 text-center text-mute">Nada encontrado com estes filtros.</td></tr>'}</tbody></table></div>`;
+            <td class="tabular-nums">${dmy(l.enviada)}</td><td>${tl(l)}</td><td class="whitespace-nowrap tabular-nums">${fobTx(l)}</td>
+            <td class="whitespace-nowrap tabular-nums">${desTx(l)}${l.manual ? ` <span class="text-mute" title="Marcado à mão">${ico("pencil", "sm")}</span>` : ""}</td></tr>`;
+      $("#alt").innerHTML = `<div class="max-h-[65vh] overflow-y-auto overflow-x-auto rounded-xl border border-line bg-card"><table class="psd-tbl psd-acp w-full border-collapse text-sm">
+        <thead class="sticky top-0 z-10 bg-thead"><tr class="border-b border-line"><th><span class="sr-only">Situação</span></th><th>Código</th><th>SC</th><th>Enviada em</th><th>Linha do tempo <span class="font-normal text-mute">(0 a ${nf(ESC)} dias${MAXD > ESC ? "; mais que isso vai até o fim" : ""})</span></th><th>FOB</th><th>Desenho</th></tr></thead>
+        <tbody class="divide-y divide-line">${gs.length ? gs.map(g => `<tr class="lote"><td colspan="7">${g[0].fornecedor ? badge(g[0].fornecedor, FORN[g[0].fornecedor] || "slate") : ""} ${esc(rotLote(g[0]))}<span class="mut">${esc(resumo(g))}</span></td></tr>${g.map(linhaTr).join("")}`).join("")
+          : '<tr><td colspan="7" class="px-4 py-10 text-center text-mute">Nada encontrado com estes filtros.</td></tr>'}</tbody></table></div>
+        <div class="psd-leg mt-3"><span><span class="psd-dot ok"></span> retorno completo</span><span><span class="psd-dot atrasar"></span> aguardando, no prazo</span><span><span class="psd-dot vencida"></span> passou da meta</span>
+          <span>Linha do tempo: ▪ envio · <b style="color:var(--chart-1)">●</b> FOB · <b style="color:var(--ok)">●</b> desenho no prazo · <b style="color:var(--pf-red)">●</b> desenho depois da meta · tracejado = esperando até hoje · traço fino = meta</span></div>`;
     };
     /* marcação manual: datas do FOB (e valor) e do desenho; vazio apaga a data */
     const marcar = l => { if (!l) return;
       const d = Object.assign(document.createElement("dialog"), { className: "psd-confirm" });
       const cmp = (rot, nome, tipo, val, attrs = "") => `<label class="flex flex-col gap-1"><span class="text-sm font-semibold text-ink">${rot}</span><input name="${nome}" type="${tipo}" value="${esc(val ?? "")}" ${attrs} class="rounded-lg border border-line bg-card px-3 py-2 text-ink"></label>`;
       d.innerHTML = `<form method="dialog"><div class="c-body"><span class="c-ico">${ico("pencil", "lg")}</span><div class="min-w-0 flex-1"><h3>${esc(l.code)}: retorno do fornecedor</h3>
-        <p>${esc(l.lote)}, enviada em ${dmy(l.enviada)}. ${l.antes ? "Retorno antes do acompanhamento: a data marcada não entra nas médias." : "O app marca sozinho pela sincronização; marque aqui o que ele não viu."}</p>
+        <p>${esc(l.lote)}, enviada em ${dmy(l.enviada)}. ${l.antes ? "O FOB já existia antes do acompanhamento: a data do FOB não entra na média." : "O app marca sozinho pela sincronização; marque aqui o que ele não viu."}
+        ${l.desenho_em && l.desenho_fonte ? `Data do desenho: ${FONTE[l.desenho_fonte]}.` : ""}</p>
         <div class="mt-3 grid gap-3 sm:grid-cols-2">${cmp("FOB recebido em", "fob_em", "date", l.fob_em)}${cmp("FOB (US$)", "fob_valor", "text", l.fob_valor != null ? String(l.fob_valor).replace(".", ",") : "", 'inputmode="decimal"')}${cmp("Desenho recebido em", "desenho_em", "date", l.desenho_em)}</div>
         ${l.manual ? `<p class="c-note">Última marcação à mão${l.manual.por ? ": " + esc(l.manual.por) + "," : ""} em ${dmy(l.manual.em)}.</p>` : ""}</div></div>
         <div class="c-acts"><button type="button" class="psd-btn" data-r="0">Cancelar</button><button type="submit" class="psd-btn prim">Salvar</button></div></form>`;
@@ -97,7 +123,7 @@
         try { await put(`/api/envios/acompanhamento/${l.id}`, { ...fd, fob_valor: v.includes(",") ? v.replace(/\./g, "").replace(",", ".") : v }); fim(); TW.toast(`${l.code}: retorno salvo.`); await carregar(); } catch (er) { TW.erro(er); } });
       document.body.appendChild(d); d.showModal(); d.querySelector("input").focus();
     };
-    try { await carregar(); } catch (e) { $("#ab").innerHTML = notice(esc(e.message), "red"); }
+    await carregar();
   }
-  PSD.tela("acompanhamento-envios", () => pagina().catch(fail));
+  window.PSDACOMP = { view };
 })();

@@ -728,11 +728,12 @@ def _regiao_px(ws, faixa):
     c1, r1, c2, r2 = range_boundaries(faixa)
     return sum(_px_coluna(ws, get_column_letter(c)) for c in range(c1, c2 + 1)) - 12, sum(_px_linha(ws, r) for r in range(r1, r2 + 1)) - 12
 
-def _grade_fotos(fotos, W, H):
+def _grade_fotos(fotos, W, H, cols=None):
     """Update 29 · Q4: as fotos numa imagem só, na proporção da região: 1 inteira, 2 lado a lado, 3–4 em 2×2, 5–6 em 3×2 (update 33: 7–8 em 4×2,
-    9–10 em 5×2). Cada foto mantém a proporção, centrada na sua célula, com a legenda (opcional) embaixo."""
+    9–10 em 5×2). Cada foto mantém a proporção, centrada na sua célula, com a legenda (opcional) embaixo. `cols` fixa as colunas (update 34: 2, ao lado
+    do projeto PERFECT)."""
     from PIL import Image, ImageDraw
-    n = len(fotos); cols, rows = (1, 1) if n == 1 else (2, 1) if n == 2 else ((n + 1) // 2, 2)
+    n = len(fotos); cols, rows = ((min(cols, n), -(-n // cols)) if cols else (1, 1) if n == 1 else (2, 1) if n == 2 else ((n + 1) // 2, 2))
     k = 2400 / max(W, 1); W, H = round(W * k), round(H * k)
     tela = Image.new("RGB", (W, H), (255, 255, 255)); dr = ImageDraw.Draw(tela)
     gap = round(W * 0.012); cw, ch = (W - gap * (cols + 1)) / cols, (H - gap * (rows + 1)) / rows
@@ -770,9 +771,9 @@ def _por_imagem(ws, pil, faixa):
                               to=AnchorMarker(col=cf, colOff=pixels_to_EMU(cof), row=rf, rowOff=pixels_to_EMU(rof)))
     ws.add_image(xi)
 
-def _fonte(tam):
+def _fonte(tam, negrito=True):
     from PIL import ImageFont
-    for f in ("arialbd.ttf", "segoeuib.ttf", "DejaVuSans-Bold.ttf"):
+    for f in (("arialbd.ttf", "segoeuib.ttf", "DejaVuSans-Bold.ttf") if negrito else ("arial.ttf", "segoeui.ttf", "DejaVuSans.ttf")):
         try: return ImageFont.truetype(f, tam)
         except OSError: continue
     return ImageFont.load_default()
@@ -836,6 +837,9 @@ def gerar(vid, decisao, by=None, pdf=True):
         except Exception as e:
             _montar_f008(modelo, v, d, decisao, pp, pf, xlsx, caixas=False)
             aviso = f"O Excel não respondeu ({e}): o xlsx está pronto, com os números pintados no desenho, e o PDF não foi gerado."
+    if d.get("curvas"):          # update 34 · Q7: as curvas já geradas saem de novo com os valores finais
+        try: _desenhar_curvas(v, d).save(os.path.join(pasta, nome_curvas(v)), "PDF", resolution=200, quality=92); d["curvas"]["nome"] = nome_curvas(v)
+        except Exception as e: aviso = ((aviso + " ") if aviso else "") + f"Os gráficos das curvas não foram refeitos ({e})."
     fid = None; retirados = []
     tem_forn = bool(glob.glob(os.path.join(pasta, "fornecedor_original.*")))          # update 33 · Q1: em DES o desenho do fornecedor é opcional
     if decisao == "aprovada":
@@ -885,11 +889,101 @@ def _cor_conclusao(ws, ok, nok):
         manter = [r for r in regras if r.dxf and r.dxf.fill and r.dxf.fill.bgColor is not None and r.dxf.fill.bgColor.rgb == cor]
         if manter: regras[:] = manter
 
+def _perfect_e_fotos(ip, fotos, W, H):
+    """Update 34 · Q8: uma imagem na proporção da região de cima do F-008: projeto PERFECT (numerado) à esquerda e as fotos em 2 colunas à direita."""
+    from PIL import Image
+    if not fotos: return ip
+    k = 2400 / max(W, 1); W, H = round(W * k), round(H * k); tela = Image.new("RGB", (W, H), (255, 255, 255))
+    gap = round(W * 0.012); wl = round(W * (0.58 if len(fotos) > 2 else 0.64)) - gap; wr = W - wl - 3 * gap
+    e = min(wl / ip.width, (H - 2 * gap) / ip.height); w, h = max(1, round(ip.width * e)), max(1, round(ip.height * e))
+    tela.paste(ip.resize((w, h), Image.LANCZOS), (gap + (wl - w) // 2, (H - h) // 2))
+    tela.paste(_grade_fotos(fotos, wr, H - 2 * gap, cols=2 if len(fotos) > 1 else 1).resize((wr, H - 2 * gap), Image.LANCZOS), (wl + 2 * gap, gap))
+    return tela
+
 def _recortar(img, r):
     """Recorte [x, y, w, h] em fração (a tabela de damping do desenho); sem recorte, a imagem inteira."""
     if not r: return img
     W, H = img.size
     return img.crop((round(r[0] * W), round(r[1] * H), round((r[0] + r[2]) * W), round((r[1] + r[3]) * H)))
+
+# ---------- update 34 · Q7: gráficos de comparação das curvas (Pf e Py) num PDF que vai para o G: com o F-008 ----------
+def faixa_damping(c, i, regra):
+    """Faixa de tolerância da velocidade i para o valor PERFECT c (a mesma conta do Ap e da curva da tela: faixaDamp em telas/validacao.js)."""
+    if not c: return None, None
+    if regra == "faixa":
+        t = _TOL_DAMP[i]; return (c * (1 - t) + 30, c * (1 + t) - 30) if c < 1000 else (c * (1 - t), c * (1 + t))
+    e = abs(c * _TOL_REL[i]) + (0.03 if i == 0 else 0); return c - e, c + e
+
+def nome_curvas(v):
+    """«Curvas - <CÓD> - <FORNECEDOR> - <CÓD FORNECEDOR> - REV.rr.pdf»: o nome do F-008 sem o «F-008 - Validation Test - Rev.00»."""
+    return "Curvas - " + nome_f008(v).split(" - Rev.00 - ", 1)[1] + ".pdf"
+
+def _desenhar_curvas(v, d):
+    """A4 deitada (200 dpi): cabeçalho, um gráfico por curva (faixa de tolerância, linha PERFECT, pontos do fornecedor verdes dentro e vermelhos fora)
+    e a tabela dos valores embaixo de cada um."""
+    from PIL import Image, ImageDraw
+    W, H = 2339, 1654; im = Image.new("RGB", (W, H), "white"); dr = ImageDraw.Draw(im)
+    NAVY, AZUL, BANDA, VERDE, VERM, CINZA, GRADE, TX = (32, 45, 86), (58, 87, 163), (221, 228, 245), (14, 159, 110), (214, 46, 61), (90, 99, 120), (230, 234, 241), (27, 34, 56)
+    fb, f, fp, fs = _fonte(44), _fonte(30, False), _fonte(26, False), _fonte(28)
+    M = 90; regra = _regra_damping(v.get("family")); dm = d.get("damping") or _damping_vazio(); dman = d.get("damping_manual") or {}
+    dr.text((M, 70), "PERFECT · Curvas de damping force", font=fb, fill=NAVY)
+    cab = " · ".join(x for x in (v["code"], v.get("supplier") or "", v.get("supplier_code") or "", f"REV.{int(v.get('revisao') or 0):02d}", (v.get("family") or "").title()) if x)
+    dr.text((W - M, 80), cab, font=fs, fill=TX, anchor="ra"); dr.line((M, 140, W - M, 140), fill=NAVY, width=5)
+    gw = (W - 2 * M - 80) // 2
+    for k, g in enumerate(("pf", "py")):
+        x0 = M + k * (gw + 80); y0, gh = 190, 900
+        p = [num(x) for x in dm["p"][g]]; fo = [num(x) for x in dm["f"][g]]
+        fx = [faixa_damping(c, i, regra) for i, c in enumerate(p)]
+        vals = [x for x in p + fo if x is not None] + [x for a in fx for x in a if x is not None]
+        lo, hi = min([0.0] + vals), max(vals or [1.0]) * 1.08 or 1.0
+        ax0, ax1, ay0, ay1 = x0 + 110, x0 + gw - 20, y0 + gh - 60, y0 + 120
+        X = lambda i: ax0 + (ax1 - ax0) * VELOCIDADES[i] / 0.8
+        Y = lambda val: ay0 - (ay0 - ay1) * (val - lo) / ((hi - lo) or 1)
+        apv = _manual((dman.get(g) or {}).get("v")) or ap_damping(dm["p"][g], dm["f"][g], regra)
+        dr.text((x0, y0), "Pf" if g == "pf" else "Py", font=fb, fill=TX)
+        if apv: dr.text((x0 + gw, y0 + 6), "Aprovada (A)" if apv == "A" else "Reprovada (R)", font=fs, fill=VERDE if apv == "A" else VERM, anchor="ra")
+        for t in range(6):          # grade e eixo y
+            val = lo + (hi - lo) * t / 5; yy = Y(val); dr.line((ax0, yy, ax1, yy), fill=GRADE, width=2)
+            dr.text((ax0 - 14, yy), f"{val:,.0f}".replace(",", "."), font=fp, fill=CINZA, anchor="rm")
+        for i, vel in enumerate(VELOCIDADES): dr.text((X(i), ay0 + 16), f"{vel:g}".replace(".", ","), font=fp, fill=CINZA, anchor="ma")
+        dr.text(((ax0 + ax1) / 2, ay0 + 52), "velocidade (m/s)", font=fp, fill=CINZA, anchor="ma"); dr.text((x0, ay1 - 46), "força (N)", font=fp, fill=CINZA)
+        ok = [i for i in range(5) if fx[i][0] is not None]
+        if len(ok) > 1:          # faixa de tolerância e linha PERFECT
+            dr.polygon([(X(i), Y(fx[i][1])) for i in ok] + [(X(i), Y(fx[i][0])) for i in reversed(ok)], fill=BANDA)
+            dr.line([(X(i), Y(p[i])) for i in ok], fill=AZUL, width=6, joint="curve")
+        fv = [i for i in range(5) if fo[i] is not None]
+        if len(fv) > 1: dr.line([(X(i), Y(fo[i])) for i in fv], fill=CINZA, width=3)
+        for i in fv:
+            dentro = fx[i][0] is None or fx[i][0] <= fo[i] <= fx[i][1]; r = 15
+            dr.ellipse((X(i) - r, Y(fo[i]) - r, X(i) + r, Y(fo[i]) + r), fill=VERDE if dentro else VERM, outline="white", width=4)
+        ty, cw = y0 + gh + 30, (gw - 230) / 5          # tabela
+        lin = [("m/s", [f"{x:g}".replace(".", ",") for x in VELOCIDADES]), ("PERFECT", [_fmt(x) for x in p]),
+               ("Mín.", [_fmt(a) for a, _b in fx]), ("Máx.", [_fmt(b) for _a, b in fx]), ("Fornecedor", [_fmt(x) for x in fo])]
+        for n, (rot, cs) in enumerate(lin):
+            yy = ty + n * 52; dr.line((x0, yy + 46, x0 + gw, yy + 46), fill=GRADE, width=2)
+            dr.text((x0, yy + 8), rot, font=fs if n in (0, 4) else f, fill=TX)
+            for j, c in enumerate(cs):
+                cor = TX
+                if n == 4 and fo[j] is not None and fx[j][0] is not None: cor = VERDE if fx[j][0] <= fo[j] <= fx[j][1] else VERM
+                dr.text((x0 + 230 + cw * (j + 1) - 10, yy + 8), c, font=fs if n == 4 else f, fill=cor, anchor="ra")
+    dr.text((M, H - 70), "Linha azul: PERFECT · faixa azul-clara: tolerância · pontos: fornecedor (verde dentro, vermelho fora)", font=fp, fill=CINZA)
+    dr.text((W - M, H - 70), "Gerado em " + datetime.date.today().strftime("%d/%m/%Y"), font=fp, fill=CINZA, anchor="ra")
+    return im
+
+def _fmt(x): return "–" if x is None else f"{x:,.1f}".replace(",", "X").replace(".", ",").replace("X", ".").removesuffix(",0")
+
+def gerar_curvas(vid, by=None):
+    """«Gerar gráficos» (passo 4): grava o PDF das curvas na pasta da validação; concluída e já copiada para o G:, copia de novo (o PDF vai junto)."""
+    v = _row(vid); d = v["dados"]; dm = d.get("damping") or _damping_vazio()
+    if not any(num(x) for g in ("pf", "py") for x in dm["p"][g]): raise ValueError("Preencha os valores PERFECT do damping force antes de gerar os gráficos.")
+    nome = nome_curvas(v); _desenhar_curvas(v, d).save(os.path.join(_pasta(vid), nome), "PDF", resolution=200, quality=92)
+    ant = (d.get("curvas") or {}).get("nome")
+    if ant and ant != nome:
+        try: os.remove(os.path.join(_pasta(vid), ant))
+        except OSError: pass
+    d["curvas"] = {"nome": nome, "em": _agora(), "por": by or ""}; _gravar(vid, dados=d)
+    if v["status"] != "andamento" and (d.get("pasta_g") or {}).get("ok"): copiar_para_pasta(vid)
+    return obter(vid)
 
 def _montar_f008(modelo, v, d, decisao, pp, pf, xlsx, caixas):
     """Preenche o modelo F-008 da família (Dados, medidas, damping, imagens, X da conclusão) e grava o xlsx."""
@@ -920,9 +1014,14 @@ def _montar_f008(modelo, v, d, decisao, pp, pf, xlsx, caixas):
     with Image.open(pp) as im: ip = im.convert("RGB"); ip.load()
     rec = d.get("recorte") or {}
     if v.get("kind") == "des":          # update 29 · Q4: números no projeto PERFECT; fotos na região do fornecedor; aba de damping sem imagem do fornecedor
-        _por_imagem(ws, marcar(pp, d["linhas"], "pp"), "S10:AJ34")
         fotos = _fotos(v["id"], d)
-        if fotos: _por_imagem(ws, _grade_fotos(fotos, *_regiao_px(ws, "A37:R57")), "A37:R57")
+        if pf:          # update 34 · Q8: com desenho do fornecedor, ele vai inteiro embaixo; em cima, o projeto PERFECT numerado à esquerda e as fotos à direita
+            with Image.open(pf) as im: fr = im.convert("RGB"); fr.load()
+            _por_imagem(ws, _perfect_e_fotos(marcar(pp, d["linhas"], "pp"), fotos, *_regiao_px(ws, "S10:AJ34")), "S10:AJ34")
+            _por_imagem(ws, fr, "A37:R57")
+        else:
+            _por_imagem(ws, marcar(pp, d["linhas"], "pp"), "S10:AJ34")
+            if fotos: _por_imagem(ws, _grade_fotos(fotos, *_regiao_px(ws, "A37:R57")), "A37:R57")
         _por_imagem(dmp, _recortar(ip, rec.get("pp")), "R11:AI25")
         fd = _arquivo(v["id"], "foto_damping.png")          # update 33 · Q8: a foto do ensaio de damping no lugar que em R-D é do desenho do fornecedor
         if fd:
@@ -987,16 +1086,22 @@ def _pdf(xlsx, pdf, marcadores=None):
         except OSError: pass
     if r.returncode != 0 or not os.path.isfile(pdf): raise RuntimeError((r.stderr or r.stdout or "Excel não respondeu").strip().splitlines()[-1][:200])
 
+def pdf_de_imagem(src, dst):
+    """Update 34 · Q1: o desenho sai do app sempre em PDF. PDF é copiado como está; imagem vira PDF de uma página no tamanho da imagem, sem margem."""
+    if src.lower().endswith(".pdf"): shutil.copy2(src, dst); return
+    from PIL import Image
+    with Image.open(src) as im: im.convert("RGB").save(dst, "PDF", resolution=200, quality=95, subsampling=0)          # JPEG 4:4:4 alto: traço fino sem borrão
+
 def subir_desenho(v):
-    """Desenho do fornecedor aprovado → Desenhos: arquivo original, nome de `nome_desenho`, ligado ao código, origem do módulo e fonte «Validação».
-    Entra como a revisão vigente (uma acima da maior já cadastrada). Devolve (id do arquivo em Desenhos ou None se já estava lá, nome usado)."""
+    """Desenho do fornecedor aprovado → Desenhos: o original em PDF (`pdf_de_imagem`), nome de `nome_desenho`, ligado ao código, origem do módulo e fonte
+    «Validação». Entra como a revisão vigente (uma acima da maior já cadastrada). Devolve (id do arquivo em Desenhos ou None se já estava lá, nome usado)."""
     import drawings, uuid
     orig = next(iter(glob.glob(os.path.join(DIR, str(v["id"]), "fornecedor_original.*"))), None)
     if not orig: raise ValueError("arquivo original do fornecedor não encontrado")
-    rev = proxima_rev(v["code"]); nome = nome_desenho(v, os.path.splitext(orig)[1].lower(), rev)
+    rev = proxima_rev(v["code"]); nome = nome_desenho(v, ".pdf", rev)
     tmp = os.path.join(drawings.TMP, "val_" + uuid.uuid4().hex); os.makedirs(tmp, exist_ok=True)
     try:
-        cp = os.path.join(tmp, drawings._safe(nome)); shutil.copy2(orig, cp)
+        cp = os.path.join(tmp, drawings._safe(nome)); pdf_de_imagem(orig, cp)
         man = {"kind": "desenho", "files": [{"name": nome, "path": cp, "source": "Validação", "folder": ""}]}
         res = drawings.apply(man, {"0": {"codes": drawings._key(v["code"]), "origin": KINDS[v["kind"]], "rev": str(rev)}})
         it = res["items"][0]
@@ -1027,20 +1132,25 @@ def _numeradas(p):
     except OSError: return []
     return [(int(m.group(1)), n, m.group(2)) for n in nomes for m in [_NUM.match(n)] if m and os.path.isdir(os.path.join(p, n))]
 
+def base_rd(f):
+    """Pasta onde ficam as pastas numeradas do redesenvolvimento do fornecedor `f` (chave: ZS, EWIN, XGM), ou None. O G: fora do ar levanta OSError."""
+    alvo = _chave("ControleRedesenvolvimento" + f)
+    ctl = next((os.path.join(G_RAIZ, n) for n in os.listdir(G_RAIZ) if _chave(n) == alvo and os.path.isdir(os.path.join(G_RAIZ, n))), None)
+    if not ctl: return None
+    # as pastas numeradas ficam na própria pasta de controle (ZS, XGM) ou numa subpasta dela (EWIN: «Controle-redesenvolvimento - EWIN»): vale a que tem mais
+    try: subs = [os.path.join(ctl, n) for n in sorted(os.listdir(ctl)) if not _NUM.match(n) and os.path.isdir(os.path.join(ctl, n))]
+    except OSError: subs = []
+    return max([ctl] + subs, key=lambda p: len(_numeradas(p)))
+
 def pasta_destino(v, decisao=None):
     """Para onde o F-008 vai no G:, sem criar nada. Fornecedor fora de G_FORNECEDORES → {sem_pasta}; pasta de controle que não abre → {erro}.
     Senão {pasta, numero, nova, caminho, trecho}: a pasta mais recente do item, se houver, ou «<maior nº + 1>- <código>»; reprovar acrescenta REPROVA."""
     if v.get("kind") == "des": return _pasta_projeto(v, decisao)
     f = _chave(v.get("supplier"))
     if f not in G_FORNECEDORES: return {"sem_pasta": True, "fornecedor": v.get("supplier") or ""}
-    alvo = _chave("ControleRedesenvolvimento" + f)
-    try: ctl = next((os.path.join(G_RAIZ, n) for n in os.listdir(G_RAIZ) if _chave(n) == alvo and os.path.isdir(os.path.join(G_RAIZ, n))), None)
+    try: base = base_rd(f)
     except OSError: return {"fornecedor": f, "erro": f"A pasta do redesenvolvimento não abriu ({G_RAIZ}). Confira se o G: está conectado."}
-    if not ctl: return {"fornecedor": f, "erro": f"A pasta «ControleRedesenvolvimento - {f}» não existe em {G_RAIZ}."}
-    # as pastas numeradas ficam na própria pasta de controle (ZS, XGM) ou numa subpasta dela (EWIN: «Controle-redesenvolvimento - EWIN»): vale a que tem mais
-    try: subs = [os.path.join(ctl, n) for n in sorted(os.listdir(ctl)) if not _NUM.match(n) and os.path.isdir(os.path.join(ctl, n))]
-    except OSError: subs = []
-    base = max([ctl] + subs, key=lambda p: len(_numeradas(p)))
+    if not base: return {"fornecedor": f, "erro": f"A pasta «ControleRedesenvolvimento - {f}» não existe em {G_RAIZ}."}
     nums, k = _numeradas(base), _chave(v["code"])
     meus = [x for x in nums if x[2].split() and _chave(x[2].split()[0]) == k]
     if meus: n, nome, _ = max(meus); nova = False
@@ -1078,9 +1188,11 @@ def copiar_para_pasta(vid):
     res = {**pasta_destino(v), "em": _agora(), "arquivos": [], "ok": False}
     if not res.get("sem_pasta") and not res.get("erro"):
         arqs = [(os.path.join(DIR, str(vid), v[t]), v[t]) for t in ("xlsx", "pdf") if v.get(t)]
+        cv = (v["dados"].get("curvas") or {}).get("nome")
+        if cv: arqs.append((os.path.join(DIR, str(vid), cv), cv))          # update 34 · Q7: o PDF das curvas vai junto do F-008
         if v["status"] == "aprovada":          # update 33 · Q1: em DES também (pasta VALIDAÇÃO), com o mesmo nome que foi para Desenhos
             orig = next(iter(glob.glob(os.path.join(DIR, str(vid), "fornecedor_original.*"))), None)
-            if orig: arqs.append((orig, v["dados"].get("desenho_nome") or nome_desenho(v, os.path.splitext(orig)[1].lower(), proxima_rev(v["code"]))))
+            if orig: arqs.append((orig, v["dados"].get("desenho_nome") or nome_desenho(v, ".pdf", proxima_rev(v["code"]))))
         arqs = [(s, n) for s, n in arqs if os.path.isfile(s)]
         if not arqs: res["erro"] = "Os arquivos do F-008 desta validação não estão no app: nada foi copiado."
         else:
@@ -1088,7 +1200,9 @@ def copiar_para_pasta(vid):
                 os.makedirs(res["caminho"], exist_ok=True)
                 for src, nome in arqs:
                     alvo = os.path.join(res["caminho"], nome); novo = not os.path.exists(alvo)
-                    shutil.copy2(src, alvo); res["arquivos"].append({"nome": nome, "novo": novo})
+                    if nome.lower().endswith(".pdf"): pdf_de_imagem(src, alvo)          # update 34 · Q1: desenho em imagem vai em PDF (validação antiga com nome .png fica .png)
+                    else: shutil.copy2(src, alvo)
+                    res["arquivos"].append({"nome": nome, "novo": novo})
                 res["ok"] = True
             except OSError as e: res["erro"] = f"Não deu para gravar em {res['caminho']} ({e.strerror or e})."
     d = v["dados"]; d["pasta_g"] = res; _gravar(vid, dados=d)
@@ -1102,7 +1216,7 @@ def abrir_pasta(vid):
     os.startfile(cam)
 
 def arquivo_gerado(vid, tipo):
-    v = _row(vid); nome = v.get(tipo) if tipo in ("xlsx", "pdf") else None
+    v = _row(vid); nome = v.get(tipo) if tipo in ("xlsx", "pdf") else (v["dados"].get("curvas") or {}).get("nome") if tipo == "curvas" else None
     p = _arquivo(vid, nome) if nome else None
     return (p, nome) if p else (None, None)
 
@@ -1118,7 +1232,7 @@ def nova(vid, by=None):
     ja = q1("SELECT id FROM validacoes WHERE coalesce(serie,id)=? AND status='andamento'", (s,))
     if ja: return ja["id"]
     ult = q1("SELECT MAX(coalesce(revisao,0)) r FROM validacoes WHERE coalesce(serie,id)=?", (s,))["r"] or 0
-    d = copy.deepcopy(v["dados"]); d.pop("origem_par", None); d.pop("pasta_g", None); d.pop("desenho_nome", None); d["revisao_de"] = {"id": vid, "revisao": int(v.get("revisao") or 0), "status": v["status"]}
+    d = copy.deepcopy(v["dados"]); d.pop("origem_par", None); d.pop("pasta_g", None); d.pop("desenho_nome", None); d.pop("curvas", None); d["revisao_de"] = {"id": vid, "revisao": int(v.get("revisao") or 0), "status": v["status"]}
     with db.session() as c:
         nid = c.execute("""INSERT INTO validacoes(kind,code,supplier,supplier_code,family,received_at,dados,perfect_name,supplier_name,by_user,revisao,serie)
                            VALUES(?,?,?,?,?,?,?,?,?,?,?,?)""",

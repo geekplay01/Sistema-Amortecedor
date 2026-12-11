@@ -6,8 +6,9 @@ com as pastas Arquivos e PROJETOS (vazias). Os 3 e-mails viram rascunhos no Gmai
 sempre com o «Time do envio de amostra» em cópia. «Marcar enviadas» passa as amostras para «Amostra enviada» com o EX do fornecedor.
 
 Acompanhamento: cada sincronização fotografa os dados de Desenvolvimento das amostras enviadas desde 2026. FOB recebido = 1ª foto com FOB_FINAL (rd_projects.extra);
-desenho recebido = 1ª foto sem «PENDENTE DESENHO FORNECEDOR» depois do FOB. Quem já tinha FOB na 1ª foto = «Retorno antes do acompanhamento» (sem contagem de
-dias, fora das médias). Metas: 30 dias para o FOB e 45 para o desenho, contados do envio (Configurações › Regras de negócio). Marcação manual para o resto."""
+desenho recebido (update 34) = a data real: o 1º «DES/RED - …» ou F-008 do fornecedor na pasta do item no G:; sem ele, a DATA APROV do servidor; sem ela, a 1ª foto
+sem «PENDENTE DESENHO FORNECEDOR» depois do FOB. Quem já tinha FOB na 1ª foto não tem dias do FOB; com data real, entra na média do desenho. Metas: 30 dias para o
+FOB e 30 para o desenho, contados do envio (Configurações › Regras de negócio). Médias simples. Marcação manual para o resto."""
 import os, re, json, datetime, urllib.parse
 import database as db
 from queries import q, q1
@@ -57,6 +58,8 @@ def ensure():
         # uma linha por amostra enviada: o que as sincronizações viram do FOB e do desenho (datas) e o que foi marcado à mão
         c.execute("""CREATE TABLE IF NOT EXISTS envio_retornos(shipment_id INTEGER PRIMARY KEY, code TEXT, primeira_leitura TEXT, antes INTEGER DEFAULT 0,
                      fob_em TEXT, fob_valor REAL, desenho_em TEXT, manual TEXT, updated_at TEXT)""")
+        if "desenho_fonte" not in {r[1] for r in c.execute("PRAGMA table_info(envio_retornos)")}:          # update 34: de onde veio a data do desenho (g, servidor, foto)
+            c.execute("ALTER TABLE envio_retornos ADD COLUMN desenho_fonte TEXT")
         for sup, d in SEMENTE.items():
             c.execute("INSERT OR IGNORE INTO supplier_ex(supplier,ex_code,full_name) VALUES(?,?,?)", (sup, {"ZS": "EX0002117", "E-WIN": "EX0002110", "XGM": "EX0008042"}[sup], sup))
             for col in ("endereco", "cep", "telefone", "pasta"):
@@ -67,6 +70,8 @@ def ensure():
             c.execute("UPDATE supplier_ex SET ex_code='EX0002117' WHERE supplier='ZS' AND ex_code='EX0002116'")
             c.execute("UPDATE sample_shipments SET ex_code='EX0002117' WHERE supplier='ZS' AND ex_code='EX0002116'")
         rules.set_setting("envio_ex_zs", "EX0002117")
+    if rules._setting("envio_meta_v34") is None:          # update 34 · Q6: o desenho em até 1 mês (era 45 dias); uma vez só
+        rules.set_setting("envio_meta_desenho", "30"); rules.set_setting("envio_meta_v34", "1")
     _PRONTA[db.DB_PATH] = True
 
 # ---------------- configuração ----------------
@@ -81,7 +86,7 @@ def metas():
     def n(k, pad):
         try: return max(1, int(float(rules._setting(k) or pad)))
         except (TypeError, ValueError): return pad
-    return {"fob": n("envio_meta_fob", 30), "desenho": n("envio_meta_desenho", 45)}
+    return {"fob": n("envio_meta_fob", 30), "desenho": n("envio_meta_desenho", 30)}
 
 def fornecedores():
     ensure()
@@ -437,25 +442,95 @@ def _acompanhadas():
     return q(f"""SELECT s.id,upper(s.perfect_code) code,s.supplier,s.shipped_at,s.sc_number,s.order_id,s.application,s.description,s.status FROM sample_shipments s
                 WHERE s.status IN ('enviada','finalizada') AND s.shipped_at>=? AND {_amortecedor_sql()} ORDER BY s.shipped_at DESC, s.perfect_code""", (DESDE,))
 
-def fotografar():
-    """Uma foto por sincronização: grava a 1ª vez que o FOB e o desenho aparecem para cada amostra enviada. Nunca apaga nem muda uma data já gravada."""
+def _data_br(v):
+    """«dd/mm/aaaa» ou «aaaa-mm-dd…» → «aaaa-mm-dd» (None se não for data)."""
+    t = str(v or "").strip()
+    m = re.match(r"^(\d{1,2})/(\d{1,2})/(\d{4})", t) or None
+    try: return datetime.date(int(m.group(3)), int(m.group(2)), int(m.group(1))).isoformat() if m else datetime.date.fromisoformat(t[:10]).isoformat()
+    except ValueError: return None
+
+def _aprovacao_servidor(codes):
+    """{(código, fornecedor): DATA APROV} do Desenvolvimento sincronizado (rd_projects.extra); a chave com fornecedor vazio vale para qualquer um."""
+    out = {}
+    if not codes: return out
+    for r in q(f"SELECT upper(code) code,supplier,extra FROM rd_projects WHERE upper(code) IN ({','.join('?' * len(codes))})", list(codes)):
+        try: d = _data_br(json.loads(r["extra"] or "{}").get("DATA APROV"))
+        except (ValueError, AttributeError): d = None
+        if d:
+            for k in ((r["code"], _k(r["supplier"])), (r["code"], "")): out[k] = min(out.get(k, d), d)
+    return out
+
+def datas_g(pares):
+    """Update 34 · Q5: {(código, fornecedor): 'aaaa-mm-dd'} = criação do 1º «DES - …»/«RED - …» ou F-008 com o código e o fornecedor no nome, na pasta do item
+    no G: (projetos da Desenvolvimento e controle do redesenvolvimento do fornecedor). A pasta de fotos não é lida. G: fora do ar: {}."""
+    import validacao as V
+    out = {}
+    if not pares: return out
+    bases = [V.G_DES_RAIZ]
+    for f in {_k(s) for _c, s in pares if _k(s) in V.G_FORNECEDORES}:
+        try: b = V.base_rd(f)
+        except OSError: b = None
+        if b: bases.append(b)
+    pastas = []
+    for b in bases:
+        try: pastas += [(os.path.join(b, nome), {_k(t) for t in re.split(r"[\s,/+&]+", resto) if t}) for _n, nome, resto in V._numeradas(b)]
+        except OSError: pass
+    for code, sup in pares:
+        ck, sk = _k(code), _k(sup)
+        if not sk: continue
+        for pasta, cods in pastas:
+            if ck not in cods: continue
+            for dp, dn, fn in os.walk(pasta):
+                dn[:] = [d for d in dn if not d.upper().startswith("FOTO")]
+                for f in fn:
+                    nome = f.upper()
+                    if nome.startswith("~$") or not nome.startswith(("DES - ", "RED - ", "F-008")): continue
+                    toks = {_k(t) for t in nome.rsplit(".", 1)[0].split(" - ")}
+                    if ck not in toks or sk not in toks: continue
+                    try: d = datetime.date.fromtimestamp(os.path.getctime(os.path.join(dp, f))).isoformat()
+                    except OSError: continue
+                    out[(code, sup)] = min(out.get((code, sup), d), d)
+    return out
+
+def fotografar(g=None):
+    """Uma foto por sincronização: grava a 1ª vez que o FOB e o desenho aparecem para cada amostra enviada. Nunca apaga nem muda uma data de FOB já gravada.
+    Update 34 · Q5: a data do desenho é a real quando existe (G:, depois DATA APROV do servidor, nunca antes do envio); a da foto fica só sem elas. O G: é
+    lido uma vez por dia (g=None) ou quando g=True; marcação manual do desenho nunca é trocada."""
+    import rules
     ensure()
     env = _acompanhadas(); hoje = _hoje().isoformat(); agora = _agora().isoformat(timespec="seconds")
     fd = _fob_desenho({e["code"] for e in env}); ja = {r["shipment_id"]: r for r in q("SELECT * FROM envio_retornos")}
+    srv = _aprovacao_servidor({e["code"] for e in env})
+    if g is None: g = rules._setting("envio_g_em") != hoje
+    def manual_des(r):
+        try: return "desenho_em" in (json.loads(r["manual"]).get("campos") or []) if r and r.get("manual") else False
+        except (ValueError, AttributeError): return False
+    gd = {}
+    if g:
+        try: gd = datas_g({(e["code"], e["supplier"] or "") for e in env if (ja.get(e["id"]) or {}).get("desenho_fonte") != "g" and not manual_des(ja.get(e["id"]))})
+        except OSError: gd = {}
+        rules.set_setting("envio_g_em", hoje)
     novos = mudou = 0
     with db.session() as c:
         for e in env:
-            fob, pend = fd.get(e["code"], (None, False)); r = ja.get(e["id"])
+            fob, pend = fd.get(e["code"], (None, False)); r = ja.get(e["id"]); env_d = e["shipped_at"][:10]
+            real = next(((d, f) for d, f in ((gd.get((e["code"], e["supplier"] or "")), "g"),
+                                             (srv.get((e["code"], _k(e["supplier"]))) or srv.get((e["code"], "")), "servidor")) if d and d >= env_d), (None, None))
             if not r:
                 antes = 1 if fob else 0          # já tinha FOB na 1ª foto: «Retorno antes do acompanhamento»
-                c.execute("INSERT INTO envio_retornos(shipment_id,code,primeira_leitura,antes,fob_valor,desenho_em,updated_at) VALUES(?,?,?,?,?,?,?)",
-                          (e["id"], e["code"], hoje, antes, fob, hoje if fob and not pend else None, agora)); novos += 1
+                des, fonte = real if real[0] else ((hoje, "foto") if fob and not pend else (None, None))
+                c.execute("INSERT INTO envio_retornos(shipment_id,code,primeira_leitura,antes,fob_valor,desenho_em,desenho_fonte,updated_at) VALUES(?,?,?,?,?,?,?,?)",
+                          (e["id"], e["code"], hoje, antes, fob, des, fonte, agora)); novos += 1
                 continue
             ch = {}
             if fob and not r["fob_em"] and not r["antes"]: ch.update(fob_em=hoje, fob_valor=fob)
             elif fob and r["fob_valor"] is None: ch["fob_valor"] = fob
-            # desenho: o FOB está no Desenvolvimento e o sub status já não é «PENDENTE DESENHO FORNECEDOR» (FOB marcado à mão não fecha o desenho)
-            if fob and not pend and not r["desenho_em"]: ch["desenho_em"] = hoje
+            if not manual_des(r):
+                fonte_r = r.get("desenho_fonte") or ("foto" if r["desenho_em"] else None)
+                if real[0] and (fonte_r != "g" or real[1] == "g") and (real[0], real[1]) != (r["desenho_em"], fonte_r) and not (fonte_r == "g" and real[1] == "servidor"):
+                    ch.update(desenho_em=real[0], desenho_fonte=real[1])
+                # sem data real: o FOB está no Desenvolvimento e o sub status já não é «PENDENTE DESENHO FORNECEDOR» (FOB marcado à mão não fecha o desenho)
+                elif not real[0] and fob and not pend and not r["desenho_em"]: ch.update(desenho_em=hoje, desenho_fonte="foto")
             if ch:
                 ch["updated_at"] = agora; mudou += 1
                 c.execute(f"UPDATE envio_retornos SET {','.join(k + '=?' for k in ch)} WHERE shipment_id=?", [*ch.values(), e["id"]])
@@ -476,20 +551,17 @@ def marcar_retorno(sid, d, quem=None):
             ch[k] = v
     if "fob_valor" in d: ch["fob_valor"] = _num(d.get("fob_valor"))
     if not ch: return
-    ch["manual"] = json.dumps({"por": quem, "em": _agora().isoformat(timespec="seconds"), "campos": sorted(k for k in ch if k != "manual")}, ensure_ascii=False)
+    if "desenho_em" in ch: ch["desenho_fonte"] = "manual" if ch["desenho_em"] else None
+    ch["manual"] = json.dumps({"por": quem, "em": _agora().isoformat(timespec="seconds"), "campos": sorted(k for k in ch if k not in ("manual", "desenho_fonte"))}, ensure_ascii=False)
     with db.session() as c: c.execute(f"UPDATE envio_retornos SET {','.join(k + '=?' for k in ch)} WHERE shipment_id=?", [*ch.values(), sid])
 
 def _dias(a, b):
     try: return (datetime.date.fromisoformat(str(b)[:10]) - datetime.date.fromisoformat(str(a)[:10])).days
     except (TypeError, ValueError): return None
 
-def _quantil(v, p):
-    v = sorted(v)
-    if not v: return None
-    k = (len(v) - 1) * p; i = int(k)
-    return round(v[i] + (v[min(i + 1, len(v) - 1)] - v[i]) * (k - i), 1)
-
-def _estat(v): return {"n": len(v), "mediana": _quantil(v, .5), "p25": _quantil(v, .25), "p75": _quantil(v, .75), "p90": _quantil(v, .9)}
+def _estat(v, meta=None):
+    """Update 34 · Q4: média simples (dias inteiros) e quantas passaram da meta."""
+    return {"n": len(v), "media": round(sum(v) / len(v)) if v else None, "acima": sum(1 for x in v if meta and x > meta)}
 
 def _lotes_por_envio():
     """Lote de cada amostra: o do app; sem ele, fornecedor + mês do envio (2ª data no mesmo mês = parte 2)."""
@@ -514,25 +586,25 @@ def acompanhamento():
             ds = sorted(datas[(sup, e["shipped_at"][:7])]); p = ds.index(e["shipped_at"][:10]) + 1
             a, mm = int(e["shipped_at"][:4]), int(e["shipped_at"][5:7]); lid, lot = None, rotulo(sup or "Sem fornecedor", a, mm, p)
         antes = bool(r.get("antes")); fob_ok = bool(r.get("fob_em") or antes); des_ok = bool(r.get("desenho_em"))
+        fonte = r.get("desenho_fonte") or ("foto" if des_ok else None); real = fonte in ("g", "servidor", "manual")
         dias = _dias(e["shipped_at"], hoje.isoformat())
-        if fob_ok and des_ok: sit, meta = ("antes" if antes else "completo"), None
+        if fob_ok and des_ok: sit, meta = "completo", None          # update 34: «antes» deixou de ser etapa
         elif fob_ok: sit, meta = "desenho", M["desenho"]
         else: sit, meta = "fob", M["fob"]
         linhas.append({"id": e["id"], "code": e["code"], "fornecedor": sup, "lote": lot, "lote_id": lid, "sc": e["sc_number"] or "", "order_id": e["order_id"],
                        "aplicacao": e["application"] or "", "enviada": e["shipped_at"][:10], "dias": dias, "situacao": sit, "meta": meta,
                        "atrasado": bool(meta and dias is not None and dias > meta), "antes": antes, "fob_valor": r.get("fob_valor"), "fob_em": r.get("fob_em"),
                        "fob_dias": None if antes else _dias(e["shipped_at"], r.get("fob_em")), "desenho_em": r.get("desenho_em"),
-                       "desenho_dias": None if antes else _dias(e["shipped_at"], r.get("desenho_em")), "manual": json.loads(r["manual"]) if r.get("manual") else None})
+                       "desenho_dias": _dias(e["shipped_at"], r.get("desenho_em")) if real or not antes else None, "desenho_fonte": fonte,
+                       "manual": json.loads(r["manual"]) if r.get("manual") else None})
     def grupo(ls):
-        med = [x for x in ls if not x["antes"]]
-        fob = [x["fob_dias"] for x in med if x["fob_dias"] is not None]
-        fd = [x["desenho_dias"] - x["fob_dias"] for x in med if x["desenho_dias"] is not None and x["fob_dias"] is not None]
-        tot = [x["desenho_dias"] for x in med if x["desenho_dias"] is not None]
-        return {"fob": _estat(fob), "fob_desenho": _estat(fd), "total": _estat(tot), "amostras": len(med),
-                "na_meta": round(100 * sum(1 for v in fob if v <= M["fob"]) / len(fob)) if fob else None}
+        fob = [x["fob_dias"] for x in ls if x["fob_dias"] is not None]
+        des = [x["desenho_dias"] for x in ls if x["desenho_dias"] is not None]
+        return {"fob": _estat(fob, M["fob"]), "desenho": _estat(des, M["desenho"]), "amostras": len(ls),
+                "aguardando": sum(1 for x in ls if x["situacao"] != "completo"), "atrasados": sum(1 for x in ls if x["atrasado"])}
     forns = [f["fornecedor"] for f in fornecedores()]
     por = [{"fornecedor": f, **grupo([x for x in linhas if x["fornecedor"] == f])} for f in forns if any(x["fornecedor"] == f for x in linhas)]
-    cont = {k: sum(1 for x in linhas if x["situacao"] == k) for k in ("fob", "desenho", "completo", "antes")}
+    cont = {k: sum(1 for x in linhas if x["situacao"] == k) for k in ("fob", "desenho", "completo")}
     atr = [x for x in linhas if x["atrasado"]]
     return {"metas": M, "linhas": linhas, "geral": grupo(linhas), "por_fornecedor": por, "contagem": cont,
             "atrasados": {"total": len(atr), "fob": sum(1 for x in atr if x["situacao"] == "fob"), "desenho": sum(1 for x in atr if x["situacao"] == "desenho")},

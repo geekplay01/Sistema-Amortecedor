@@ -118,7 +118,8 @@ class Fluxo(unittest.TestCase):
             c.execute("INSERT INTO rd_projects(code,status,extra) VALUES('AMD0902','EM ANDAMENTO',?)", (json.dumps({"FOB_FINAL": "12,5"}),))          # já tinha FOB na 1ª foto
         self.hoje = datetime.date(2026, 11, 1); self.e.fotografar()
         r = {x["code"]: x for x in self.e.acompanhamento()["linhas"]}
-        self.assertEqual(r["AMD0902"]["situacao"], "antes"); self.assertIsNone(r["AMD0902"]["fob_dias"])          # FOB e desenho já estavam lá: sem contagem de dias
+        self.assertEqual(r["AMD0902"]["situacao"], "completo"); self.assertIsNone(r["AMD0902"]["fob_dias"])          # FOB e desenho já estavam lá: sem contagem de dias
+        self.assertIsNone(r["AMD0902"]["desenho_dias"]); self.assertEqual(r["AMD0902"]["desenho_fonte"], "foto")          # sem data real: fora da média do desenho
         self.assertEqual(r["AMD0901"]["situacao"], "fob"); self.assertTrue(r["AMD0901"]["atrasado"])          # 31 dias > meta de 30
         self.assertFalse(r["AMD0903"]["atrasado"])
         # FOB chega: «Pendente desenho fornecedor»; depois o sub status sai: retorno completo
@@ -131,11 +132,40 @@ class Fluxo(unittest.TestCase):
         self.hoje = datetime.date(2026, 11, 20)
         a = self.e.acompanhamento(); r = {x["code"]: x for x in a["linhas"]}
         self.assertEqual((r["AMD0901"]["situacao"], r["AMD0901"]["desenho_dias"]), ("completo", 50))
-        self.assertEqual(a["geral"]["fob"]["mediana"], 40)          # «antes» fica fora das médias
+        self.assertEqual((a["geral"]["fob"]["media"], a["geral"]["fob"]["acima"]), (40, 1))          # «antes» fica fora da média do FOB (update 34: média)
+        self.assertEqual((a["metas"]["desenho"], a["geral"]["desenho"]["media"], a["geral"]["desenho"]["acima"]), (30, 50, 1))          # update 34 · Q6: 30 dias
         self.assertEqual(r["AMD0901"]["lote"], "ZS, outubro de 2026"); self.assertEqual(r["AMD0903"]["lote"], "ZS, outubro de 2026, parte 2")
         # marcação manual
         self.e.marcar_retorno(r["AMD0903"]["id"], {"fob_em": "2026-11-05", "fob_valor": "9.9"}, "italo")
         r = {x["code"]: x for x in self.e.acompanhamento()["linhas"]}
         self.assertEqual((r["AMD0903"]["situacao"], r["AMD0903"]["fob_dias"], r["AMD0903"]["manual"]["por"]), ("desenho", 16, "italo"))
+
+    def test_update34_data_real_do_desenho(self):
+        """Q5: a data do desenho vem do G: (1º DES/RED ou F-008 do fornecedor na pasta do item), depois da DATA APROV do servidor; com ela, até o «antes»
+        entra na média do desenho. Data anterior ao envio e arquivo de outro fornecedor não contam; marcação manual não é trocada."""
+        import validacao as V
+        with self.db.session() as c:
+            c.execute("UPDATE sample_shipments SET status='enviada',shipped_at='2026-10-01' WHERE perfect_code IN ('AMD0901','AMD0902')")
+            c.execute("UPDATE sample_shipments SET status='enviada',shipped_at='2026-10-20' WHERE perfect_code='AMD0903'")
+            c.execute("INSERT INTO rd_projects(code,status,extra) VALUES('AMD0902','EM ANDAMENTO',?)", (json.dumps({"FOB_FINAL": "12,5", "DATA APROV": "01/09/2026"}),))
+            c.execute("INSERT INTO rd_projects(code,status,extra) VALUES('AMD0903','EM ANDAMENTO',?)", (json.dumps({"DATA APROV": "15/11/2026"}),))
+        sup = self.db.conn().execute("SELECT supplier FROM sample_shipments WHERE perfect_code='AMD0902'").fetchone()[0]
+        p = mock.patch.object(V, "G_DES_RAIZ", os.path.join(self.tmp, "projetos")); p.start(); self.addCleanup(p.stop)
+        pasta = os.path.join(V.G_DES_RAIZ, "7- AMD0902", "validação"); os.makedirs(os.path.join(V.G_DES_RAIZ, "7- AMD0902", "FOTOS"))
+        os.makedirs(pasta)
+        for nome in (f"DES - AMD0902 - {sup} - DQ1 - REV.00.pdf", "F-008 - Validation Test - Rev.00 - AMD0902 - OUTRO - X - REV.00.xlsx"):
+            open(os.path.join(pasta, nome), "wb").write(b"x")
+        open(os.path.join(V.G_DES_RAIZ, "7- AMD0902", "FOTOS", f"DES - AMD0902 - {sup} - FOTO.pdf"), "wb").write(b"x")
+        self.hoje = datetime.date(2026, 12, 20); self.e.fotografar()
+        a = self.e.acompanhamento(); r = {x["code"]: x for x in a["linhas"]}
+        g = datetime.date.today().isoformat()
+        self.assertEqual((r["AMD0902"]["desenho_em"], r["AMD0902"]["desenho_fonte"]), (g, "g"))          # G: vence a DATA APROV (que é de antes do envio)
+        self.assertEqual(r["AMD0902"]["desenho_dias"], (datetime.date.today() - datetime.date(2026, 10, 1)).days)          # «antes» com data real: medido
+        self.assertEqual((r["AMD0903"]["desenho_em"], r["AMD0903"]["desenho_fonte"], r["AMD0903"]["desenho_dias"]), ("2026-11-15", "servidor", 26))
+        self.assertIsNone(r["AMD0901"]["desenho_em"])
+        self.assertEqual(a["geral"]["desenho"]["n"], 2)
+        self.e.marcar_retorno(r["AMD0903"]["id"], {"desenho_em": "2026-11-02"}, "italo"); self.hoje = datetime.date(2026, 12, 21); self.e.fotografar()
+        r = {x["code"]: x for x in self.e.acompanhamento()["linhas"]}
+        self.assertEqual((r["AMD0903"]["desenho_em"], r["AMD0903"]["desenho_fonte"]), ("2026-11-02", "manual"))
 
 if __name__ == "__main__": unittest.main()

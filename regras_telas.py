@@ -110,18 +110,21 @@ def lista():
                                        "Gerar de novo o mesmo lote grava a REV seguinte. Faltando valor, peso ou medida da caixa, o botão não grava.",
                                        "<b>E-mails</b>: 3 rascunhos no Gmail (nada é enviado pelo app): frete (Erik; cópia Mariana e Julia), pedido (Adriana; cópia Luciene e Bruna) e fornecedor "
                                        "(contatos do cadastro; «Dear» + o 1º contato). O «Time do envio de amostra» (Configurações › Regras de negócio) vai em cópia nos três. O anexo é arrastado da pasta.",
-                                       "<b>Marcar enviadas</b> passa as amostras do lote para «Amostra enviada» com a data e o EX do fornecedor, e elas entram no Acompanhamento dos envios. «Desfazer» volta para «Pendente projeto».",
+                                       "<b>Marcar enviadas</b> passa as amostras do lote para «Amostra enviada» com a data e o EX do fornecedor, e elas entram na aba Acompanhamento. «Desfazer» volta para «Pendente projeto».",
                                        "<b>Todos os envios</b>: a lista completa (também o que não entra em lote). Marque os envios (ou «Selecionar todos», que vale para a página aberta); a barra de ações sobe de baixo com o número e "
-                                       "«Marcar como enviada…», «Finalizar» e «Voltar p/ pendente projeto». Esc ou «Limpar» desmarcam."]),
-        ("acompanhamento-envios", "Acompanhamento dos envios", [
-            "Amostras de amortecedor enviadas desde 01/01/2026. A cada sincronização o app fotografa o Desenvolvimento do servidor: <b>FOB recebido</b> = 1º dia em que aparece o FOB_FINAL; "
-            "<b>desenho recebido</b> = 1º dia, com o FOB lá, em que o sub status do desenho já não é «PENDENTE DESENHO FORNECEDOR».",
-            "Etapas: <b>Aguardando FOB</b> → <b>Pendente desenho fornecedor</b> (já tem o FOB) → <b>Retorno completo</b>. Metas contadas do envio: 30 dias para o FOB e 45 para o desenho "
-            "(Configurações › Regras de negócio). Passou da meta = bolinha vermelha e o atalho «Passaram da meta».",
-            "<b>Antes do acompanhamento</b>: amostra que já tinha FOB na 1ª foto. Não tem contagem de dias e fica fora das medianas.",
-            "Mediana e faixa p25–p75 por fornecedor; «FOB dentro da meta» = % das amostras medidas que receberam o FOB até a meta. Lote = o do app; amostra enviada fora do app vira "
-            "fornecedor + mês do envio (2ª data de envio no mesmo mês = parte 2).",
-            "Clique na linha para marcar à mão a data do FOB (e o valor) e a do desenho; vazio apaga a data. Fica registrado quem marcou. FOB marcado à mão não fecha o desenho sozinho."]),
+                                       "«Marcar como enviada…», «Finalizar» e «Voltar p/ pendente projeto». Esc ou «Limpar» desmarcam.",
+                                       "<b>Acompanhamento</b> (update 34; o endereço antigo /acompanhamento-envios abre esta aba): amostras de amortecedor enviadas desde 01/01/2026. "
+                                       "<b>FOB recebido</b> = 1º dia em que a sincronização vê o FOB_FINAL no Desenvolvimento. <b>Desenho recebido</b> = a data real: a criação do 1º arquivo «DES - …»/«RED - …» "
+                                       "ou F-008 com o código e o fornecedor no nome, na pasta do item no G: (projetos da Desenvolvimento ou controle do redesenvolvimento; a pasta de fotos não conta); sem ele, "
+                                       "a DATA APROV do servidor; sem ela, o 1º dia em que o sub status do desenho deixa de ser «PENDENTE DESENHO FORNECEDOR». Data anterior ao envio não conta. O G: é lido uma vez por dia.",
+                                       "Etapas: <b>Aguardando FOB</b> → <b>Aguardando desenho</b> (já tem o FOB) → <b>Retorno completo</b>. Metas contadas do envio: 30 dias para o FOB e 30 para o desenho "
+                                       "(Configurações › Regras de negócio). <b>Passaram da meta</b> = amostra ainda aguardando além da meta da etapa (bolinha vermelha): cobrar o fornecedor.",
+                                       "<b>Prazo por fornecedor</b>: média simples dos dias do envio ao FOB e do envio ao desenho, contra a meta (barra vermelha = média acima da meta). Amostra que já tinha FOB na 1ª foto "
+                                       "fica fora da média do FOB; com a data real do desenho, entra na média do desenho. A mesma média vai para o Dashboard («Retorno das amostras»).",
+                                       "<b>Lista</b>: agrupada por lote (lotes com amostra que passou da meta primeiro, depois os mais recentes). Lote = o do app; amostra enviada fora do app vira "
+                                       "fornecedor + mês do envio (2ª data de envio no mesmo mês = parte 2). A linha do tempo vai do envio (▪) ao FOB (●) e ao desenho (●, vermelho depois da meta); "
+                                       "o tracejado é a espera até hoje. Clique na linha para marcar à mão a data do FOB (e o valor) e a do desenho; vazio apaga a data. Fica registrado "
+                                       "quem marcou; a data do desenho marcada à mão não é trocada pela do G: nem pela do servidor. FOB marcado à mão não fecha o desenho sozinho."]),
         ("damping", "Damping force", [
             "Faixa = DRAWING × (1 ± tolerância); se DRAWING for menor que 1.000 N, o mínimo ganha e o máximo perde 30 N. Ponto aprovado se mín ≤ FOUND ≤ máx.",
             "Regra fixa (padrão do app, Pf e Py): velocidades 0,079 / 0,157 / 0,314 / 0,52 / 0,75 m/s com tolerâncias 30 / 25 / 15 / 15 / 15 %. Ela não muda pela tela nem por planilha: só no código.",
@@ -170,8 +173,10 @@ def lista():
             "conferida, entra na contagem A/R e vai para o F-008 no lugar da fórmula do Ap (só nessa linha). Fica o selo «manual» com quem decidiu e quando; «Automático» volta à conta.",
             "<b>4 · Revisão e aprovação</b>: só com todas as linhas conferidas. Aprovar ou Reprovar preenche o modelo da família (Dados, medidas, damping, as duas imagens e o X da conclusão) e grava "
             "«F-008 - Validation Test - Rev.00 - <código> - <fornecedor> - <código do fornecedor> - REV.nn» (nn = revisão da validação) em xlsx e pdf (o pdf pelo Excel do PC) em <code>data\\validacoes</code>. "
-            "Só Aprovar sobe o desenho original do fornecedor para Desenhos («RED - AMD0128 - ZS - DQ32713 - REV.02», fonte «Validação»; DES em Desenvolvimento; a REV é a que Desenhos dá, a maior do código + 1; sem código do fornecedor, esse trecho sai), como a revisão vigente, e o copia com o mesmo nome para a pasta do G:. Reprovar não sobe nada e, se uma "
+            "Só Aprovar sobe o desenho do fornecedor para Desenhos, sempre em PDF de 1 página (imagem vira PDF; «RED - AMD0128 - ZS - DQ32713 - REV.02.pdf», fonte «Validação»; DES em Desenvolvimento; a REV é a que Desenhos dá, a maior do código + 1; sem código do fornecedor, esse trecho sai), como a revisão vigente, e o copia com o mesmo nome para a pasta do G:. Reprovar não sobe nada e, se uma "
             "revisão anterior do mesmo item foi aprovada, tira de Desenhos o desenho que ela mandou (o original continua na pasta da validação; a revisão aprovada mostra quando saiu).",
+            "<b>Gerar gráficos</b> (passo 4): grava «Curvas - <código> - <fornecedor> - <código do fornecedor> - REV.nn.pdf», uma página A4 deitada com as curvas Pf e Py: linha PERFECT, faixa de tolerância da regra da família, "
+            "pontos do fornecedor (verde dentro, vermelho fora) e a tabela dos valores. Vai para a pasta do G: junto do F-008 e sai de novo ao concluir, com os valores finais. O F-008 não muda; a nova revisão começa sem ele.",
             "<b>Pasta do redesenvolvimento</b> (ZS, E-WIN e XGM): ao concluir, o F-008 (xlsx e pdf) e, na aprovação, o desenho do fornecedor são copiados para "
             "<code>G:\\Drives compartilhados\\DESENVOLVIMENTO\\EQUIPE\\ITALO CUELLAS\\Amortecedores\\Redesenvolvimento</code>, na pasta «ControleRedesenvolvimento - <fornecedor>», "
             "dentro da pasta do item «<nº>- <código>» (o número é o maior que já existe + 1; item que já tem pasta usa a dele). Reprovada vai na subpasta REPROVA. "
@@ -179,7 +184,8 @@ def lista():
             "Ao concluir, o progresso mostra as etapas e a caixa de mensagem lista os arquivos, com «Abrir pasta». Outro fornecedor: só «Aprovar e gerar F-008», sem cópia. "
             "Se o G: não abrir, o F-008 sai igual e a validação concluída mostra «Copiar para a pasta» para tentar de novo.",
             "<b>Desenvolvimento (DES)</b>: o passo 1 pede só o projeto PERFECT e tem o quadro <b>Fotos e diferenças</b> (até 10: solte os arquivos ou cole com Ctrl+V; legenda curta opcional; no F-008 ficam em grade de até 5 × 2). O desenho do fornecedor é opcional: com ele, Aprovar o manda para Desenhos e para a pasta VALIDAÇÃO como «DES - …». No passo 4, ao lado do recorte PERFECT, vai a <b>foto do damping force</b> (uma; solte, clique ou cole com Ctrl+V no passo 4): entra inteira na aba DampingForce do F-008. "
-            "O fornecedor é obrigatório e o código dele, opcional (sem ele, sai do nome do F-008). No F-008 as fotos ocupam a região do fornecedor da 1ª aba (A37:R57): 1 inteira, 2 lado a lado, "
+            "O fornecedor é obrigatório e o código dele, opcional (sem ele, sai do nome do F-008). Com desenho do fornecedor, ele vai inteiro e sem números para a região de baixo da 1ª aba (A37:R57) e a de cima (S10:AJ34) leva o projeto PERFECT numerado à esquerda e as fotos em 2 colunas à direita. "
+            "Sem desenho do fornecedor, as fotos ocupam a região de baixo (A37:R57): 1 inteira, 2 lado a lado, "
             "3–4 em 2×2, 5–6 em 3×2, cada uma na proporção, centrada, com a legenda embaixo; os números das medidas ficam no desenho PERFECT e o damping leva só o PERFECT. Aprovar não sobe nada a Desenhos. "
             "Pasta: <code>…\\Amortecedores\\DESENVOLVIMENTO\\1 - Projetos e validacoes\\&lt;nº&gt;- &lt;código&gt;\\VALIDAÇÃO</code> (o item ou o par LD/LE que já tem pasta usa a dela; senão o nº é o maior + 1; reprovada em REPROVA).",
             "<b>Conclusão do F-008</b>: a 1ª aba recebe o X de APPROVED ou DISAPPROVED pelo botão (Aprovar ou Reprovar). A aba de damping conclui pelo Ap do próprio damping "

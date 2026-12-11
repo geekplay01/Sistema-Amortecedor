@@ -149,18 +149,48 @@ class Bancada(unittest.TestCase):
         V.salvar(vid, {"foto_damping": None}); self.assertFalse(V.obter(vid)["imagens"]["foto_damping"])
         V.foto_damping(vid, _Arq("ensaio2.png", _png((0, 0, 200), (600, 400)))); self.assertTrue(V.imagem(vid, "foto_damping", tela=True))
         ls = V.obter(vid)["dados"]["linhas"]; ls[0].update(p="500", f="500", conferida=True); V.salvar(vid, {"linhas": ls})
-        v = V.gerar(vid, "aprovada", by="teste", pdf=False); nome = "DES - AMD2600 - ZS - DQ50001-A - REV.02.png"
+        v = V.gerar(vid, "aprovada", by="teste", pdf=False); nome = "DES - AMD2600 - ZS - DQ50001-A - REV.02.pdf"          # update 34: sempre PDF
         c = self.db.conn()
         try: f = c.execute("SELECT filename, origin, rev_num, source FROM drawing_files WHERE id=?", (v["drawing_file_id"],)).fetchone()
         finally: c.close()
         self.assertEqual(tuple(f), (nome, "DESENVOLVIMENTO", 2, "Validação"))
-        self.assertEqual(v["nome_desenho"], os.path.splitext(nome)[0] + ".png")
+        self.assertEqual(v["nome_desenho"], nome)
         pg = v["pasta_g"]; self.assertEqual((pg["caminho"], [a["nome"] for a in pg["arquivos"]]), (os.path.join(V.G_DES_RAIZ, "1- AMD2600", "VALIDAÇÃO"), [v["xlsx"], nome]))
         dm = openpyxl.load_workbook(V.arquivo_gerado(vid, "xlsx")[0]).worksheets[1]
         self.assertEqual(len(dm._images), 3)          # logo + projeto + foto do damping
         self.assertTrue(any((i.anchor._from.col, i.anchor._from.row) == (0, 27) for i in dm._images))
         n = V.obter(V.nova(vid)); self.assertTrue(n["imagens"]["foto_damping"]); self.assertIsNone(n["dados"].get("desenho_nome"))
         self.assertEqual(n["nome_desenho"], "DES - AMD2600 - ZS - DQ50001-A - REV.03")          # a próxima revisão de Desenhos
+
+    def test_update34_f008_des_e_curvas(self):
+        """Update 34: em DES com desenho do fornecedor, ele vai inteiro embaixo (A37) e em cima o projeto PERFECT + fotos (S10); sem ele, fotos embaixo.
+        «Gerar gráficos» grava «Curvas - … .pdf» (uma página), que vai para o G: com o F-008 e não passa para a nova revisão."""
+        import validacao as V, openpyxl, pypdfium2 as pdfium
+        with self.db.session() as c:
+            c.execute("INSERT INTO rd_projects(code,suggestion,description,status) VALUES('AMD2601','DESENVOLVIMENTO','AMORTECEDOR DIANT.','EM DESENVOLVIMENTO')")
+        os.makedirs(V.G_DES_RAIZ, exist_ok=True)
+        vid = V.criar("des", "AMD2601"); V.salvar(vid, {"family": "ESTRUTURAL", "supplier": "ZS"})
+        V.desenho(vid, "perfect", _Arq("PROJETO.png", _png(tam=(1600, 1000)))); V.desenho(vid, "fornecedor", _Arq("forn.png", _png((90, 90, 90), (900, 2400))))
+        for k in range(3): V.foto(vid, _Arq(f"f{k}.png", _png((0, 80 * k, 0), (800, 600))))
+        with self.assertRaises(ValueError): V.gerar_curvas(vid)          # sem os valores PERFECT do damping
+        dm = V.obter(vid)["dados"]["damping"]
+        dm["p"]["pf"] = ["300", "500", "800", "1100", "1400"]; dm["f"]["pf"] = ["310", "520", "1200", "1120", "1390"]
+        dm["p"]["py"] = ["200", "350", "600", "900", "1200"]; dm["f"]["py"] = ["205", "340", "610", "905", ""]
+        ls = V.obter(vid)["dados"]["linhas"]; ls[0].update(p="500", f="500", conferida=True); V.salvar(vid, {"linhas": ls, "damping": dm})
+        v = V.gerar_curvas(vid, "teste"); nome = "Curvas - AMD2601 - ZS - REV.00.pdf"
+        self.assertEqual(v["dados"]["curvas"]["nome"], nome)
+        doc = pdfium.PdfDocument(V.arquivo_gerado(vid, "curvas")[0])
+        try: self.assertEqual(len(doc), 1); w, h = doc[0].get_size(); self.assertGreater(w, h)          # A4 deitada
+        finally: doc.close()
+        self.assertEqual([tuple(round(x, 6) for x in V.faixa_damping(*a)) for a in ((500, 1, "relativa"), (800, 2, "faixa"))], [(375.0, 625.0), (710.0, 890.0)])
+        v = V.gerar(vid, "aprovada", by="teste", pdf=False)
+        self.assertIn(nome, [a["nome"] for a in v["pasta_g"]["arquivos"]]); self.assertTrue(os.path.isfile(os.path.join(v["pasta_g"]["caminho"], nome)))
+        ws = openpyxl.load_workbook(V.arquivo_gerado(vid, "xlsx")[0]).worksheets[0]
+        im = {(i.anchor._from.col, i.anchor._from.row): i for i in ws._images}
+        self.assertIn((18, 9), im); self.assertIn((0, 36), im)
+        self.assertAlmostEqual(im[(0, 36)].width / im[(0, 36)].height, 900 / 2400, delta=0.02)          # embaixo: o desenho do fornecedor, inteiro
+        self.assertGreater(im[(18, 9)].width / im[(18, 9)].height, 1600 / 1000)          # em cima: PERFECT + fotos lado a lado (mais largo que o projeto só)
+        n = V.obter(V.nova(vid)); self.assertIsNone(n["dados"].get("curvas"))
 
     def test_fluxo_completo(self):
         import validacao as V, openpyxl
@@ -223,12 +253,12 @@ class Bancada(unittest.TestCase):
         c = self.db.conn()
         try: f = c.execute("SELECT f.filename,f.source,f.origin,l.code FROM drawing_files f JOIN drawing_links l ON l.file_id=f.id").fetchone()
         finally: c.close()
-        self.assertEqual(tuple(f), ("RED - AMD0100 - ZS - DQ41746 - REV.00.png", "Validação", "REDESENVOLVIMENTO", "AMD0100"))
+        self.assertEqual(tuple(f), ("RED - AMD0100 - ZS - DQ41746 - REV.00.pdf", "Validação", "REDESENVOLVIMENTO", "AMD0100"))
         self.assertEqual(v["drawing_file_id"] is not None, True)
         # update 23: cópia para a pasta do ZS no G: (nº 81 = maior + 1), com o F-008 e o desenho aprovado; copiar de novo substitui
         pg = v["pasta_g"]; dst = os.path.join(V.G_RAIZ, "ControleRedesenvolvimento - ZS", "81- AMD0100")
         self.assertEqual((pg["ok"], pg["caminho"], pg["nova"]), (True, dst, True))
-        self.assertEqual(pg["arquivos"], [{"nome": v["xlsx"], "novo": True}, {"nome": "RED - AMD0100 - ZS - DQ41746 - REV.00.png", "novo": True}])
+        self.assertEqual(pg["arquivos"], [{"nome": v["xlsx"], "novo": True}, {"nome": "RED - AMD0100 - ZS - DQ41746 - REV.00.pdf", "novo": True}])
         self.assertEqual(sorted(os.listdir(dst)), sorted(x["nome"] for x in pg["arquivos"]))
         de_novo = V.copiar_para_pasta(vid); self.assertEqual((de_novo["caminho"], [x["novo"] for x in de_novo["arquivos"]]), (dst, [False, False]))
         self.assertEqual(V.obter(vid)["dados"]["pasta_g"]["caminho"], dst)
@@ -400,7 +430,7 @@ class Bancada(unittest.TestCase):
         # nova revisão: número = maior + 1; não repete; reprovar tira o desenho que a Rev.03 aprovou
         nv = V.nova(vid); self.assertEqual(V.obter(nv)["revisao"], 4)
         with self.assertRaises(ValueError): V.salvar(nv, {"revisao": 3})
-        r = V.gerar(nv, "reprovada", by="teste", pdf=False); self.assertEqual(r["desenho_retirado"], ["RED - AMD0200 - E-WIN - DQF9 - REV.00.png"])
+        r = V.gerar(nv, "reprovada", by="teste", pdf=False); self.assertEqual(r["desenho_retirado"], ["RED - AMD0200 - E-WIN - DQF9 - REV.00.pdf"])
         c = self.db.conn()
         try: self.assertEqual(c.execute("SELECT COUNT(*) FROM drawing_files").fetchone()[0], 0)
         finally: c.close()

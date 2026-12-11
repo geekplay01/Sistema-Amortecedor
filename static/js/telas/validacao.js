@@ -527,7 +527,9 @@
           <div class="psd-vtab-w"><table class="psd-vtab"><thead><tr><th>F (N)</th>${VEL.map(x => `<th class="r">${x}</th>`).join("")}<th class="c">Ap</th></tr></thead>
           <tbody>${lin("pf", "p", "Pf PERFECT")}${lin("pf", "f", "Pf fornecedor")}${lin("py", "p", "Py PERFECT")}${lin("py", "f", "Py fornecedor")}</tbody></table></div>
           <p class="psd-vdica">Valores nominais em N, por velocidade (m/s).</p>
-          <div class="psd-vdcurvas">${["pf", "py"].map(g => `<div class="psd-dm-ch"><h4>${g === "pf" ? "Pf" : "Py"}</h4><div data-dcurva="${g}"></div></div>`).join("")}</div></section>
+          <div class="psd-vdcurvas">${["pf", "py"].map(g => `<div class="psd-dm-ch"><h4>${g === "pf" ? "Pf" : "Py"}</h4><div data-dcurva="${g}"></div></div>`).join("")}</div>
+          <div class="psd-vcurvas-a"><button type="button" class="psd-btn sm" data-curvas>${ico("activity", "sm")}${v.dados.curvas ? "Gerar os gráficos de novo" : "Gerar gráficos"}</button>
+            ${v.dados.curvas ? `<a href="/api/validacao/${vid}/arquivo/curvas" class="psd-varq-l"><span class="ext pdf">PDF</span><span>${esc(v.dados.curvas.nome)}</span>${ico("download", "sm")}</a>` : ""}</div></section>
         <section><h3>Conclusão</h3>
           <div class="psd-est psd-vconta"><button type="button" tabindex="-1"><span class="t">Aprovadas (A)</span><span class="n">${nf(c.A)}</span></button><button type="button" tabindex="-1" class="${c.R ? "red" : ""}"><span class="t">Reprovadas (R)</span><span class="n">${nf(c.R)}</span></button>
             <button type="button" tabindex="-1" class="${falta ? "amb" : ""}"><span class="t">Conferidas</span><span class="n">${nf(c.conferidas)}</span><span class="l">de ${nf(c.linhas)}</span></button></div>
@@ -680,6 +682,10 @@
           if (pp.ja) { TW.toast(`${pp.code} (${pp.lado}) já tem validação: não foi mexida.`, { tom: "aviso" }); return irPara(pp.id); }
           TW.toast(`${pp.code} (${pp.lado}) pronto: ${des() ? "faltam as fotos" : "falta o desenho do fornecedor"} deste lado e concluir.`); irPara(pp.id); }
         catch (e) { TW.erro(e); ppb.disabled = false; } });
+      const gc = c.querySelector("[data-curvas]");          /* update 34 · Q7: PDF das curvas Pf e Py (vai para o G: com o F-008) */
+      if (gc) gc.addEventListener("click", async () => { gc.disabled = true; clearTimeout(timer);
+        try { if (!ro()) await JS(`/${vid}`, "PATCH", { damping: v.dados.damping }); v = await JS(`/${vid}/curvas`, "POST");          /* grava a digitação pendente antes */ corpo(); TW.toast(`Gráficos gerados: ${v.dados.curvas.nome}`); }
+        catch (e) { TW.erro(e); gc.disabled = false; } });
       const nv = c.querySelector("[data-nova]");
       if (nv) nv.addEventListener("click", async () => { try { const r = await JS(`/${vid}/nova`, "POST"); location.href = (o.base || location.pathname) + "?" + new URLSearchParams({ ...(o.params || {}), v: r.id }); } catch (e) { TW.erro(e); } });
     };

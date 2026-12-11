@@ -12,6 +12,7 @@ Regras do F-101 (modelo REV.02 em bases_exemplo\\ECO; fórmulas, logo e legenda 
 import os, re, io, json, glob, shutil, datetime, subprocess, urllib.parse
 import database as db
 from queries import q, q1
+from validacao import pdf_de_imagem
 
 DIR = os.path.join(db.DATA_DIR, "eco")          # rascunhos, desenhos e anexos de cada ECO, ao lado do banco
 G_REAL = r"G:\Drives compartilhados\DESENVOLVIMENTO\CONTROLE\10 - PROJETOS (DESENHOS)\ECO - Control"
@@ -939,11 +940,11 @@ def _anexos(eid, e, pdf):
         for lado, rev, fc in (("proposto", it["rev_nova"], p["proposto"]["forn_code"] or it["forn_novo"]), ("atual", it["rev_atual"], p["atual"]["forn_code"] or it["forn_atual"])):
             orig = next(iter(glob.glob(os.path.join(DIR, str(eid), f"par{n}_{lado}_original.*"))), None)
             if not orig or not p[lado]["nome"]: continue
-            if _marcas(d, n, lado): orig = _png_marcado(eid, d, n, lado)          # com regiões marcadas, o anexo vai em PNG marcado
+            if _marcas(d, n, lado): orig = _png_marcado(eid, d, n, lado)          # com regiões marcadas, o anexo leva as marcas
             code = it.get("code_novo") or it["code"]
-            nome = nome_anexo(code, d["fornecedor"], fc, rev, os.path.splitext(orig)[1].lower(), prefixo_origem(it["code"], d["fornecedor"]))
+            nome = nome_anexo(code, d["fornecedor"], fc, rev, ".pdf", prefixo_origem(it["code"], d["fornecedor"]))          # update 34 · Q1: sempre PDF
             if nome in nomes: nome = os.path.splitext(nome)[0] + f" ({n + 1})" + os.path.splitext(nome)[1]
-            shutil.copy2(orig, os.path.join(pasta, nome)); nomes.append(nome)
+            pdf_de_imagem(orig, os.path.join(pasta, nome)); nomes.append(nome)
     if pdf and os.path.isfile(pdf): shutil.copy2(pdf, os.path.join(pasta, os.path.basename(pdf))); nomes.append(os.path.basename(pdf))
     return nomes
 
@@ -955,10 +956,10 @@ def _subir(eid, e):
         orig = next(iter(glob.glob(os.path.join(DIR, str(eid), f"par{n}_proposto_original.*"))), None)
         if not orig or not p["proposto"]["nome"]: continue
         it = its[n] if n < len(its) else its[0]; code = it.get("code_novo") or it["code"]
-        nome = nome_anexo(code, d["fornecedor"], p["proposto"]["forn_code"] or it["forn_novo"], it["rev_nova"], os.path.splitext(orig)[1].lower(), prefixo_origem(it["code"], d["fornecedor"]))
+        nome = nome_anexo(code, d["fornecedor"], p["proposto"]["forn_code"] or it["forn_novo"], it["rev_nova"], ".pdf", prefixo_origem(it["code"], d["fornecedor"]))
         tmp = os.path.join(drawings.TMP, "eco_" + uuid.uuid4().hex); os.makedirs(tmp, exist_ok=True)
         try:
-            cp = os.path.join(tmp, drawings._safe(nome)); shutil.copy2(orig, cp)
+            cp = os.path.join(tmp, drawings._safe(nome)); pdf_de_imagem(orig, cp)          # update 34 · Q1: imagem vira PDF de uma página
             k = drawings._key(code); top = max([f["rev_num"] for f in drawings._rows_for(k)], default=None)
             man = {"kind": "desenho", "files": [{"name": nome, "path": cp, "source": "ECO", "folder": ""}]}
             res = drawings.apply(man, {"0": {"codes": k, "rev": str(0 if top is None else top + 1)}})

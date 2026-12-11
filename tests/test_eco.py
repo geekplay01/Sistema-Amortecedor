@@ -144,9 +144,9 @@ class Fluxo(unittest.TestCase):
         nome = "F-101 ECO - 19609 - AMD0128 - EWIN - DYF51676 - REV.05"
         pasta = os.path.join(self.raiz, "ECO 2026", "2026.12 - Dezembro")
         self.assertEqual(r["status"], "gerada"); self.assertTrue(os.path.isfile(os.path.join(pasta, nome + ".xlsx")))
-        self.assertEqual(r["gerou"]["anexos"], ["RED - AMD0128 - EWIN - DYF51676 - REV.05.png", "RED - AMD0128 - EWIN - DYF50603 - REV.04.png"])          # update 33: DES/RED na frente
+        self.assertEqual(r["gerou"]["anexos"], ["RED - AMD0128 - EWIN - DYF51676 - REV.05.pdf", "RED - AMD0128 - EWIN - DYF50603 - REV.04.pdf"])          # update 33: DES/RED na frente; update 34: sempre PDF
         novos = q("SELECT f.filename, f.rev_num, f.source FROM drawing_files f JOIN drawing_links l ON l.file_id=f.id WHERE l.code='AMD0128' AND f.source='ECO'")
-        self.assertEqual([(x["filename"], x["rev_num"]) for x in novos], [("RED - AMD0128 - EWIN - DYF51676 - REV.05.png", 7)])
+        self.assertEqual([(x["filename"], x["rev_num"]) for x in novos], [("RED - AMD0128 - EWIN - DYF51676 - REV.05.pdf", 7)])
         wb = openpyxl.load_workbook(os.path.join(pasta, nome + ".xlsx")); ws, sp = wb["ECO - PERFECT"], wb["ECO - SUPPLIER"]
         self.assertEqual((ws["C3"].value, ws["G3"].value, ws["C4"].value, ws["C5"].value, ws["N4"].value, ws["N5"].value, ws["E7"].value),
                          (19609, "C", "Ítalo Cuellas", "Douglas Shiraishi", "X", None, "E-WIN"))
@@ -265,7 +265,7 @@ class Fluxo(unittest.TestCase):
         d = eco.salvar(eid, {"par": True})["dados"]
         self.assertEqual((len(d["itens"]), d["itens"][1]["code"], d["pares"][1]["atual"]["nome"]), (2, "AMD0613", "AMD0613 - EWIN - DYF40212 - REV.03.png"))
         eco.copiar_desenho(eid, 1, 0)
-        # gerar: 2 itens no F-101, anexo do desenho novo marcado (PNG), Desenhos recebe o arquivo limpo nos dois códigos
+        # gerar: 2 itens no F-101, anexo do desenho novo marcado (PDF), Desenhos recebe o arquivo limpo nos dois códigos
         it = eco.obter(eid)["dados"]["itens"]
         for x in it: x["imp"] = {k: op[0][0] for k, _c, _t, op in eco.IMPACTOS}
         e = eco.salvar(eid, {"itens": it, "prioridade": "B", "production": eco.PRODUCTION[0], "stock": eco.STOCK[0]})
@@ -275,15 +275,19 @@ class Fluxo(unittest.TestCase):
         self.assertEqual((r["status"], r["situacao"], r["situacao_label"]), ("gerada", "aguardando", "Aguardando o Doug"))
         wb = openpyxl.load_workbook(os.path.join(eco.pasta_mes(), r["xlsx"]))
         self.assertEqual((wb["ECO - PERFECT"]["A10"].value, wb["ECO - PERFECT"]["A11"].value), ("AMD0612\nAMORTECEDOR DIANT. LD", "AMD0613\nAMORTECEDOR DIANT. LE")); wb.close()
-        self.assertIn("RED - AMD0613 - EWIN - DYF40388 - REV.04.png", r["gerou"]["anexos"])
-        from PIL import Image
-        for anexo in ("RED - AMD0612 - EWIN - DYF40388 - REV.04.png", "RED - AMD0612 - EWIN - DYF40211 - REV.03.png"):          # o novo e o anterior saem marcados
-            with Image.open(os.path.join(eco.DIR, str(eid), "anexos", anexo)) as im:
-                self.assertIn((231, 43, 59), {c for _n, c in im.convert("RGB").getcolors(1 << 20)}, anexo)          # a borda vermelha da região
-        limpos = q("SELECT l.code, f.sha256 FROM drawing_files f JOIN drawing_links l ON l.file_id=f.id WHERE f.source='ECO' ORDER BY l.code")
-        self.assertEqual([x["code"] for x in limpos], ["AMD0612", "AMD0613"])
-        import hashlib
-        self.assertEqual(limpos[0]["sha256"], hashlib.sha256(_png((0, 120, 0))).hexdigest())
+        self.assertIn("RED - AMD0613 - EWIN - DYF40388 - REV.04.pdf", r["gerou"]["anexos"])
+        import pypdfium2 as pdfium
+        for anexo in ("RED - AMD0612 - EWIN - DYF40388 - REV.04.pdf", "RED - AMD0612 - EWIN - DYF40211 - REV.03.pdf"):          # o novo e o anterior saem marcados, em PDF
+            doc = pdfium.PdfDocument(os.path.join(eco.DIR, str(eid), "anexos", anexo))
+            try: im = doc[0].render(scale=1).to_pil().convert("RGB"); self.assertEqual(len(doc), 1)
+            finally: doc.close()
+            self.assertTrue(any(r > 190 and g < 90 and b < 100 for _n, (r, g, b) in im.getcolors(1 << 22)), anexo)          # a borda vermelha da região
+        limpos = q("SELECT l.code, f.stored_name, f.ext FROM drawing_files f JOIN drawing_links l ON l.file_id=f.id WHERE f.source='ECO' ORDER BY l.code")
+        self.assertEqual([(x["code"], x["ext"]) for x in limpos], [("AMD0612", ".pdf"), ("AMD0613", ".pdf")])
+        doc = pdfium.PdfDocument(os.path.join(drawings.DIR, limpos[0]["stored_name"]))
+        try: im = doc[0].render(scale=1).to_pil().convert("RGB")
+        finally: doc.close()
+        self.assertFalse(any(r > 190 and g < 90 and b < 100 for _n, (r, g, b) in im.getcolors(1 << 22)))          # Desenhos recebe o limpo (sem a marca)
         # enviada ao Douglas (o app só registra) e desfazer
         with self.assertRaises(ValueError): eco.marcar_enviada(eco.novo("teste"))
         self.assertEqual(eco.marcar_enviada(eid, "teste")["situacao"], "enviada")

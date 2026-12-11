@@ -910,3 +910,32 @@ grade 3×2 em A37:R57 do F-008; aba de damping só com o recorte do desenho (DES
 - [x] Testes: `test_update33_desenho_do_fornecedor_em_des_carimbo_e_foto_damping`, 10 fotos e grade 5 × 2, `test_prefixo_des_red`, nomes da ECO com «RED - ».
 - [x] Docs: REGRAS_DE_NEGOCIO, DESIGN §6.4c, `regras_telas.py`.
 - [x] Conferido na cópia (5055): passo 1 DES (8 de 10, desenho opcional, origem embaixo dos campos), passo 4 (foto do damping: soltar, tirar, trocar), aprovar → Desenhos «DES - AMD0217 - ZS - DQ41746 - REV.00.png», VALIDAÇÃO com xlsx + pdf + desenho, PDF com fotos 4 × 2 e foto do ensaio na aba 2; prévia da ECO «RED - AMD0128 - EWIN - … - REV.06».
+
+### Update 34: desenhos em PDF · Acompanhamento como aba do Envio · média no Dashboard · data real do desenho · gráficos de curva · F-008 da DES (pedido de 11/12/2026)
+
+Pedido: desenhos da ECO e da Validação sempre em PDF; «Acompanhamento dos envios» vira aba do Envio de amostra, com uma média no Dashboard; conferir as amostras
+da E-WIN e a data em que o desenho foi subido; prazo do desenho em até 1 mês; gerar os gráficos de comparação de curva na Validação; na DES, desenho do fornecedor
+embaixo e fotos em cima; melhorar o layout do Acompanhamento com /ui-ux-pro-max.
+
+Fatos (11/12/2026): as 6 amostras E-WIN enviadas em 24/06 apareciam «antes do acompanhamento» com desenho em 11/12 (dia da 1ª foto). No G: (pasta do item em
+«1 - Projetos e validacoes») o desenho/F-008 da E-WIN apareceu 61 a 98 dias depois do envio (média 86); o servidor não tem data de upload do desenho, só
+`DATA_APROVACAO`. Curvas Pf/Py só na tela (passo 4); os modelos F-008 não têm gráfico. F-008 DES: PERFECT em cima, fotos embaixo, desenho do fornecedor fora.
+
+Decisões (aceitas em bloco, «Aceito todas»):
+- **Q1** imagem (png/jpg/marcada) vira PDF de 1 página ao sair do app: Desenhos, G: e anexos da ECO; o original fica na pasta da validação/ECO; já salvos não mudam.
+- **Q2** «Acompanhamento» = 4ª visão do Envio de amostra; sai do menu; `/acompanhamento-envios` e o número «Enviadas em <ano>» abrem a aba.
+- **Q3** Dashboard: cartão «Retorno das amostras» com a média de dias envio → FOB e envio → desenho contra a meta, uma linha por fornecedor e quantas passaram da meta; clicar abre a aba.
+- **Q4** a aba passa a usar média (sai mediana, p25–p75 e p90).
+- **Q5** data do desenho: (1) a mais antiga em que «DES/RED - …» ou o F-008 daquele fornecedor aparece na pasta do item no G:; (2) `DATA_APROVACAO` do servidor; (3) a foto da sincronização. Com data real, entra na média envio → desenho mesmo com FOB «antes».
+- **Q6** meta do desenho = 30 dias do envio (era 45); muda o padrão e o valor salvo; FOB continua 30.
+- **Q7** botão «Gerar gráficos» no passo 4: PDF com as curvas Pf e Py «Curvas - AMD… - FORN - CÓD - REV.rr.pdf», copiado para o G: junto do F-008 ao concluir; o F-008 não muda.
+- **Q8** F-008 DES com desenho do fornecedor: embaixo («Sample received») o desenho do fornecedor; em cima («OEM/Reference») PERFECT numerado à esquerda e fotos à direita. Sem desenho do fornecedor, como hoje.
+
+- [x] Maquete `maquetes/update34_maquete.html` (/ui-ux-pro-max sem a base do plugin: regras de prioridade + DESIGN.md); aprovada («Aprovar e construir»).
+- [x] PDF: `validacao.pdf_de_imagem` em `subir_desenho`, `copiar_para_pasta` e `eco._anexos`/`_subir` (JPEG 95 sem subamostragem). test_eco, test_validacao.
+- [x] Acompanhamento: `envios.datas_g` (G: 1×/dia) + `DATA APROV` + foto; coluna `desenho_fonte`; meta 30 (migração `envio_meta_v34`); `_estat` = média e acima da meta; aba `PSDACOMP.view` no Envio; redirect da rota antiga; Excel com «Data do desenho vem de». test_envios.
+- [x] Dashboard: cartão `#dret` «Retorno das amostras» (`.psd-ret`).
+- [x] Curvas: `gerar_curvas` / `_desenhar_curvas` (PIL, A4 deitada) + `POST /api/validacao/<id>/curvas` + botão no passo 4; refeito ao concluir; vai ao G:; nova revisão sem ele.
+- [x] F-008 DES com desenho do fornecedor: A37:R57 = fornecedor inteiro; S10:AJ34 = `_perfect_e_fotos`. test_validacao `test_update34_f008_des_e_curvas`.
+- [x] REGRAS §17/§18, DESIGN §6.4c/§6.4o/§6.6, `regras_telas.py`.
+

@@ -35,7 +35,6 @@ PAGES = [
  ("atualizacao", "Atualização de dados", "refresh-cw", 2),
  ("lados", "Lados", "arrow-left-right", 3),
  ("envio", "Envio de amostra", "send", 3),
- ("acompanhamento-envios", "Acompanhamento dos envios", "history", 24),          # update 32: prazo do FOB e do desenho do fornecedor depois do envio
  ("metas", "Metas & Validação", "target", 1),
  ("pedidos-aberto", "Pedidos em Aberto", "clipboard-list", 1),
  ("vendas", "Vendas (Curva A)", "chart-column", 1),
@@ -75,7 +74,7 @@ CARDS = [  # chave, rótulo, destino, dica — produtos, DES e R-D ficam só na 
 PRIMARY = ["metas", "pedidos-aberto", "vendas", "estoque", "garantia"]     # menu fixo da sidebar (Metas & Validação · Pedidos em Aberto · Vendas (Curva A) · Estoque · Garantia)
 # Menu na ordem do FLUXO do produto: desenvolve → compra amostra → entra no catálogo → compra/importa → vende. Update 23: cada grupo tem ícone (sem número)
 MENU = [("Visão geral", "eye", ["dashboard", "brands"]),
-        ("Desenvolvimento", "lightbulb", ["desenvolvimento", "redesenvolvimento", "amostras", "envio", "acompanhamento-envios", "validacao", "eco", "itens-alterados", "desenhos", "damping", "monitoramento-ipi"]),  # update 29: Amostras entrou aqui
+        ("Desenvolvimento", "lightbulb", ["desenvolvimento", "redesenvolvimento", "amostras", "envio", "validacao", "eco", "itens-alterados", "desenhos", "damping", "monitoramento-ipi"]),  # update 29: Amostras entrou aqui
         ("Catálogo", "layers", ["pesquisa", "produtos", "aplicacoes", "lados", "comparacao", "cobertura", "anomalias"]),
         ("Compras", "ship", ["fob"]),
         ("Dados", "database", ["atualizacao", "importacao", "fontes", "pendencias"])]
@@ -131,6 +130,11 @@ def page(slug):
         from flask import redirect
         from urllib.parse import urlencode
         return redirect("/anomalias?" + urlencode({**request.args.to_dict(), "tab": "sugestoes"}))
+    if slug == "acompanhamento-envios":          # update 34 · Q2: o acompanhamento é a aba «Acompanhamento» do Envio de amostra
+        from flask import redirect
+        from urllib.parse import urlencode
+        a = request.args.to_dict(); a.update({"aq": a.pop("q")} if a.get("q") else {})          # a busca da aba é «aq» (a de Todos os envios é «q»)
+        return redirect("/envio?" + urlencode({**a, "vista": "acomp"}))
     p = next((x for x in PAGES + HIDDEN if x[0] == slug), None)
     if not p: abort(404)
     return render_template("page.html", cur=p, cards=CARDS, user=auth.current_user(), tw_page=True)
@@ -583,6 +587,9 @@ def api_val_ler(vid): return jsonify(validacao.ler(vid))
 @app.post("/api/validacao/<int:vid>/concluir")
 @_val
 def api_val_concluir(vid): return jsonify(validacao.gerar(vid, (request.get_json(force=True) or {}).get("decisao"), _quem()))
+@app.post("/api/validacao/<int:vid>/curvas")          # update 34 · Q7: PDF das curvas Pf e Py (vai para o G: com o F-008)
+@_val
+def api_val_curvas(vid): return jsonify(validacao.gerar_curvas(vid, _quem()))
 @app.post("/api/validacao/<int:vid>/nova")
 @_val
 def api_val_nova(vid): return jsonify(id=validacao.nova(vid, _quem()))
@@ -773,7 +780,7 @@ def api_settings():
                                  eco_ia=eco.ia_ligada(), eco_time="\n".join(eco.time_eco()), envio_time="\n".join(envios.time_envio()),
                                  envio_meta_fob=envios.metas()["fob"], envio_meta_desenho=envios.metas()["desenho"], fornecedores=envios.fornecedores(),
                                  defaults={"only_description": "AMORTECEDOR", "goal_valid_user": "ITALOC", "goal_basis": "validacao", "leadtime_meta_dias": 180, "validacao_ia": False,
-                                           "eco_ia": True, "eco_time": "\n".join(eco.TIME_PADRAO), "envio_meta_fob": 30, "envio_meta_desenho": 45})
+                                           "eco_ia": True, "eco_time": "\n".join(eco.TIME_PADRAO), "envio_meta_fob": 30, "envio_meta_desenho": 30})
 @app.put("/api/settings")
 def api_settings_set():
     admin_only(); b = request.get_json(force=True) or {}; u = (auth.current_user() or {}).get("username")

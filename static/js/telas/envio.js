@@ -4,7 +4,8 @@
      à direita, como na ECO, o que vai sair antes do clique (pasta do mês, 3 planilhas, 3 e-mails editáveis). «Gerar lote» grava na pasta e abre a doca:
      3 rascunhos no Gmail em ordem e, no fim, «Marcar enviadas» (com Desfazer).
    · Lotes do ano: os lotes gerados, com pasta, planilhas, e-mails, refazer (REV seguinte), descartar e desfazer o envio.
-   · Todos os envios: a lista de antes (todas as linhas, inclusive as que não entram em lote), com edição e ações em lote. */
+   · Todos os envios: a lista de antes (todas as linhas, inclusive as que não entram em lote), com edição e ações em lote.
+   · Acompanhamento (update 34): o retorno do fornecedor depois do envio, de telas/acompanhamento.js (PSDACOMP.view). */
 (function () {
   const { $, $$, esc, J, post, qs, root, fail, dlg, dmy, dwFill } = PSD;
   const TW = window.PSDTW, { nf, badge, notice, ico } = TW;
@@ -31,17 +32,16 @@
     const topo = () => { const r = M.resumo, v = vista();
       $("#vest").innerHTML = `<button type="button" class="amb" data-ir="montar" aria-pressed="${v === "montar"}"><span class="t">Pendente projeto</span><span class="n">${nf(r.pendente)}</span><span class="l">${nf(r.amortecedores)} ${r.amortecedores === 1 ? "amortecedor" : "amortecedores"} para lote</span></button>
         <button type="button" data-ir="lotes" aria-pressed="${v === "lotes"}"><span class="t">Lote em montagem</span><span class="n">${nf(r.em_montagem)}</span><span class="l">gerado, aguardando o envio</span></button>
-        <button type="button" data-ir="acomp"><span class="t">Enviadas em ${M.ano}</span><span class="n">${nf(r.enviadas)}</span><span class="l">no Acompanhamento dos envios</span></button>
+        <button type="button" data-ir="acomp" aria-pressed="${v === "acomp"}"><span class="t">Enviadas em ${M.ano}</span><span class="n">${nf(r.enviadas)}</span><span class="l">no Acompanhamento</span></button>
         <button type="button" class="fim" data-ir="finalizadas" aria-pressed="${v === "todos" && F.get().status === "finalizada"}"><span class="t">Finalizadas</span><span class="n">${nf(r.finalizadas)}</span><span class="l">todas as linhas</span></button>`;
-      $("#vseg").innerHTML = [["montar", "Montar lote"], ["lotes", `Lotes de ${M.ano}`, r.lotes_ano], ["todos", "Todos os envios"]]
+      $("#vseg").innerHTML = [["montar", "Montar lote"], ["lotes", `Lotes de ${M.ano}`, r.lotes_ano], ["todos", "Todos os envios"], ["acomp", "Acompanhamento"]]
         .map(([k, l, n]) => `<button type="button" data-v="${k}" aria-pressed="${v === k}">${l}${n ? ` <span class="text-xs">${nf(n)}</span>` : ""}</button>`).join(""); };
     const recarregar = async () => { M = await J("/api/envios/montar"); topo(); };
     const ir = async v => { TW.doca({ n: 0 }); fecharDoca(); F.set({ vista: v === "montar" ? "" : v }); topo();
       const box = $("#vbox"); box.innerHTML = PSDTW.carregando("Carregando…");
-      try { if (v === "lotes") await lotesView(box); else if (v === "todos") await todosView(box); else montarView(box); } catch (e) { box.innerHTML = notice(esc(e.message), "red"); } };
+      try { if (v === "lotes") await lotesView(box); else if (v === "todos") await todosView(box); else if (v === "acomp") await window.PSDACOMP.view(box); else montarView(box); } catch (e) { box.innerHTML = notice(esc(e.message), "red"); } };
     $("#vseg").addEventListener("click", e => { const b = e.target.closest("[data-v]"); if (b) ir(b.dataset.v); });
     $("#vest").addEventListener("click", e => { const b = e.target.closest("[data-ir]"); if (!b) return;
-      if (b.dataset.ir === "acomp") return location.href = "/acompanhamento-envios";
       if (b.dataset.ir === "finalizadas") { F.set({ status: "finalizada" }); return ir("todos"); }
       ir(b.dataset.ir); });
 
