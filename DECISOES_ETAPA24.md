@@ -852,3 +852,39 @@ amortecedor e no anel; o carro pousa no piso em vez de subir do corte. Maquete a
   Palco que ficou transparente uma vez (esmaecer interrompido, não reproduzido): cada `mostrar` agora zera o esmaecer antes de começar.
 - [x] Os 26 modelos refeitos com cor: todos até 5 MB (o redutor aperta e refaz até caber); Compass 130 mil e Ranger 1998 104 mil triângulos (peças soltas).
 - [x] Suíte verde (10/10, 252 s), mapa, commit 0238207 (piloto + carro pintado) e app real iniciado na porta 5000 (10/12/2026).
+
+### Update 32: Envio de amostra em lotes e «Acompanhamento dos envios» (pedido de 10/12/2026)
+
+Pedido: novo módulo «Acompanhamento dos envios» (lead time do preço FOB e do desenho do fornecedor depois da amostra enviada, ligado à Compra e ao Envio);
+Envio de amostra refeito no molde da ECO/IPI; planilhas visuais; 3 rascunhos de e-mail (frete para o Erik, pedido para a Adriana, fornecedor em inglês),
+sempre com o time em cópia; contatos de ZS, E-WIN e XGM no banco; arquivos em `G:\...\7 - ENVIO DE AMOSTRA` seguindo a lógica das pastas.
+Exploração: as 3 planilhas de dezembro/ZS (ENVIO: cliente, pedidos 1–3 com total e aviso de US$ 1.000, informação de exportação, aba PACOTES e FORN.;
+PEDIDO: igual em pedidos; SAMPLES: lista em inglês com «ZS NO» e «FOB PRICE» para o fornecedor preencher, aba PACKAGES). A busca da skill ui-ux-pro-max não
+está instalada (só o SKILL.md): direção pelas regras de prioridade dela e pelo DESIGN.md.
+- [x] Perguntas 1ª rodada (10/12/2026): Q1 só amortecedor (AMD; ZS, E-WIN, XGM; outras linhas ficam na lista sem lote) · Q2 lote = fornecedor + mês,
+  2º lote do mês vira «Parte 2» (pasta `Parte N`, «PART II») · Q3 pedidos de até US$ 1.000 divididos pelo app (dá para mover item) · Q4 valor = `price_usd`
+  da Compra, pesos da Compra (sem bruto: líquido + 0,5), caixas digitadas (sugere a última), contenção 0,8 kg por caixa, tudo editável · Q5 rascunhos no
+  Gmail, nada enviado · Q6 «Time do envio de amostra» em Regras de negócio (começa igual ao Time da ECO) em cópia nos 3 e-mails · Q7 saudação pela hora,
+  «Dear» + 1º contato do fornecedor, assuntos do modelo, textos editáveis · **Q8 sim, mas as 3 planilhas ganham um desenho novo, personalizado e bonito,
+  com o logo PERFECT e todos os dados para fazer o pedido e cotar o frete** (nomes, pasta e REV como hoje) · **Q9 só criar a pasta PROJETOS (e Arquivos)
+  por enquanto** · Q10 tabela de fornecedores com contatos; EX da ZS = EX0002117 (o da planilha) · **Q11 o preço e o desenho vêm dos dados de
+  Desenvolvimento do servidor (Power BI): ao lançar o preço o FOB aparece lá e o item passa a «PENDENTE DESENHO FORNECEDOR»**; manual e metas sim ·
+  Q12 histórico de 2026, menu abaixo de Envio, links SC/lote, «Retorno completo» próprio.
+- [x] 2ª rodada (10/12/2026, «Aceito todas»): Q13 FOB recebido = 1ª sincronização com `FOB_FINAL` (extra do rd_projects) no código; desenho recebido =
+  1ª sincronização em que «PENDENTE DESENHO FORNECEDOR» sai, depois do FOB; entre os dois a linha diz «Pendente desenho fornecedor» (laranja); marcação
+  manual para o resto · Q14 quem já tem FOB na 1ª leitura = «Retorno antes do acompanhamento», sem dias, data manual, fora das médias · Q15 três planilhas
+  novas (ENVIO para cotar o frete, PEDIDO para lançar, SAMPLES em inglês com «<FORN> NO» e «FOB PRICE» destacados), logo PERFECT, dados do cadastro do
+  fornecedor (sai a aba FORN.), exportação junto do item · Q16 maquete com as 3 planilhas de exemplo (itens de dezembro/ZS) para abrir no Excel.
+- [x] Maquete `maquetes/update32_maquete.html` (porta 5070) + 3 planilhas de exemplo em `maquetes/update32/` (gerador protótipo no rascunho:
+  `proto32/planilhas32.py`, vira o construtor do app). Dados da E-WIN conferidos na aba FORN. (EX0002110, Yuhuan, 317602); XGM não está na aba.
+- [x] Aprovação da maquete pelo usuário (11/12/2026, «Aprovar e construir»; antes, «No acompanhamento dos envios utilize algo parecido com o que tem em
+  lead time», já na maquete).
+- [x] Construção (11/12/2026): `envios.py` (cadastro dos fornecedores em `supplier_ex`, `envio_lotes`, `envio_retornos`, lotes, pastas, e-mails, fotos do
+  Desenvolvimento), `envios_xlsx.py` (as 3 planilhas, do protótipo), rotas `/api/envios/*` e settings `envio_time` / `envio_meta_fob` / `envio_meta_desenho`
+  em `app.py`, Excel `acompanhamento-envios` em `exporter.py`, telas `telas/envio.js` (refeita; a lista antiga é «Todos os envios») e
+  `telas/acompanhamento.js`, Configurações (time, metas, cartões dos fornecedores), CSS `.psd-env*` / `.psd-acp`, `regras_telas.py`, REGRAS §17, DESIGN §6.4o,
+  `tests/test_envios.py`. ZS: EX0002116 → EX0002117 uma vez (setting `envio_ex_zs`), também no seed do `database.py`.
+- [x] Conferência na cópia (porta 5055): montar lote com itens sem fornecedor, divisão automática que se refaz ao mudar valor (até mover um item à mão),
+  gerar (3 planilhas + Arquivos/PROJETOS no rascunho, nunca no G:), parte 2 sugerida, marcar enviadas → Acompanhamento → desfazer, refazer com REV.01,
+  marcação manual de FOB, Excel, Todos os envios com seleção em lote, cadastro do fornecedor e regras salvas.
+- [ ] Testes completos, mapa e commit (aguarda o usuário).

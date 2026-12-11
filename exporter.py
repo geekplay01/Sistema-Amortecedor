@@ -421,6 +421,23 @@ BUILD["itens-alterados"] = _itens_alterados
 LABELS["itens-alterados"] = "Itens alterados"; FLABEL["medida"] = "Medida"
 FVALUE.setdefault("medida", {})["__livre"] = "Fora da lista"
 FVALUE.setdefault("situacao", {}).update({"rascunho": "Rascunho", "aguardando": "Aguardando o Doug", "enviada": "Enviada", "rejeitada": "Rejeitada"})
+def _acompanhamento(a):
+    """Acompanhamento dos envios (update 32): uma linha por amostra enviada desde 2026, com os mesmos filtros da tela."""
+    import envios
+    d = envios.acompanhamento(); SIT = {"fob": "Aguardando FOB", "desenho": "Pendente desenho fornecedor", "completo": "Retorno completo", "antes": "Retorno antes do acompanhamento"}
+    ls = [l for l in d["linhas"] if (not a.get("fornecedor") or l["fornecedor"] == a["fornecedor"]) and (not a.get("situacao") or l["situacao"] == a["situacao"])
+          and (not a.get("lote") or l["lote"] == a["lote"]) and (not a.get("atrasado") or l["atrasado"])
+          and all(t.upper() in f"{l['code']} {l['sc']} {l['lote']} {l['aplicacao']}".upper() for t in (a.get("q") or "").split())]
+    dt = lambda s: f"{s[8:10]}/{s[5:7]}/{s[:4]}" if s else ""
+    return [("Acompanhamento", ["Código", "Fornecedor", "Lote", "SC", "Enviada em", "Situação", "Dias desde o envio", "Meta (dias)", "Passou da meta", "FOB (US$)", "FOB recebido em", "Dias até o FOB",
+                                "Desenho recebido em", "Dias até o desenho", "Marcado à mão por"],
+             [[l["code"], l["fornecedor"], l["lote"], l["sc"], dt(l["enviada"]), SIT.get(l["situacao"], ""), l["dias"], l["meta"] or "", "Sim" if l["atrasado"] else "", l["fob_valor"],
+               dt(l["fob_em"]), l["fob_dias"], dt(l["desenho_em"]), l["desenho_dias"], (l["manual"] or {}).get("por") or ""] for l in ls],
+             [14, 12, 26, 12, 12, 28, 12, 10, 12, 11, 14, 12, 16, 14, 16])], len(ls)
+BUILD["acompanhamento-envios"] = _acompanhamento
+LABELS["acompanhamento-envios"] = "Acompanhamento dos envios"; FLABEL.update({"situacao": FLABEL.get("situacao", "Situação"), "lote": "Lote", "atrasado": "Passaram da meta", "fornecedor": FLABEL.get("fornecedor", "Fornecedor")})
+FVALUE.setdefault("situacao", {}).update({"fob": "Aguardando FOB", "desenho": "Pendente desenho fornecedor", "completo": "Retorno completo", "antes": "Retorno antes do acompanhamento"})
+FVALUE.setdefault("atrasado", {})["1"] = "Sim"
 from queries import q1
 
 def build(name, args, usuario=None):

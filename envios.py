@@ -1,0 +1,539 @@
+"""Update 32: Envio de amostra em lotes e «Acompanhamento dos envios».
+
+Lote = fornecedor + mês (o 2º lote do mesmo mês vira «Parte 2»). Só amortecedor (AMD). O app sugere pedidos de até US$ 1.000 (dá para mover o item de
+pedido), as caixas (a última medida usada) e grava as 3 planilhas (envios_xlsx) em 7 - ENVIO DE AMOSTRA\\<ano>\\AMORTECEDOR\\<FORN>\\<n - Mês>[\\Parte N]\\,
+com as pastas Arquivos e PROJETOS (vazias). Os 3 e-mails viram rascunhos no Gmail (nada é enviado): frete (Erik), pedido (Adriana) e fornecedor (inglês),
+sempre com o «Time do envio de amostra» em cópia. «Marcar enviadas» passa as amostras para «Amostra enviada» com o EX do fornecedor.
+
+Acompanhamento: cada sincronização fotografa os dados de Desenvolvimento das amostras enviadas desde 2026. FOB recebido = 1ª foto com FOB_FINAL (rd_projects.extra);
+desenho recebido = 1ª foto sem «PENDENTE DESENHO FORNECEDOR» depois do FOB. Quem já tinha FOB na 1ª foto = «Retorno antes do acompanhamento» (sem contagem de
+dias, fora das médias). Metas: 30 dias para o FOB e 45 para o desenho, contados do envio (Configurações › Regras de negócio). Marcação manual para o resto."""
+import os, re, json, datetime, urllib.parse
+import database as db
+from queries import q, q1
+
+G_REAL = r"G:\Drives compartilhados\DESENVOLVIMENTO\CONTROLE\7 - ENVIO DE AMOSTRA"
+# com o banco de teste (PSD_DB numa cópia), a pasta fica ao lado do banco; PSD_ENVIO_DIR troca a raiz de propósito (mesma regra do eco.RAIZ)
+RAIZ = os.environ.get("PSD_ENVIO_DIR") or (G_REAL if os.path.normcase(db.DATA_DIR) == os.path.normcase(os.path.join(db.BASE, "data")) else os.path.join(db.DATA_DIR, "envio_amostra"))
+MESES = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"]
+LIMITE_PEDIDO = 1000.0
+CONTENCAO = 0.8                 # kg por caixa, somado ao peso bruto
+BRUTO_PADRAO = 0.5              # sem peso bruto na Compra: bruto = líquido + 0,5 kg
+CAIXA_PADRAO = [62.5, 47.0, 20.0]
+DESDE = "2026-01-01"            # o acompanhamento começa no histórico de 2026
+FRETE = {"para": [("Erik Barbosa Oliveira", "erik.oliveira@perfectbrasil.com.br")],
+         "cc": [("Mariana Fanganiello", "mariana.agostinho@perfectbrasil.com.br"), ("Julia Augusto Gomes", "julia.gomes@perfectbrasil.com.br")]}
+PEDIDO = {"para": [("Adriana Santos Moraes", "adriana.moraes@perfectbrasil.com.br")],
+          "cc": [("Luciene Pereira", "luciene.pereira@perfectbrasil.com.br"), ("Bruna Oliveira", "bruna.lopes@perfectbrasil.com.br")]}
+# cadastro inicial dos fornecedores (a aba FORN. das planilhas antigas); só preenche o que estiver vazio
+SEMENTE = {"ZS": {"endereco": "No.28, Bailian Road, Nanmingshan Street, Liandu District, Lishui City, Zhejiang Province, China", "cep": "323000", "telefone": "+86-577-85605111",
+                  "contatos": [{"nome": "Krystal", "email": "krystal@zsshock.com"}, {"nome": "Jack", "email": "Jack@zsshock.com"}], "pasta": "ZS"},
+           "E-WIN": {"endereco": "16th Xingyuan Rd, Auto-Motorcycle Industrial Zone, Yuhuan, Zhejiang, China", "cep": "317602", "telefone": "+86 13291676880",
+                     "contatos": [{"nome": "Mark", "email": "mark@kjkshock.com"}], "pasta": "EWIN"},
+           "XGM": {"contatos": [{"nome": "Elsie", "email": "elsie@xgmauto.com"}], "pasta": "XGM"}}
+LADO = {"direito": "LD", "esquerdo": "LE", "ambos": "LD/LE"}
+LADO_EN = {"direito": "RH", "esquerdo": "LH", "ambos": "RH/LH"}
+STATUS = {"gerado": "Gerado", "enviado": "Enviado"}
+
+def _hoje(): return datetime.date.today()          # os testes trocam a data
+def _agora(): return datetime.datetime.now()
+def _k(c): return re.sub(r"[^A-Z0-9]", "", str(c or "").upper())
+def _num(v):
+    try: return float(str(v).replace(",", ".")) if v not in (None, "") else None
+    except (TypeError, ValueError): return None
+
+# ---------------- tabelas ----------------
+_PRONTA = {}
+def ensure():
+    if _PRONTA.get(db.DB_PATH): return
+    import rules
+    with db.session() as c:
+        have = {r[1] for r in c.execute("PRAGMA table_info(supplier_ex)")}
+        for col in ("endereco", "cep", "telefone", "contatos", "pasta"):
+            if col not in have: c.execute(f"ALTER TABLE supplier_ex ADD COLUMN {col} TEXT")
+        c.execute("""CREATE TABLE IF NOT EXISTS envio_lotes(id INTEGER PRIMARY KEY, fornecedor TEXT NOT NULL, ano INTEGER NOT NULL, mes INTEGER NOT NULL, parte INTEGER NOT NULL DEFAULT 1,
+                     status TEXT NOT NULL DEFAULT 'gerado', dados TEXT, pasta TEXT, rev INTEGER DEFAULT 0, arquivos TEXT, gerado_em TEXT, enviado_em TEXT, por TEXT,
+                     created_at TEXT DEFAULT CURRENT_TIMESTAMP, updated_at TEXT)""")
+        # uma linha por amostra enviada: o que as sincronizações viram do FOB e do desenho (datas) e o que foi marcado à mão
+        c.execute("""CREATE TABLE IF NOT EXISTS envio_retornos(shipment_id INTEGER PRIMARY KEY, code TEXT, primeira_leitura TEXT, antes INTEGER DEFAULT 0,
+                     fob_em TEXT, fob_valor REAL, desenho_em TEXT, manual TEXT, updated_at TEXT)""")
+        for sup, d in SEMENTE.items():
+            c.execute("INSERT OR IGNORE INTO supplier_ex(supplier,ex_code,full_name) VALUES(?,?,?)", (sup, {"ZS": "EX0002117", "E-WIN": "EX0002110", "XGM": "EX0008042"}[sup], sup))
+            for col in ("endereco", "cep", "telefone", "pasta"):
+                if d.get(col): c.execute(f"UPDATE supplier_ex SET {col}=? WHERE supplier=? AND coalesce({col},'')=''", (d[col], sup))
+            c.execute("UPDATE supplier_ex SET contatos=? WHERE supplier=? AND coalesce(contatos,'')=''", (json.dumps(d["contatos"]), sup))
+    if rules._setting("envio_ex_zs") is None:          # o EX da ZS no envio de amostra é EX0002117 (o app tinha EX0002116); uma vez só
+        with db.session() as c:
+            c.execute("UPDATE supplier_ex SET ex_code='EX0002117' WHERE supplier='ZS' AND ex_code='EX0002116'")
+            c.execute("UPDATE sample_shipments SET ex_code='EX0002117' WHERE supplier='ZS' AND ex_code='EX0002116'")
+        rules.set_setting("envio_ex_zs", "EX0002117")
+    _PRONTA[db.DB_PATH] = True
+
+# ---------------- configuração ----------------
+def time_envio():
+    """«Time do envio de amostra»: cópia dos 3 e-mails. Começa igual ao time da ECO."""
+    import rules, eco
+    v = rules._setting("envio_time")
+    return list(eco.TIME_PADRAO) if v is None else [x for x in re.split(r"[\s,;]+", v) if "@" in x]
+
+def metas():
+    import rules
+    def n(k, pad):
+        try: return max(1, int(float(rules._setting(k) or pad)))
+        except (TypeError, ValueError): return pad
+    return {"fob": n("envio_meta_fob", 30), "desenho": n("envio_meta_desenho", 45)}
+
+def fornecedores():
+    ensure()
+    out = []
+    for r in q("SELECT * FROM supplier_ex ORDER BY CASE supplier WHEN 'ZS' THEN 0 WHEN 'E-WIN' THEN 1 WHEN 'XGM' THEN 2 ELSE 3 END, supplier"):
+        try: ct = json.loads(r.get("contatos") or "[]")
+        except ValueError: ct = []
+        out.append({"fornecedor": r["supplier"], "ex": r["ex_code"], "nome": r.get("full_name") or r["supplier"], "endereco": r.get("endereco") or "", "cep": r.get("cep") or "",
+                    "telefone": r.get("telefone") or "", "contatos": ct, "pasta": r.get("pasta") or re.sub(r"[^A-Z0-9]", "", r["supplier"].upper())})
+    return out
+
+def fornecedor(sup):
+    import shipments
+    s = shipments.canon_supplier(sup)
+    f = next((x for x in fornecedores() if x["fornecedor"] == s), None)
+    if not f: raise ValueError(f"Fornecedor «{sup}» não está no cadastro (Configurações › Regras de negócio).")
+    return f
+
+def salvar_fornecedor(sup, d):
+    """Cadastro do fornecedor: EX, endereço, CEP, telefone e contatos (o 1º recebe o «Dear»)."""
+    import shipments
+    f = fornecedor(sup); ex = (d.get("ex") or f["ex"] or "").strip().upper()
+    if not re.fullmatch(r"EX\d{4,10}", ex): raise ValueError("Informe o EX no formato EX0002117.")
+    ct = []
+    for c in d.get("contatos") or []:
+        nome, mail = (c.get("nome") or "").strip(), (c.get("email") or "").strip()
+        if not nome and not mail: continue
+        if not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", mail): raise ValueError(f"E-mail inválido no contato {nome or mail}.")
+        ct.append({"nome": nome or mail.split("@")[0], "email": mail})
+    with db.session() as c:
+        c.execute("UPDATE supplier_ex SET endereco=?,cep=?,telefone=?,contatos=? WHERE supplier=?",
+                  ((d.get("endereco") or "").strip(), (d.get("cep") or "").strip(), (d.get("telefone") or "").strip(), json.dumps(ct, ensure_ascii=False), f["fornecedor"]))
+    if ex != f["ex"]: shipments.set_ex(f["fornecedor"], ex)
+    return fornecedor(f["fornecedor"])
+
+def config():
+    ensure()
+    import rules
+    cx = (rules._setting("envio_ultima_caixa") or "").split("x")
+    cx = [float(x) for x in cx] if len(cx) == 3 and all(_num(x) for x in cx) else CAIXA_PADRAO
+    return {"fornecedores": fornecedores(), "time": time_envio(), "metas": metas(), "frete": _pessoas(FRETE), "pedido": _pessoas(PEDIDO), "raiz": RAIZ,
+            "caixa": cx, "contencao": CONTENCAO, "limite": LIMITE_PEDIDO, "meses": MESES, "hoje": _hoje().isoformat()}
+
+def _pessoas(g): return {k: [{"nome": n, "email": e} for n, e in v] for k, v in g.items()}
+
+# ---------------- montar o lote ----------------
+def _amortecedor_sql(a="s"):
+    return f"(upper({a}.perfect_code) LIKE 'AMD%' OR upper(coalesce({a}.description,'')) LIKE '%AMORTECEDOR%')"
+
+def _rd(codes):
+    """Aplicação, veículo e fornecedor previsto de cada código, do Desenvolvimento."""
+    out = {}
+    if not codes: return out
+    for r in q(f"SELECT code,make,vehicle,year_from,year_to,description,supplier FROM rd_projects WHERE upper(code) IN ({','.join('?' * len(codes))}) ORDER BY id", [c.upper() for c in codes]):
+        out.setdefault(r["code"].upper(), r)
+    return out
+
+def _aplicacao(rd, s):
+    if rd and rd.get("vehicle"):
+        anos = "/".join(str(x) for x in (rd.get("year_from"), rd.get("year_to")) if x)
+        return " - ".join(x for x in (rd.get("make"), rd.get("vehicle"), anos) if x).upper()
+    return (s.get("application") or "").upper()
+
+def _lado_en(desc, side):
+    d = (desc or "").upper()
+    return (("FRONT " if "DIANT" in d else "REAR " if "TRAS" in d else "") + LADO_EN.get(side, "")).strip()
+
+def exportacao(veiculo, marca, code):
+    """Informação adicional de exportação do item (vai na ENVIO): «<VEÍCULO> VEHICLE COMERCIAL BRAND <MARCA> MODEL <CÓDIGO> FOR PRODUCT DEVELOPMENT»."""
+    v = (veiculo or "").strip().upper(); m = (marca or "").strip().upper()
+    return f"{v} VEHICLE COMERCIAL{' BRAND ' + m if m else ''} MODEL {code} FOR PRODUCT DEVELOPMENT".strip()
+
+def candidatos():
+    """Amostras de amortecedor em «Pendente projeto», com o que a Compra sabe delas (valor, pesos, código da amostra)."""
+    ensure()
+    import shipments
+    shipments.sync()
+    rows = q(f"""SELECT s.id,s.perfect_code,s.description,s.application,s.side,s.supplier,s.sc_number,s.order_id,s.received_at,
+                       o.price_usd,o.net_weight,o.gross_weight,o.sample_code,o.supplier o_sup
+                FROM sample_shipments s LEFT JOIN sample_orders o ON o.id = coalesce(s.order_id,
+                     (SELECT o2.id FROM sample_orders o2 WHERE upper(o2.perfect_code)=upper(s.perfect_code) ORDER BY o2.id DESC LIMIT 1))
+                WHERE s.status='pendente_projeto' AND {_amortecedor_sql()} ORDER BY s.perfect_code""")
+    rd = _rd(list({r["perfect_code"] for r in rows if r["perfect_code"]}))
+    out = []
+    for s in rows:
+        r = rd.get((s["perfect_code"] or "").upper()); code = (s["perfect_code"] or "").upper()
+        desc = s["description"] or (r or {}).get("description") or ""
+        liq = _num(s["net_weight"]) or 0.0; bru = _num(s["gross_weight"]) or (round(liq + BRUTO_PADRAO, 2) if liq else 0.0)
+        amostra = (s["sample_code"] or "").strip(); amostra = "" if amostra in ("-", "—") else amostra
+        out.append({"sid": s["id"], "code": code, "envio": "D-" + code, "desc": desc.upper(), "apl": _aplicacao(r, s), "veiculo": ((r or {}).get("vehicle") or s["application"] or "").upper(),
+                    "side": s["side"], "lado": LADO.get(s["side"], ""), "lado_en": _lado_en(desc, s["side"]), "qtd": 1, "valor": round(_num(s["price_usd"]) or 0.0, 2),
+                    "liq": liq, "bruto": bru, "amostra": amostra, "marca": "", "sc": s["sc_number"] or "", "order_id": s["order_id"], "recebida": s["received_at"],
+                    "sup": shipments.canon_supplier(s["supplier"] or (r or {}).get("supplier") or s["o_sup"])})
+    return out
+
+def dividir(itens, limite=LIMITE_PEDIDO):
+    """Pedidos de até US$ 1.000: o maior valor primeiro, no 1º pedido em que couber (item acima do limite fica sozinho). Grava `pedido` (1, 2, …) em cada item."""
+    tot = []
+    for it in sorted(itens, key=lambda i: -(i["valor"] * i.get("qtd", 1))):
+        v = it["valor"] * it.get("qtd", 1)
+        k = next((n for n, t in enumerate(tot) if t + v <= limite + 1e-9), None)
+        if k is None: tot.append(v); it["pedido"] = len(tot)
+        else: tot[k] += v; it["pedido"] = k + 1
+    return itens
+
+def parte_sugerida(sup, ano, mes, ignorar=None):
+    """1 + os lotes do app no mesmo fornecedor e mês; se a pasta já tem «Parte N», a próxima."""
+    n = (q1("SELECT COUNT(*) n FROM envio_lotes WHERE fornecedor=? AND ano=? AND mes=? AND id<>?", (sup, ano, mes, ignorar or 0)) or {}).get("n", 0)
+    k = 0
+    m = _pasta_mes(sup, ano, mes, criar=False)
+    try: k = max([int(x.group(1)) for x in (re.match(r"(?i)part[e]?\s*(\d+)$", n_.strip()) for n_ in os.listdir(m)) if x] or [0])
+    except OSError: pass
+    return max(n, k) + 1
+
+def montar():
+    """Tudo o que a tela precisa para montar um lote: candidatos, cadastro, caixa sugerida e os números do topo."""
+    c = config(); h = _hoje(); itens = candidatos()
+    n = lambda sql, a=(): (q1(sql, a) or {}).get("n", 0)
+    resumo = {"pendente": n("SELECT COUNT(*) n FROM sample_shipments WHERE status='pendente_projeto'"), "amortecedores": len(itens),
+              "em_montagem": n("SELECT COUNT(*) n FROM envio_lotes WHERE status='gerado'"),
+              "enviadas": n("SELECT COUNT(*) n FROM sample_shipments WHERE status IN ('enviada','finalizada') AND shipped_at>=?", (f"{h.year}-01-01",)),
+              "finalizadas": n("SELECT COUNT(*) n FROM sample_shipments WHERE status='finalizada'"),
+              "lotes_ano": n("SELECT COUNT(*) n FROM envio_lotes WHERE ano=?", (h.year,))}
+    em_lote = {}          # amostras que já estão num lote gerado (ainda não enviado): a tela não as marca sozinha em outro lote
+    for r in q("SELECT id,fornecedor,ano,mes,parte,dados FROM envio_lotes WHERE status='gerado'"):
+        for i in json.loads(r["dados"] or "{}").get("itens") or []: em_lote[int(i["sid"])] = {"id": r["id"], "rotulo": rotulo(r["fornecedor"], r["ano"], r["mes"], r["parte"])}
+    for i in itens: i["lote"] = em_lote.get(i["sid"])
+    return {**c, "itens": itens, "ano": h.year, "mes": h.month, "resumo": resumo}
+
+def destino(sup, ano, mes, parte=None, lid=None, corpos=None):
+    """O que vai sair antes do clique: parte sugerida, pasta (a do mês que já existir), os 3 nomes com a próxima REV e a prévia dos 3 e-mails."""
+    import envios_xlsx
+    f = fornecedor(sup); ano, mes = int(ano), int(mes)
+    if not 1 <= mes <= 12: raise ValueError("Mês inválido.")
+    parte = max(1, int(_num(parte) or parte_sugerida(f["fornecedor"], ano, mes, lid)))
+    pasta = pasta_lote(f["fornecedor"], ano, mes, parte, criar=False)
+    l = {"mes": mes, "ano": ano, "rev": 0, "forn": {"arquivo": f["pasta"]}}
+    l["rev"] = _proxima_rev(pasta, envios_xlsx.nomes(l)); nomes = envios_xlsx.nomes(l)
+    return {"parte": parte, "pasta": pasta, "rev": l["rev"], "nomes": nomes, "existe": os.path.isdir(pasta),
+            "emails": emails({"fornecedor": f["fornecedor"], "ano": ano, "mes": mes, "parte": parte, "dados": {"corpos": corpos or {}}, "nomes": nomes})}
+
+# ---------------- pastas ----------------
+def _pasta_forn(sup):
+    try: return fornecedor(sup)["pasta"]
+    except ValueError: return re.sub(r"[^A-Z0-9]", "", str(sup).upper())
+
+def _pasta_mes(sup, ano, mes, criar=True):
+    """«<ano>\\AMORTECEDOR\\<FORN>\\<n - Mês>»: usa a que já existir com o mesmo número («10- Outubro», «6 - Junho»)."""
+    base = os.path.join(RAIZ, str(ano), "AMORTECEDOR", _pasta_forn(sup))
+    try: ja = next((n for n in sorted(os.listdir(base)) if re.match(rf"^0?{mes}\s*-", n) and os.path.isdir(os.path.join(base, n))), None)
+    except OSError: ja = None
+    cam = os.path.join(base, ja or f"{mes} - {MESES[mes - 1]}")
+    if criar: os.makedirs(cam, exist_ok=True)
+    return cam
+
+def pasta_lote(sup, ano, mes, parte, criar=True):
+    m = _pasta_mes(sup, ano, mes, criar)
+    if parte > 1:
+        try: ja = next((n for n in os.listdir(m) if re.fullmatch(rf"(?i)part[e]?\s*{parte}", n.strip())), None)
+        except OSError: ja = None
+        m = os.path.join(m, ja or f"Parte {parte}")
+    if criar:
+        for sub in ("", "Arquivos", "PROJETOS"): os.makedirs(os.path.join(m, sub), exist_ok=True)
+    return m
+
+def _proxima_rev(pasta, nomes):
+    """REV seguinte às planilhas do lote que já estão na pasta (REV.00 se não houver)."""
+    prefixos = [re.sub(r"\s*-\s*REV\.\d+\.xlsx$", "", n).upper() for n in nomes.values()]
+    revs = []
+    try:
+        for n in os.listdir(pasta):
+            m = re.match(r"(.*?)\s*-\s*REV\.(\d+)\.xlsx$", n, re.I)
+            if m and m.group(1).upper().strip() in prefixos: revs.append(int(m.group(2)))
+    except OSError: pass
+    return max(revs) + 1 if revs else 0
+
+def _dentro(p, raiz): return os.path.normcase(os.path.abspath(p)).startswith(os.path.normcase(os.path.abspath(raiz)))
+
+def abrir_pasta(lid):
+    l = lote(lid); p = l.get("pasta")
+    if not p or not os.path.isdir(p): raise ValueError("A pasta não foi encontrada. Confira se o G: está conectado.")
+    if not _dentro(p, RAIZ): raise ValueError("Pasta fora da pasta de envio de amostra.")
+    os.startfile(p)
+
+# ---------------- gerar ----------------
+def _limpar(d):
+    """Confere o lote vindo da tela e devolve (fornecedor, itens, caixas, falta)."""
+    import shipments
+    f = fornecedor(d.get("fornecedor"))
+    itens = []
+    for it in d.get("itens") or []:
+        x = {k: it.get(k) for k in ("sid", "code", "envio", "desc", "apl", "veiculo", "side", "lado", "lado_en", "amostra", "marca", "sc")}
+        x["code"] = (x["code"] or "").upper(); x["envio"] = x["envio"] or "D-" + x["code"]
+        x["qtd"] = max(1, int(_num(it.get("qtd")) or 1)); x["valor"] = round(_num(it.get("valor")) or 0.0, 2)
+        x["liq"] = round(_num(it.get("liq")) or 0.0, 3); x["bruto"] = round(_num(it.get("bruto")) or (x["liq"] + BRUTO_PADRAO if x["liq"] else 0.0), 3)
+        x["pedido"] = max(1, int(_num(it.get("pedido")) or 1)); x["exp"] = exportacao(x["veiculo"], x["marca"], x["code"])
+        itens.append(x)
+    if not itens: raise ValueError("Escolha ao menos uma amostra para o lote.")
+    ordem = sorted({i["pedido"] for i in itens}); ren = {p: n + 1 for n, p in enumerate(ordem)}          # pedidos sem buraco: 1, 2, 3…
+    for i in itens: i["pedido"] = ren[i["pedido"]]
+    np_ = len(ordem); caixas = []
+    for cx in d.get("caixas") or []:
+        caixas.append({"c": _num(cx.get("c")) or 0, "l": _num(cx.get("l")) or 0, "a": _num(cx.get("a")) or 0,
+                       "pedidos": sorted({ren[p] for p in (int(_num(x) or 0) for x in cx.get("pedidos") or []) if p in ren})})
+    if not caixas: caixas = [{"c": CAIXA_PADRAO[0], "l": CAIXA_PADRAO[1], "a": CAIXA_PADRAO[2], "pedidos": []}]
+    sem = [p for p in range(1, np_ + 1) if not any(p in cx["pedidos"] for cx in caixas)]
+    caixas[0]["pedidos"] = sorted(caixas[0]["pedidos"] + sem)
+    caixas = [cx for cx in caixas if cx["pedidos"]]
+    falta = [f"valor de {i['code']}" for i in itens if i["valor"] <= 0] + [f"peso líquido de {i['code']}" for i in itens if i["liq"] <= 0]
+    falta += [f"medidas da caixa {n + 1}" for n, cx in enumerate(caixas) if min(cx["c"], cx["l"], cx["a"]) <= 0]
+    if not f["contatos"]: falta.append(f"contato do fornecedor {f['fornecedor']} (Configurações › Regras de negócio)")
+    return f, itens, caixas, falta
+
+def _lote_xlsx(f, d, itens, caixas, rev, quem):
+    np_ = max(i["pedido"] for i in itens)
+    ct = f["contatos"]
+    return {"mes": int(d["mes"]), "ano": int(d["ano"]), "parte": int(d.get("parte") or 1), "rev": rev, "gerado": _agora(), "por": quem or "", "contencao": CONTENCAO,
+            "forn": {"nome": f["fornecedor"], "arquivo": f["pasta"], "ex": f["ex"], "end": f["endereco"], "cep": f["cep"], "tel": f["telefone"],
+                     "contato": ", ".join(f"{c['nome']} ({c['email']})" for c in ct), "contato_en": ", ".join(c["nome"] for c in ct)},
+            "pedidos": [[{**i, "cod": i["code"]} for i in itens if i["pedido"] == p] for p in range(1, np_ + 1)], "caixas": caixas}
+
+def gerar(d, quem=None):
+    """Grava as 3 planilhas na pasta do lote (REV seguinte se já houver) e o lote no app. `d.id` refaz um lote gerado (ainda não enviado)."""
+    ensure()
+    import envios_xlsx, rules
+    f, itens, caixas, falta = _limpar(d)
+    if falta: raise ValueError("Falta: " + "; ".join(falta))
+    h = _hoje(); d["ano"] = int(d.get("ano") or h.year); d["mes"] = int(d.get("mes") or h.month)
+    if not 1 <= d["mes"] <= 12: raise ValueError("Mês inválido.")
+    lid = int(d["id"]) if d.get("id") else None
+    if lid:
+        velho = lote(lid)
+        if velho["status"] == "enviado": raise ValueError("Este lote já foi marcado como enviado: desfaça o envio antes de refazer.")
+    livres = {r["id"] for r in q(f"SELECT id FROM sample_shipments WHERE status='pendente_projeto' AND id IN ({','.join('?' * len(itens))})", [i["sid"] for i in itens])}
+    fora = [i["code"] for i in itens if i["sid"] not in livres]
+    if fora: raise ValueError(f"Já não estão em «Pendente projeto»: {', '.join(fora)}. Atualize a tela.")
+    d["parte"] = max(1, int(_num(d.get("parte")) or parte_sugerida(f["fornecedor"], d["ano"], d["mes"], lid)))
+    pasta = pasta_lote(f["fornecedor"], d["ano"], d["mes"], d["parte"])
+    l = _lote_xlsx(f, d, itens, caixas, 0, quem)
+    l["rev"] = _proxima_rev(pasta, envios_xlsx.nomes(l))
+    arqs = envios_xlsx.gerar(l, pasta)
+    ult = caixas[-1]; rules.set_setting("envio_ultima_caixa", "x".join(f"{v:g}" for v in (ult["c"], ult["l"], ult["a"])), quem)
+    dados = {"itens": itens, "caixas": caixas, "corpos": d.get("corpos") or {}}
+    campos = {"fornecedor": f["fornecedor"], "ano": d["ano"], "mes": d["mes"], "parte": d["parte"], "status": "gerado", "dados": json.dumps(dados, ensure_ascii=False),
+              "pasta": pasta, "rev": l["rev"], "arquivos": json.dumps(arqs, ensure_ascii=False), "gerado_em": _agora().isoformat(timespec="seconds"), "por": quem,
+              "updated_at": _agora().isoformat(timespec="seconds")}
+    with db.session() as c:
+        if lid: c.execute(f"UPDATE envio_lotes SET {','.join(k + '=?' for k in campos)} WHERE id=?", [*campos.values(), lid])
+        else: lid = c.execute(f"INSERT INTO envio_lotes({','.join(campos)}) VALUES({','.join('?' * len(campos))})", list(campos.values())).lastrowid
+    aviso = [f"o pedido {p} passa de US$ 1.000" for p in range(1, max(i['pedido'] for i in itens) + 1) if sum(i["valor"] * i["qtd"] for i in itens if i["pedido"] == p) > LIMITE_PEDIDO + 1e-9]
+    out = lote(lid); out["aviso"] = ("Atenção: " + "; ".join(aviso) + ".") if aviso else ""
+    return out
+
+# ---------------- lotes ----------------
+def rotulo(sup, ano, mes, parte):
+    return f"{sup}, {MESES[mes - 1].lower()} de {ano}" + (f", parte {parte}" if (parte or 1) > 1 else "")
+
+def lote(lid):
+    ensure()
+    r = q1("SELECT * FROM envio_lotes WHERE id=?", (lid,))
+    if not r: raise LookupError("Lote não encontrado.")
+    r["dados"] = json.loads(r["dados"] or "{}"); r["arquivos"] = json.loads(r["arquivos"] or "{}")
+    r["rotulo"] = rotulo(r["fornecedor"], r["ano"], r["mes"], r["parte"]); r["emails"] = emails(r)
+    its = r["dados"].get("itens") or []
+    r["resumo"] = {"itens": len(its), "pedidos": len({i["pedido"] for i in its}), "caixas": len(r["dados"].get("caixas") or []), "valor": round(sum(i["valor"] * i["qtd"] for i in its), 2)}
+    r["nomes"] = {k: os.path.basename(v) for k, v in r["arquivos"].items()}
+    return r
+
+def lotes(ano=None):
+    ensure()
+    ano = int(ano or _hoje().year)
+    return {"ano": ano, "lotes": [lote(r["id"]) for r in q("SELECT id FROM envio_lotes WHERE ano=? ORDER BY mes DESC, fornecedor, parte DESC, id DESC", (ano,))],
+            "anos": sorted({ano, _hoje().year, *[r["ano"] for r in q("SELECT DISTINCT ano FROM envio_lotes")]}, reverse=True)}
+
+def marcar_enviado(lid, data=None, desfazer=False):
+    """Marca as amostras do lote como enviadas (data do envio e o EX do fornecedor). Desfazer devolve para «Pendente projeto»."""
+    import shipments
+    l = lote(lid); ids = [int(i["sid"]) for i in l["dados"].get("itens") or []]
+    if desfazer:
+        if l["status"] != "enviado": raise ValueError("O lote não está marcado como enviado.")
+        shipments.set_status(ids, "pendente_projeto")
+        with db.session() as c:
+            c.execute("UPDATE envio_lotes SET status='gerado',enviado_em=NULL,updated_at=? WHERE id=?", (_agora().isoformat(timespec="seconds"), lid))
+            c.execute(f"DELETE FROM envio_retornos WHERE shipment_id IN ({','.join('?' * len(ids))}) AND fob_em IS NULL AND desenho_em IS NULL", ids)
+        return lote(lid)
+    if l["status"] == "enviado": raise ValueError("O lote já está marcado como enviado.")
+    data = data or _hoje().isoformat()
+    try: datetime.date.fromisoformat(data)
+    except ValueError: raise ValueError("Data do envio inválida.")
+    shipments.mark_sent(ids, l["fornecedor"], data)
+    with db.session() as c:
+        c.execute("UPDATE envio_lotes SET status='enviado',enviado_em=?,updated_at=? WHERE id=?", (data, _agora().isoformat(timespec="seconds"), lid))
+    fotografar()
+    return lote(lid)
+
+def descartar(lid):
+    l = lote(lid)
+    if l["status"] == "enviado": raise ValueError("Lote enviado não pode ser descartado: desfaça o envio antes.")
+    with db.session() as c: c.execute("DELETE FROM envio_lotes WHERE id=?", (lid,))
+
+# ---------------- e-mails ----------------
+def saudacao(hora=None):
+    h = _agora().hour if hora is None else hora
+    return "Bom dia" if h < 12 else "Boa tarde" if h < 18 else "Boa noite"
+
+def _gmail(para, cc, assunto, corpo):
+    return "https://mail.google.com/mail/?" + urllib.parse.urlencode({"view": "cm", "fs": "1", "to": ",".join(para), "cc": ",".join(cc), "su": assunto, "body": corpo}, quote_via=urllib.parse.quote)
+
+def emails(l, hora=None):
+    """Os 3 rascunhos (nada é enviado): frete, pedido e fornecedor; o time vai em cópia em todos. Os textos editados na tela ficam no lote (dados.corpos)."""
+    import envios_xlsx
+    f = fornecedor(l["fornecedor"]); s = saudacao(hora); parte = l.get("parte") or 1; time = time_envio()
+    mes = f"{MESES[l['mes'] - 1]} {l['ano']}"; suf = f" - Parte {parte}" if parte > 1 else ""
+    base = f"Envio de amostra (Amortecedores) - {mes} - {f['fornecedor']}{suf}"
+    primeiro = (f["contatos"][0]["nome"] if f["contatos"] else "").strip()
+    padrao = {
+        "frete": f"Erik, {s.lower()}!\nEspero que esteja bem!\n\nPor gentileza, você consegue cotar o frete aéreo para os itens em anexo.\n\nFico à disposição para quaisquer dúvidas ou questionamentos.",
+        "pedido": f"{s} Adriana!\nEspero que esteja bem.\n\nPoderia, por gentileza, realizar a colocação dos pedidos em anexo conforme os dados.\n\nQualquer dúvida estou à disposição",
+        "fornecedor": (f"Dear {primeiro},\nHave a nice day.\n\nAttached is a list of the attached products we sent you yesterday, please confirm payment for the samples and shipping by air as previously agreed.\n\n"
+                       "Also, I've attached our drawings for your reference, if you have any of these items in your catalog, or can make it using the measurements and project, "
+                       "please send your drawing and FOB price.\n\nIf you have any questions please let me know.\nThank you so much.")}
+    corpos = ((l.get("dados") or {}).get("corpos") or {})
+    nomes = l.get("nomes") or {}
+    defs = [("frete", "Cotação do frete", [e for _, e in FRETE["para"]], [e for _, e in FRETE["cc"]], base, "envio"),
+            ("pedido", "Pedido", [e for _, e in PEDIDO["para"]], [e for _, e in PEDIDO["cc"]], "Pedido: " + base, "pedido"),
+            ("fornecedor", "Fornecedor", [c["email"] for c in f["contatos"]], [], f"Samples to {f['fornecedor']} - {envios_xlsx.MONTH[l['mes'] - 1]} PART {envios_xlsx.ROMANO[parte - 1]} - {l['ano']}", "samples")]
+    out = []
+    for k, tit, para, cc, assunto, anexo in defs:
+        cc = list(dict.fromkeys([*cc, *[x for x in time if x not in para]]))
+        corpo = corpos.get(k) or padrao[k]
+        out.append({"chave": k, "titulo": tit, "para": para, "cc": cc, "assunto": assunto, "corpo": corpo, "padrao": padrao[k], "anexo": nomes.get(anexo, ""), "gmail": _gmail(para, cc, assunto, corpo)})
+    return out
+
+def salvar_corpos(lid, corpos):
+    l = lote(lid); d = l["dados"]; d["corpos"] = {k: v for k, v in (corpos or {}).items() if k in ("frete", "pedido", "fornecedor") and isinstance(v, str)}
+    with db.session() as c: c.execute("UPDATE envio_lotes SET dados=? WHERE id=?", (json.dumps(d, ensure_ascii=False), lid))
+    return lote(lid)
+
+# ---------------- acompanhamento ----------------
+def _fob_desenho(codes):
+    """{código: (menor FOB_FINAL, tem «PENDENTE DESENHO FORNECEDOR»)} pelo Desenvolvimento sincronizado."""
+    out = {}
+    if not codes: return out
+    for r in q(f"SELECT upper(code) code,extra,drawing_substatus FROM rd_projects WHERE upper(code) IN ({','.join('?' * len(codes))})", list(codes)):
+        fob = None
+        try: fob = _num(json.loads(r["extra"] or "{}").get("FOB_FINAL"))
+        except (ValueError, AttributeError): pass
+        v, p = out.get(r["code"], (None, False))
+        out[r["code"]] = (min(x for x in (v, fob) if x) if (v or fob) else None, p or "PENDENTE DESENHO FORNECEDOR" in (r["drawing_substatus"] or "").upper())
+    return out
+
+def _acompanhadas():
+    return q(f"""SELECT s.id,upper(s.perfect_code) code,s.supplier,s.shipped_at,s.sc_number,s.order_id,s.application,s.description,s.status FROM sample_shipments s
+                WHERE s.status IN ('enviada','finalizada') AND s.shipped_at>=? AND {_amortecedor_sql()} ORDER BY s.shipped_at DESC, s.perfect_code""", (DESDE,))
+
+def fotografar():
+    """Uma foto por sincronização: grava a 1ª vez que o FOB e o desenho aparecem para cada amostra enviada. Nunca apaga nem muda uma data já gravada."""
+    ensure()
+    env = _acompanhadas(); hoje = _hoje().isoformat(); agora = _agora().isoformat(timespec="seconds")
+    fd = _fob_desenho({e["code"] for e in env}); ja = {r["shipment_id"]: r for r in q("SELECT * FROM envio_retornos")}
+    novos = mudou = 0
+    with db.session() as c:
+        for e in env:
+            fob, pend = fd.get(e["code"], (None, False)); r = ja.get(e["id"])
+            if not r:
+                antes = 1 if fob else 0          # já tinha FOB na 1ª foto: «Retorno antes do acompanhamento»
+                c.execute("INSERT INTO envio_retornos(shipment_id,code,primeira_leitura,antes,fob_valor,desenho_em,updated_at) VALUES(?,?,?,?,?,?,?)",
+                          (e["id"], e["code"], hoje, antes, fob, hoje if fob and not pend else None, agora)); novos += 1
+                continue
+            ch = {}
+            if fob and not r["fob_em"] and not r["antes"]: ch.update(fob_em=hoje, fob_valor=fob)
+            elif fob and r["fob_valor"] is None: ch["fob_valor"] = fob
+            # desenho: o FOB está no Desenvolvimento e o sub status já não é «PENDENTE DESENHO FORNECEDOR» (FOB marcado à mão não fecha o desenho)
+            if fob and not pend and not r["desenho_em"]: ch["desenho_em"] = hoje
+            if ch:
+                ch["updated_at"] = agora; mudou += 1
+                c.execute(f"UPDATE envio_retornos SET {','.join(k + '=?' for k in ch)} WHERE shipment_id=?", [*ch.values(), e["id"]])
+    return {"novos": novos, "mudou": mudou}
+
+def marcar_retorno(sid, d, quem=None):
+    """Marcação manual: data (e valor) do FOB e data do desenho; vazio apaga a data. Fica registrado quem marcou."""
+    ensure()
+    r = q1("SELECT * FROM envio_retornos WHERE shipment_id=?", (sid,))
+    if not r: raise LookupError("Amostra fora do acompanhamento.")
+    ch = {}
+    for k in ("fob_em", "desenho_em"):
+        if k in d:
+            v = (d.get(k) or "").strip() or None
+            if v:
+                try: datetime.date.fromisoformat(v)
+                except ValueError: raise ValueError("Data inválida.")
+            ch[k] = v
+    if "fob_valor" in d: ch["fob_valor"] = _num(d.get("fob_valor"))
+    if not ch: return
+    ch["manual"] = json.dumps({"por": quem, "em": _agora().isoformat(timespec="seconds"), "campos": sorted(k for k in ch if k != "manual")}, ensure_ascii=False)
+    with db.session() as c: c.execute(f"UPDATE envio_retornos SET {','.join(k + '=?' for k in ch)} WHERE shipment_id=?", [*ch.values(), sid])
+
+def _dias(a, b):
+    try: return (datetime.date.fromisoformat(str(b)[:10]) - datetime.date.fromisoformat(str(a)[:10])).days
+    except (TypeError, ValueError): return None
+
+def _quantil(v, p):
+    v = sorted(v)
+    if not v: return None
+    k = (len(v) - 1) * p; i = int(k)
+    return round(v[i] + (v[min(i + 1, len(v) - 1)] - v[i]) * (k - i), 1)
+
+def _estat(v): return {"n": len(v), "mediana": _quantil(v, .5), "p25": _quantil(v, .25), "p75": _quantil(v, .75), "p90": _quantil(v, .9)}
+
+def _lotes_por_envio():
+    """Lote de cada amostra: o do app; sem ele, fornecedor + mês do envio (2ª data no mesmo mês = parte 2)."""
+    m = {}
+    for r in q("SELECT id,fornecedor,ano,mes,parte,dados FROM envio_lotes"):
+        for i in json.loads(r["dados"] or "{}").get("itens") or []: m[int(i["sid"])] = (r["id"], rotulo(r["fornecedor"], r["ano"], r["mes"], r["parte"]))
+    return m
+
+def acompanhamento():
+    ensure(); fotografar()
+    M = metas(); hoje = _hoje(); app = _lotes_por_envio()
+    ret = {r["shipment_id"]: r for r in q("SELECT * FROM envio_retornos")}
+    env = _acompanhadas()
+    datas = {}
+    for e in env:          # partes dos lotes antigos: datas de envio distintas no mesmo fornecedor e mês
+        datas.setdefault((e["supplier"] or "", e["shipped_at"][:7]), set()).add(e["shipped_at"][:10])
+    linhas = []
+    for e in env:
+        r = ret.get(e["id"]) or {}; sup = e["supplier"] or ""
+        if e["id"] in app: lid, lot = app[e["id"]]
+        else:
+            ds = sorted(datas[(sup, e["shipped_at"][:7])]); p = ds.index(e["shipped_at"][:10]) + 1
+            a, mm = int(e["shipped_at"][:4]), int(e["shipped_at"][5:7]); lid, lot = None, rotulo(sup or "Sem fornecedor", a, mm, p)
+        antes = bool(r.get("antes")); fob_ok = bool(r.get("fob_em") or antes); des_ok = bool(r.get("desenho_em"))
+        dias = _dias(e["shipped_at"], hoje.isoformat())
+        if fob_ok and des_ok: sit, meta = ("antes" if antes else "completo"), None
+        elif fob_ok: sit, meta = "desenho", M["desenho"]
+        else: sit, meta = "fob", M["fob"]
+        linhas.append({"id": e["id"], "code": e["code"], "fornecedor": sup, "lote": lot, "lote_id": lid, "sc": e["sc_number"] or "", "order_id": e["order_id"],
+                       "aplicacao": e["application"] or "", "enviada": e["shipped_at"][:10], "dias": dias, "situacao": sit, "meta": meta,
+                       "atrasado": bool(meta and dias is not None and dias > meta), "antes": antes, "fob_valor": r.get("fob_valor"), "fob_em": r.get("fob_em"),
+                       "fob_dias": None if antes else _dias(e["shipped_at"], r.get("fob_em")), "desenho_em": r.get("desenho_em"),
+                       "desenho_dias": None if antes else _dias(e["shipped_at"], r.get("desenho_em")), "manual": json.loads(r["manual"]) if r.get("manual") else None})
+    def grupo(ls):
+        med = [x for x in ls if not x["antes"]]
+        fob = [x["fob_dias"] for x in med if x["fob_dias"] is not None]
+        fd = [x["desenho_dias"] - x["fob_dias"] for x in med if x["desenho_dias"] is not None and x["fob_dias"] is not None]
+        tot = [x["desenho_dias"] for x in med if x["desenho_dias"] is not None]
+        return {"fob": _estat(fob), "fob_desenho": _estat(fd), "total": _estat(tot), "amostras": len(med),
+                "na_meta": round(100 * sum(1 for v in fob if v <= M["fob"]) / len(fob)) if fob else None}
+    forns = [f["fornecedor"] for f in fornecedores()]
+    por = [{"fornecedor": f, **grupo([x for x in linhas if x["fornecedor"] == f])} for f in forns if any(x["fornecedor"] == f for x in linhas)]
+    cont = {k: sum(1 for x in linhas if x["situacao"] == k) for k in ("fob", "desenho", "completo", "antes")}
+    atr = [x for x in linhas if x["atrasado"]]
+    return {"metas": M, "linhas": linhas, "geral": grupo(linhas), "por_fornecedor": por, "contagem": cont,
+            "atrasados": {"total": len(atr), "fob": sum(1 for x in atr if x["situacao"] == "fob"), "desenho": sum(1 for x in atr if x["situacao"] == "desenho")},
+            "desde": (q1("SELECT MIN(primeira_leitura) d FROM envio_retornos") or {}).get("d"), "hoje": hoje.isoformat()}

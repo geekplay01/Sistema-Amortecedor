@@ -99,8 +99,29 @@ def lista():
             "Código e revisão pelo nome do arquivo (RED = redesenvolvimento, DES = desenvolvimento); os cadastros mostram a maior revisão; arquivo idêntico é ignorado.",
             "«Sem desenho» = produto do catálogo sem desenho técnico. «Sem projeto» = DESENVOLVIMENTO em andamento fora do catálogo (não bloqueado, sem ITEM RECEBIDO, sem cancelado) sem Projeto PERFECT."]),
         ("envio", "Envio de amostra", ["Compra (SC) → Chegou ⇒ Pendente projeto → Enviada (com o EX do fornecedor) → Finalizada. Na importação da Compra_de_amostra só campos vazios são preenchidos.",
-                                       "<b>Seleção em lote</b>: marque os envios (ou «Selecionar todos», que vale para a página aberta); a barra de ações sobe de baixo com o número e "
+                                       "<b>Montar lote</b> (update 32): só amortecedor. Lote = fornecedor + mês; o 2º lote do mesmo mês vira «Parte 2» (pasta «Parte 2», «PART II» no e-mail em inglês). "
+                                       "As amostras «sem fornecedor» aparecem no fim da lista para entrar no lote do fornecedor escolhido.",
+                                       "<b>Valor e pesos</b> vêm da Compra de amostras (valor = preço em US$; sem peso bruto, bruto = líquido + 0,5 kg) e podem ser corrigidos na tela. "
+                                       "Cada caixa soma 0,8 kg de contenção ao peso bruto; a medida sugerida é a da última caixa usada.",
+                                       "<b>Pedidos</b> de até US$ 1.000: o app começa pelo item de maior valor e põe cada um no 1º pedido em que couber (item acima de US$ 1.000 fica sozinho). "
+                                       "Mudar o pedido de um item mantém a divisão; «Dividir de novo» refaz. Caixa sem pedidos marcados recebe os que sobrarem.",
+                                       "<b>Gerar lote</b> grava 3 planilhas (ENVIO, para cotar o frete; PEDIDO, para lançar o pedido; SAMPLES, em inglês, com «&lt;FORN&gt; NO» e «FOB PRICE» em amarelo para o fornecedor) "
+                                       "em 7 - ENVIO DE AMOSTRA\\&lt;ano&gt;\\AMORTECEDOR\\&lt;fornecedor&gt;\\&lt;mês&gt;, usando a pasta do mês que já existir, e cria Arquivos e PROJETOS vazias. "
+                                       "Gerar de novo o mesmo lote grava a REV seguinte. Faltando valor, peso ou medida da caixa, o botão não grava.",
+                                       "<b>E-mails</b>: 3 rascunhos no Gmail (nada é enviado pelo app): frete (Erik; cópia Mariana e Julia), pedido (Adriana; cópia Luciene e Bruna) e fornecedor "
+                                       "(contatos do cadastro; «Dear» + o 1º contato). O «Time do envio de amostra» (Configurações › Regras de negócio) vai em cópia nos três. O anexo é arrastado da pasta.",
+                                       "<b>Marcar enviadas</b> passa as amostras do lote para «Amostra enviada» com a data e o EX do fornecedor, e elas entram no Acompanhamento dos envios. «Desfazer» volta para «Pendente projeto».",
+                                       "<b>Todos os envios</b>: a lista completa (também o que não entra em lote). Marque os envios (ou «Selecionar todos», que vale para a página aberta); a barra de ações sobe de baixo com o número e "
                                        "«Marcar como enviada…», «Finalizar» e «Voltar p/ pendente projeto». Esc ou «Limpar» desmarcam."]),
+        ("acompanhamento-envios", "Acompanhamento dos envios", [
+            "Amostras de amortecedor enviadas desde 01/01/2026. A cada sincronização o app fotografa o Desenvolvimento do servidor: <b>FOB recebido</b> = 1º dia em que aparece o FOB_FINAL; "
+            "<b>desenho recebido</b> = 1º dia, com o FOB lá, em que o sub status do desenho já não é «PENDENTE DESENHO FORNECEDOR».",
+            "Etapas: <b>Aguardando FOB</b> → <b>Pendente desenho fornecedor</b> (já tem o FOB) → <b>Retorno completo</b>. Metas contadas do envio: 30 dias para o FOB e 45 para o desenho "
+            "(Configurações › Regras de negócio). Passou da meta = bolinha vermelha e o atalho «Passaram da meta».",
+            "<b>Antes do acompanhamento</b>: amostra que já tinha FOB na 1ª foto. Não tem contagem de dias e fica fora das medianas.",
+            "Mediana e faixa p25–p75 por fornecedor; «FOB dentro da meta» = % das amostras medidas que receberam o FOB até a meta. Lote = o do app; amostra enviada fora do app vira "
+            "fornecedor + mês do envio (2ª data de envio no mesmo mês = parte 2).",
+            "Clique na linha para marcar à mão a data do FOB (e o valor) e a do desenho; vazio apaga a data. Fica registrado quem marcou. FOB marcado à mão não fecha o desenho sozinho."]),
         ("damping", "Damping force", [
             "Faixa = DRAWING × (1 ± tolerância); se DRAWING for menor que 1.000 N, o mínimo ganha e o máximo perde 30 N. Ponto aprovado se mín ≤ FOUND ≤ máx.",
             "Regra fixa (padrão do app, Pf e Py): velocidades 0,079 / 0,157 / 0,314 / 0,52 / 0,75 m/s com tolerâncias 30 / 25 / 15 / 15 / 15 %. Ela não muda pela tela nem por planilha: só no código.",

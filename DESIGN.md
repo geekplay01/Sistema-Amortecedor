@@ -512,6 +512,22 @@ Um cartão (`.psd-banc`): cabeçalho com o código, a descrição e os dados do 
   selecionada em `--rx-p-tx`. **Entrada**: o carro pousa no piso (desce 45 cm, 1,2 s, power3.out) enquanto o palco aparece (.5 s) e a sombra firma; o resto
   da sequência é a do Raio-X. Trocar de modo: o palco esmaece e volta (.18 s + .35 s).
 
+### 6.4o Envio de amostra em lotes e Acompanhamento dos envios (update 32, /ui-ux-pro-max; maquete `maquetes/update32_maquete.html` aprovada em 11/12/2026)
+- **Envio de amostra** (`telas/envio.js`, `.psd-env*` em marca.css): topo com os estágios `.psd-est` (Pendente projeto, Lote em montagem, Enviadas no ano → Acompanhamento,
+  Finalizadas) e o `.psd-seg` das 3 visões (Montar lote, Lotes do ano, Todos os envios). «Montar lote» é o **molde da ECO** (§6.4l): `.psd-eco-rap` com o trabalho
+  à esquerda e a saída fixa à direita (título do lote, mês/ano/parte, pasta, as 3 planilhas como `.psd-eco-arq`, os 3 e-mails em `<details>` numerados com o texto
+  editável) e o botão «Gerar lote» com o que falta embaixo. À esquerda: chips do fornecedor, a tabela de amostras (código com SC e projeto, aplicação com lado,
+  valor, pesos, amostra e marca), os **cartões de pedido** e a grade das caixas.
+- **Assinatura do módulo: a barra do limite** `.psd-env-lim` em cada pedido (US$ 1.000): azul até 90 %, laranja perto, vermelha acima, com um traço no limite.
+- **Doca do lote** = a da ECO: «Abrir pasta» e os 3 e-mails em ordem (o próximo é o primário, o aberto ganha ✓; o 1º abre também a pasta para arrastar o anexo);
+  depois do 3º, «Amostras enviadas?» com a data, «Agora não» e «Marcar enviadas»; toast com «Desfazer».
+- **Acompanhamento dos envios** (`telas/acompanhamento.js`, `.psd-acp`): **o molde do Lead time** de Pedidos em aberto: 4 `kpi` (Envio → FOB, FOB → desenho,
+  Envio → retorno completo, Passaram da meta), a esteira `.flowx` clicável que filtra a lista (Aguardando FOB → Pendente desenho fornecedor → Retorno completo,
+  mais «Passaram da meta» com borda vermelha e «Antes do acompanhamento» em cinza), etapas por fornecedor com mediana e `.rng` p25–p75, e a lista `.psd-pvt` com a
+  bolinha da situação (`.psd-dot` ok / atrasar / vencida / parado), a barra dias ÷ meta pintada pela mesma situação, FOB e desenho («aguardando» vermelho
+  quando passou da meta, âmbar no prazo). Linha clicável abre a marcação manual (`dialog.psd-confirm`). Passaram da meta primeiro na ordem.
+- Fornecedores (Configurações › Regras de negócio): um cartão por fornecedor (EX, endereço, CEP, telefone, contatos; o 1º com o selo «Dear»), campo vazio em âmbar «preencher».
+
 ### 6.5 Retorno e estados
 - Carregando: `PSDTW.esqueleto(linhas, kpis)` no lugar do conteúdo (preferir a texto «Carregando…»); `carregando()` para blocos pequenos.
 - Vazio: `PSDTW.empty(texto)` — frase curta com o que fazer.

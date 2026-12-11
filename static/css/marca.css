@@ -1562,3 +1562,47 @@ a.psd-eco-arq:hover .nm{text-decoration:underline}a.psd-eco-arq > .psd-ico{margi
 .psd-apl3d:has(> [hidden]){grid-template-columns:minmax(0,1fr)}
 .psd-apl3d tr[data-apl]{cursor:pointer}.psd-apl3d tr.psd-sel3d td{background:var(--hover)}.psd-apl3d tr.psd-sel3d td:first-child{box-shadow:inset 3px 0 0 var(--b600)}
 @media (max-width:1280px){.psd-apl3d{grid-template-columns:minmax(0,1fr)}.psd-apl3d > .psd-3d{position:static}}
+/* ===== update 32 · Envio de amostra em lotes e Acompanhamento dos envios (DESIGN.md §6.4o; maquete maquetes/update32_maquete.html) =====
+   Envio: molde da ECO (.psd-eco-rap, saída à direita, doca); o que marca o módulo é a barra do limite de US$ 1.000 de cada pedido. */
+.psd-env-tab tr.grp td{background:var(--card)!important;font:600 13px/1 var(--fontd);color:var(--mut);padding:14px 4px 6px}
+.psd-env-tab td{vertical-align:middle}
+.psd-eco-tw table.psd-env-tab{min-width:640px}
+.psd-env .psd-env-tab input[data-k=valor]{width:4.8rem;text-align:right;font-variant-numeric:tabular-nums}
+.psd-env .psd-env-tab input[data-k=liq],.psd-env .psd-env-tab input[data-k=bruto]{width:3.8rem;text-align:right;font-variant-numeric:tabular-nums}
+.psd-env .psd-env-tab :is(input[data-k=amostra],input[data-k=marca]){width:7.5rem;min-height:28px;padding:2px 8px;font-size:12.5px}
+.psd-env .psd-eco-cam > span{flex:1 1 0;min-width:0}
+.psd-env :is(.psd-eco-cam > span,.psd-eco-mailc > span){overflow-wrap:anywhere}
+.psd-env .psd-env-tab input[type=checkbox]{width:18px;height:18px;accent-color:var(--b600)}
+.psd-env-peds{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px}
+.psd-env-ped{border:1px solid var(--line);border-radius:12px;padding:14px;background:var(--card)}
+.psd-env-ped .cab{display:flex;justify-content:space-between;align-items:baseline;gap:8px}.psd-env-ped .cab b{font:700 16px/1 var(--fontd)}
+.psd-env-ped .v{font:700 20px/1 var(--fontd);font-variant-numeric:tabular-nums}.psd-env-ped .v small{font:500 12px/1 "Segoe UI",system-ui,sans-serif;color:var(--mut)}
+.psd-env-lim{position:relative;height:10px;border-radius:999px;background:var(--thead);margin:12px 0 4px}
+.psd-env-lim i{position:absolute;left:0;top:0;bottom:0;border-radius:999px;background:var(--b500);transition:width .25s}
+.psd-env-lim.perto i{background:var(--pf-orange)}.psd-env-lim.passa i{background:var(--pf-red)}
+.psd-env-lim::after{content:"";position:absolute;right:0;top:-4px;bottom:-4px;width:2px;background:var(--tx);opacity:.5}
+.psd-env-ped .lr{display:flex;justify-content:space-between;gap:8px;font-size:12px;color:var(--mut)}
+.psd-env-ped ul{list-style:none;margin:12px 0 0;padding:0;display:flex;flex-direction:column;gap:6px}
+.psd-env-ped li{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:13px;padding:6px 8px;border-radius:8px;background:var(--zebra)}
+.psd-eco.psd-env .psd-env-ped li select{width:auto;min-height:28px;padding:2px 6px;font-size:12.5px;border-radius:6px}
+.psd-env-cx{display:grid;grid-template-columns:48px repeat(3,minmax(70px,96px)) minmax(80px,1fr) minmax(120px,1fr) 32px;gap:10px;align-items:center;font-size:13px}
+.psd-env-cx .h{font:600 12px/1 var(--fontd);color:var(--mut)}
+.psd-eco.psd-env .psd-env-cx input{min-height:34px;padding:4px 8px;font-size:14px;text-align:right}.psd-eco.psd-env .psd-env-cx input[data-f=ped]{text-align:left}
+.psd-env-mp{display:grid;grid-template-columns:1fr 5rem 4.5rem;gap:8px}.psd-env-mp label{display:flex;flex-direction:column;gap:4px}
+.psd-eco.psd-env .psd-env-mp :is(input,select){min-height:34px;padding:4px 9px;font-size:14px}
+.psd-env-mail{border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-bottom:8px}
+.psd-env-mail > summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:8px;font:600 14px/1.2 var(--fontd);color:var(--tx)}
+.psd-env-mail > summary::-webkit-details-marker{display:none}
+.psd-env-mail > summary small{margin-left:auto;font:400 12.5px/1 "Segoe UI",system-ui,sans-serif;color:var(--mut);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:45%}
+.psd-env-mail > summary .k{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;background:var(--b600);color:#fff;font:700 11px/1 var(--fontd);flex:none}
+.psd-eco-arq .ex.psd-env-pasta{background:transparent;border:1px dashed var(--line);color:var(--mut);font-size:10px}
+.psd-env-doca .psd-dbt{flex-wrap:wrap}.psd-env-data{display:flex;align-items:center;gap:8px}.psd-env-data .rot{font:600 13px/1 var(--fontd);color:var(--mut)}
+.psd-env-data input{min-height:40px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--tx);padding:0 10px;font:14px "Segoe UI",system-ui,sans-serif}
+/* Acompanhamento: molde do Lead time (.flowx, .psd-dot, .psd-pvt, .psd-pvbar); barra pintada pela situação da linha */
+.psd-pvbar i.vencida{background:var(--pf-red)}.psd-pvbar i.ok{background:#22C55E}.psd-pvbar i.parado{background:#94A3B8}
+.flowx .psd-acp-gap{flex:0 0 18px}
+.flowx .st.psd-acp-warn{border-color:color-mix(in srgb,var(--pf-red) 45%,var(--line))}.flowx .st.psd-acp-warn b{color:var(--t-red-600)}
+.flowx .st.psd-acp-cinza b{color:var(--mut)}
+.flowx .st:focus-visible{outline:none;box-shadow:0 0 0 2px var(--focus)}
+.psd-acp tbody tr{cursor:pointer}.psd-acp tbody tr:hover td{background:var(--hover)}.psd-acp tbody tr:focus-visible{outline:2px solid var(--focus);outline-offset:-2px}
+.psd-acp .psd-dot{width:12px;height:12px}.psd-acp .psd-pvbar{width:88px;min-width:88px}

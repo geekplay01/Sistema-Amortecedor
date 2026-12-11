@@ -1,0 +1,141 @@
+"""Update 32: Envio de amostra em lotes (envios.py + envios_xlsx.py) e Acompanhamento dos envios.
+Banco e pastas temporários: a pasta do envio nunca é o G: real. Nada é enviado: os e-mails são links de rascunho do Gmail."""
+import os, sys, json, tempfile, datetime, unittest, urllib.parse
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from unittest import mock
+
+class Regras(unittest.TestCase):
+    def test_pasta_nunca_o_g(self):
+        import envios
+        self.assertNotEqual(os.path.normcase(envios.RAIZ), os.path.normcase(envios.G_REAL))          # tests/__init__.py aponta o banco para o temporário
+
+    def test_pedidos_ate_mil_dolares(self):
+        import envios
+        its = [{"valor": v, "qtd": 1} for v in (400, 300, 650, 200, 1200, 90)]
+        envios.dividir(its)
+        tot = {}
+        for i in its: tot[i["pedido"]] = tot.get(i["pedido"], 0) + i["valor"]
+        self.assertEqual(sorted(tot.values()), [690, 950, 1200])          # 1.200 fica sozinho (passa do limite); o resto cabe em 2 pedidos
+        self.assertEqual(envios.exportacao("Hilux", "", "AMD0128"), "HILUX VEHICLE COMERCIAL MODEL AMD0128 FOR PRODUCT DEVELOPMENT")
+        self.assertEqual(envios.exportacao("hilux", "monroe", "AMD0128"), "HILUX VEHICLE COMERCIAL BRAND MONROE MODEL AMD0128 FOR PRODUCT DEVELOPMENT")
+        self.assertEqual([envios.saudacao(h) for h in (8, 13, 19)], ["Bom dia", "Boa tarde", "Boa noite"])
+
+class Fluxo(unittest.TestCase):
+    def setUp(self):
+        import database as db, data_pipeline as dp, envios, rules
+        self.tmp = tempfile.mkdtemp(prefix="psd_envio_"); self.db = db; self.e = envios
+        self.raiz = os.path.join(self.tmp, "7 - ENVIO DE AMOSTRA"); self.hoje = datetime.date(2026, 12, 11)
+        self.ps = [mock.patch.object(db, "DB_PATH", os.path.join(self.tmp, "app.db")), mock.patch.object(envios, "RAIZ", self.raiz),
+                   mock.patch.object(envios, "_hoje", lambda: self.hoje), mock.patch.object(envios, "_PRONTA", {})]
+        for p in self.ps: p.start()
+        rules._CACHE.update(t=0.0, v={})
+        db.init_db(); dp.Store(); db.migrate()
+        with db.session() as c:
+            c.execute("INSERT INTO supplier_ex(supplier,ex_code,full_name) VALUES('ZS','EX0002116','ZS') ON CONFLICT(supplier) DO UPDATE SET ex_code='EX0002116'")          # banco antigo
+            for i, (code, preco, liq, bruto) in enumerate((("AMD0901", 600, 1.2, None), ("AMD0902", 300, 1.0, 1.6), ("AMD0903", 250, 0.8, 1.3), ("BAT0001", 10, 0.1, None))):
+                c.execute("INSERT INTO sample_orders(id,perfect_code,sc_number,application,sample_code,supplier,stage,net_weight,gross_weight,price_usd,side) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
+                          (i + 1, code, f"SC{i}", "HILUX", "6608007606" if i == 0 else "-", "ZS", "chegou", liq, bruto, preco, "direito"))
+                c.execute("INSERT INTO sample_shipments(order_id,perfect_code,description,application,side,supplier,status,origin,received_at) VALUES(?,?,?,?,?,?,?,?,?)",
+                          (i + 1, code, "AMORTECEDOR DIANTEIRO LD" if code.startswith("AMD") else "BATENTE", "HILUX", "direito", "ZS", "pendente_projeto", "compra", "2026-12-01"))
+            c.execute("INSERT INTO rd_projects(code,suggestion,status,supplier,make,vehicle,year_from,year_to,description) VALUES('AMD0901','DESENVOLVIMENTO','EM ANDAMENTO','ZS','TOYOTA','HILUX',2016,2024,'AMORTECEDOR DIANTEIRO LD')")
+        os.makedirs(os.path.join(self.raiz, "2026", "AMORTECEDOR", "ZS", "12- Dezembro"))          # pasta do mês já existe com outro formato
+
+    def tearDown(self):
+        for p in reversed(self.ps): p.stop()
+
+    def _lote(self):
+        m = self.e.montar()
+        its = [i for i in m["itens"] if i["sup"] == "ZS"]
+        return m, {"fornecedor": "ZS", "ano": 2026, "mes": 12, "itens": its, "caixas": [{"c": 62.5, "l": 47, "a": 20, "pedidos": [1, 2]}]}
+
+    def test_cadastro_e_ex_da_zs(self):
+        f = self.e.fornecedor("zs")
+        self.assertEqual(f["ex"], "EX0002117")          # migração uma vez só
+        self.assertEqual([c["nome"] for c in f["contatos"]], ["Krystal", "Jack"])
+        self.assertEqual(self.e.fornecedor("EWIN")["pasta"], "EWIN")
+        f = self.e.salvar_fornecedor("XGM", {"ex": "EX0008042", "endereco": "Rua X", "contatos": [{"nome": "Elsie", "email": "elsie@xgmauto.com"}, {"nome": "", "email": ""}]})
+        self.assertEqual((f["endereco"], len(f["contatos"])), ("Rua X", 1))
+        with self.assertRaises(ValueError): self.e.salvar_fornecedor("XGM", {"ex": "EX0008042", "contatos": [{"nome": "x", "email": "sem-arroba"}]})
+
+    def test_montar_sugere_so_amortecedor_com_pesos(self):
+        m, d = self._lote()
+        cods = {i["code"]: i for i in m["itens"]}
+        self.assertNotIn("BAT0001", cods)
+        self.assertEqual(cods["AMD0901"]["bruto"], 1.7)          # sem bruto na Compra: líquido + 0,5
+        self.assertEqual(cods["AMD0901"]["apl"], "TOYOTA - HILUX - 2016/2024")
+        self.assertEqual(cods["AMD0902"]["amostra"], "")          # «-» na Compra = sem código
+        d = self.e.destino("ZS", 2026, 12)
+        self.assertEqual((d["parte"], d["rev"], os.path.basename(d["pasta"])), (1, 0, "12- Dezembro"))          # a pasta do mês que já existe
+        self.assertEqual(d["emails"][2]["assunto"], "Samples to ZS - DECEMBER PART I - 2026")
+        self.assertEqual(m["resumo"]["amortecedores"], 3)
+
+    def test_gerar_marcar_e_desfazer(self):
+        m, d = self._lote()
+        for i in d["itens"]: i["pedido"] = 1 if i["code"] == "AMD0901" else 2
+        l = self.e.gerar(d, "italo")
+        pasta = os.path.join(self.raiz, "2026", "AMORTECEDOR", "ZS", "12- Dezembro")
+        self.assertEqual(os.path.normcase(l["pasta"]), os.path.normcase(pasta))          # reaproveita a pasta do mês
+        for sub in ("Arquivos", "PROJETOS"): self.assertTrue(os.path.isdir(os.path.join(pasta, sub)))
+        self.assertEqual(sorted(l["nomes"].values()), ["ENVIO DE AMOSTRA DEZEMBRO - ZS - REV.00.xlsx", "PEDIDO DE ENVIO DE AMOSTRA DEZEMBRO - ZS - REV.00.xlsx", "SAMPLES TO ZS - DECEMBER - REV.00.xlsx"])
+        self.assertEqual((l["resumo"]["itens"], l["resumo"]["pedidos"], l["resumo"]["valor"]), (3, 2, 1150))
+        from openpyxl import load_workbook
+        ws = load_workbook(l["arquivos"]["samples"]).active
+        txt = " ".join(str(c.value) for r in ws.iter_rows() for c in r if c.value)
+        self.assertIn("ZS NO", txt); self.assertIn("FOB PRICE", txt); self.assertIn("6608007606", txt)
+        # e-mails: 3 rascunhos, time em cópia, assuntos do pedido do usuário
+        em = {x["chave"]: x for x in l["emails"]}
+        self.assertEqual(em["frete"]["assunto"], "Envio de amostra (Amortecedores) - Dezembro 2026 - ZS")
+        self.assertEqual(em["pedido"]["assunto"], "Pedido: Envio de amostra (Amortecedores) - Dezembro 2026 - ZS")
+        self.assertEqual(em["fornecedor"]["assunto"], "Samples to ZS - DECEMBER PART I - 2026")
+        self.assertTrue(em["fornecedor"]["corpo"].startswith("Dear Krystal,"))
+        self.assertEqual(em["fornecedor"]["para"], ["krystal@zsshock.com", "Jack@zsshock.com"])
+        for x in em.values():
+            self.assertTrue(set(self.e.time_envio()) <= set(x["cc"]) | set(x["para"]))
+            self.assertIn("view=cm", x["gmail"])
+        self.assertIn("mariana.agostinho@perfectbrasil.com.br", em["frete"]["cc"])
+        # refazer = REV.01 na mesma pasta
+        d["id"] = l["id"]; l2 = self.e.gerar(d, "italo")
+        self.assertEqual(l2["rev"], 1); self.assertEqual(l2["id"], l["id"])
+        # marcar enviadas: status, EX e data; o 2º lote do mês vira parte 2
+        self.e.marcar_enviado(l["id"], "2026-12-11")
+        st = self.db.conn().execute("SELECT status,ex_code,shipped_at FROM sample_shipments WHERE perfect_code='AMD0901'").fetchone()
+        self.assertEqual(tuple(st), ("enviada", "EX0002117", "2026-12-11"))
+        self.assertEqual(self.e.parte_sugerida("ZS", 2026, 12), 2)
+        with self.assertRaises(ValueError): self.e.gerar(d, "italo")          # lote enviado não se refaz
+        self.e.marcar_enviado(l["id"], desfazer=True)
+        self.assertEqual(self.db.conn().execute("SELECT status FROM sample_shipments WHERE perfect_code='AMD0901'").fetchone()[0], "pendente_projeto")
+
+    def test_falta_dado_nao_gera(self):
+        m, d = self._lote()
+        d["itens"][0]["valor"] = 0
+        with self.assertRaises(ValueError) as e: self.e.gerar(d)
+        self.assertIn("valor de", str(e.exception))
+
+    def test_acompanhamento_fotos(self):
+        with self.db.session() as c:
+            c.execute("UPDATE sample_shipments SET status='enviada',shipped_at='2026-10-01' WHERE perfect_code IN ('AMD0901','AMD0902')")
+            c.execute("UPDATE sample_shipments SET status='enviada',shipped_at='2026-10-20' WHERE perfect_code='AMD0903'")
+            c.execute("INSERT INTO rd_projects(code,status,extra) VALUES('AMD0902','EM ANDAMENTO',?)", (json.dumps({"FOB_FINAL": "12,5"}),))          # já tinha FOB na 1ª foto
+        self.hoje = datetime.date(2026, 11, 1); self.e.fotografar()
+        r = {x["code"]: x for x in self.e.acompanhamento()["linhas"]}
+        self.assertEqual(r["AMD0902"]["situacao"], "antes"); self.assertIsNone(r["AMD0902"]["fob_dias"])          # FOB e desenho já estavam lá: sem contagem de dias
+        self.assertEqual(r["AMD0901"]["situacao"], "fob"); self.assertTrue(r["AMD0901"]["atrasado"])          # 31 dias > meta de 30
+        self.assertFalse(r["AMD0903"]["atrasado"])
+        # FOB chega: «Pendente desenho fornecedor»; depois o sub status sai: retorno completo
+        with self.db.session() as c:
+            c.execute("UPDATE rd_projects SET extra=?,drawing_substatus='PENDENTE DESENHO FORNECEDOR' WHERE code='AMD0901'", (json.dumps({"FOB_FINAL": 20}),))
+        self.hoje = datetime.date(2026, 11, 10); self.e.fotografar()
+        r = {x["code"]: x for x in self.e.acompanhamento()["linhas"]}
+        self.assertEqual((r["AMD0901"]["situacao"], r["AMD0901"]["fob_dias"], r["AMD0901"]["fob_valor"]), ("desenho", 40, 20))
+        with self.db.session() as c: c.execute("UPDATE rd_projects SET drawing_substatus=NULL WHERE code='AMD0901'")
+        self.hoje = datetime.date(2026, 11, 20)
+        a = self.e.acompanhamento(); r = {x["code"]: x for x in a["linhas"]}
+        self.assertEqual((r["AMD0901"]["situacao"], r["AMD0901"]["desenho_dias"]), ("completo", 50))
+        self.assertEqual(a["geral"]["fob"]["mediana"], 40)          # «antes» fica fora das médias
+        self.assertEqual(r["AMD0901"]["lote"], "ZS, outubro de 2026"); self.assertEqual(r["AMD0903"]["lote"], "ZS, outubro de 2026, parte 2")
+        # marcação manual
+        self.e.marcar_retorno(r["AMD0903"]["id"], {"fob_em": "2026-11-05", "fob_valor": "9.9"}, "italo")
+        r = {x["code"]: x for x in self.e.acompanhamento()["linhas"]}
+        self.assertEqual((r["AMD0903"]["situacao"], r["AMD0903"]["fob_dias"], r["AMD0903"]["manual"]["por"]), ("desenho", 16, "italo"))
+
+if __name__ == "__main__": unittest.main()

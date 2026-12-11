@@ -124,7 +124,7 @@ CREATE INDEX IF NOT EXISTS ix_bi_norm ON brand_items(brand, norm_code);
 # (a view v_rd_flags é montada por statuses.view_sql() — veja migrate())
 SCHEMA_V7 = """
 CREATE TABLE IF NOT EXISTS supplier_ex(supplier TEXT PRIMARY KEY, ex_code TEXT NOT NULL, full_name TEXT);
-INSERT OR IGNORE INTO supplier_ex(supplier,ex_code,full_name) VALUES('ZS','EX0002116','ZS'),('E-WIN','EX0002110','E-WIN'),('XGM','EX0008042','XGM');
+INSERT OR IGNORE INTO supplier_ex(supplier,ex_code,full_name) VALUES('ZS','EX0002117','ZS'),('E-WIN','EX0002110','E-WIN'),('XGM','EX0008042','XGM');
 CREATE TABLE IF NOT EXISTS sample_shipments(id INTEGER PRIMARY KEY, order_id INTEGER REFERENCES sample_orders(id) ON DELETE SET NULL, perfect_code TEXT, description TEXT, application TEXT, side TEXT,
   supplier TEXT, ex_code TEXT, sc_number TEXT, bought_at TEXT, received_at TEXT, shipped_at TEXT, status TEXT NOT NULL DEFAULT 'pendente_projeto', tracking TEXT, notes TEXT, origin TEXT,
   created_at TEXT DEFAULT CURRENT_TIMESTAMP, updated_at TEXT DEFAULT CURRENT_TIMESTAMP);

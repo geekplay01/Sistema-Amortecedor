@@ -18,6 +18,9 @@ CATEGORIES = ['Produtos / códigos', 'Aplicações', 'Dimensões técnicas', 'Fo
 db.init_db()
 shipments.sync()   # envios coerentes com Compra de amostra e os itens em desenvolvimento
 goals.ensure()
+import envios
+try: envios.fotografar()          # update 32: acompanhamento dos envios (1ª foto ao abrir o app; depois a cada sincronização)
+except Exception: pass
 import ipi; ipi.ensure()          # update 9: envios e respostas da aprovação de IPI
 
 # slug, rótulo, ícone (nome em static/img/icones.svg — tools/icones.py), etapa em que foi implementada
@@ -32,6 +35,7 @@ PAGES = [
  ("atualizacao", "Atualização de dados", "refresh-cw", 2),
  ("lados", "Lados", "arrow-left-right", 3),
  ("envio", "Envio de amostra", "send", 3),
+ ("acompanhamento-envios", "Acompanhamento dos envios", "history", 24),          # update 32: prazo do FOB e do desenho do fornecedor depois do envio
  ("metas", "Metas & Validação", "target", 1),
  ("pedidos-aberto", "Pedidos em Aberto", "clipboard-list", 1),
  ("vendas", "Vendas (Curva A)", "chart-column", 1),
@@ -71,7 +75,7 @@ CARDS = [  # chave, rótulo, destino, dica — produtos, DES e R-D ficam só na 
 PRIMARY = ["metas", "pedidos-aberto", "vendas", "estoque", "garantia"]     # menu fixo da sidebar (Metas & Validação · Pedidos em Aberto · Vendas (Curva A) · Estoque · Garantia)
 # Menu na ordem do FLUXO do produto: desenvolve → compra amostra → entra no catálogo → compra/importa → vende. Update 23: cada grupo tem ícone (sem número)
 MENU = [("Visão geral", "eye", ["dashboard", "brands"]),
-        ("Desenvolvimento", "lightbulb", ["desenvolvimento", "redesenvolvimento", "amostras", "envio", "validacao", "eco", "itens-alterados", "desenhos", "damping", "monitoramento-ipi"]),  # update 29: Amostras entrou aqui
+        ("Desenvolvimento", "lightbulb", ["desenvolvimento", "redesenvolvimento", "amostras", "envio", "acompanhamento-envios", "validacao", "eco", "itens-alterados", "desenhos", "damping", "monitoramento-ipi"]),  # update 29: Amostras entrou aqui
         ("Catálogo", "layers", ["pesquisa", "produtos", "aplicacoes", "lados", "comparacao", "cobertura", "anomalias"]),
         ("Compras", "ship", ["fob"]),
         ("Dados", "database", ["atualizacao", "importacao", "fontes", "pendencias"])]
@@ -678,6 +682,56 @@ def api_eco_arquivo_app(eid, nome):
     p = eco.arquivo_app(eid, nome)
     return send_file(p, as_attachment=request.args.get("baixar") == "1", download_name=os.path.basename(p))
 
+# ---- Envio de amostra em lotes e Acompanhamento dos envios (update 32): 3 planilhas na pasta do lote, 3 rascunhos no Gmail, prazo do FOB e do desenho ----
+@app.get("/api/envios/montar")
+@_val
+def api_envios_montar(): return jsonify(envios.montar())
+@app.get("/api/envios/destino")
+@_val
+def api_envios_destino():
+    a = request.args
+    return jsonify(envios.destino(a.get("fornecedor"), a.get("ano"), a.get("mes"), a.get("parte"), int(a.get("id") or 0) or None))
+@app.get("/api/envios/lotes")
+@_val
+def api_envios_lotes(): return jsonify(envios.lotes(request.args.get("ano")))
+@app.post("/api/envios/lotes")
+@_val
+def api_envios_gerar(): return jsonify(envios.gerar(request.get_json(force=True) or {}, _quem()))
+@app.get("/api/envios/lotes/<int:lid>")
+@_val
+def api_envios_lote(lid): return jsonify(envios.lote(lid))
+@app.delete("/api/envios/lotes/<int:lid>")
+@_val
+def api_envios_descartar(lid): envios.descartar(lid); return jsonify(ok=True)
+@app.post("/api/envios/lotes/<int:lid>/enviado")
+@_val
+def api_envios_enviado(lid):
+    b = request.get_json(force=True, silent=True) or {}; return jsonify(envios.marcar_enviado(lid, b.get("data"), desfazer=bool(b.get("desfazer"))))
+@app.put("/api/envios/lotes/<int:lid>/corpos")
+@_val
+def api_envios_corpos(lid): return jsonify(envios.salvar_corpos(lid, (request.get_json(force=True) or {}).get("corpos")))
+@app.post("/api/envios/lotes/<int:lid>/pasta")
+@_val
+def api_envios_pasta(lid): envios.abrir_pasta(lid); return jsonify(ok=True)
+@app.get("/api/envios/lotes/<int:lid>/arquivo/<chave>")
+@_val
+def api_envios_arquivo(lid, chave):
+    p = envios.lote(lid)["arquivos"].get(chave)
+    if not p or not os.path.isfile(p) or not envios._dentro(p, envios.RAIZ): raise LookupError("Planilha não encontrada na pasta do lote.")
+    return send_file(p, as_attachment=True, download_name=os.path.basename(p))
+@app.get("/api/envios/fornecedores")
+@_val
+def api_envios_forn(): return jsonify(envios.fornecedores())
+@app.put("/api/envios/fornecedores/<path:sup>")
+@_val
+def api_envios_forn_salvar(sup): admin_only(); return jsonify(envios.salvar_fornecedor(sup, request.get_json(force=True) or {}))
+@app.get("/api/envios/acompanhamento")
+@_val
+def api_envios_acomp(): return jsonify(envios.acompanhamento())
+@app.put("/api/envios/acompanhamento/<int:sid>")
+@_val
+def api_envios_retorno(sid): envios.marcar_retorno(sid, request.get_json(force=True) or {}, _quem()); return jsonify(ok=True)
+
 # ---- Plotly servido localmente (pip install plotly) — sem CDN, funciona atrás do firewall da empresa ----
 @app.get("/vendor/plotly.min.js")
 def vendor_plotly():
@@ -690,7 +744,7 @@ def vendor_plotly():
 
 # ---- Servidor SQL: sincronização, status e histórico ----
 def _after_sync(result):
-    try: shipments.sync(); goals.ensure(); _aquecer()
+    try: shipments.sync(); goals.ensure(); envios.fotografar(); _aquecer()
     except Exception: pass
 @app.get("/api/pipeline/status")
 def api_pipe_status(): return jsonify(data_pipeline.status())
@@ -710,9 +764,10 @@ def api_pipe_runs():
 @app.get("/api/settings")
 def api_settings():
     admin_only(); return jsonify(only_description=rules.only_desc(), goal_valid_user=rules.valid_user(), goal_basis=rules.goal_basis(), leadtime_meta_dias=__import__("leadtime").meta_dias(), validacao_ia=rules.validacao_ia(),
-                                 eco_ia=eco.ia_ligada(), eco_time="\n".join(eco.time_eco()),
+                                 eco_ia=eco.ia_ligada(), eco_time="\n".join(eco.time_eco()), envio_time="\n".join(envios.time_envio()),
+                                 envio_meta_fob=envios.metas()["fob"], envio_meta_desenho=envios.metas()["desenho"], fornecedores=envios.fornecedores(),
                                  defaults={"only_description": "AMORTECEDOR", "goal_valid_user": "ITALOC", "goal_basis": "validacao", "leadtime_meta_dias": 180, "validacao_ia": False,
-                                           "eco_ia": True, "eco_time": "\n".join(eco.TIME_PADRAO)})
+                                           "eco_ia": True, "eco_time": "\n".join(eco.TIME_PADRAO), "envio_meta_fob": 30, "envio_meta_desenho": 45})
 @app.put("/api/settings")
 def api_settings_set():
     admin_only(); b = request.get_json(force=True) or {}; u = (auth.current_user() or {}).get("username")
@@ -738,9 +793,21 @@ def api_settings_set():
         ruins = [x for x in lst if not _re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", x)]
         if ruins: return jsonify(error=f"E-mail inválido no Time da ECO: {ruins[0]}"), 400
         rules.set_setting("eco_time", "\n".join(dict.fromkeys(lst)), u)
+    if "envio_time" in b:          # update 32: «Time do envio de amostra» = cópia dos 3 e-mails do lote
+        import re as _re
+        lst = [x.strip().lower() for x in _re.split(r"[\s,;]+", str(b["envio_time"] or "")) if x.strip()]
+        ruins = [x for x in lst if not _re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", x)]
+        if ruins: return jsonify(error=f"E-mail inválido no Time do envio de amostra: {ruins[0]}"), 400
+        rules.set_setting("envio_time", "\n".join(dict.fromkeys(lst)), u)
+    for k, nome in (("envio_meta_fob", "do FOB"), ("envio_meta_desenho", "do desenho")):          # update 32: metas do acompanhamento dos envios
+        if k in b:
+            try: v = int(float(b[k]))
+            except (TypeError, ValueError): v = 0
+            if not 1 <= v <= 365: return jsonify(error=f"Meta {nome} inválida (use de 1 a 365 dias)."), 400
+            rules.set_setting(k, str(v), u)
     db.rebuild_flags_view(); _memo.clear()
     return jsonify(only_description=rules.only_desc(), goal_valid_user=rules.valid_user(), goal_basis=rules.goal_basis(), leadtime_meta_dias=__import__("leadtime").meta_dias(), validacao_ia=rules.validacao_ia(),
-                   eco_ia=eco.ia_ligada(), eco_time="\n".join(eco.time_eco()))
+                   eco_ia=eco.ia_ligada(), eco_time="\n".join(eco.time_eco()), envio_time="\n".join(envios.time_envio()), envio_meta_fob=envios.metas()["fob"], envio_meta_desenho=envios.metas()["desenho"])
 
 # ---- Metas e validações ----
 @app.get("/api/goals")
