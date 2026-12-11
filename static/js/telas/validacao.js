@@ -70,7 +70,7 @@
     const imgPerfect = () => v.imagens.perfect_limpo ? "perfect_limpo" : "perfect";
     const PASSOS = ["Desenhos", "Família", "Medidas", "Revisão e aprovação"];
     /* update 29 · Q3: em DESENVOLVIMENTO o passo 1 é o projeto PERFECT + «Fotos e diferenças» (sem desenho do fornecedor) */
-    const des = () => v.kind === "des", fotos = () => v.dados.fotos || [], MAXF = 10;          // update 33 · Q7: até 10 fotos (era 6)
+    const des = () => v.kind === "des", fotos = () => v.dados.fotos || [], MAXF = 25;          // update 35: até 25 fotos (update 33: 10; antes 6)
     const pronto1 = () => v.imagens.perfect && (des() || v.imagens.fornecedor);
     const sub = i => { const c = conta(v.dados.linhas), nfo = fotos().length;
       return [!pronto1() ? "falta enviar" : des() ? `projeto${nfo ? `, ${nfo} foto${nfo === 1 ? "" : "s"}` : ""}` : v.dados.mascara.length ? "máscara limpa" : "PERFECT e fornecedor", FAM(v.family) || "modelo F-008",
@@ -111,17 +111,17 @@
 
     /* ---------- passo 1: desenhos ---------- */
     const passo1 = () => `<div class="psd-vdois">
-      <section><h3>${des() ? "Projeto PERFECT" : "Desenho PERFECT"}</h3><p class="psd-vsub">Vai no F-008 em «Drawing image and/or picture of OEM/Reference»${des() ? ", com os números das medidas" : ""}</p>
+      <section><h3>${des() ? "Projeto PERFECT" : "Desenho PERFECT"}</h3><p class="psd-vsub">${des() ? "Recebe os números das medidas; no F-008 vai só na aba de damping" : "Vai no F-008 em «Drawing image and/or picture of OEM/Reference»"}</p>
         ${v.imagens.perfect ? `${ro() ? "" : `<div class="psd-ferr"><span class="psd-ferr-dica">${ico("square-dashed", "sm")}Arraste para selecionar</span>
             <button type="button" class="psd-btn sm" data-m="apagar" title="Delete">${ico("eraser", "sm")}Apagar seleção</button><button type="button" class="psd-btn sm" data-m="manter">${ico("crop", "sm")}Manter só a seleção</button>
             <button type="button" class="psd-btn sm" data-m="desfazer" ${v.dados.mascara.length ? "" : "disabled"}>${ico("rotate-ccw", "sm")}Desfazer</button><span class="ml-auto">${trocar("perfect")}</span></div>`}
           <div class="psd-papel psd-masc" id="vpm" tabindex="0" aria-label="Desenho PERFECT: arraste para selecionar a área da máscara"><canvas></canvas><div class="psd-sel" hidden></div></div>` : drop("perfect", "o desenho PERFECT")}</section>
-      ${des() ? `<section><h3>Fotos e diferenças <span class="psd-vsub-n">${nf(fotos().length)} de ${MAXF}</span></h3><p class="psd-vsub">Vão no F-008 em «Drawing image and/or Sample received», em grade</p>
+      ${des() ? `<section><h3>Fotos e diferenças <span class="psd-vsub-n">${nf(fotos().length)} de ${MAXF}</span></h3><p class="psd-vsub">Vão no F-008 em «Drawing image and/or picture of OEM/Reference», em grade</p>
         <div class="psd-vfotos">${fotos().map((f, k) => `<div class="psd-vfoto"><img alt="Foto ${k + 1}" src="/api/validacao/${vid}/img/foto_${f.n}.png?tela=1&u=${f.n}"><span class="n">${k + 1}</span>
             ${ro() ? (f.legenda ? `<span class="leg">${esc(f.legenda)}</span>` : "") : `<button type="button" class="x" data-ftira="${f.n}" aria-label="Tirar a foto ${k + 1}" title="Tirar a foto">${ico("x", "sm")}</button><input data-fleg="${f.n}" value="${esc(f.legenda || "")}" maxlength="80" placeholder="Legenda (opcional)" aria-label="Legenda da foto ${k + 1}">`}</div>`).join("")}
           ${ro() || fotos().length >= MAXF ? "" : `<label class="psd-drop" data-fdrop>${ico("image", "lg")}<b>Soltar fotos aqui</b><span>ou Ctrl+V; cabem mais ${MAXF - fotos().length}</span><input type="file" accept=".png,.jpg,.jpeg,.bmp,.webp" multiple data-fup hidden></label>`}</div>
         ${ro() && !fotos().length ? empty("Sem fotos.") : ""}
-        <div class="psd-vforn-des"><div class="psd-rot">Desenho do fornecedor (opcional)</div>
+        <div class="psd-vforn-des"><div class="psd-rot">Desenho do fornecedor (opcional) · vai no F-008 em «Drawing image and/or Sample received»</div>
           ${v.imagens.fornecedor ? `<div class="psd-ferr">${ico("file", "sm")}<span>${esc(v.supplier_name || "Desenho enviado")}</span><span class="ml-auto">${trocar("fornecedor")}</span></div>`
             : ro() ? `<p class="psd-vsub">Sem desenho do fornecedor.</p>` : `<label class="psd-drop psd-drop-p" data-drop="fornecedor">${ico("upload", "sm")}<b>Enviar o desenho do fornecedor</b><span>Vai para Desenhos e para a pasta VALIDAÇÃO ao aprovar; PDF, PNG ou JPG</span><input type="file" accept=".pdf,.png,.jpg,.jpeg,.bmp,.webp" data-up="fornecedor" hidden></label>`}</div>`
       : `<section><h3>Desenho do fornecedor</h3><p class="psd-vsub">Vai no F-008 em «Drawing image and/or Sample received»</p>

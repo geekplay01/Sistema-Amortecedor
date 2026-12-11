@@ -185,8 +185,9 @@ Um cartão (`.psd-banc`): cabeçalho com o código, a descrição e os dados do 
 - **F-008 (update 14)**: os números no desenho do fornecedor mantêm o desenho do modelo (quadrado branco, borda vermelha, número vermelho em negrito),
   mas pequenos para não cobrir as cotas: caixa do Excel com ~1,3 % da largura da imagem (mín. 8 pt), número ≥ 6 pt, borda 0,75 pt; na imagem pintada
   (sem Excel) ~0,9 % da largura (mín. 14 px). Ficam logo acima do ponto marcado (ou abaixo, sem espaço em cima).
-- **F-008 da Desenvolvimento com desenho do fornecedor (update 34 · Q8):** embaixo (A37:R57) o desenho do fornecedor inteiro, sem números; em cima (S10:AJ34)
-  uma imagem só: projeto PERFECT numerado à esquerda (~60 % da largura) e as fotos em 2 colunas à direita (`_perfect_e_fotos`). Sem desenho do fornecedor, fica como antes.
+- **F-008 da Desenvolvimento (update 35, substitui o update 34 · Q8):** em cima (S10:AJ34, «picture of OEM/Reference») sempre as fotos; embaixo (A37:R57, «Sample
+  received») sempre o desenho do fornecedor inteiro, sem números, ou vazio. O projeto PERFECT não entra na 1ª aba. Grade das fotos (`_grade_fotos`): as colunas que
+  deixam as fotos maiores na proporção da região (até 25: 25 fotos = 7 × 4 no quadro de cima, 7 = 4 × 2), cada foto centrada na célula, legenda embaixo.
 - **Sobrepor** (`.psd-vsob`, tela inteira): PERFECT em vermelho `--sob-p`, fornecedor em azul `--sob-f`, coincidência escura `--sob-e` (cores do desenho,
   iguais nos dois temas), legenda no topo; arrastar move e a roda muda o tamanho do desenho do fornecedor.
 - **Item com mola** no passo 2: chave liga/desliga `.psd-switch` (rótulo em negrito + linha de apoio).

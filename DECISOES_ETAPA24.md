@@ -939,3 +939,12 @@ Decisões (aceitas em bloco, «Aceito todas»):
 - [x] F-008 DES com desenho do fornecedor: A37:R57 = fornecedor inteiro; S10:AJ34 = `_perfect_e_fotos`. test_validacao `test_update34_f008_des_e_curvas`.
 - [x] REGRAS §17/§18, DESIGN §6.4c/§6.4o/§6.6, `regras_telas.py`.
 
+### Update 35: F-008 da Desenvolvimento com as regiões fixas e até 25 fotos (pedido de 11/12/2026)
+
+Pedido: «Drawing image and/or Sample received» é sempre o dado do fornecedor e «Drawing image and/or picture of OEM/Reference» sempre as fotos; até 25 fotos.
+Fato: no modelo, S8 = «picture of OEM/Reference» (região S10:AJ34) e A35 = «Sample received» (A37:R57). O update 34 punha o PERFECT numerado + fotos em S10 e,
+sem fornecedor, as fotos em A37; a tela dizia o mesmo. Decisões (perguntas aceitas): o PERFECT sai da 1ª aba (fica na aba de damping); sem desenho do fornecedor
+A37 fica vazio; grade automática (as colunas que deixam as fotos maiores).
+- [x] `_montar_f008` (DES): fotos em S10:AJ34, fornecedor em A37:R57; `_perfect_e_fotos` removida; `_grade_fotos` automática; `MAX_FOTOS` 25 (tela `MAXF` 25).
+- [x] Textos da bancada (passo 1), REGRAS §18, DESIGN §6.4c, `regras_telas.py`; test_validacao (25 fotos, 2 imagens sem fornecedor, 3 com).
+

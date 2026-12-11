@@ -25,7 +25,7 @@ G_RAIZ = os.environ.get("PSD_REDES_DIR") or (G_REAL if _BANCO_REAL else os.path.
 # update 29 · Q5: DESENVOLVIMENTO vai para a pasta do projeto («<nº>- <código>\VALIDAÇÃO»), para qualquer fornecedor
 G_DES_REAL = r"G:\Drives compartilhados\DESENVOLVIMENTO\EQUIPE\ITALO CUELLAS\Amortecedores\DESENVOLVIMENTO\1 - Projetos e validacoes"
 G_DES_RAIZ = os.environ.get("PSD_DES_DIR") or (G_DES_REAL if _BANCO_REAL else os.path.join(db.DATA_DIR, "desenvolvimento"))
-MAX_FOTOS = 10          # update 33 · Q7 (era 6)
+MAX_FOTOS = 25          # update 35 (era 10; update 33 · Q7: era 6)
 G_FORNECEDORES = ("ZS", "EWIN", "XGM")          # só estes têm pasta de controle; a comparação ignora hífen e espaço (E-WIN = EWIN)
 KINDS = {"rd": "REDESENVOLVIMENTO", "des": "DESENVOLVIMENTO"}
 STATUS = {"andamento": "Em andamento", "aprovada": "Aprovada", "reprovada": "Reprovada"}
@@ -728,13 +728,15 @@ def _regiao_px(ws, faixa):
     c1, r1, c2, r2 = range_boundaries(faixa)
     return sum(_px_coluna(ws, get_column_letter(c)) for c in range(c1, c2 + 1)) - 12, sum(_px_linha(ws, r) for r in range(r1, r2 + 1)) - 12
 
-def _grade_fotos(fotos, W, H, cols=None):
-    """Update 29 · Q4: as fotos numa imagem só, na proporção da região: 1 inteira, 2 lado a lado, 3–4 em 2×2, 5–6 em 3×2 (update 33: 7–8 em 4×2,
-    9–10 em 5×2). Cada foto mantém a proporção, centrada na sua célula, com a legenda (opcional) embaixo. `cols` fixa as colunas (update 34: 2, ao lado
-    do projeto PERFECT)."""
+def _grade_fotos(fotos, W, H):
+    """As fotos numa imagem só, na proporção da região. Update 35: grade automática, as colunas que deixam as fotos maiores (até 25: 25 = 5 × 5,
+    12 = 4 × 3 num quadro deitado). Cada foto mantém a proporção, centrada na sua célula, com a legenda (opcional) embaixo."""
     from PIL import Image, ImageDraw
-    n = len(fotos); cols, rows = ((min(cols, n), -(-n // cols)) if cols else (1, 1) if n == 1 else (2, 1) if n == 2 else ((n + 1) // 2, 2))
-    k = 2400 / max(W, 1); W, H = round(W * k), round(H * k)
+    n = len(fotos); k = 2400 / max(W, 1); W, H = round(W * k), round(H * k)
+    def lado(c):          # escala de uma foto média nessa grade
+        r = -(-n // c); cw, ch = W / c, H / r
+        return sum(min(cw / im.width, ch * 0.88 / im.height) for im, _l in fotos)
+    cols = max(range(1, n + 1), key=lado); rows = -(-n // cols)
     tela = Image.new("RGB", (W, H), (255, 255, 255)); dr = ImageDraw.Draw(tela)
     gap = round(W * 0.012); cw, ch = (W - gap * (cols + 1)) / cols, (H - gap * (rows + 1)) / rows
     tam = max(16, round(min(ch * 0.055, cw * 0.05))); ft = _fonte(tam)
@@ -889,17 +891,6 @@ def _cor_conclusao(ws, ok, nok):
         manter = [r for r in regras if r.dxf and r.dxf.fill and r.dxf.fill.bgColor is not None and r.dxf.fill.bgColor.rgb == cor]
         if manter: regras[:] = manter
 
-def _perfect_e_fotos(ip, fotos, W, H):
-    """Update 34 · Q8: uma imagem na proporção da região de cima do F-008: projeto PERFECT (numerado) à esquerda e as fotos em 2 colunas à direita."""
-    from PIL import Image
-    if not fotos: return ip
-    k = 2400 / max(W, 1); W, H = round(W * k), round(H * k); tela = Image.new("RGB", (W, H), (255, 255, 255))
-    gap = round(W * 0.012); wl = round(W * (0.58 if len(fotos) > 2 else 0.64)) - gap; wr = W - wl - 3 * gap
-    e = min(wl / ip.width, (H - 2 * gap) / ip.height); w, h = max(1, round(ip.width * e)), max(1, round(ip.height * e))
-    tela.paste(ip.resize((w, h), Image.LANCZOS), (gap + (wl - w) // 2, (H - h) // 2))
-    tela.paste(_grade_fotos(fotos, wr, H - 2 * gap, cols=2 if len(fotos) > 1 else 1).resize((wr, H - 2 * gap), Image.LANCZOS), (wl + 2 * gap, gap))
-    return tela
-
 def _recortar(img, r):
     """Recorte [x, y, w, h] em fração (a tabela de damping do desenho); sem recorte, a imagem inteira."""
     if not r: return img
@@ -1013,15 +1004,14 @@ def _montar_f008(modelo, v, d, decisao, pp, pf, xlsx, caixas):
         if m: dmp.cell(r, 13).value = m          # update 12: Ap do damping decidido à mão (coluna M)
     with Image.open(pp) as im: ip = im.convert("RGB"); ip.load()
     rec = d.get("recorte") or {}
-    if v.get("kind") == "des":          # update 29 · Q4: números no projeto PERFECT; fotos na região do fornecedor; aba de damping sem imagem do fornecedor
+    if v.get("kind") == "des":          # update 29 · Q4 / update 35: 1ª aba com fotos e desenho do fornecedor; aba de damping só com o PERFECT
         fotos = _fotos(v["id"], d)
-        if pf:          # update 34 · Q8: com desenho do fornecedor, ele vai inteiro embaixo; em cima, o projeto PERFECT numerado à esquerda e as fotos à direita
+        # update 35: «picture of OEM/Reference» (S10:AJ34) = sempre as fotos; «Sample received» (A37:R57) = sempre o desenho do fornecedor, inteiro
+        # (sem ele, vazio); o projeto PERFECT sai da 1ª aba e fica só na aba de damping
+        if fotos: _por_imagem(ws, _grade_fotos(fotos, *_regiao_px(ws, "S10:AJ34")), "S10:AJ34")
+        if pf:
             with Image.open(pf) as im: fr = im.convert("RGB"); fr.load()
-            _por_imagem(ws, _perfect_e_fotos(marcar(pp, d["linhas"], "pp"), fotos, *_regiao_px(ws, "S10:AJ34")), "S10:AJ34")
             _por_imagem(ws, fr, "A37:R57")
-        else:
-            _por_imagem(ws, marcar(pp, d["linhas"], "pp"), "S10:AJ34")
-            if fotos: _por_imagem(ws, _grade_fotos(fotos, *_regiao_px(ws, "A37:R57")), "A37:R57")
         _por_imagem(dmp, _recortar(ip, rec.get("pp")), "R11:AI25")
         fd = _arquivo(v["id"], "foto_damping.png")          # update 33 · Q8: a foto do ensaio de damping no lugar que em R-D é do desenho do fornecedor
         if fd:
