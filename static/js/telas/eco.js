@@ -15,7 +15,7 @@
   const rv = r => r == null || r === "" ? "–" : String(r).padStart(2, "0");
   const chave = t => String(t || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
   const fornArq = f => chave(f) === "EWIN" ? "EWIN" : String(f || "").replace(/[\\/:*?"<>|]+/g, " ").trim().toUpperCase();
-  const nomeAnexo = (code, forn, fc, rev, ext) => [String(code || "").toUpperCase(), fornArq(forn), String(fc || "").toUpperCase(), rev != null && rev !== "" ? "REV." + rv(rev) : ""].filter(Boolean).join(" - ") + ext;
+  const nomeAnexo = (code, forn, fc, rev, ext, pre = "") => [pre, String(code || "").toUpperCase(),          /* update 33: DES/RED na frente (E.prefixos, do servidor) */ fornArq(forn), String(fc || "").toUpperCase(), rev != null && rev !== "" ? "REV." + rv(rev) : ""].filter(Boolean).join(" - ") + ext;
   const saud = () => { const h = new Date().getHours(); return h < 12 ? "Bom dia" : h < 18 ? "Boa tarde" : "Boa noite"; };
   const meioFrase = t => { t = String(t || "").trim(); return t.length > 1 && /\p{Lu}/u.test(t[0]) && !/\p{Lu}/u.test(t[1]) ? t[0].toLowerCase() + t.slice(1) : t; };
   const corpoPadrao = r => `${saud()}, Douglas!\n\nEspero que estejam bem!\n\nSegue a ECO para aprovação diante da ${meioFrase(r) || "<resumo>"}.\n\nFico à disposição e no aguardo para seguir os próximos passos.\n\nDesde já agradeço!`;
@@ -379,10 +379,10 @@
 
   /* ---------- saída: arquivos, e-mail e o botão ---------- */
   const anexosPrev = () => { const d = D(), out = [];
-    d.pares.forEach((p, n) => { const it = itensCod()[n] || itensCod()[0]; if (!it) return; const code = it.code_novo || it.code;
+    d.pares.forEach((p, n) => { const it = itensCod()[n] || itensCod()[0]; if (!it) return; const code = it.code_novo || it.code, pre = (E.prefixos || {})[it.code] || "";
       if (p.proposto.nome) { const mk = marcadoNo(n, "proposto");
-        out.push([nomeAnexo(code, d.fornecedor, p.proposto.forn_code || it.forn_novo, it.rev_nova, mk ? ".png" : p.proposto.ext || ".pdf"), (mk ? "novo, com a medida marcada" : "novo") + (d.subir ? "; o limpo sobe para Desenhos" : "")]); }
-      if (p.atual.nome) { const mk = marcadoNo(n, "atual"); out.push([nomeAnexo(code, d.fornecedor, p.atual.forn_code || it.forn_atual, it.rev_atual, mk ? ".png" : p.atual.ext || ".pdf"), mk ? "anterior, com a medida marcada" : "anterior"]); } });
+        out.push([nomeAnexo(code, d.fornecedor, p.proposto.forn_code || it.forn_novo, it.rev_nova, mk ? ".png" : p.proposto.ext || ".pdf", pre), (mk ? "novo, com a medida marcada" : "novo") + (d.subir ? "; o limpo sobe para Desenhos" : "")]); }
+      if (p.atual.nome) { const mk = marcadoNo(n, "atual"); out.push([nomeAnexo(code, d.fornecedor, p.atual.forn_code || it.forn_atual, it.rev_atual, mk ? ".png" : p.atual.ext || ".pdf", pre), mk ? "anterior, com a medida marcada" : "anterior"]); } });
     return out; };
   const arqHtml = () => { const gerada = ro(), ext = n => esc((n.split(".").pop() || "").toUpperCase());
     const arqG = t => gerada && E[t] ? `<a class="psd-eco-arq" href="/api/eco/${E.id}/arquivo/${t}" target="_blank" rel="noopener"><span class="ex ${t}">${t.toUpperCase()}</span><span class="nm">${esc(E[t])}</span>${ico("external-link", "sm")}</a>`

@@ -195,10 +195,26 @@ def nome_eco(e):
     partes.append(f"REV.{_rev2(i0.get('rev_nova')) or '00'}")
     return " - ".join(partes)
 
-def nome_anexo(code, forn, forn_code, rev, ext):
-    """Desenho para o e-mail: «AMD0128 - EWIN - DYF51676 - REV.05.pdf»."""
-    partes = [_seguro(code).upper(), forn_arquivo(forn)] + ([_seguro(forn_code).upper()] if forn_code else []) + ([f"REV.{_rev2(rev)}"] if _rev2(rev) else [])
+def nome_anexo(code, forn, forn_code, rev, ext, prefixo=""):
+    """Desenho para o e-mail e para Desenhos: «RED - AMD0128 - EWIN - DYF51676 - REV.05.pdf» (update 33 · Q5: com DES/RED na frente)."""
+    partes = [prefixo, _seguro(code).upper(), forn_arquivo(forn)] + ([_seguro(forn_code).upper()] if forn_code else []) + ([f"REV.{_rev2(rev)}"] if _rev2(rev) else [])
     return " - ".join(p for p in partes if p) + ext
+
+def prefixo_origem(code, fornecedor=""):
+    """Update 33 · Q4: DES ou RED no nome do desenho da ECO. Vale a origem (Desenhos) do desenho vigente do fornecedor ou, sem ele, do desenho mais
+    recente do código; sem origem, o tipo do código em DES/R-D (DESENVOLVIMENTO → DES); sem nada, RED (a ECO altera um desenho que já existe)."""
+    import drawings, kinds
+    code = (code or "").strip().upper()
+    if not code: return "RED"
+    vig = _desenho_vigente(code, fornecedor) if fornecedor else None
+    ids = [vig["id"]] if vig else [f["id"] for f in drawings._rows_for(code)]
+    o = next((r["origin"] for i in ids for r in [q1("SELECT origin FROM drawing_files WHERE id=?", (i,))] if r and r["origin"]), None)
+    if not o:          # o mesmo código pode estar em DES com um fornecedor e em R-D com outro: vale a linha do fornecedor da ECO; sem ela, só se todas concordam
+        tipos = [(kinds.normalize_kind(r["suggestion"]), _chave(r["supplier"])) for r in q("SELECT suggestion, supplier FROM rd_projects WHERE upper(code)=?", (code,))]
+        tipos = [t for t in tipos if t[0]]
+        meus = [k for k, f in tipos if fornecedor and f == _chave(fornecedor)] or ([k for k, _ in tipos] if len({k for k, _ in tipos}) == 1 else [])
+        o = meus[0] if meus else None
+    return "DES" if o == kinds.DES else "RED"
 
 # ---------------- dados do item ----------------
 def _forn(nome, longo=""):
@@ -335,6 +351,7 @@ def obter(eid):
     e["falta"] = pendencias(e); e["email"] = email(e) if e["status"] != "rascunho" else None
     e["situacao"] = situacao(e["status"], d); e["situacao_label"] = SITUACOES[e["situacao"]]
     e["pasta_rel"] = _rel(e["pasta"]) if e.get("pasta") else None
+    e["prefixos"] = {i["code"]: prefixo_origem(i["code"], d.get("fornecedor")) for i in d["itens"] if i.get("code")}          # update 33: DES/RED da prévia dos anexos
     return e
 
 _CAMPOS = ("numero", "prioridade", "elaborador", "revisor", "fornecedor", "descricao", "resumo", "overview", "production", "stock", "ultimo_pedido", "ultimo_pedido_data", "subir", "corpo",
@@ -923,7 +940,8 @@ def _anexos(eid, e, pdf):
             orig = next(iter(glob.glob(os.path.join(DIR, str(eid), f"par{n}_{lado}_original.*"))), None)
             if not orig or not p[lado]["nome"]: continue
             if _marcas(d, n, lado): orig = _png_marcado(eid, d, n, lado)          # com regiões marcadas, o anexo vai em PNG marcado
-            nome = nome_anexo(it.get("code_novo") or it["code"], d["fornecedor"], fc, rev, os.path.splitext(orig)[1].lower())
+            code = it.get("code_novo") or it["code"]
+            nome = nome_anexo(code, d["fornecedor"], fc, rev, os.path.splitext(orig)[1].lower(), prefixo_origem(it["code"], d["fornecedor"]))
             if nome in nomes: nome = os.path.splitext(nome)[0] + f" ({n + 1})" + os.path.splitext(nome)[1]
             shutil.copy2(orig, os.path.join(pasta, nome)); nomes.append(nome)
     if pdf and os.path.isfile(pdf): shutil.copy2(pdf, os.path.join(pasta, os.path.basename(pdf))); nomes.append(os.path.basename(pdf))
@@ -937,7 +955,7 @@ def _subir(eid, e):
         orig = next(iter(glob.glob(os.path.join(DIR, str(eid), f"par{n}_proposto_original.*"))), None)
         if not orig or not p["proposto"]["nome"]: continue
         it = its[n] if n < len(its) else its[0]; code = it.get("code_novo") or it["code"]
-        nome = nome_anexo(code, d["fornecedor"], p["proposto"]["forn_code"] or it["forn_novo"], it["rev_nova"], os.path.splitext(orig)[1].lower())
+        nome = nome_anexo(code, d["fornecedor"], p["proposto"]["forn_code"] or it["forn_novo"], it["rev_nova"], os.path.splitext(orig)[1].lower(), prefixo_origem(it["code"], d["fornecedor"]))
         tmp = os.path.join(drawings.TMP, "eco_" + uuid.uuid4().hex); os.makedirs(tmp, exist_ok=True)
         try:
             cp = os.path.join(tmp, drawings._safe(nome)); shutil.copy2(orig, cp)

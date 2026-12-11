@@ -81,12 +81,12 @@ class Bancada(unittest.TestCase):
         with self.assertRaises(ValueError): V.foto(V.criar("rd", "AMD0100"), _Arq("f.png", _png()))          # fotos só em DES
         vid = V.criar("des", "AMD2501"); V.salvar(vid, {"family": "ESTRUTURAL", "supplier": "EWIN"})
         V.desenho(vid, "perfect", _Arq("PROJETO.png", _png()))
-        for k in range(6): V.foto(vid, _Arq(f"f{k}.jpg", _png((k * 30, 0, 0), (400, 300 + k * 40))))
-        with self.assertRaises(ValueError): V.foto(vid, _Arq("f7.png", _png()))          # até 6
+        for k in range(10): V.foto(vid, _Arq(f"f{k}.jpg", _png((k * 20, 0, 0), (400, 300 + k * 20))))
+        with self.assertRaises(ValueError): V.foto(vid, _Arq("f11.png", _png()))          # até 10 (update 33; eram 6)
         v = V.salvar(vid, {"fotos": [{"n": 3, "legenda": " Olhal maior "}, {"n": 1}, {"n": 2}]})          # ordem e legenda; 4 a 6 saem com o arquivo
         self.assertEqual([(f["n"], f["legenda"]) for f in v["dados"]["fotos"]], [(3, "Olhal maior"), (1, ""), (2, "")])
         self.assertIsNone(V.imagem(vid, "foto_5")); self.assertTrue(V.imagem(vid, "foto_3", tela=True))
-        self.assertEqual(V.foto(vid, _Arq("colada.png", _png()))["dados"]["fotos"][-1]["n"], 7)          # o número não se repete (cache do navegador)
+        self.assertEqual(V.foto(vid, _Arq("colada.png", _png()))["dados"]["fotos"][-1]["n"], 11)          # o número não se repete (cache do navegador)
         # leitura pelo Claude: só o projeto PERFECT; o valor do fornecedor digitado fica
         ls = V.obter(vid)["dados"]["linhas"]; ls[1].update(f="400"); V.salvar(vid, {"linhas": ls})
         resp = {"medidas": [{"nome": "LMIN", "perfect": {"valor": "401", "tol_mais": "2", "tol_menos": "2", "x": 0.4, "y": 0.2}, "fornecedor": {"valor": "", "tol_mais": "", "tol_menos": "", "x": -1, "y": -1}, "observacao": ""}],
@@ -115,6 +115,52 @@ class Bancada(unittest.TestCase):
         from PIL import Image
         g = V._grade_fotos([(Image.new("RGB", (400, 300), (200, 0, 0)), "uma legenda bem comprida que não cabe na célula" * 3)] * 5, 1200, 600)
         self.assertEqual(g.size, (2400, 1200)); self.assertEqual(g.getpixel((2399, 1199)), (255, 255, 255))
+        g = V._grade_fotos([(Image.new("RGB", (400, 300), (200, 0, 0)), "")] * 10, 1200, 600)          # update 33: 10 fotos = 5 × 2
+        self.assertEqual([g.getpixel((round(2400 * (k + 0.5) / 5), 300))[1] for k in range(5)], [0] * 5)          # uma foto no meio de cada uma das 5 colunas
+
+    def test_update33_desenho_do_fornecedor_em_des_carimbo_e_foto_damping(self):
+        """Update 33: em DES o desenho do fornecedor (opcional) vai para Desenhos e para a pasta VALIDAÇÃO como «DES - <cód> - <forn> - <cód forn> - REV.rr»,
+        com a revisão real de Desenhos; fornecedor e código lidos no carimbo entram só no campo vazio e o digitado fica; a foto do damping vai para A28:Q48."""
+        import validacao as V, drawings, openpyxl
+        with self.db.session() as c:
+            c.execute("INSERT INTO rd_projects(code,suggestion,description,status) VALUES('AMD2600','DESENVOLVIMENTO','AMORTECEDOR DIANT.','EM DESENVOLVIMENTO')")
+        up = os.path.join(self.tmp, "up"); os.makedirs(up)
+        for rev in (0, 1):          # Desenhos já tem a REV.00 e a REV.01 do item: o aprovado entra como REV.02
+            pa = os.path.join(up, f"AMD2600 REV{rev}.png")
+            with open(pa, "wb") as fh: fh.write(_png((rev * 90, 0, 0)))
+            drawings.apply({"kind": "desenho", "files": [{"name": os.path.basename(pa), "path": pa, "source": "teste", "folder": ""}]}, {"0": {"codes": "AMD2600", "rev": str(rev)}})
+        os.makedirs(V.G_DES_RAIZ)
+        vid = V.criar("des", "AMD2600"); V.salvar(vid, {"family": "ESTRUTURAL"})
+        V.desenho(vid, "perfect", _Arq("PROJETO.png", _png())); V.desenho(vid, "fornecedor", _Arq("desenho.png", _png((90, 90, 90))))
+        self.assertIsNone(V.obter(vid)["supplier"])
+        resp = {"medidas": [], "damping": {"perfect": {"pf": [""] * 5, "py": [""] * 5}, "fornecedor": {"pf": [""] * 5, "py": [""] * 5}},
+                "carimbo": {"fornecedor": "NINGBO E-WIN AUTO PARTS", "codigo_fornecedor": "dq50001"}}
+        with mock.patch.object(V, "ia_disponivel", return_value={"ok": True, "motivo": ""}), mock.patch.object(V, "_chamar_claude", return_value=resp) as chamada:
+            v = V.ler(vid)
+        self.assertEqual(len(chamada.call_args[0][0]), 2)          # o desenho do fornecedor vai junto, só para o carimbo
+        self.assertEqual((v["supplier"], v["supplier_code"], v["dados"]["origem_forn"]), ("E-WIN", "DQ50001", {"supplier": "carimbo", "supplier_code": "carimbo"}))
+        V.salvar(vid, {"supplier_code": "DQ50001-A"})          # digitado: o nome do arquivo não troca o código, mas troca o fornecedor lido
+        v = V.desenho(vid, "fornecedor", _Arq("RED - AMD2600 - ZS - DQ77 - REV.03.png", _png((90, 90, 90))))
+        self.assertEqual((v["supplier"], v["supplier_code"], v["nome_desenho"]), ("ZS", "DQ50001-A", "DES - AMD2600 - ZS - DQ50001-A - REV.02"))
+        self.assertEqual(V.nome_desenho({"kind": "des", "code": "AMD2600", "supplier": "ZS", "supplier_code": None}, ".pdf", 2), "DES - AMD2600 - ZS - REV.02.pdf")          # sem código: o trecho sai
+        # foto do damping: só DES; tirar apaga; a nova entra na aba DampingForce em A28:Q48
+        with self.assertRaises(ValueError): V.foto_damping(V.criar("rd", "AMD0100"), _Arq("d.png", _png()))
+        V.foto_damping(vid, _Arq("ensaio.jpg", _png((0, 0, 200), (600, 400)))); self.assertTrue(V.obter(vid)["imagens"]["foto_damping"])
+        V.salvar(vid, {"foto_damping": None}); self.assertFalse(V.obter(vid)["imagens"]["foto_damping"])
+        V.foto_damping(vid, _Arq("ensaio2.png", _png((0, 0, 200), (600, 400)))); self.assertTrue(V.imagem(vid, "foto_damping", tela=True))
+        ls = V.obter(vid)["dados"]["linhas"]; ls[0].update(p="500", f="500", conferida=True); V.salvar(vid, {"linhas": ls})
+        v = V.gerar(vid, "aprovada", by="teste", pdf=False); nome = "DES - AMD2600 - ZS - DQ50001-A - REV.02.png"
+        c = self.db.conn()
+        try: f = c.execute("SELECT filename, origin, rev_num, source FROM drawing_files WHERE id=?", (v["drawing_file_id"],)).fetchone()
+        finally: c.close()
+        self.assertEqual(tuple(f), (nome, "DESENVOLVIMENTO", 2, "Validação"))
+        self.assertEqual(v["nome_desenho"], os.path.splitext(nome)[0] + ".png")
+        pg = v["pasta_g"]; self.assertEqual((pg["caminho"], [a["nome"] for a in pg["arquivos"]]), (os.path.join(V.G_DES_RAIZ, "1- AMD2600", "VALIDAÇÃO"), [v["xlsx"], nome]))
+        dm = openpyxl.load_workbook(V.arquivo_gerado(vid, "xlsx")[0]).worksheets[1]
+        self.assertEqual(len(dm._images), 3)          # logo + projeto + foto do damping
+        self.assertTrue(any((i.anchor._from.col, i.anchor._from.row) == (0, 27) for i in dm._images))
+        n = V.obter(V.nova(vid)); self.assertTrue(n["imagens"]["foto_damping"]); self.assertIsNone(n["dados"].get("desenho_nome"))
+        self.assertEqual(n["nome_desenho"], "DES - AMD2600 - ZS - DQ50001-A - REV.03")          # a próxima revisão de Desenhos
 
     def test_fluxo_completo(self):
         import validacao as V, openpyxl

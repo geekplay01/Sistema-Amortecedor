@@ -564,6 +564,12 @@ def api_val_foto(vid):
     f = request.files.get("file")
     if not f: raise ValueError("Escolha a foto.")
     return jsonify(validacao.foto(vid, f))
+@app.post("/api/validacao/<int:vid>/foto-damping")          # update 33: foto do ensaio de damping force (desenvolvimento)
+@_val
+def api_val_foto_damping(vid):
+    f = request.files.get("file")
+    if not f: raise ValueError("Escolha a foto.")
+    return jsonify(validacao.foto_damping(vid, f))
 @app.get("/api/validacao/<int:vid>/img/<nome>.png")
 def api_val_img(vid, nome):
     tela = request.args.get("tela") == "1"; p = validacao.imagem(vid, nome, tela)

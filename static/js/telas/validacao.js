@@ -70,7 +70,7 @@
     const imgPerfect = () => v.imagens.perfect_limpo ? "perfect_limpo" : "perfect";
     const PASSOS = ["Desenhos", "Família", "Medidas", "Revisão e aprovação"];
     /* update 29 · Q3: em DESENVOLVIMENTO o passo 1 é o projeto PERFECT + «Fotos e diferenças» (sem desenho do fornecedor) */
-    const des = () => v.kind === "des", fotos = () => v.dados.fotos || [];
+    const des = () => v.kind === "des", fotos = () => v.dados.fotos || [], MAXF = 10;          // update 33 · Q7: até 10 fotos (era 6)
     const pronto1 = () => v.imagens.perfect && (des() || v.imagens.fornecedor);
     const sub = i => { const c = conta(v.dados.linhas), nfo = fotos().length;
       return [!pronto1() ? "falta enviar" : des() ? `projeto${nfo ? `, ${nfo} foto${nfo === 1 ? "" : "s"}` : ""}` : v.dados.mascara.length ? "máscara limpa" : "PERFECT e fornecedor", FAM(v.family) || "modelo F-008",
@@ -116,21 +116,28 @@
             <button type="button" class="psd-btn sm" data-m="apagar" title="Delete">${ico("eraser", "sm")}Apagar seleção</button><button type="button" class="psd-btn sm" data-m="manter">${ico("crop", "sm")}Manter só a seleção</button>
             <button type="button" class="psd-btn sm" data-m="desfazer" ${v.dados.mascara.length ? "" : "disabled"}>${ico("rotate-ccw", "sm")}Desfazer</button><span class="ml-auto">${trocar("perfect")}</span></div>`}
           <div class="psd-papel psd-masc" id="vpm" tabindex="0" aria-label="Desenho PERFECT: arraste para selecionar a área da máscara"><canvas></canvas><div class="psd-sel" hidden></div></div>` : drop("perfect", "o desenho PERFECT")}</section>
-      ${des() ? `<section><h3>Fotos e diferenças <span class="psd-vsub-n">${nf(fotos().length)} de 6</span></h3><p class="psd-vsub">Vão no F-008 em «Drawing image and/or Sample received», em grade</p>
+      ${des() ? `<section><h3>Fotos e diferenças <span class="psd-vsub-n">${nf(fotos().length)} de ${MAXF}</span></h3><p class="psd-vsub">Vão no F-008 em «Drawing image and/or Sample received», em grade</p>
         <div class="psd-vfotos">${fotos().map((f, k) => `<div class="psd-vfoto"><img alt="Foto ${k + 1}" src="/api/validacao/${vid}/img/foto_${f.n}.png?tela=1&u=${f.n}"><span class="n">${k + 1}</span>
             ${ro() ? (f.legenda ? `<span class="leg">${esc(f.legenda)}</span>` : "") : `<button type="button" class="x" data-ftira="${f.n}" aria-label="Tirar a foto ${k + 1}" title="Tirar a foto">${ico("x", "sm")}</button><input data-fleg="${f.n}" value="${esc(f.legenda || "")}" maxlength="80" placeholder="Legenda (opcional)" aria-label="Legenda da foto ${k + 1}">`}</div>`).join("")}
-          ${ro() || fotos().length >= 6 ? "" : `<label class="psd-drop" data-fdrop>${ico("image", "lg")}<b>Soltar fotos aqui</b><span>ou Ctrl+V; PNG ou JPG</span><input type="file" accept=".png,.jpg,.jpeg,.bmp,.webp" multiple data-fup hidden></label>`}</div>
-        ${ro() && !fotos().length ? empty("Sem fotos.") : ""}`
+          ${ro() || fotos().length >= MAXF ? "" : `<label class="psd-drop" data-fdrop>${ico("image", "lg")}<b>Soltar fotos aqui</b><span>ou Ctrl+V; cabem mais ${MAXF - fotos().length}</span><input type="file" accept=".png,.jpg,.jpeg,.bmp,.webp" multiple data-fup hidden></label>`}</div>
+        ${ro() && !fotos().length ? empty("Sem fotos.") : ""}
+        <div class="psd-vforn-des"><div class="psd-rot">Desenho do fornecedor (opcional)</div>
+          ${v.imagens.fornecedor ? `<div class="psd-ferr">${ico("file", "sm")}<span>${esc(v.supplier_name || "Desenho enviado")}</span><span class="ml-auto">${trocar("fornecedor")}</span></div>`
+            : ro() ? `<p class="psd-vsub">Sem desenho do fornecedor.</p>` : `<label class="psd-drop psd-drop-p" data-drop="fornecedor">${ico("upload", "sm")}<b>Enviar o desenho do fornecedor</b><span>Vai para Desenhos e para a pasta VALIDAÇÃO ao aprovar; PDF, PNG ou JPG</span><input type="file" accept=".pdf,.png,.jpg,.jpeg,.bmp,.webp" data-up="fornecedor" hidden></label>`}</div>`
       : `<section><h3>Desenho do fornecedor</h3><p class="psd-vsub">Vai no F-008 em «Drawing image and/or Sample received»</p>
         ${v.imagens.fornecedor ? `${ro() ? "" : `<div class="psd-ferr"><span class="ml-auto">${trocar("fornecedor")}</span></div>`}<div class="psd-papel"><img alt="Desenho do fornecedor" src="${src("fornecedor")}"></div>` : drop("fornecedor", "o desenho do fornecedor")}`}
         <div class="psd-vcampos">
-          <label><span>Fornecedor</span><input data-c="supplier" list="vforn" value="${esc(v.supplier || "")}" ${ro() ? "disabled" : ""}><datalist id="vforn">${(v.info.suppliers || []).map(s => `<option value="${esc(s)}">`).join("")}</datalist></label>
-          <label><span>Código do fornecedor${des() ? " (opcional)" : ""}</span><input data-c="supplier_code" value="${esc(v.supplier_code || "")}" placeholder="Nº do desenho, ex.: DQ41746" ${ro() ? "disabled" : ""}></label>
+          <label><span>Fornecedor</span><input data-c="supplier" list="vforn" value="${esc(v.supplier || "")}" ${pre("supplier")} ${ro() ? "disabled" : ""}><datalist id="vforn">${(v.info.suppliers || []).map(s => `<option value="${esc(s)}">`).join("")}</datalist>${deOnde("supplier")}</label>
+          <label><span>Código do fornecedor${des() ? " (opcional)" : ""}</span><input data-c="supplier_code" value="${esc(v.supplier_code || "")}" placeholder="Nº do desenho, ex.: DQ41746" ${pre("supplier_code")} ${ro() ? "disabled" : ""}>${deOnde("supplier_code")}</label>
           <label><span>Recebido em</span><input data-c="received_at" type="date" value="${esc(v.received_at || "")}" ${ro() ? "disabled" : ""}></label>
         </div></section></div>${rodape(1, "Próximo: família")}`;
+    /* update 33 · Q3: fornecedor e código preenchidos pelo app (nome do arquivo ou carimbo) ficam em itálico azul, com a origem embaixo, até serem digitados */
+    const origem = k => ((v.dados.origem_forn || {})[k] || ""), auto = k => v[k] && ["nome", "carimbo"].includes(origem(k));
+    const pre = k => auto(k) ? 'class="pre"' : "";
+    const deOnde = k => auto(k) ? `<small class="${origem(k) === "carimbo" ? "lido" : ""}">${origem(k) === "carimbo" ? ico("sparkles", "sm") + "lido no carimbo do desenho" : "do nome do arquivo"}</small>` : "";
     /* fotos (update 29): várias de uma vez, uma por envio; a lista volta do servidor a cada uma */
     const enviarFotos = async fs => { const lista = [...(fs || [])].filter(f => /^image\//.test(f.type) || /\.(png|jpe?g|bmp|webp)$/i.test(f.name)); if (!lista.length) return;
-      const livres = 6 - fotos().length; if (lista.length > livres) TW.toast(`Cabem mais ${livres} foto(s): as outras ficaram de fora.`, { tom: "aviso" });
+      const livres = MAXF - fotos().length; if (lista.length > livres) TW.toast(`Cabem mais ${livres} foto(s): as outras ficaram de fora.`, { tom: "aviso" });
       for (const f of lista.slice(0, Math.max(0, livres))) { const fd = new FormData(); fd.append("file", f, f.name || "foto.png");
         try { v = await TW.enviar(`/api/validacao/${vid}/foto`, fd, [f]); } catch (e) { TW.erro(e); break; } }
       redesenharTopo(); corpo(); };
@@ -534,22 +541,36 @@
           <div class="psd-varq">
             ${["xlsx", "pdf"].map(t => ro() && v[t] ? `<a href="/api/validacao/${vid}/arquivo/${t}" class="psd-varq-l"><span class="ext ${t}">${t.toUpperCase()}</span><span>${esc(v[t])}</span>${ico("download", "sm")}</a>`
               : `<div class="psd-varq-l mudo"><span class="ext ${t}">${t.toUpperCase()}</span><span>${esc(v.nome_f008)}.${t}</span></div>`).join("")}
-            <div class="text-sm text-mute">${des() ? "Desenvolvimento: o F-008 leva o projeto PERFECT e as fotos; nada vai para Desenhos." : ro() ? (v.status === "aprovada" ? (v.drawing_file_id ? `Desenho do fornecedor enviado para <a class="font-semibold text-blue-600" href="/desenhos?open=${encodeURIComponent(v.code)}">Desenhos</a>.`
-              : v.dados.desenho_retirado ? `O desenho saiu de Desenhos quando a Rev.${String(v.dados.desenho_retirado.pela_revisao).padStart(2, "0")} foi reprovada, em ${dmy(v.dados.desenho_retirado.em)}.` : "") : "Reprovada: o desenho não foi para Desenhos.") : `Ao aprovar: o desenho do fornecedor vai para Desenhos como ${esc((v.kind === "rd" ? "RED" : "DES") + " - " + v.code + " - " + (v.supplier || "FORNECEDOR") + " - " + (v.supplier_code || "CÓDIGO") + " - REV.00")}.`}</div>
+            <div class="text-sm text-mute">${ro() ? (v.status === "aprovada" ? (v.drawing_file_id ? `Desenho do fornecedor enviado para <a class="font-semibold text-blue-600" href="/desenhos?open=${encodeURIComponent(v.code)}">Desenhos</a>${v.nome_desenho ? ` como ${esc(v.nome_desenho)}` : ""}.`
+              : v.dados.desenho_retirado ? `O desenho saiu de Desenhos quando a Rev.${String(v.dados.desenho_retirado.pela_revisao).padStart(2, "0")} foi reprovada, em ${dmy(v.dados.desenho_retirado.em)}.` : des() ? "Desenvolvimento: o F-008 levou o projeto PERFECT e as fotos." : "") : "Reprovada: o desenho não foi para Desenhos.")
+              : des() && !v.imagens.fornecedor ? "Desenvolvimento: o F-008 leva o projeto PERFECT, as fotos e a foto do damping. Sem desenho do fornecedor, nada vai para Desenhos."
+              : `Ao aprovar: o desenho do fornecedor vai para Desenhos e para a pasta ${des() ? "VALIDAÇÃO" : "do item"} como <b>${esc(v.nome_desenho || "")}</b>.`}</div>
           </div>
+          ${!ro() && v.imagens.fornecedor && !v.supplier_code ? notice(`Sem código do fornecedor: o desenho vai como ${esc(v.nome_desenho || "")}.`, "amber") : ""}
           ${v.aviso ? notice(esc(v.aviso), "amber") : ""}
           ${ro() ? `<div class="psd-vdecide"><button type="button" class="psd-btn" data-nova>${ico("plus", "sm")}Nova revisão (Rev.${String((Math.max(...v.revisoes.map(r => r.revisao)) || 0) + 1).padStart(2, "0")})</button></div>` : ""}
           ${v.revisoes.length > 1 ? `<div class="psd-vrevs"><div class="psd-rot">Revisões desta validação</div>${v.revisoes.map(r => `<div class="${r.id === v.id ? "atual" : ""}">
               ${r.id === v.id ? `<b>Rev.${String(r.revisao).padStart(2, "0")}</b>` : `<a href="#" data-irpar="${r.id}">Rev.${String(r.revisao).padStart(2, "0")}</a>`}${badge(ST[r.status][0], ST[r.status][1])}<span class="text-mute">${r.concluida_em ? dmy(r.concluida_em) : dmy(r.updated_at)}</span>
               <span class="ml-auto flex gap-1.5">${r.xlsx ? `<a class="psd-vfile" href="/api/validacao/${r.id}/arquivo/xlsx">xlsx</a>` : ""}${r.pdf ? `<a class="psd-vfile" href="/api/validacao/${r.id}/arquivo/pdf">pdf</a>` : ""}</span></div>`).join("")}</div>` : ""}
         </section></div>
-        ${v.imagens.perfect || v.imagens.fornecedor ? `<div class="psd-vrecs"><div class="psd-rot">Imagens da aba de damping do F-008</div>          <div class="psd-vrecs-g">${["pp", "pf"].filter(k => k === "pp" ? v.imagens.perfect : v.imagens.fornecedor && !des()).map(k => { const r = (v.dados.recorte || {})[k];
+        ${v.imagens.perfect || v.imagens.fornecedor || des() ? `<div class="psd-vrecs"><div class="psd-rot">Imagens da aba de damping do F-008</div>          <div class="psd-vrecs-g">${["pp", "pf"].filter(k => k === "pp" ? v.imagens.perfect : v.imagens.fornecedor && !des()).map(k => { const r = (v.dados.recorte || {})[k];
             /* update 13: as imagens do damping grandes, lado a lado (como no passo 3), com zoom e mover; a seleção acompanha o zoom */
             return `<div class="psd-vrec psd-vdes" data-des="r${k}"><h4><span class="tt"><b>${k === "pp" ? "PERFECT" : "Fornecedor"}</b><small>${r ? "só a tabela" : "desenho inteiro"}</small></span>
                 <span class="psd-zctl"><button type="button" data-z="mais" aria-label="Aproximar">${ico("plus", "sm")}</button><button type="button" data-z="menos" aria-label="Afastar"><b>−</b></button><button type="button" data-z="ajustar">Ajustar</button><button type="button" data-z="cheia">Tela cheia</button></span></h4>
               <div class="psd-papel psd-masc" data-recp="${k}" tabindex="0"><div class="psd-zoom"><img alt="" src="${src(k === "pp" ? imgPerfect() : "fornecedor")}">${r ? `<div class="psd-recorte" style="left:${r[0] * 100}%;top:${r[1] * 100}%;width:${r[2] * 100}%;height:${r[3] * 100}%"></div>` : ""}<div class="psd-sel" hidden></div></div></div>
-              ${ro() ? "" : `<div class="a"><button type="button" class="psd-btn sm" data-recok="${k}">${ico("crop", "sm")}Manter só a seleção</button>${r ? `<button type="button" class="psd-btn sm" data-recx="${k}">Desenho inteiro</button>` : ""}</div>`}</div>`; }).join("")}</div></div>` : ""}`; };
+              ${ro() ? "" : `<div class="a"><button type="button" class="psd-btn sm" data-recok="${k}">${ico("crop", "sm")}Manter só a seleção</button>${r ? `<button type="button" class="psd-btn sm" data-recx="${k}">Desenho inteiro</button>` : ""}</div>`}</div>`; }).join("")}${fotoDamping()}</div></div>` : ""}`; };
+    /* update 33 · Q8: em DES, a foto do ensaio de damping force (uma) ao lado do recorte PERFECT; vai inteira para A28:Q48 da aba DampingForce */
+    const fotoDamping = () => !des() ? "" : `<div class="psd-vrec"><h4><span class="tt"><b>Foto do damping force</b><small>vai inteira</small></span></h4>
+      ${v.imagens.foto_damping ? `<div class="psd-papel psd-vfd"><img alt="Foto do ensaio de damping force" src="${src("foto_damping")}"></div>
+          ${ro() ? "" : `<div class="a"><label class="psd-btn sm">${ico("refresh-cw", "sm")}Trocar foto<input type="file" accept=".png,.jpg,.jpeg,.bmp,.webp" data-fdup hidden></label><button type="button" class="psd-btn sm" data-fdx>${ico("x", "sm")}Tirar</button></div>`}`
+        : ro() ? empty("Sem foto do damping.") : `<label class="psd-drop" data-fddrop>${ico("image", "lg")}<b>Soltar a foto do damping force</b><span>ou clicar, ou Ctrl+V; PNG ou JPG</span><input type="file" accept=".png,.jpg,.jpeg,.bmp,.webp" data-fdup hidden></label>`}</div>`;
+    const enviarFD = async f => { if (!f) return; const fd = new FormData(); fd.append("file", f, f.name || "damping.png");
+      try { v = await TW.enviar(`/api/validacao/${vid}/foto-damping`, fd, [f]); corpo(); TW.toast("Foto do damping force anexada."); } catch (e) { TW.erro(e); } };
     const ligar4 = c => {
+      c.querySelectorAll("[data-fdup]").forEach(i => i.addEventListener("change", () => enviarFD(i.files[0])));          // update 33: foto do damping
+      c.querySelectorAll("[data-fddrop]").forEach(z => { z.addEventListener("dragover", e => { e.preventDefault(); z.classList.add("sobre"); }); z.addEventListener("dragleave", () => z.classList.remove("sobre"));
+        z.addEventListener("drop", e => { e.preventDefault(); z.classList.remove("sobre"); enviarFD(e.dataTransfer.files[0]); }); });
+      c.querySelectorAll("[data-fdx]").forEach(b => b.addEventListener("click", () => salvar({ foto_damping: null }, true)));
       /* recorte da tabela de damping (etapa 24): arrastar seleciona; «Manter só a seleção» guarda; «Desenho inteiro» desfaz */
       const selRec = {};
       /* update 13: zoom (roda, + − Ajustar, Tela cheia) e mover (rodinha apertada) como no passo 3; a seleção é medida na camada com zoom, então vale no desenho todo */
@@ -619,7 +640,7 @@
         catch (e) { TW.erro(e); corpo(); } });
       c.querySelectorAll("[data-dec]").forEach(b => b.addEventListener("click", async () => { const ok = b.dataset.dec === "aprovada", dg = pastaG, vai = dg && !dg.sem_pasta && !dg.erro;
         if (!(await TW.confirmar({ titulo: ok ? "Aprovar o desenho e gerar o F-008?" : "Reprovar o desenho e gerar o F-008?", texto: `${v.nome_f008}.xlsx e .pdf`, botao: ok ? "Aprovar e gerar" : "Reprovar e gerar", perigo: !ok, icone: ok ? "circle-check" : "",
-          nota: (des() ? "A validação fica fechada para edição; nada vai para Desenhos." : ok ? "O desenho do fornecedor vai para Desenhos. A validação fica fechada para edição."
+          nota: (des() && !v.imagens.fornecedor ? "A validação fica fechada para edição; nada vai para Desenhos." : ok ? `O desenho do fornecedor vai para Desenhos como ${v.nome_desenho || ""}. A validação fica fechada para edição.`
             : `A validação fica fechada para edição; para validar de novo, abra uma nova revisão.${v.revisoes.some(r => r.id < v.id && r.status === "aprovada") ? " O desenho que uma revisão anterior aprovada mandou para Desenhos sai de lá." : ""}`)
             + (vai ? ` Os arquivos vão para a pasta ${dg.pasta}${ok ? "" : "\\REPROVA"} no G:.` : "") }))) return;
         clearTimeout(timer);
@@ -685,9 +706,10 @@
       if (passo === 2 && tecla3 && tecla3(e)) return; if (e.key !== "Escape") return; if (esc3 && esc3()) return;          // Esc: fecha o campo, depois a tela cheia, depois para a digitação
       if (armado != null && passo === 2) { const b = el.querySelector("[data-parar]"); if (b) b.click(); } });
     /* update 29: Ctrl+V de uma imagem no passo 1 de DES vira foto (texto colado num campo segue normal) */
-    document.addEventListener("paste", e => { if (!el.isConnected || !v || passo !== 0 || !des() || ro()) return;
+    document.addEventListener("paste", e => { if (!el.isConnected || !v || (passo !== 0 && passo !== 3) || !des() || ro()) return;          // update 33: no passo 4, vira a foto do damping
       const fs = [...((e.clipboardData && e.clipboardData.files) || [])].filter(f => /^image\//.test(f.type)); if (!fs.length) return;
-      e.preventDefault(); enviarFotos(fs.map((f, k) => new File([f], f.name && f.name !== "image.png" ? f.name : `colada_${Date.now()}_${k}.png`, { type: f.type }))); });
+      e.preventDefault(); const nomeia = (f, k) => new File([f], f.name && f.name !== "image.png" ? f.name : `colada_${Date.now()}_${k}.png`, { type: f.type });
+      if (passo === 3) enviarFD(nomeia(fs[0], 0)); else enviarFotos(fs.map(nomeia)); });
     el.innerHTML = TW.esqueleto(8);
     J(`/api/validacao/${vid}`).then(r => { v = r; passo = inicial(); desenhar(); }).catch(e => { el.innerHTML = notice(esc(e.message), "red"); });
   }

@@ -474,8 +474,12 @@ Um cartão (`.psd-banc`): cabeçalho com o código, a descrição e os dados do 
 - **Ano derivado** (`.psd-ano`): o ano final que não veio do servidor sai com sublinhado pontilhado `--mut`, cursor de ajuda e a origem no `title`
   (`ANO_NOTA` em core.js: pela Fraga, em produção, sem ano final). Não muda cor nem peso; o do servidor fica como sempre.
 - **Brands:** selo `badge("OEM", "slate")` ao lado do Código PERFECT que veio do OEM do servidor (dica «Pelo OEM do servidor»), no lugar do «vinculado no app».
-- **Validação DES · Fotos e diferenças** (`.psd-vfotos`): grade de 3 colunas de cartões `.psd-vfoto` (foto de 120 px de altura em `object-fit:cover`, nº no
-  canto, «×» de 28 px para tirar, legenda em campo de 34 px) e, enquanto couber, o cartão de soltar `.psd-drop` (ícone `image`, «Soltar fotos aqui» · «ou Ctrl+V; PNG ou JPG»).
+- **Validação DES · Fotos e diferenças** (`.psd-vfotos`): grade de **4 colunas** (update 33, para até 10 fotos; eram 3) de cartões `.psd-vfoto` (foto de **96 px** de altura em `object-fit:cover`, nº no
+  canto, «×» de 28 px para tirar, legenda em campo de 34 px) e, enquanto couber, o cartão de soltar `.psd-drop` em 2 colunas (ícone `image`, «Soltar fotos aqui» · «ou Ctrl+V; cabem mais n»).
+  **Update 33 (maquete aprovada em 11/12/2026):** embaixo, «Desenho do fornecedor (opcional)» (`.psd-vforn-des`: `.psd-drop-p` ou a linha do arquivo com «Trocar arquivo»). Fornecedor e código
+  preenchidos pelo app ficam em itálico azul (`input.pre`) com a origem embaixo («do nome do arquivo» ou, em azul com `sparkles`, «lido no carimbo do desenho»). No passo 4, a faixa
+  «Imagens da aba de damping do F-008» ganha o quadro **Foto do damping force** («vai inteira»; `.psd-vfd`, sem cursor de seleção; «Trocar foto» e «Tirar»; sem foto, `.psd-drop`
+  «Soltar a foto do damping force» · «ou clicar, ou Ctrl+V; PNG ou JPG»). A linha «Ao aprovar» mostra o nome em negrito com a revisão real; sem código do fornecedor, aviso laranja.
   Título com o contador `.psd-vsub-n` («3 de 6»). O papel e o chip do fornecedor somem no DES.
 - **Posição no veículo**: substituída pelo Raio-X do update 30 (§6.4n). Em Aplicações a linha escolhida segue com `.psd-sel3d` (fundo `--hover` e filete de 3 px
   `--b600` à esquerda), `cursor:pointer`, `tabindex` e Enter/Espaço.

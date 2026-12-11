@@ -887,4 +887,25 @@ está instalada (só o SKILL.md): direção pelas regras de prioridade dela e pe
 - [x] Conferência na cópia (porta 5055): montar lote com itens sem fornecedor, divisão automática que se refaz ao mudar valor (até mover um item à mão),
   gerar (3 planilhas + Arquivos/PROJETOS no rascunho, nunca no G:), parte 2 sugerida, marcar enviadas → Acompanhamento → desfazer, refazer com REV.01,
   marcação manual de FOB, Excel, Todos os envios com seleção em lote, cadastro do fornecedor e regras salvas.
-- [ ] Testes completos, mapa e commit (aguarda o usuário).
+- [x] Testes completos (11/11), mapa e commit `25901c1` (11/12/2026, «Commit e reiniciar»); app real reiniciado. O app real aberto às 09:11 com o código novo já
+  tinha criado as tabelas, a 1ª foto (58 amostras) e o EX0002117 da ZS (também nos 393 envios antigos da ZS).
+### Update 33: nome do desenho (DES/RED) na Validação e na ECO · 10 fotos e foto do damping (pedido de 11/12/2026)
+
+Pedido: na Validação de Desenvolvimento e de Redesenvolvimento, analisar o desenho e nomear «DES|RED - CÓD ITEM PERFECT - FORNECEDOR - CÓD FORNECEDOR - REV.00»;
+o mesmo na ECO (os arquivos saem sem DES/RED). Validação de Desenvolvimento com 10 imagens e, na aba de damping, a foto do damping force.
+Fatos (agente `explorador`): `validacao.nome_desenho` já faz «RED|DES - …» mas a REV é sempre 00 (a real vem de `drawings.apply`); em DES o desenho do
+fornecedor não vai para o G: (`copiar_para_pasta`); fornecedor e código vêm de `ler_nome` (nome do arquivo) ou digitados, a leitura pelo Claude não os extrai;
+ECO: `nome_anexo` «CÓD - FORN - CÓD FORN - REV.rr», `nome_eco` «F-101 ECO - …», sem DES/RED e sem saber a origem do item; fotos `MAX_FOTOS = 6` só em DES,
+grade 3×2 em A37:R57 do F-008; aba de damping só com o recorte do desenho (DES: PERFECT em R11:AI25; A28:Q48 vazia).
+- [x] Perguntas (11/12/2026, «Aceito todas»): Q1 o nome novo é do desenho do fornecedor, em Desenhos e no G: (em DES passa a ir para a pasta VALIDAÇÃO) ·
+  Q2 REV real (a de Desenhos) · Q3 a leitura do desenho também extrai fornecedor e código do fornecedor do carimbo; vale digitado > nome do arquivo > leitura;
+  sem código do fornecedor o trecho sai do nome e a tela avisa · Q4 ECO: prefixo pela origem do desenho vigente; sem ele, pelo tipo em DES/R-D; senão RED ·
+  Q5 ECO: anexos e o desenho para Desenhos no padrão novo; F-101 mantém o nome; EWIN como hoje · Q6 F-008 mantém o nome · Q7 10 fotos em DES, F-008 em 5×2 ·
+  Q8 1 foto do ensaio de damping (DES), em A28:Q48 da aba DampingForce · Q9 arquivos antigos não mudam; maquete antes.
+- [x] Maquete `maquetes/update33_maquete.html` (aprovada: «Aprovar e construir»).
+- [x] Validação (`validacao.py`): `nome_desenho` com a revisão real (`proxima_rev`), `dados.desenho_nome`, leitura do carimbo (`_carimbo`, schema `carimbo`), prioridade digitado > nome > carimbo (`dados.origem_forn`), `MAX_FOTOS = 10` e grade até 5 × 2, `foto_damping` (rota `/api/validacao/<id>/foto-damping`; A28:Q48 da aba DampingForce).
+- [x] **Interpretação** (avisar o usuário): o passo 1 da DES não tinha upload do desenho do fornecedor; para cumprir Q1, ganhou «Desenho do fornecedor (opcional)». Sem ele, nada vai para Desenhos (como antes).
+- [x] ECO (`eco.py`): `prefixo_origem` e anexos/Desenhos com «DES|RED - …». Na cópia do banco, AMD0128 está em DES (ZS) e em R-D (E-WIN): o tipo vem da linha do fornecedor da ECO; sem ela, só se todas concordam; sem nada, RED.
+- [x] Testes: `test_update33_desenho_do_fornecedor_em_des_carimbo_e_foto_damping`, 10 fotos e grade 5 × 2, `test_prefixo_des_red`, nomes da ECO com «RED - ».
+- [x] Docs: REGRAS_DE_NEGOCIO, DESIGN §6.4c, `regras_telas.py`.
+- [x] Conferido na cópia (5055): passo 1 DES (8 de 10, desenho opcional, origem embaixo dos campos), passo 4 (foto do damping: soltar, tirar, trocar), aprovar → Desenhos «DES - AMD0217 - ZS - DQ41746 - REV.00.png», VALIDAÇÃO com xlsx + pdf + desenho, PDF com fotos 4 × 2 e foto do ensaio na aba 2; prévia da ECO «RED - AMD0128 - EWIN - … - REV.06».

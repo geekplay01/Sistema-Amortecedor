@@ -154,7 +154,7 @@ def lista():
             "Ctrl+Z tira o último; duplo clique num número abre o valor. Em «Marcar e digitar», o clique abre o campo ali mesmo (no PERFECT, «553±3» ou «12.1 +0.15/0» já separa as tolerâncias). "
             "O nome da cota pode ser trocado na tabela (só nesta validação). Roda do mouse aproxima, arrastar (ou a rodinha apertada) move, «Tela cheia» abre o desenho grande; arrastar um número muda o lugar dele. "
             "Cada linha preenchida precisa ser marcada «Conferida».",
-            "O fornecedor e o código do fornecedor saem do nome do arquivo do desenho («RED - AMD0128 - ZS - DQ32713 - REV.06»). A coluna PERFECT já vem preenchida (itálico azul) da última "
+            "O fornecedor e o código do fornecedor saem do nome do arquivo do desenho («RED - AMD0128 - ZS - DQ32713 - REV.06») ou, sem eles, do carimbo do desenho na leitura pelo Claude; o que você digita vale sobre os dois. Preenchido pelo app, fica em itálico azul com a origem embaixo. A coluna PERFECT já vem preenchida (itálico azul) da última "
             "validação do mesmo código, do par ou do catálogo; confira. «Reaproveitar posições» traz os números de uma validação anterior do mesmo código ou do mesmo fornecedor e família. "
             "Na tabela, Enter desce na coluna e colar uma coluna do Excel preenche para baixo.",
             "<b>Itens com lados</b> (LD × LE na planilha Lados): ao concluir um lado, o outro fica pronto — família, medidas, conferência, posições, damping e o desenho PERFECT vigente dele. "
@@ -170,7 +170,7 @@ def lista():
             "conferida, entra na contagem A/R e vai para o F-008 no lugar da fórmula do Ap (só nessa linha). Fica o selo «manual» com quem decidiu e quando; «Automático» volta à conta.",
             "<b>4 · Revisão e aprovação</b>: só com todas as linhas conferidas. Aprovar ou Reprovar preenche o modelo da família (Dados, medidas, damping, as duas imagens e o X da conclusão) e grava "
             "«F-008 - Validation Test - Rev.00 - <código> - <fornecedor> - <código do fornecedor> - REV.nn» (nn = revisão da validação) em xlsx e pdf (o pdf pelo Excel do PC) em <code>data\\validacoes</code>. "
-            "Só Aprovar sobe o desenho original do fornecedor para Desenhos («RED - … - REV.00», fonte «Validação»), como a revisão vigente. Reprovar não sobe nada e, se uma "
+            "Só Aprovar sobe o desenho original do fornecedor para Desenhos («RED - AMD0128 - ZS - DQ32713 - REV.02», fonte «Validação»; DES em Desenvolvimento; a REV é a que Desenhos dá, a maior do código + 1; sem código do fornecedor, esse trecho sai), como a revisão vigente, e o copia com o mesmo nome para a pasta do G:. Reprovar não sobe nada e, se uma "
             "revisão anterior do mesmo item foi aprovada, tira de Desenhos o desenho que ela mandou (o original continua na pasta da validação; a revisão aprovada mostra quando saiu).",
             "<b>Pasta do redesenvolvimento</b> (ZS, E-WIN e XGM): ao concluir, o F-008 (xlsx e pdf) e, na aprovação, o desenho do fornecedor são copiados para "
             "<code>G:\\Drives compartilhados\\DESENVOLVIMENTO\\EQUIPE\\ITALO CUELLAS\\Amortecedores\\Redesenvolvimento</code>, na pasta «ControleRedesenvolvimento - <fornecedor>», "
@@ -178,7 +178,7 @@ def lista():
             "Antes do clique, a faixa acima dos botões mostra o caminho e se a pasta é nova; os botões dizem «Aprovar, gerar F-008 e salvar na pasta» e «Reprovar, gerar F-008 e salvar na pasta». "
             "Ao concluir, o progresso mostra as etapas e a caixa de mensagem lista os arquivos, com «Abrir pasta». Outro fornecedor: só «Aprovar e gerar F-008», sem cópia. "
             "Se o G: não abrir, o F-008 sai igual e a validação concluída mostra «Copiar para a pasta» para tentar de novo.",
-            "<b>Desenvolvimento (DES)</b>: o passo 1 pede só o projeto PERFECT e tem o quadro <b>Fotos e diferenças</b> (até 6: solte os arquivos ou cole com Ctrl+V; legenda curta opcional). "
+            "<b>Desenvolvimento (DES)</b>: o passo 1 pede só o projeto PERFECT e tem o quadro <b>Fotos e diferenças</b> (até 10: solte os arquivos ou cole com Ctrl+V; legenda curta opcional; no F-008 ficam em grade de até 5 × 2). O desenho do fornecedor é opcional: com ele, Aprovar o manda para Desenhos e para a pasta VALIDAÇÃO como «DES - …». No passo 4, ao lado do recorte PERFECT, vai a <b>foto do damping force</b> (uma; solte, clique ou cole com Ctrl+V no passo 4): entra inteira na aba DampingForce do F-008. "
             "O fornecedor é obrigatório e o código dele, opcional (sem ele, sai do nome do F-008). No F-008 as fotos ocupam a região do fornecedor da 1ª aba (A37:R57): 1 inteira, 2 lado a lado, "
             "3–4 em 2×2, 5–6 em 3×2, cada uma na proporção, centrada, com a legenda embaixo; os números das medidas ficam no desenho PERFECT e o damping leva só o PERFECT. Aprovar não sobe nada a Desenhos. "
             "Pasta: <code>…\\Amortecedores\\DESENVOLVIMENTO\\1 - Projetos e validacoes\\&lt;nº&gt;- &lt;código&gt;\\VALIDAÇÃO</code> (o item ou o par LD/LE que já tem pasta usa a dela; senão o nº é o maior + 1; reprovada em REPROVA).",
@@ -262,7 +262,7 @@ def lista():
             "em .xlsx e .pdf (o PDF pelo Excel do PC, uma página por aba) na pasta do mês do dia da geração: <code>ECO - Control\\ECO &lt;ano&gt;\\&lt;AAAA.MM - Mês&gt;</code>, criada se faltar. "
             "Arquivo de mesmo nome na pasta: o app pergunta antes de substituir. A ECO sai com X em «Aprovado».",
             "Ao gerar, o desenho novo sobe para Desenhos (fonte «ECO», uma revisão acima da maior do código; desmarque «Subir o desenho novo para Desenhos» para não subir) e os anexos do e-mail "
-            "ficam numa pasta do app: o desenho novo e o anterior com o nome do padrão (<b>AMD0128 - EWIN - DYF51676 - REV.05.pdf</b>) e o PDF da ECO. Só o xlsx e o pdf vão para o G:.",
+            "ficam numa pasta do app: o desenho novo e o anterior com o nome do padrão (<b>RED - AMD0128 - EWIN - DYF51676 - REV.05.pdf</b>; DES ou RED pela origem do desenho em Desenhos ou, sem ela, pelo tipo do item em DES/R-D com esse fornecedor; sem nada, RED) e o PDF da ECO. Só o xlsx e o pdf vão para o G:.",
             "<b>E-mail</b>: «Abrir rascunho no Gmail» abre a janela de escrever com Para (douglas.jose@perfectbrasil.com.br), Cc (Time da ECO, em Configurações › Regras de negócio), "
             "assunto «ECO Nº &lt;n&gt; - &lt;código&gt; (&lt;resumo&gt;) - &lt;FORN&gt;» e o texto (Bom dia, Boa tarde ou Boa noite pela hora); a pasta dos anexos abre junto para arrastar. "
             "Nada é enviado pelo app. Ao gerar, a barra que sobe de baixo traz o nº da ECO, «Anexos» e «Abrir rascunho no Gmail»; depois de abrir o Gmail, ela pergunta se você já enviou: "

@@ -32,6 +32,7 @@ class Regras(unittest.TestCase):
         self.assertEqual(eco.forn_arquivo("E-WIN"), "EWIN"); self.assertEqual(eco.forn_arquivo("ZS"), "ZS"); self.assertEqual(eco.forn_arquivo("fect fabrica"), "FECT FABRICA")
         self.assertEqual(eco.nome_anexo("AMD0128", "E-WIN", "DYF51676", 5, ".pdf"), "AMD0128 - EWIN - DYF51676 - REV.05.pdf")
         self.assertEqual(eco.nome_anexo("PP041M", "APAX", "", 1, ".png"), "PP041M - APAX - REV.01.png")
+        self.assertEqual(eco.nome_anexo("AMD0128", "E-WIN", "DYF51676", 5, ".pdf", "DES"), "DES - AMD0128 - EWIN - DYF51676 - REV.05.pdf")          # update 33
         e = {"dados": eco._completar({"numero": 19609, "fornecedor": "E-WIN", "itens": [{"code": "AMD0128", "forn_novo": "DYF51676", "rev_nova": 5}]})}
         self.assertEqual(eco.nome_eco(e), "F-101 ECO - 19609 - AMD0128 - EWIN - DYF51676 - REV.05")
         self.assertEqual(eco.resumo_regra("Inclusão da medida em destaque: entre a capa e a solda do suporte, mínimo de 13mm."),
@@ -82,6 +83,18 @@ class Fluxo(unittest.TestCase):
         for p in self.ps: p.stop()
         shutil.rmtree(self.tmp, ignore_errors=True)
 
+    def test_prefixo_des_red(self):
+        """Update 33 · Q4: DES/RED pela origem do desenho vigente do fornecedor; sem origem, pelo tipo do código em DES/R-D; sem nada, RED."""
+        import eco
+        self.assertEqual(eco.prefixo_origem("AMD0128", "E-WIN"), "RED")
+        with self.db.session() as c:
+            c.executemany("INSERT INTO rd_projects(code,suggestion,supplier) VALUES(?,?,?)", [("AMD0999", "des ", None), ("AMD0998", "DESENVOLVIMENTO", "ZS"), ("AMD0998", "REDESENVOLVIMENTO", "E-WIN")])
+        self.assertEqual((eco.prefixo_origem("AMD0999", "ZS"), eco.prefixo_origem("", "ZS")), ("DES", "RED"))
+        self.assertEqual((eco.prefixo_origem("AMD0998", "ZS"), eco.prefixo_origem("AMD0998", "EWIN"), eco.prefixo_origem("AMD0998", "XGM")), ("DES", "RED", "RED"))          # vale a linha do fornecedor
+        with self.db.session() as c: c.execute("UPDATE drawing_files SET origin='DESENVOLVIMENTO' WHERE filename LIKE '%- ZS -%'")
+        self.assertEqual((eco.prefixo_origem("AMD0128", "ZS"), eco.prefixo_origem("AMD0128", "E-WIN")), ("DES", "RED"))
+        self.assertEqual(eco.prefixo_origem("AMD0128"), "DES")          # sem fornecedor: o desenho mais recente do código (o ZS, REV.06)
+
     def test_fluxo_completo(self):
         import eco, drawings, openpyxl
         from queries import q
@@ -131,9 +144,9 @@ class Fluxo(unittest.TestCase):
         nome = "F-101 ECO - 19609 - AMD0128 - EWIN - DYF51676 - REV.05"
         pasta = os.path.join(self.raiz, "ECO 2026", "2026.12 - Dezembro")
         self.assertEqual(r["status"], "gerada"); self.assertTrue(os.path.isfile(os.path.join(pasta, nome + ".xlsx")))
-        self.assertEqual(r["gerou"]["anexos"], ["AMD0128 - EWIN - DYF51676 - REV.05.png", "AMD0128 - EWIN - DYF50603 - REV.04.png"])
+        self.assertEqual(r["gerou"]["anexos"], ["RED - AMD0128 - EWIN - DYF51676 - REV.05.png", "RED - AMD0128 - EWIN - DYF50603 - REV.04.png"])          # update 33: DES/RED na frente
         novos = q("SELECT f.filename, f.rev_num, f.source FROM drawing_files f JOIN drawing_links l ON l.file_id=f.id WHERE l.code='AMD0128' AND f.source='ECO'")
-        self.assertEqual([(x["filename"], x["rev_num"]) for x in novos], [("AMD0128 - EWIN - DYF51676 - REV.05.png", 7)])
+        self.assertEqual([(x["filename"], x["rev_num"]) for x in novos], [("RED - AMD0128 - EWIN - DYF51676 - REV.05.png", 7)])
         wb = openpyxl.load_workbook(os.path.join(pasta, nome + ".xlsx")); ws, sp = wb["ECO - PERFECT"], wb["ECO - SUPPLIER"]
         self.assertEqual((ws["C3"].value, ws["G3"].value, ws["C4"].value, ws["C5"].value, ws["N4"].value, ws["N5"].value, ws["E7"].value),
                          (19609, "C", "Ítalo Cuellas", "Douglas Shiraishi", "X", None, "E-WIN"))
@@ -262,9 +275,9 @@ class Fluxo(unittest.TestCase):
         self.assertEqual((r["status"], r["situacao"], r["situacao_label"]), ("gerada", "aguardando", "Aguardando o Doug"))
         wb = openpyxl.load_workbook(os.path.join(eco.pasta_mes(), r["xlsx"]))
         self.assertEqual((wb["ECO - PERFECT"]["A10"].value, wb["ECO - PERFECT"]["A11"].value), ("AMD0612\nAMORTECEDOR DIANT. LD", "AMD0613\nAMORTECEDOR DIANT. LE")); wb.close()
-        self.assertIn("AMD0613 - EWIN - DYF40388 - REV.04.png", r["gerou"]["anexos"])
+        self.assertIn("RED - AMD0613 - EWIN - DYF40388 - REV.04.png", r["gerou"]["anexos"])
         from PIL import Image
-        for anexo in ("AMD0612 - EWIN - DYF40388 - REV.04.png", "AMD0612 - EWIN - DYF40211 - REV.03.png"):          # o novo e o anterior saem marcados
+        for anexo in ("RED - AMD0612 - EWIN - DYF40388 - REV.04.png", "RED - AMD0612 - EWIN - DYF40211 - REV.03.png"):          # o novo e o anterior saem marcados
             with Image.open(os.path.join(eco.DIR, str(eid), "anexos", anexo)) as im:
                 self.assertIn((231, 43, 59), {c for _n, c in im.convert("RGB").getcolors(1 << 20)}, anexo)          # a borda vermelha da região
         limpos = q("SELECT l.code, f.sha256 FROM drawing_files f JOIN drawing_links l ON l.file_id=f.id WHERE f.source='ECO' ORDER BY l.code")
