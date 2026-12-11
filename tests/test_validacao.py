@@ -1,6 +1,6 @@
 """Etapa 24: módulo Validação (validacao.py) — regras do F-008 (Ap e damping), famílias pelos modelos, bancada completa com a leitura do Claude
 substituída por um dublê (nada sai do PC no teste), máscara, F-008 gerado do modelo e desenho aprovado em Desenhos. Banco e pastas temporários."""
-import os, sys, io, json, shutil, tempfile, unittest
+import os, sys, io, json, glob, shutil, tempfile, unittest
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from unittest import mock
 
@@ -70,9 +70,10 @@ class Bancada(unittest.TestCase):
         for p in self.ps: p.stop()
         shutil.rmtree(self.tmp, ignore_errors=True)
 
-    def test_desenvolvimento_projeto_e_fotos(self):
-        """Update 29 · Q3/Q4/Q5: DES = projeto PERFECT + até 6 fotos (sem desenho do fornecedor), código do fornecedor opcional; o F-008 leva as fotos em
-        A37:R57 e a aba de damping fica sem imagem do fornecedor; nada vai para Desenhos; cópia para «<nº>- <código>\\VALIDAÇÃO» (pasta do par reaproveitada)."""
+    def test_update36_des_fotos_ou_projeto_e_fornecedor_numerado(self):
+        """Update 36: DES = desenho do fornecedor (obrigatório, recebe os números, como no R-D) + projeto PERFECT OU fotos (um anexo só: um tira o outro);
+        o Claude lê o fornecedor (e o projeto, quando ele é o anexo); com fotos o PERFECT é digitado. F-008: fotos (ou projeto) em S10, fornecedor em A37,
+        aba de damping com o fornecedor inteiro embaixo; o desenho do fornecedor vai para Desenhos; cópia para «<nº>- <código>\\VALIDAÇÃO»."""
         import validacao as V, openpyxl
         with self.db.session() as c:
             c.executemany("INSERT INTO rd_projects(code,suggestion,description,status,supplier,make,vehicle,application_text,year_from,year_to) VALUES(?,?,?,?,?,?,?,?,?,?)",
@@ -82,32 +83,41 @@ class Bancada(unittest.TestCase):
         vid = V.criar("des", "AMD2501"); V.salvar(vid, {"family": "ESTRUTURAL", "supplier": "EWIN"})
         V.desenho(vid, "perfect", _Arq("PROJETO.png", _png()))
         for k in range(25): V.foto(vid, _Arq(f"f{k}.jpg", _png((k * 10, 0, 0), (400, 300 + k * 8))))
-        with self.assertRaises(ValueError): V.foto(vid, _Arq("f26.png", _png()))          # até 25 (update 35; update 33: 10; eram 6)
-        v = V.salvar(vid, {"fotos": [{"n": 3, "legenda": " Olhal maior "}, {"n": 1}, {"n": 2}]})          # ordem e legenda; 4 a 6 saem com o arquivo
+        v = V.obter(vid); self.assertEqual((v["imagens"]["perfect"], v["perfect_name"]), (False, None))          # a foto tirou o projeto
+        self.assertEqual(glob.glob(os.path.join(V.DIR, str(vid), "perfect*")), [])
+        with self.assertRaises(ValueError): V.foto(vid, _Arq("f26.png", _png()))          # até 25 (update 35)
+        v = V.salvar(vid, {"fotos": [{"n": 3, "legenda": " Olhal maior "}, {"n": 1}, {"n": 2}]})          # ordem e legenda; as outras saem com o arquivo
         self.assertEqual([(f["n"], f["legenda"]) for f in v["dados"]["fotos"]], [(3, "Olhal maior"), (1, ""), (2, "")])
         self.assertIsNone(V.imagem(vid, "foto_5")); self.assertTrue(V.imagem(vid, "foto_3", tela=True))
         self.assertEqual(V.foto(vid, _Arq("colada.png", _png()))["dados"]["fotos"][-1]["n"], 26)          # o número não se repete (cache do navegador)
-        # leitura pelo Claude: só o projeto PERFECT; o valor do fornecedor digitado fica
-        ls = V.obter(vid)["dados"]["linhas"]; ls[1].update(f="400"); V.salvar(vid, {"linhas": ls})
-        resp = {"medidas": [{"nome": "LMIN", "perfect": {"valor": "401", "tol_mais": "2", "tol_menos": "2", "x": 0.4, "y": 0.2}, "fornecedor": {"valor": "", "tol_mais": "", "tol_menos": "", "x": -1, "y": -1}, "observacao": ""}],
-                "damping": {"perfect": {"pf": ["1", "2", "3", "4", "5"], "py": [""] * 5}, "fornecedor": {"pf": [""] * 5, "py": [""] * 5}}}
+        # leitura pelo Claude: sem desenho do fornecedor não lê; com fotos, só o fornecedor (valor e posição); o PERFECT digitado fica
+        ls = V.obter(vid)["dados"]["linhas"]; ls[1].update(p="400"); V.salvar(vid, {"linhas": ls})
+        resp = {"medidas": [{"nome": "LMIN", "perfect": {"valor": "", "tol_mais": "", "tol_menos": "", "x": -1, "y": -1}, "fornecedor": {"valor": "401", "tol_mais": "", "tol_menos": "", "x": 0.4, "y": 0.2}, "observacao": ""}],
+                "damping": {"perfect": {"pf": [""] * 5, "py": [""] * 5}, "fornecedor": {"pf": ["1", "2", "3", "4", "5"], "py": [""] * 5}}}
         with mock.patch.object(V, "ia_disponivel", return_value={"ok": True, "motivo": ""}), mock.patch.object(V, "_chamar_claude", return_value=resp) as chamada:
+            with self.assertRaises(ValueError): V.ler(vid)
+            V.desenho(vid, "fornecedor", _Arq("desenho.png", _png((90, 90, 90), (900, 1200))))
             v = V.ler(vid)
         self.assertEqual(len(chamada.call_args[0][0]), 1)
-        L = {l["nome"]: l for l in v["dados"]["linhas"]}; self.assertEqual((L["LMIN"]["p"], L["LMIN"]["f"], L["LMIN"]["pp"]), ("401", "400", [0.4, 0.2]))
+        L = {l["nome"]: l for l in v["dados"]["linhas"]}; self.assertEqual((L["LMIN"]["p"], L["LMIN"]["f"], L["LMIN"]["pf"], L["LMIN"]["pp"]), ("400", "401", [0.4, 0.2], None))
+        self.assertEqual(v["dados"]["damping"]["f"]["pf"], ["1", "2", "3", "4", "5"])
         ls = v["dados"]["linhas"]
         for l in ls: l["conferida"] = True
         V.salvar(vid, {"linhas": ls})
         v = V.gerar(vid, "aprovada", by="teste", pdf=False)          # sem código do fornecedor
-        self.assertEqual((v["status"], v["xlsx"], v["drawing_file_id"]), ("aprovada", "F-008 - Validation Test - Rev.00 - AMD2501 - EWIN - REV.00.xlsx", None))
+        self.assertEqual((v["status"], v["xlsx"]), ("aprovada", "F-008 - Validation Test - Rev.00 - AMD2501 - EWIN - REV.00.xlsx"))
+        self.assertTrue(v["drawing_file_id"])          # o desenho do fornecedor vai para Desenhos
         wb = openpyxl.load_workbook(V.arquivo_gerado(vid, "xlsx")[0]); ws, dm = wb.worksheets[0], wb.worksheets[1]
-        self.assertEqual((len(ws._images), len(dm._images)), (2, 2))          # update 35: logo + grade de fotos (em S10; sem fornecedor, A37 vazio); damping: logo + projeto
-        self.assertEqual(sorted((i.anchor._from.col, i.anchor._from.row) for i in ws._images)[-1], (18, 9))
-        c = self.db.conn()
-        try: self.assertEqual(c.execute("SELECT COUNT(*) FROM drawing_files").fetchone()[0], 0)
-        finally: c.close()
+        self.assertEqual(sorted((i.anchor._from.col, i.anchor._from.row) for i in ws._images)[1:], [(0, 36), (18, 9)])          # logo + fornecedor (A37) + grade (S10)
+        self.assertIn((0, 27), [(i.anchor._from.col, i.anchor._from.row) for i in dm._images]); self.assertEqual(len(dm._images), 2)          # damping: logo + fornecedor inteiro
         pg = v["pasta_g"]; dst = os.path.join(raiz, "77 - AMD2500", "VALIDAÇÃO")          # pasta do par LD/LE
-        self.assertEqual((pg["ok"], pg["caminho"], pg["nova"], [a["nome"] for a in pg["arquivos"]]), (True, dst, False, [v["xlsx"]]))
+        self.assertEqual((pg["ok"], pg["caminho"], pg["nova"], [a["nome"] for a in pg["arquivos"]][0]), (True, dst, False, v["xlsx"]))
+        # nova revisão: o projeto entra e tira as fotos; DES em andamento com os dois (dado antigo) fica com as fotos ao abrir
+        n = V.nova(vid); self.assertEqual(len(V.obter(n)["dados"]["fotos"]), 4)
+        v = V.desenho(n, "perfect", _Arq("PROJETO.png", _png()))
+        self.assertEqual((v["imagens"]["perfect"], v["dados"]["fotos"], glob.glob(os.path.join(V.DIR, str(n), "foto_*"))), (True, [], []))
+        V.foto(n, _Arq("f.png", _png())); shutil.copy(V._arquivo(n, "foto_27.png"), os.path.join(V.DIR, str(n), "perfect.png"))
+        self.assertFalse(V.obter(n)["imagens"]["perfect"]); self.assertIsNone(V._arquivo(n, "perfect.png"))
         # item sem pasta: maior nº + 1; reprovar acrescenta REPROVA; G: fora do ar = erro (a conclusão vale; «Copiar para a pasta» depois)
         d = V.pasta_destino({"kind": "des", "code": "AMD3000", "status": "reprovada"})
         self.assertEqual((d["pasta"], d["nova"], d["caminho"]), ("78- AMD3000", True, os.path.join(raiz, "78- AMD3000", "VALIDAÇÃO", "REPROVA")))
@@ -121,7 +131,7 @@ class Bancada(unittest.TestCase):
 
     def test_update33_desenho_do_fornecedor_em_des_carimbo_e_foto_damping(self):
         """Update 33: em DES o desenho do fornecedor (opcional) vai para Desenhos e para a pasta VALIDAÇÃO como «DES - <cód> - <forn> - <cód forn> - REV.rr»,
-        com a revisão real de Desenhos; fornecedor e código lidos no carimbo entram só no campo vazio e o digitado fica; a foto do damping vai para A28:Q48."""
+        com a revisão real de Desenhos; fornecedor e código lidos no carimbo entram só no campo vazio e o digitado fica; a foto do damping vai para R11:AI25 (update 36)."""
         import validacao as V, drawings, openpyxl
         with self.db.session() as c:
             c.execute("INSERT INTO rd_projects(code,suggestion,description,status) VALUES('AMD2600','DESENVOLVIMENTO','AMORTECEDOR DIANT.','EM DESENVOLVIMENTO')")
@@ -138,7 +148,7 @@ class Bancada(unittest.TestCase):
                 "carimbo": {"fornecedor": "NINGBO E-WIN AUTO PARTS", "codigo_fornecedor": "dq50001"}}
         with mock.patch.object(V, "ia_disponivel", return_value={"ok": True, "motivo": ""}), mock.patch.object(V, "_chamar_claude", return_value=resp) as chamada:
             v = V.ler(vid)
-        self.assertEqual(len(chamada.call_args[0][0]), 2)          # o desenho do fornecedor vai junto, só para o carimbo
+        self.assertEqual(len(chamada.call_args[0][0]), 2)          # com o projeto: PERFECT e fornecedor (update 36)
         self.assertEqual((v["supplier"], v["supplier_code"], v["dados"]["origem_forn"]), ("E-WIN", "DQ50001", {"supplier": "carimbo", "supplier_code": "carimbo"}))
         V.salvar(vid, {"supplier_code": "DQ50001-A"})          # digitado: o nome do arquivo não troca o código, mas troca o fornecedor lido
         v = V.desenho(vid, "fornecedor", _Arq("RED - AMD2600 - ZS - DQ77 - REV.03.png", _png((90, 90, 90))))
@@ -157,15 +167,15 @@ class Bancada(unittest.TestCase):
         self.assertEqual(tuple(f), (nome, "DESENVOLVIMENTO", 2, "Validação"))
         self.assertEqual(v["nome_desenho"], nome)
         pg = v["pasta_g"]; self.assertEqual((pg["caminho"], [a["nome"] for a in pg["arquivos"]]), (os.path.join(V.G_DES_RAIZ, "1- AMD2600", "VALIDAÇÃO"), [v["xlsx"], nome]))
-        dm = openpyxl.load_workbook(V.arquivo_gerado(vid, "xlsx")[0]).worksheets[1]
-        self.assertEqual(len(dm._images), 3)          # logo + projeto + foto do damping
-        self.assertTrue(any((i.anchor._from.col, i.anchor._from.row) == (0, 27) for i in dm._images))
+        wb = openpyxl.load_workbook(V.arquivo_gerado(vid, "xlsx")[0]); ws, dm = wb.worksheets[0], wb.worksheets[1]
+        self.assertEqual(sorted((i.anchor._from.col, i.anchor._from.row) for i in ws._images)[1:], [(0, 36), (18, 9)])          # update 36: projeto (S10) + fornecedor (A37)
+        self.assertEqual((len(dm._images), {(0, 27), (17, 10)} <= {(i.anchor._from.col, i.anchor._from.row) for i in dm._images}), (3, True))          # foto do damping em cima (R11), fornecedor embaixo (A28)
         n = V.obter(V.nova(vid)); self.assertTrue(n["imagens"]["foto_damping"]); self.assertIsNone(n["dados"].get("desenho_nome"))
         self.assertEqual(n["nome_desenho"], "DES - AMD2600 - ZS - DQ50001-A - REV.03")          # a próxima revisão de Desenhos
 
     def test_update34_f008_des_e_curvas(self):
-        """Update 35: em DES as fotos vão sempre em cima (S10, «picture of OEM/Reference») e o desenho do fornecedor inteiro embaixo (A37, «Sample received»);
-        o projeto PERFECT sai da 1ª aba. Grade automática (até 25 fotos).
+        """Update 35/36: em DES com fotos, a grade vai em cima (S10, «picture of OEM/Reference») e o desenho do fornecedor embaixo (A37, «Sample received»);
+        as fotos tiram o projeto PERFECT da validação. Grade automática (até 25 fotos).
         Update 34: «Gerar gráficos» grava «Curvas - … .pdf» (uma página), que vai para o G: com o F-008 e não passa para a nova revisão."""
         import validacao as V, openpyxl, pypdfium2 as pdfium
         with self.db.session() as c:
@@ -191,7 +201,7 @@ class Bancada(unittest.TestCase):
         im = {(i.anchor._from.col, i.anchor._from.row): i for i in ws._images}
         self.assertIn((18, 9), im); self.assertIn((0, 36), im)
         self.assertAlmostEqual(im[(0, 36)].width / im[(0, 36)].height, 900 / 2400, delta=0.02)          # embaixo: o desenho do fornecedor, inteiro
-        self.assertEqual(len(ws._images), 3)          # logo + fotos + fornecedor: o projeto PERFECT não entra na 1ª aba
+        self.assertEqual(len(ws._images), 3)          # logo + fotos + fornecedor
         self.assertEqual(V.MAX_FOTOS, 25)
         from PIL import Image as PI
         g = V._grade_fotos([(PI.new("RGB", (800, 600)), "")] * 25, 1800, 1000)

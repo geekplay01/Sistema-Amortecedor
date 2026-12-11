@@ -595,7 +595,6 @@ body.psd-vcheio{overflow:hidden}
 /* update 33: origem do fornecedor e do código (nome do arquivo ou carimbo lido); desenho do fornecedor opcional em DES; foto do damping */
 .psd-vcampos input.pre{font-style:italic;color:var(--cobalt)}
 .psd-vcampos small{display:flex;align-items:center;gap:4px;font-size:12px;color:var(--mut)}.psd-vcampos small.lido{color:var(--cobalt)}
-.psd-vforn-des{margin-top:14px}.psd-vforn-des .psd-rot{margin-bottom:6px}.psd-vforn-des .psd-ferr span:not(.ml-auto){overflow-wrap:anywhere}
 .psd-vrec .psd-vfd{cursor:default}.psd-vrec .psd-vfd img{max-height:520px;object-fit:contain}
 .psd-vrodape{display:flex;justify-content:flex-end;margin-top:16px}
 .psd-vfam .psd-linha{margin:8px 0 14px}
@@ -636,7 +635,7 @@ body.psd-vcheio{overflow:hidden}
 .psd-apmenu .psd-ap{width:20px;height:20px;font-size:11.5px}
 .psd-vx{display:inline-flex;padding:4px;border-radius:6px;color:var(--mut)}.psd-vx:hover{background:var(--hover);color:var(--t-red-600)}
 .psd-vdica{margin:8px 2px 0;font-size:12.5px;color:var(--mut)}
-.psd-vpilha{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;align-items:start}
+.psd-vpilha{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;align-items:start}.psd-vpilha.um{grid-template-columns:minmax(0,1fr)}          /* update 36: DES com fotos, só o desenho do fornecedor */
 .psd-vleg{display:flex;flex-wrap:wrap;gap:6px 18px;margin:10px 2px 0;font-size:12.5px;color:var(--mut)}.psd-vleg span{display:inline-flex;align-items:center;gap:7px}
 .psd-vleg .psd-mk{position:static;transform:none;width:16px;height:16px;cursor:default;box-shadow:0 0 0 1.5px #fff,0 1px 3px rgb(16 24 48/.3);animation:none}
 .psd-vleg .psd-vmodo{margin-left:auto}

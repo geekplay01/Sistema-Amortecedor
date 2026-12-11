@@ -307,6 +307,8 @@ def _arquivo(vid, nome):
 def obter(vid):
     """Tudo o que a bancada desenha: cabeçalho, imagens disponíveis, linhas com Ap e a conta, damping com Ap, famílias e arquivos gerados."""
     v = _row(vid); d = v["dados"]
+    if v["kind"] == "des" and v["status"] == "andamento" and d.get("fotos") and _arquivo(vid, "perfect.png"):          # update 36 · Q11: ficam as fotos
+        _tirar_perfect(vid, d); _gravar(vid, dados=d, perfect_name=None); v["perfect_name"] = None
     for l in d["linhas"]: l["ap"] = ap(l); l["ap_auto"] = ap_auto(l)
     dm = d["damping"]; dman = d.setdefault("damping_manual", {})
     v["damping_regra"] = rg = _regra_damping(v["family"])
@@ -470,6 +472,7 @@ def desenho(vid, lado, storage):
         try: os.remove(os.path.join(p, "perfect_limpo.png"))
         except OSError: pass
         v["dados"]["mascara"] = []
+        if v["kind"] == "des" and v["dados"].get("fotos"): _tirar_fotos(vid, v["dados"])          # update 36 · Q1/Q10: projeto ou fotos, um anexo só
     _gravar(vid, **campos)
     out = obter(vid); out["lido_do_nome"] = lido
     return out
@@ -481,9 +484,25 @@ def foto(vid, storage):
     if v["kind"] != "des": raise ValueError("Fotos só na validação de desenvolvimento.")
     if len(fotos) >= MAX_FOTOS: raise ValueError(f"Já são {MAX_FOTOS} fotos: tire uma antes de pôr outra.")
     n = d["fotos_seq"] = int(d.get("fotos_seq") or 0) + 1
-    nome = _gravar_foto(vid, storage, f"foto_{n}")
-    fotos.append({"n": n, "legenda": "", "nome": nome}); _gravar(vid, dados=d)
+    nome = _gravar_foto(vid, storage, f"foto_{n}"); campos = {}
+    if _arquivo(vid, "perfect.png"): _tirar_perfect(vid, d); campos["perfect_name"] = None          # update 36 · Q1/Q10: projeto ou fotos, um anexo só
+    fotos.append({"n": n, "legenda": "", "nome": nome}); _gravar(vid, dados=d, **campos)
     return obter(vid)
+
+def _tirar_fotos(vid, d):
+    """Update 36: as fotos saem desta validação (com os arquivos), quando o projeto PERFECT entra no lugar delas."""
+    for f in d.get("fotos") or []:
+        for nome in (f"foto_{f['n']}.png", f"foto_{f['n']}_tela.jpg"):
+            try: os.remove(os.path.join(DIR, str(int(vid)), nome))
+            except OSError: pass
+    d["fotos"] = []
+
+def _tirar_perfect(vid, d):
+    """Update 36: o projeto PERFECT sai desta validação (original, versão limpa, máscara e recorte), quando as fotos entram no lugar dele."""
+    for x in glob.glob(os.path.join(DIR, str(int(vid)), "perfect*")):
+        try: os.remove(x)
+        except OSError: pass
+    d["mascara"] = []; (d.get("recorte") or {}).pop("pp", None)
 
 def foto_damping(vid, storage):
     """Update 33 · Q8: a foto do ensaio de damping force (só DESENVOLVIMENTO), uma, em foto_damping.png; a nova substitui a anterior. Vai para A28:Q48
@@ -652,19 +671,19 @@ def ler(vid):
     v = _row(vid); _so_andamento(v); d = v["dados"]
     if not v["family"]: raise ValueError("Escolha a família antes de ler as medidas.")
     pp, pf = _img_perfect(vid), _arquivo(vid, "fornecedor.png")
-    des = v["kind"] == "des"          # update 29: em DES só o projeto PERFECT é medido; os valores do fornecedor são digitados (update 33: o desenho dele, se houver, só pelo carimbo)
-    if not pp or (not pf and not des): raise ValueError("Envie os dois desenhos antes de ler as medidas.")
+    des = v["kind"] == "des"          # update 36 · Q3/Q7: em DES o fornecedor é medido como no R-D; o projeto PERFECT, quando é o anexo, também (com fotos, PERFECT digitado)
+    if not pf: raise ValueError("Envie o desenho do fornecedor antes de ler as medidas." if des else "Envie os dois desenhos antes de ler as medidas.")
+    if not pp and not des: raise ValueError("Envie os dois desenhos antes de ler as medidas.")
     disp = ia_disponivel()
     if not disp["ok"]: raise ValueError(disp["motivo"] or "A leitura pelo Claude está desligada (Configurações › Regras de negócio). Digite as medidas no desenho.")
     nomes = [l["nome"] for l in d["linhas"]] or _medidas(v["family"])
-    medf = bool(pf) and not des          # valores do fornecedor lidos do desenho
-    texto = ("Medidas do modelo F-008 da família " + v["family"] + " (nome exato, uma por linha):\n" + "\n".join(nomes) + "\n\nImagem 1 = desenho PERFECT (referência). " +
-             ("Imagem 2 = desenho do fornecedor " + (v["supplier"] or "") + "." if medf else
-              "Imagem 2 = desenho do fornecedor, só para o carimbo: em «fornecedor» devolva valor \"\" e x, y = -1." if pf else
-              "Não há desenho do fornecedor: em «fornecedor» devolva valor \"\" e x, y = -1.") +
+    temp = bool(pp)          # há desenho PERFECT para medir
+    texto = ("Medidas do modelo F-008 da família " + v["family"] + " (nome exato, uma por linha):\n" + "\n".join(nomes) + "\n\n" +
+             ("Imagem 1 = desenho PERFECT (referência). Imagem 2 = desenho do fornecedor " + (v["supplier"] or "") + "." if temp else
+              "Imagem 1 = desenho do fornecedor " + (v["supplier"] or "") + ". Não há desenho PERFECT: em «perfect» devolva valor \"\" e x, y = -1.") +
              " Devolva uma entrada para cada medida da lista.")
-    r = _chamar_claude([("Imagem 1: desenho PERFECT (referência)", _png_para_ia(pp))] + ([("Imagem 2: desenho do fornecedor", _png_para_ia(pf))] if pf else []), texto)
-    _carimbo(v, d, r.get("carimbo") if pf else None)
+    r = _chamar_claude(([("Imagem 1: desenho PERFECT (referência)", _png_para_ia(pp))] if temp else []) + [(f"Imagem {2 if temp else 1}: desenho do fornecedor", _png_para_ia(pf))], texto)
+    _carimbo(v, d, r.get("carimbo"))
     por_nome = {(m.get("nome") or "").strip().upper(): m for m in (r.get("medidas") or [])}
     pos = lambda x: [float(x["x"]), float(x["y"])] if isinstance(x, dict) and 0 <= float(x.get("x", -1)) <= 1 and 0 <= float(x.get("y", -1)) <= 1 else None
     n_lidas = 0
@@ -673,14 +692,15 @@ def ler(vid):
         m = por_nome.get(l["nome"].upper())
         if not m: continue
         p, f = m.get("perfect") or {}, m.get("fornecedor") or {}
-        l.update(p=str(p.get("valor") or "").strip(), f=str(f.get("valor") or "").strip() if medf else l.get("f") or "", tm=str(p.get("tol_mais") or "").strip(), tn=str(p.get("tol_menos") or "").strip(),
-                 pp=pos(p), pf=pos(f) if medf else l.get("pf"), obs=str(m.get("observacao") or "").strip(), lida=True, conferida=False)
+        l.update(p=str(p.get("valor") or "").strip() if temp else l.get("p") or "", f=str(f.get("valor") or "").strip(),
+                 tm=str(p.get("tol_mais") or "").strip() if temp else l.get("tm") or "", tn=str(p.get("tol_menos") or "").strip() if temp else l.get("tn") or "",
+                 pp=pos(p) if temp else l.get("pp"), pf=pos(f), obs=str(m.get("observacao") or "").strip(), lida=True, conferida=False)
         t = num(l["tn"])
         if t is not None and t > 0: l["tn"] = "-" + l["tn"]
         l["melhoria"] = _melhoria_padrao(l)
         if l["p"] or l["f"]: n_lidas += 1
     dm = r.get("damping") or {}
-    for lado, k in (("p", "perfect"), ("f", "fornecedor")) if medf else (("p", "perfect"),):
+    for lado, k in ((("p", "perfect"),) if temp else ()) + (("f", "fornecedor"),):
         for g in ("pf", "py"):
             vals = [str(x or "").strip() for x in ((dm.get(k) or {}).get(g) or [])][:5]
             if any(vals): d["damping"][lado][g] = vals + [""] * (5 - len(vals))
@@ -818,12 +838,12 @@ def gerar(vid, decisao, by=None, pdf=True):
     v = _row(vid); _so_andamento(v); d = v["dados"]
     if decisao not in ("aprovada", "reprovada"): raise ValueError("Decisão inválida.")
     if not v["family"]: raise ValueError("Escolha a família.")
-    des = v["kind"] == "des"          # update 29 · Q3: DES = projeto PERFECT + fotos; código do fornecedor opcional (update 33: o desenho do fornecedor, se houver, sobe para Desenhos)
+    des = v["kind"] == "des"          # update 36: DES = desenho do fornecedor (com os números) + projeto PERFECT ou fotos; código do fornecedor opcional
     if not v.get("supplier"): raise ValueError("Informe o fornecedor (vai no nome do F-008).")
     if not des and not v.get("supplier_code"): raise ValueError("Informe o fornecedor e o código do fornecedor (vão no nome do F-008).")
     pp, pf = _img_perfect(vid), _arquivo(vid, "fornecedor.png")
-    if not pp: raise ValueError("Envie o projeto PERFECT." if des else "Envie os dois desenhos.")
-    if not pf and not des: raise ValueError("Envie os dois desenhos.")
+    if not pf: raise ValueError("Envie o desenho do fornecedor." if des else "Envie os dois desenhos.")
+    if not pp and not (des and _fotos(vid, d)): raise ValueError("Envie o projeto PERFECT ou as fotos." if des else "Envie os dois desenhos.")
     usadas = [l for l in d["linhas"] if str(l.get("p") or "").strip() or str(l.get("f") or "").strip()]
     if not usadas: raise ValueError("Nenhuma medida preenchida.")
     falta = [l["n"] for l in usadas if not l.get("conferida")]
@@ -834,7 +854,7 @@ def gerar(vid, decisao, by=None, pdf=True):
     # com o Excel do PC (pdf=True), os números entram como caixas de texto por cima do desenho — dá para mexer neles no Excel; sem Excel, ficam pintados
     _montar_f008(modelo, v, d, decisao, pp, pf, xlsx, caixas=pdf)
     if pdf:
-        marcadores = [] if des else [{"n": l["n"], "x": l["pf"][0], "y": l["pf"][1]} for l in d["linhas"] if l.get("pf") and (str(l.get("p") or "").strip() or str(l.get("f") or "").strip())]
+        marcadores = [{"n": l["n"], "x": l["pf"][0], "y": l["pf"][1]} for l in d["linhas"] if l.get("pf") and (str(l.get("p") or "").strip() or str(l.get("f") or "").strip())]
         try: _pdf(xlsx, os.path.join(pasta, base + ".pdf"), marcadores); pdf_nome = base + ".pdf"
         except Exception as e:
             _montar_f008(modelo, v, d, decisao, pp, pf, xlsx, caixas=False)
@@ -843,11 +863,9 @@ def gerar(vid, decisao, by=None, pdf=True):
         try: _desenhar_curvas(v, d).save(os.path.join(pasta, nome_curvas(v)), "PDF", resolution=200, quality=92); d["curvas"]["nome"] = nome_curvas(v)
         except Exception as e: aviso = ((aviso + " ") if aviso else "") + f"Os gráficos das curvas não foram refeitos ({e})."
     fid = None; retirados = []
-    tem_forn = bool(glob.glob(os.path.join(pasta, "fornecedor_original.*")))          # update 33 · Q1: em DES o desenho do fornecedor é opcional
     if decisao == "aprovada":
-        if tem_forn or not des:
-            try: fid, d["desenho_nome"] = subir_desenho(v)
-            except Exception as e: aviso = ((aviso + " ") if aviso else "") + f"O desenho não subiu para Desenhos ({e})."
+        try: fid, d["desenho_nome"] = subir_desenho(v)
+        except Exception as e: aviso = ((aviso + " ") if aviso else "") + f"O desenho não subiu para Desenhos ({e})."
     else:
         try: retirados = tirar_desenhos_anteriores(v, by)
         except Exception as e: aviso = ((aviso + " ") if aviso else "") + f"O desenho da aprovação anterior não saiu de Desenhos ({e})."
@@ -1002,24 +1020,23 @@ def _montar_f008(modelo, v, d, decisao, pp, pf, xlsx, caixas):
             dmp.cell(r, 3 + j).value = _valor_excel(dm["p"][g][j]); dmp.cell(r, 8 + j).value = _valor_excel(dm["f"][g][j])
         m = _manual((dman.get(g) or {}).get("v"))
         if m: dmp.cell(r, 13).value = m          # update 12: Ap do damping decidido à mão (coluna M)
-    with Image.open(pp) as im: ip = im.convert("RGB"); ip.load()
+    ip = None
+    if pp:
+        with Image.open(pp) as im: ip = im.convert("RGB"); ip.load()
     rec = d.get("recorte") or {}
-    if v.get("kind") == "des":          # update 29 · Q4 / update 35: 1ª aba com fotos e desenho do fornecedor; aba de damping só com o PERFECT
-        fotos = _fotos(v["id"], d)
-        # update 35: «picture of OEM/Reference» (S10:AJ34) = sempre as fotos; «Sample received» (A37:R57) = sempre o desenho do fornecedor, inteiro
-        # (sem ele, vazio); o projeto PERFECT sai da 1ª aba e fica só na aba de damping
-        if fotos: _por_imagem(ws, _grade_fotos(fotos, *_regiao_px(ws, "S10:AJ34")), "S10:AJ34")
-        if pf:
-            with Image.open(pf) as im: fr = im.convert("RGB"); fr.load()
-            _por_imagem(ws, fr, "A37:R57")
-        _por_imagem(dmp, _recortar(ip, rec.get("pp")), "R11:AI25")
-        fd = _arquivo(v["id"], "foto_damping.png")          # update 33 · Q8: a foto do ensaio de damping no lugar que em R-D é do desenho do fornecedor
+    with Image.open(pf) as im: fr = im.convert("RGB"); fr.load()
+    ifn = fr if caixas else marcar(pf, d["linhas"], "pf")          # com caixas de texto (Excel), o desenho vai limpo e os números por cima
+    if v.get("kind") == "des":          # update 36: como no R-D, o fornecedor numerado embaixo; em cima o projeto PERFECT (sem números) ou a grade das fotos
+        fotos = [] if ip is not None else _fotos(v["id"], d)
+        if ip is not None: _por_imagem(ws, ip, "S10:AJ34")
+        elif fotos: _por_imagem(ws, _grade_fotos(fotos, *_regiao_px(ws, "S10:AJ34")), "S10:AJ34")
+        _por_imagem(ws, ifn, "A37:R57")
+        fd = _arquivo(v["id"], "foto_damping.png")          # aba de damping: a foto do ensaio em cima («picture of OEM/Reference»)
         if fd:
             with Image.open(fd) as im: ifd = im.convert("RGB"); ifd.load()
-            _por_imagem(dmp, ifd, "A28:Q48")
+            _por_imagem(dmp, ifd, "R11:AI25")
+        _por_imagem(dmp, _recortar(fr, rec["pf"]) if rec.get("pf") else ifn, "A28:Q48")          # embaixo, a seleção no desenho do fornecedor
     else:
-        with Image.open(pf) as im: fr = im.convert("RGB"); fr.load()
-        ifn = fr if caixas else marcar(pf, d["linhas"], "pf")          # com caixas de texto (Excel), o desenho vai limpo e os números por cima
         _por_imagem(ws, ip, "S10:AJ34"); _por_imagem(ws, ifn, "A37:R57")
         _por_imagem(dmp, _recortar(ip, rec.get("pp")), "R11:AI25"); _por_imagem(dmp, _recortar(fr, rec["pf"]) if rec.get("pf") else ifn, "A28:Q48")          # aba de damping: só a tabela, se recortada
     ws["S50" if decisao == "aprovada" else "S52"] = "X"

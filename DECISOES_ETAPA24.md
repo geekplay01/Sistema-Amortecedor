@@ -948,3 +948,25 @@ A37 fica vazio; grade automática (as colunas que deixam as fotos maiores).
 - [x] `_montar_f008` (DES): fotos em S10:AJ34, fornecedor em A37:R57; `_perfect_e_fotos` removida; `_grade_fotos` automática; `MAX_FOTOS` 25 (tela `MAXF` 25).
 - [x] Textos da bancada (passo 1), REGRAS §18, DESIGN §6.4c, `regras_telas.py`; test_validacao (25 fotos, 2 imagens sem fornecedor, 3 com).
 
+### Update 36: validação de Desenvolvimento no molde do Redesenvolvimento (pedido de 11/12/2026)
+
+Pedido: em DES ou anexamos o nosso desenho ou as fotos; as medidas são marcadas no desenho do fornecedor, como no R-D; na aba de damping a foto do damping
+force em cima e a seleção do desenho do fornecedor embaixo; na tela, os gráficos abaixo da seleção.
+Fatos: R-D marca os números no fornecedor (A37 numerado; damping: seleção PERFECT em R11:AI25, seleção fornecedor em A28:Q48). DES hoje: números no projeto
+PERFECT, fornecedor opcional e só pelo carimbo, damping com seleção PERFECT em cima e foto do damping embaixo. Única DES aberta no banco real: AMD5803 Rev.01
+(ZS, projeto + 18 fotos, 21 posições no PERFECT, nenhuma no fornecedor). No passo 4 as curvas ficam acima das seleções.
+
+Decisões (grilling, aceitas):
+- **Q1/Q7/Q10** projeto PERFECT **ou** fotos = um anexo só (anexar um tira o outro, com confirmação «Trocar…»); vai no F-008 em S10:AJ34 (projeto inteiro e sem números, ou a grade de até 25 fotos). Sem o controle «Projeto | Fotos».
+- **Q2** desenho do fornecedor obrigatório em DES; código do fornecedor continua opcional; vai para Desenhos ao aprovar.
+- **Q3** medidas como no R-D: números no fornecedor (A37:R57 numerado, caixas no Excel); o Claude lê valores e posições do fornecedor; conferidas ficam; «Reaproveitar posições» vale para DES.
+- **Q7** o Claude lê o projeto PERFECT quando ele é o anexo (valores PERFECT e damping PERFECT); com fotos, os valores PERFECT são digitados. Damping do fornecedor lido do desenho dele.
+- **Q4** aba de damping: R11:AI25 = foto do damping force inteira; A28:Q48 = seleção da tabela no desenho do fornecedor (sem seleção, o fornecedor numerado inteiro). A seleção do PERFECT sai da DES.
+- **Q5** passo 4 (DES e R-D): tabela do damping e conclusão → seleções → gráficos Pf/Py com «Gerar gráficos».
+- **Q8** passo 3: com projeto, igual ao R-D (dois desenhos, números nos dois, Sobrepor); só com fotos, só o fornecedor grande.
+- **Q9** passo 1: esquerda «Projeto PERFECT ou fotos» (uma área), direita o desenho do fornecedor obrigatório com fornecedor e código; pronto = fornecedor + projeto ou ≥ 1 foto.
+- **Q6/Q11** AMD5803 Rev.01: ficam as 18 fotos, o projeto sai desta revisão; para concluir, marcar as posições no fornecedor. Concluídas não mudam.
+
+- [x] Maquete `maquetes/update36_maquete.html`, aprovada em 11/12/2026.
+- [x] Construído: `validacao.py` (`desenho`/`foto` trocam um anexo pelo outro com `_tirar_fotos`/`_tirar_perfect`; `obter` deixa só as fotos na DES em andamento que tiver os dois; `ler` mede o fornecedor e o PERFECT só com projeto; `gerar` exige o fornecedor e numera o PDF pelo `pf`; `_montar_f008` no arranjo novo), `validacao.js` (passo 1 com «Projeto PERFECT ou fotos» e `TW.confirmar` na troca; passo 3 só com o fornecedor quando há fotos, `.psd-vpilha.um`; passo 4 com foto do damping + seleção do fornecedor e as curvas numa faixa abaixo, em DES e R-D), `marca.css`, `regras_telas.py`, REGRAS §18, DESIGN §6.4c. Testes: os 3 de DES reescritos (`test_update36_des_fotos_ou_projeto_e_fornecedor_numerado`); `testes.py validacao` verde.
+

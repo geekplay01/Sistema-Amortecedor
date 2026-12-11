@@ -185,8 +185,9 @@ Um cartão (`.psd-banc`): cabeçalho com o código, a descrição e os dados do 
 - **F-008 (update 14)**: os números no desenho do fornecedor mantêm o desenho do modelo (quadrado branco, borda vermelha, número vermelho em negrito),
   mas pequenos para não cobrir as cotas: caixa do Excel com ~1,3 % da largura da imagem (mín. 8 pt), número ≥ 6 pt, borda 0,75 pt; na imagem pintada
   (sem Excel) ~0,9 % da largura (mín. 14 px). Ficam logo acima do ponto marcado (ou abaixo, sem espaço em cima).
-- **F-008 da Desenvolvimento (update 35, substitui o update 34 · Q8):** em cima (S10:AJ34, «picture of OEM/Reference») sempre as fotos; embaixo (A37:R57, «Sample
-  received») sempre o desenho do fornecedor inteiro, sem números, ou vazio. O projeto PERFECT não entra na 1ª aba. Grade das fotos (`_grade_fotos`): as colunas que
+- **F-008 da Desenvolvimento (update 36, substitui os updates 34 · Q8 e 35):** em cima (S10:AJ34, «picture of OEM/Reference») o projeto PERFECT inteiro, sem números, ou
+  as fotos; embaixo (A37:R57, «Sample received») o desenho do fornecedor com os números, como no R-D. Aba de damping: a foto do damping force em cima (R11:AI25) e a seleção
+  no desenho do fornecedor embaixo (A28:Q48; sem seleção, o fornecedor numerado inteiro). Grade das fotos (`_grade_fotos`): as colunas que
   deixam as fotos maiores na proporção da região (até 25: 25 fotos = 7 × 4 no quadro de cima, 7 = 4 × 2), cada foto centrada na célula, legenda embaixo.
 - **Sobrepor** (`.psd-vsob`, tela inteira): PERFECT em vermelho `--sob-p`, fornecedor em azul `--sob-f`, coincidência escura `--sob-e` (cores do desenho,
   iguais nos dois temas), legenda no topo; arrastar move e a roda muda o tamanho do desenho do fornecedor.
@@ -483,7 +484,12 @@ Um cartão (`.psd-banc`): cabeçalho com o código, a descrição e os dados do 
   preenchidos pelo app ficam em itálico azul (`input.pre`) com a origem embaixo («do nome do arquivo» ou, em azul com `sparkles`, «lido no carimbo do desenho»). No passo 4, a faixa
   «Imagens da aba de damping do F-008» ganha o quadro **Foto do damping force** («vai inteira»; `.psd-vfd`, sem cursor de seleção; «Trocar foto» e «Tirar»; sem foto, `.psd-drop`
   «Soltar a foto do damping force» · «ou clicar, ou Ctrl+V; PNG ou JPG»). A linha «Ao aprovar» mostra o nome em negrito com a revisão real; sem código do fornecedor, aviso laranja.
-  Título com o contador `.psd-vsub-n` («3 de 6»). O papel e o chip do fornecedor somem no DES.
+  Título com o contador `.psd-vsub-n` («3 de 6»).
+  **Update 36 (maquete aprovada em 11/12/2026), substitui o arranjo acima:** passo 1 igual ao R-D, com a esquerda «Projeto PERFECT ou fotos» (o projeto com máscara e «Trocar pelas
+  fotos», ou a grade com «Trocar pelo projeto PERFECT»; sem nada, o `.psd-drop` do projeto e a grade de soltar embaixo) e a direita «Desenho do fornecedor» obrigatória. A troca pede
+  `TW.confirmar` («Trocar as n fotos pelo projeto PERFECT?» / «Trocar o projeto PERFECT pelas fotos?», botão «Trocar»). Passo 3 com fotos: só o papel do fornecedor, a toda a largura
+  (`.psd-vpilha.um`); com projeto, os dois papéis. Passo 4 (DES e R-D): tabela do damping e Conclusão, depois a faixa `.psd-vrecs` das imagens da aba de damping (DES: foto do
+  damping, depois a seleção do fornecedor; R-D: PERFECT e fornecedor) e, por último, outra faixa `.psd-vrecs` «Curvas força por velocidade» com Pf/Py e «Gerar gráficos».
 - **Posição no veículo**: substituída pelo Raio-X do update 30 (§6.4n). Em Aplicações a linha escolhida segue com `.psd-sel3d` (fundo `--hover` e filete de 3 px
   `--b600` à esquerda), `cursor:pointer`, `tabindex` e Enter/Espaço.
 
