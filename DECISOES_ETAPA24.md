@@ -884,6 +884,7 @@ está instalada (só o SKILL.md): direção pelas regras de prioridade dela e pe
   em `app.py`, Excel `acompanhamento-envios` em `exporter.py`, telas `telas/envio.js` (refeita; a lista antiga é «Todos os envios») e
   `telas/acompanhamento.js`, Configurações (time, metas, cartões dos fornecedores), CSS `.psd-env*` / `.psd-acp`, `regras_telas.py`, REGRAS §17, DESIGN §6.4o,
   `tests/test_envios.py`. ZS: EX0002116 → EX0002117 uma vez (setting `envio_ex_zs`), também no seed do `database.py`.
+  Decisão de 11/12/2026: os envios antigos da ZS (393, já migrados no banco real) ficam na EX0002117; não voltam para a EX0002116.
 - [x] Conferência na cópia (porta 5055): montar lote com itens sem fornecedor, divisão automática que se refaz ao mudar valor (até mover um item à mão),
   gerar (3 planilhas + Arquivos/PROJETOS no rascunho, nunca no G:), parte 2 sugerida, marcar enviadas → Acompanhamento → desfazer, refazer com REV.01,
   marcação manual de FOB, Excel, Todos os envios com seleção em lote, cadastro do fornecedor e regras salvas.
