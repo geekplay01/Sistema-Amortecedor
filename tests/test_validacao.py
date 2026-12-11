@@ -173,6 +173,37 @@ class Bancada(unittest.TestCase):
         n = V.obter(V.nova(vid)); self.assertTrue(n["imagens"]["foto_damping"]); self.assertIsNone(n["dados"].get("desenho_nome"))
         self.assertEqual(n["nome_desenho"], "DES - AMD2600 - ZS - DQ50001-A - REV.03")          # a próxima revisão de Desenhos
 
+    def test_update37_damping_des_encontrado_e_tabela(self):
+        """Update 37: em DES a linha de cima do damping (C:G) é o ensaio, digitado; o Claude lê só o damping do fornecedor (H:L), mesmo com o projeto.
+        Em R11:AI25 a foto do damping e, ao lado, a tabela dos encontrados; a «Nova revisão» de uma DES concluída antes do ajuste inverte o damping."""
+        import validacao as V, openpyxl, json
+        with self.db.session() as c:
+            c.execute("INSERT INTO rd_projects(code,suggestion,description,status) VALUES('AMD2602','DESENVOLVIMENTO','AMORTECEDOR DIANT.','EM DESENVOLVIMENTO')")
+        os.makedirs(V.G_DES_RAIZ, exist_ok=True)
+        vid = V.criar("des", "AMD2602"); V.salvar(vid, {"family": "ESTRUTURAL", "supplier": "ZS"})
+        V.desenho(vid, "perfect", _Arq("PROJETO.png", _png())); V.desenho(vid, "fornecedor", _Arq("forn.png", _png((90, 90, 90))))
+        dm = V.obter(vid)["dados"]["damping"]; dm["p"]["pf"] = ["95", "179", "446", "756", "944"]; V.salvar(vid, {"damping": dm})
+        resp = {"medidas": [], "damping": {"perfect": {"pf": ["1"] * 5, "py": ["1"] * 5}, "fornecedor": {"pf": ["120", "270", "555", "770", "985"], "py": [""] * 5}}}
+        with mock.patch.object(V, "ia_disponivel", return_value={"ok": True, "motivo": ""}), mock.patch.object(V, "_chamar_claude", return_value=resp):
+            v = V.ler(vid)
+        self.assertEqual((v["dados"]["damping"]["p"]["pf"][0], v["dados"]["damping"]["f"]["pf"][0], v["dados"]["damping"]["p"]["py"][0]), ("95", "120", ""))
+        ls = v["dados"]["linhas"]; ls[0].update(p="500", f="500", conferida=True); V.salvar(vid, {"linhas": ls})
+        V.foto_damping(vid, _Arq("ensaio.png", _png((0, 0, 200), (400, 700))))
+        v = V.gerar(vid, "aprovada", by="teste", pdf=False)
+        self.assertEqual(v["dados"].get("damping_ordem"), "encontrado")
+        dmp = openpyxl.load_workbook(V.arquivo_gerado(vid, "xlsx")[0]).worksheets[1]
+        self.assertEqual((dmp["C11"].value, dmp["H11"].value), (95, 120))
+        top = [i for i in dmp._images if (i.anchor._from.col, i.anchor._from.row) == (17, 10)]
+        W, H = V._regiao_px(dmp, "R11:AI25"); self.assertEqual(len(top), 1)
+        self.assertAlmostEqual(top[0].width / top[0].height, W / H, delta=0.05)          # foto e tabela lado a lado, na proporção do quadro
+        n = V.obter(V.nova(vid)); self.assertEqual(n["dados"]["damping"]["p"]["pf"][0], "95")          # concluída depois do ajuste: não inverte
+        with self.db.session() as c:          # concluída antes do ajuste (sem a marca): a nova revisão inverte
+            c.execute("DELETE FROM validacoes WHERE id=?", (n["id"],))
+            d = json.loads(c.execute("SELECT dados FROM validacoes WHERE id=?", (vid,)).fetchone()[0]); d.pop("damping_ordem")
+            c.execute("UPDATE validacoes SET dados=? WHERE id=?", (json.dumps(d), vid))
+        n = V.obter(V.nova(vid)); self.assertEqual((n["dados"]["damping"]["p"]["pf"][0], n["dados"]["damping"]["f"]["pf"][0]), ("120", "95"))
+        self.assertEqual(V._tabela_damping({"pf": ["1"] * 5, "py": [""] * 5}).size, (1500, 470))
+
     def test_update34_f008_des_e_curvas(self):
         """Update 35/36: em DES com fotos, a grade vai em cima (S10, «picture of OEM/Reference») e o desenho do fornecedor embaixo (A37, «Sample received»);
         as fotos tiram o projeto PERFECT da validação. Grade automática (até 25 fotos).

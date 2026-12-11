@@ -490,6 +490,10 @@ Um cartão (`.psd-banc`): cabeçalho com o código, a descrição e os dados do 
   `TW.confirmar` («Trocar as n fotos pelo projeto PERFECT?» / «Trocar o projeto PERFECT pelas fotos?», botão «Trocar»). Passo 3 com fotos: só o papel do fornecedor, a toda a largura
   (`.psd-vpilha.um`); com projeto, os dois papéis. Passo 4 (DES e R-D): tabela do damping e Conclusão, depois a faixa `.psd-vrecs` das imagens da aba de damping (DES: foto do
   damping, depois a seleção do fornecedor; R-D: PERFECT e fornecedor) e, por último, outra faixa `.psd-vrecs` «Curvas força por velocidade» com Pf/Py e «Gerar gráficos».
+  **Update 37 (maquete aprovada em 11/12/2026):** em DES a faixa das imagens tem 3 colunas (`.psd-vrecs-g.tres`): foto do damping, «Valores encontrados» e a seleção do fornecedor.
+  O quadro do meio (`.psd-vdft`, papel branco) imita a tabela do desenho do fornecedor: título «Damping force in hydraulic», linhas V(m/s), Pf(N), Py(N), bordas pretas de 1,5 px,
+  e se refaz a cada valor digitado. Na tabela do damping as linhas de cima viram «Pf/Py encontrado»; nos gráficos, «Encontrado». No F-008, o quadro R11:AI25 leva a foto e essa tabela
+  lado a lado (metade cada).
 - **Posição no veículo**: substituída pelo Raio-X do update 30 (§6.4n). Em Aplicações a linha escolhida segue com `.psd-sel3d` (fundo `--hover` e filete de 3 px
   `--b600` à esquerda), `cursor:pointer`, `tabindex` e Enter/Espaço.
 

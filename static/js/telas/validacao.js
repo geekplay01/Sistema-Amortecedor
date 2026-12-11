@@ -527,7 +527,7 @@
       const lin = (g, lado, rot) => `<tr><td>${rot}</td>${[0, 1, 2, 3, 4].map(j => `<td><input class="r" data-dg="${g}" data-dl="${lado}" data-dj="${j}" value="${esc(dm[lado][g][j] || "")}" ${dis} aria-label="${rot} ${VEL[j]} m/s"></td>`).join("")}${lado === "p" ? `<td class="c" rowspan="2" data-dap="${g}">${dampCel(g)}</td>` : ""}</tr>`;
       return `<div class="psd-vrev"><section><h3>Damping force</h3>
           <div class="psd-vtab-w"><table class="psd-vtab"><thead><tr><th>F (N)</th>${VEL.map(x => `<th class="r">${x}</th>`).join("")}<th class="c">Ap</th></tr></thead>
-          <tbody>${lin("pf", "p", "Pf PERFECT")}${lin("pf", "f", "Pf fornecedor")}${lin("py", "p", "Py PERFECT")}${lin("py", "f", "Py fornecedor")}</tbody></table></div>
+          <tbody>${lin("pf", "p", `Pf ${REFD()}`)}${lin("pf", "f", "Pf fornecedor")}${lin("py", "p", `Py ${REFD()}`)}${lin("py", "f", "Py fornecedor")}</tbody></table></div>
           <p class="psd-vdica">Valores nominais em N, por velocidade (m/s).</p>
 </section>
         <section><h3>Conclusão</h3>
@@ -554,7 +554,7 @@
               ${r.id === v.id ? `<b>Rev.${String(r.revisao).padStart(2, "0")}</b>` : `<a href="#" data-irpar="${r.id}">Rev.${String(r.revisao).padStart(2, "0")}</a>`}${badge(ST[r.status][0], ST[r.status][1])}<span class="text-mute">${r.concluida_em ? dmy(r.concluida_em) : dmy(r.updated_at)}</span>
               <span class="ml-auto flex gap-1.5">${r.xlsx ? `<a class="psd-vfile" href="/api/validacao/${r.id}/arquivo/xlsx">xlsx</a>` : ""}${r.pdf ? `<a class="psd-vfile" href="/api/validacao/${r.id}/arquivo/pdf">pdf</a>` : ""}</span></div>`).join("")}</div>` : ""}
         </section></div>
-        ${v.imagens.perfect || v.imagens.fornecedor || des() ? `<div class="psd-vrecs"><div class="psd-rot">Imagens da aba de damping do F-008</div>          <div class="psd-vrecs-g">${des() ? fotoDamping() : ""}${["pp", "pf"].filter(k => k === "pp" ? v.imagens.perfect && !des() : v.imagens.fornecedor).map(k => { const r = (v.dados.recorte || {})[k];
+        ${v.imagens.perfect || v.imagens.fornecedor || des() ? `<div class="psd-vrecs"><div class="psd-rot">Imagens da aba de damping do F-008</div>          <div class="psd-vrecs-g${des() ? " tres" : ""}">${des() ? fotoDamping() + encontrados() : ""}${["pp", "pf"].filter(k => k === "pp" ? v.imagens.perfect && !des() : v.imagens.fornecedor).map(k => { const r = (v.dados.recorte || {})[k];
             /* update 13: as imagens do damping grandes, lado a lado (como no passo 3), com zoom e mover; a seleção acompanha o zoom */
             return `<div class="psd-vrec psd-vdes" data-des="r${k}"><h4><span class="tt"><b>${k === "pp" ? "PERFECT" : "Fornecedor"}</b><small>${r ? "só a tabela" : "desenho inteiro"}</small></span>
                 <span class="psd-zctl"><button type="button" data-z="mais" aria-label="Aproximar">${ico("plus", "sm")}</button><button type="button" data-z="menos" aria-label="Afastar"><b>−</b></button><button type="button" data-z="ajustar">Ajustar</button><button type="button" data-z="cheia">Tela cheia</button></span></h4>
@@ -569,6 +569,11 @@
       ${v.imagens.foto_damping ? `<div class="psd-papel psd-vfd"><img alt="Foto do ensaio de damping force" src="${src("foto_damping")}"></div>
           ${ro() ? "" : `<div class="a"><label class="psd-btn sm">${ico("refresh-cw", "sm")}Trocar foto<input type="file" accept=".png,.jpg,.jpeg,.bmp,.webp" data-fdup hidden></label><button type="button" class="psd-btn sm" data-fdx>${ico("x", "sm")}Tirar</button></div>`}`
         : ro() ? empty("Sem foto do damping.") : `<label class="psd-drop" data-fddrop>${ico("image", "lg")}<b>Soltar a foto do damping force</b><span>ou clicar, ou Ctrl+V; PNG ou JPG</span><input type="file" accept=".png,.jpg,.jpeg,.bmp,.webp" data-fdup hidden></label>`}</div>`;
+    /* update 37 · Q2/Q4: em DES a linha de cima do damping é o ensaio («encontrado»), e os valores dela vão numa tabela ao lado da foto, no formato da do fornecedor */
+    const REFD = () => des() ? "encontrado" : "PERFECT";
+    const tabEnc = () => { const p = v.dados.damping.p;
+      return `<div class="t">Damping force in hydraulic</div><table><tr><td>V(m/s)</td>${VELN.map(x => `<td>${x.toFixed(3)}</td>`).join("")}</tr>${["pf", "py"].map(g => `<tr><td>${g === "pf" ? "Pf" : "Py"}(N)</td>${p[g].map(x => `<td>${esc(x || "")}</td>`).join("")}</tr>`).join("")}</table>`; };
+    const encontrados = () => `<div class="psd-vrec"><h4><span class="tt"><b>Valores encontrados</b><small>ao lado da foto, no F-008</small></span></h4><div class="psd-papel psd-vdft" data-dft>${tabEnc()}</div></div>`;
     const enviarFD = async f => { if (!f) return; const fd = new FormData(); fd.append("file", f, f.name || "damping.png");
       try { v = await TW.enviar(`/api/validacao/${vid}/foto-damping`, fd, [f]); corpo(); TW.toast("Foto do damping force anexada."); } catch (e) { TW.erro(e); } };
     const ligar4 = c => {
@@ -613,10 +618,10 @@
       /* update 23: curva força × velocidade de Pf e Py — linha PERFECT com a faixa de tolerância da regra da família e a linha do fornecedor */
       const curvas = {};
       c.querySelectorAll("[data-dcurva]").forEach(el => { const g = el.dataset.dcurva, dm = () => v.dados.damping;
-        curvas[g] = TW.curvaDamping(el, { vel: VELN, titulo: `Curva força por velocidade, ${g === "pf" ? "Pf" : "Py"}`, nRef: "PERFECT", nMed: "Fornecedor", nFaixa: "Faixa de tolerância", linhaMed: true, altura: 210,
+        curvas[g] = TW.curvaDamping(el, { vel: VELN, titulo: `Curva força por velocidade, ${g === "pf" ? "Pf" : "Py"}`, nRef: des() ? "Encontrado" : "PERFECT", nMed: "Fornecedor", nFaixa: "Faixa de tolerância", linhaMed: true, altura: 210,
           ref: i => numv(dm().p[g][i]), med: i => numv(dm().f[g][i]), faixa: i => faixaDamp(numv(dm().p[g][i]), i, v.damping_regra),
           lendo: i => c.querySelectorAll(`[data-dg="${g}"]`).forEach(x => x.parentElement.classList.toggle("lido", +x.dataset.dj === i)) }); });
-      const grava = i => { const dm = v.dados.damping; dm[i.dataset.dl][i.dataset.dg][+i.dataset.dj] = i.value; if (curvas[i.dataset.dg]) curvas[i.dataset.dg].atualizar();
+      const grava = i => { const dm = v.dados.damping; dm[i.dataset.dl][i.dataset.dg][+i.dataset.dj] = i.value; if (curvas[i.dataset.dg]) curvas[i.dataset.dg].atualizar(); const dft = c.querySelector("[data-dft]"); if (dft) dft.innerHTML = tabEnc();
         c.querySelector(`[data-dap="${i.dataset.dg}"]`).innerHTML = dampCel(i.dataset.dg); clearTimeout(timer); timer = setTimeout(() => salvar({ damping: dm }), 700); };
       /* update 12: Ap do damping à mão (grava na hora e redesenha o passo: a conta A/R da conclusão não muda, mas o selo sim) */
       if (!ro()) c.querySelector(".psd-vrev").addEventListener("click", e => { const b = e.target.closest('[data-apm^="d"]'); if (!b) return; e.preventDefault();

@@ -700,7 +700,7 @@ def ler(vid):
         l["melhoria"] = _melhoria_padrao(l)
         if l["p"] or l["f"]: n_lidas += 1
     dm = r.get("damping") or {}
-    for lado, k in ((("p", "perfect"),) if temp else ()) + (("f", "fornecedor"),):
+    for lado, k in ((("p", "perfect"),) if temp and not des else ()) + (("f", "fornecedor"),):          # update 37 · Q3: em DES a linha de cima é o ensaio, digitado
         for g in ("pf", "py"):
             vals = [str(x or "").strip() for x in ((dm.get(k) or {}).get(g) or [])][:5]
             if any(vals): d["damping"][lado][g] = vals + [""] * (5 - len(vals))
@@ -767,6 +767,31 @@ def _grade_fotos(fotos, W, H):
         if leg:
             while len(leg) > 1 and dr.textlength(leg, font=ft) > cw: leg = leg[:-2] + "…"
             dr.text((x0 + cw / 2, y0 + ch - lh / 2), leg, fill=(32, 45, 86), font=ft, anchor="mm")
+    return tela
+
+def _tabela_damping(p):
+    """Update 37 · Q4: os valores encontrados no ensaio (linha de cima do damping) numa tabela no formato da do desenho do fornecedor:
+    «Damping force in hydraulic», V(m/s), Pf(N) e Py(N) nas 5 velocidades, preto no branco."""
+    from PIL import Image, ImageDraw
+    W, H, M = 1500, 470, 30; im = Image.new("RGB", (W, H), "white"); dr = ImageDraw.Draw(im); ft, fti = _fonte(46, False), _fonte(58, False)
+    dr.text((W / 2, M + 30), "Damping force in hydraulic", font=fti, fill="black", anchor="mm")
+    lin = [("V(m/s)", [f"{x:.3f}" for x in VELOCIDADES]), ("Pf(N)", p["pf"]), ("Py(N)", p["py"])]
+    x0, y0, c0, cw, rh = M, 110, 250, (W - 2 * M - 250) / 5, (H - 110 - M) / 3
+    for n, (rot, vals) in enumerate(lin):
+        y = y0 + n * rh
+        dr.rectangle((x0, y, x0 + c0, y + rh), outline="black", width=4); dr.text((x0 + 14, y + rh / 2), rot, font=ft, fill="black", anchor="lm")
+        for j in range(5):
+            xa = x0 + c0 + j * cw; dr.rectangle((xa, y, xa + cw, y + rh), outline="black", width=4)
+            dr.text((xa + cw / 2, y + rh / 2), str(vals[j] or "").strip(), font=ft, fill="black", anchor="mm")
+    return im
+
+def _lado_a_lado(a, b, W, H):
+    """Duas imagens numa só, na proporção da região (W × H): `a` na metade esquerda e `b` na direita, cada uma inteira e centrada."""
+    from PIL import Image
+    k = 2400 / max(W, 1); W, H = round(W * k), round(H * k); tela = Image.new("RGB", (W, H), "white"); gap = round(W * 0.02); cw = (W - gap) / 2
+    for i, im in enumerate((a, b)):
+        e = min(cw / im.width, H / im.height); w, h = max(1, round(im.width * e)), max(1, round(im.height * e))
+        tela.paste(im.resize((w, h), Image.LANCZOS), (round(i * (cw + gap) + (cw - w) / 2), round((H - h) / 2)))
     return tela
 
 def _por_imagem(ws, pil, faixa):
@@ -839,6 +864,7 @@ def gerar(vid, decisao, by=None, pdf=True):
     if decisao not in ("aprovada", "reprovada"): raise ValueError("Decisão inválida.")
     if not v["family"]: raise ValueError("Escolha a família.")
     des = v["kind"] == "des"          # update 36: DES = desenho do fornecedor (com os números) + projeto PERFECT ou fotos; código do fornecedor opcional
+    if des: d["damping_ordem"] = "encontrado"          # update 37 · Q1/Q5: linha de cima = ensaio; a «Nova revisão» de uma DES sem esta marca inverte o damping
     if not v.get("supplier"): raise ValueError("Informe o fornecedor (vai no nome do F-008).")
     if not des and not v.get("supplier_code"): raise ValueError("Informe o fornecedor e o código do fornecedor (vão no nome do F-008).")
     pp, pf = _img_perfect(vid), _arquivo(vid, "fornecedor.png")
@@ -935,6 +961,7 @@ def _desenhar_curvas(v, d):
     NAVY, AZUL, BANDA, VERDE, VERM, CINZA, GRADE, TX = (32, 45, 86), (58, 87, 163), (221, 228, 245), (14, 159, 110), (214, 46, 61), (90, 99, 120), (230, 234, 241), (27, 34, 56)
     fb, f, fp, fs = _fonte(44), _fonte(30, False), _fonte(26, False), _fonte(28)
     M = 90; regra = _regra_damping(v.get("family")); dm = d.get("damping") or _damping_vazio(); dman = d.get("damping_manual") or {}
+    REF = "Encontrado" if v.get("kind") == "des" else "PERFECT"          # update 37 · Q2
     dr.text((M, 70), "PERFECT · Curvas de damping force", font=fb, fill=NAVY)
     cab = " · ".join(x for x in (v["code"], v.get("supplier") or "", v.get("supplier_code") or "", f"REV.{int(v.get('revisao') or 0):02d}", (v.get("family") or "").title()) if x)
     dr.text((W - M, 80), cab, font=fs, fill=TX, anchor="ra"); dr.line((M, 140, W - M, 140), fill=NAVY, width=5)
@@ -966,7 +993,7 @@ def _desenhar_curvas(v, d):
             dentro = fx[i][0] is None or fx[i][0] <= fo[i] <= fx[i][1]; r = 15
             dr.ellipse((X(i) - r, Y(fo[i]) - r, X(i) + r, Y(fo[i]) + r), fill=VERDE if dentro else VERM, outline="white", width=4)
         ty, cw = y0 + gh + 30, (gw - 230) / 5          # tabela
-        lin = [("m/s", [f"{x:g}".replace(".", ",") for x in VELOCIDADES]), ("PERFECT", [_fmt(x) for x in p]),
+        lin = [("m/s", [f"{x:g}".replace(".", ",") for x in VELOCIDADES]), (REF, [_fmt(x) for x in p]),
                ("Mín.", [_fmt(a) for a, _b in fx]), ("Máx.", [_fmt(b) for _a, b in fx]), ("Fornecedor", [_fmt(x) for x in fo])]
         for n, (rot, cs) in enumerate(lin):
             yy = ty + n * 52; dr.line((x0, yy + 46, x0 + gw, yy + 46), fill=GRADE, width=2)
@@ -975,7 +1002,7 @@ def _desenhar_curvas(v, d):
                 cor = TX
                 if n == 4 and fo[j] is not None and fx[j][0] is not None: cor = VERDE if fx[j][0] <= fo[j] <= fx[j][1] else VERM
                 dr.text((x0 + 230 + cw * (j + 1) - 10, yy + 8), c, font=fs if n == 4 else f, fill=cor, anchor="ra")
-    dr.text((M, H - 70), "Linha azul: PERFECT · faixa azul-clara: tolerância · pontos: fornecedor (verde dentro, vermelho fora)", font=fp, fill=CINZA)
+    dr.text((M, H - 70), f"Linha azul: {REF} · faixa azul-clara: tolerância · pontos: fornecedor (verde dentro, vermelho fora)", font=fp, fill=CINZA)
     dr.text((W - M, H - 70), "Gerado em " + datetime.date.today().strftime("%d/%m/%Y"), font=fp, fill=CINZA, anchor="ra")
     return im
 
@@ -984,7 +1011,7 @@ def _fmt(x): return "–" if x is None else f"{x:,.1f}".replace(",", "X").replac
 def gerar_curvas(vid, by=None):
     """«Gerar gráficos» (passo 4): grava o PDF das curvas na pasta da validação; concluída e já copiada para o G:, copia de novo (o PDF vai junto)."""
     v = _row(vid); d = v["dados"]; dm = d.get("damping") or _damping_vazio()
-    if not any(num(x) for g in ("pf", "py") for x in dm["p"][g]): raise ValueError("Preencha os valores PERFECT do damping force antes de gerar os gráficos.")
+    if not any(num(x) for g in ("pf", "py") for x in dm["p"][g]): raise ValueError(f"Preencha os valores {'encontrados' if v['kind'] == 'des' else 'PERFECT'} do damping force antes de gerar os gráficos.")
     nome = nome_curvas(v); _desenhar_curvas(v, d).save(os.path.join(_pasta(vid), nome), "PDF", resolution=200, quality=92)
     ant = (d.get("curvas") or {}).get("nome")
     if ant and ant != nome:
@@ -1031,10 +1058,12 @@ def _montar_f008(modelo, v, d, decisao, pp, pf, xlsx, caixas):
         if ip is not None: _por_imagem(ws, ip, "S10:AJ34")
         elif fotos: _por_imagem(ws, _grade_fotos(fotos, *_regiao_px(ws, "S10:AJ34")), "S10:AJ34")
         _por_imagem(ws, ifn, "A37:R57")
-        fd = _arquivo(v["id"], "foto_damping.png")          # aba de damping: a foto do ensaio em cima («picture of OEM/Reference»)
+        fd = _arquivo(v["id"], "foto_damping.png"); ifd = None          # aba de damping: a foto do ensaio em cima («picture of OEM/Reference»)
         if fd:
             with Image.open(fd) as im: ifd = im.convert("RGB"); ifd.load()
-            _por_imagem(dmp, ifd, "R11:AI25")
+        pe = d["damping"]["p"]; tab = _tabela_damping(pe) if any(str(x or "").strip() for g in ("pf", "py") for x in pe[g]) else None          # update 37 · Q4
+        topo = _lado_a_lado(ifd, tab, *_regiao_px(dmp, "R11:AI25")) if ifd and tab else ifd or tab
+        if topo: _por_imagem(dmp, topo, "R11:AI25")
         _por_imagem(dmp, _recortar(fr, rec["pf"]) if rec.get("pf") else ifn, "A28:Q48")          # embaixo, a seleção no desenho do fornecedor
     else:
         _por_imagem(ws, ip, "S10:AJ34"); _por_imagem(ws, ifn, "A37:R57")
@@ -1239,7 +1268,10 @@ def nova(vid, by=None):
     ja = q1("SELECT id FROM validacoes WHERE coalesce(serie,id)=? AND status='andamento'", (s,))
     if ja: return ja["id"]
     ult = q1("SELECT MAX(coalesce(revisao,0)) r FROM validacoes WHERE coalesce(serie,id)=?", (s,))["r"] or 0
-    d = copy.deepcopy(v["dados"]); d.pop("origem_par", None); d.pop("pasta_g", None); d.pop("desenho_nome", None); d.pop("curvas", None); d["revisao_de"] = {"id": vid, "revisao": int(v.get("revisao") or 0), "status": v["status"]}
+    d = copy.deepcopy(v["dados"])
+    if v["kind"] == "des" and d.get("damping_ordem") != "encontrado":          # update 37 · Q5: DES concluída antes do ajuste tinha o damping ao contrário
+        dm = d.get("damping") or _damping_vazio(); d["damping"] = {"p": dm.get("f") or _damping_vazio()["f"], "f": dm.get("p") or _damping_vazio()["p"]}; d["damping_ordem"] = "encontrado"
+    d.pop("origem_par", None); d.pop("pasta_g", None); d.pop("desenho_nome", None); d.pop("curvas", None); d["revisao_de"] = {"id": vid, "revisao": int(v.get("revisao") or 0), "status": v["status"]}
     with db.session() as c:
         nid = c.execute("""INSERT INTO validacoes(kind,code,supplier,supplier_code,family,received_at,dados,perfect_name,supplier_name,by_user,revisao,serie)
                            VALUES(?,?,?,?,?,?,?,?,?,?,?,?)""",

@@ -970,3 +970,18 @@ Decisões (grilling, aceitas):
 - [x] Maquete `maquetes/update36_maquete.html`, aprovada em 11/12/2026.
 - [x] Construído: `validacao.py` (`desenho`/`foto` trocam um anexo pelo outro com `_tirar_fotos`/`_tirar_perfect`; `obter` deixa só as fotos na DES em andamento que tiver os dois; `ler` mede o fornecedor e o PERFECT só com projeto; `gerar` exige o fornecedor e numera o PDF pelo `pf`; `_montar_f008` no arranjo novo), `validacao.js` (passo 1 com «Projeto PERFECT ou fotos» e `TW.confirmar` na troca; passo 3 só com o fornecedor quando há fotos, `.psd-vpilha.um`; passo 4 com foto do damping + seleção do fornecedor e as curvas numa faixa abaixo, em DES e R-D), `marca.css`, `regras_telas.py`, REGRAS §18, DESIGN §6.4c. Testes: os 3 de DES reescritos (`test_update36_des_fotos_ou_projeto_e_fornecedor_numerado`); `testes.py validacao` verde.
 
+
+### Update 37: damping da Desenvolvimento (pedido de 11/12/2026)
+
+Pedido: «Testei a validação de desenvolvimento, tá quase lá em damping force só os valores ainda estão trocados, verifique e realize a troca, crie também uma tabela ao lado da foto da mesma forma que a do fornecedor porém com os valores encontrados.»
+
+Fato: na AMD5803 Rev.01 (id 32) as colunas «OEM or Reference» (C:G) levaram 120/270/555/770/985 (tabela do desenho do fornecedor) e «SUPPLIER» (H:L) 95/179/446/756/944 (ensaio da foto), herdados da Rev.00 lida no arranjo antigo. Pelo update 36 a foto é a «OEM/Reference» e o fornecedor é o «Sample received».
+
+Decisões (todas aceitas):
+- Q1: em DES, C:G e a linha de cima da bancada = valores encontrados no ensaio (foto); H:L = valores do desenho do fornecedor. O Ap segue a fórmula do modelo (fornecedor contra o encontrado). R-D não muda.
+- Q2: na bancada DES, «Pf/Py PERFECT» vira «Pf/Py encontrado»; legenda dos gráficos «PERFECT» vira «Encontrado».
+- Q3: em DES o Claude lê o damping só no desenho do fornecedor (vai para H:L); o damping do projeto PERFECT não é lido; os encontrados são digitados pela foto.
+- Q4: tabela no formato da do desenho do fornecedor («Damping force in hydraulic», V(m/s), Pf(N), Py(N), 5 velocidades, preto no branco) com os encontrados: no F-008 em R11:AI25, foto à esquerda e tabela à direita (metade cada; sem foto, só a tabela; sem valores, só a foto); no passo 4 ao lado da foto, atualizando ao digitar.
+- Q5: concluídas não mudam; «Nova revisão» de uma DES concluída antes deste ajuste copia o damping já invertido.
+- [x] Maquete `maquetes/update37_maquete.html`, aprovada em 11/12/2026.
+- [x] Construído: `validacao.py` (`ler` sem o damping do projeto em DES; `_tabela_damping` + `_lado_a_lado` em R11:AI25; `gerar` marca `damping_ordem`; `nova` inverte o damping de DES sem a marca; curvas com «Encontrado»), `validacao.js` (rótulos «encontrado», quadro «Valores encontrados» `.psd-vdft` que se refaz ao digitar), `marca.css`, REGRAS §18, DESIGN §6.4c, `regras_telas.py`. Teste `test_update37_damping_des_encontrado_e_tabela`; `testes.py validacao` verde.

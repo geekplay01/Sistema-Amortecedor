@@ -506,11 +506,12 @@ button.psd-vrevn:focus-visible{outline:2px solid var(--focus);outline-offset:2px
 .psd-vrevs a{color:var(--cobalt);font-weight:600;text-decoration:none}
 /* recorte da tabela de damping (passo 4): o que fica fora do recorte escurece */
 .psd-vrecs{margin-top:16px;padding-top:12px;border-top:1px solid var(--line)}
-.psd-vrecs-g{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:8px}          /* update 13: grandes, lado a lado (como o passo 3) */
+.psd-vrecs-g{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:8px}.psd-vrecs-g.tres{grid-template-columns:repeat(3,minmax(0,1fr))}          /* update 37: foto, valores encontrados e fornecedor */
+.psd-vdft{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:14px;min-height:180px;color:#111;font:14px/1.15 "Segoe UI",sans-serif;text-align:center}.psd-vrec .psd-vdft{cursor:default}.psd-vdft .t{font-size:17px;letter-spacing:.4px}.psd-vdft table{border-collapse:collapse}.psd-vdft td{border:1.5px solid #111;padding:3px 7px;min-width:40px;font-variant-numeric:tabular-nums}.psd-vdft td:first-child{text-align:left}          /* update 13: grandes, lado a lado (como o passo 3) */
 .psd-vrec h4{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 6px}.psd-vrec h4 .tt{flex-direction:row;align-items:baseline;gap:8px}
 .psd-vrec .psd-papel{cursor:crosshair}.psd-vrec .psd-papel.movendo{cursor:grabbing}
 .psd-vrec.cheio .a{width:100%}
-@media (max-width:767px){.psd-vrecs-g{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:767px){.psd-vrecs-g,.psd-vrecs-g.tres{grid-template-columns:minmax(0,1fr)}}
 .psd-vrec .tt{display:flex;align-items:baseline;gap:8px;margin-bottom:6px;font-size:13px}.psd-vrec .tt span{color:var(--mut);font-size:12px}
 .psd-vrec .a{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
 .psd-recorte{position:absolute;border:2px solid var(--pf-red);border-radius:2px;box-shadow:0 0 0 9999px rgb(10 16 32/.45);pointer-events:none}
