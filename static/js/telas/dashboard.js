@@ -96,15 +96,14 @@
       let A; try { A = await J("/api/envios/acompanhamento"); } catch (e) { box.innerHTML = card("Retorno das amostras", vazio(esc(e.message))); return; }
       if (!A.linhas.length) { box.innerHTML = card("Retorno das amostras", vazio("Nenhuma amostra de amortecedor enviada desde 2026 ainda.")); return; }
       const M = A.metas, G = A.geral, at = A.atrasados.total;
-      const ESC = Math.max(120, Math.ceil(Math.max(0, ...A.por_fornecedor.flatMap(f => [f.fob.media || 0, f.desenho.media || 0])) / 30) * 30), pct = v => Math.min(100, 100 * v / ESC);
-      const num = (rot, s, meta) => `<a href="${ACOMP}" title="Abrir o Acompanhamento"><small>${rot}</small><b class="${s.media != null && s.media > meta ? "fora" : ""}">${s.media != null ? nf(s.media) + " d" : "–"}</b>
-        <span>média · ${nf(s.n)} ${s.n === 1 ? "amostra medida" : "amostras medidas"}</span></a>`;
-      const tri = (s, meta) => `<div class="psd-trilho sm">${s.media != null ? `<b class="${s.media > meta ? "fora" : ""}" style="width:${pct(s.media)}%"></b>` : ""}<i style="left:${pct(meta)}%"></i></div>
-        <span class="v ${s.media != null && s.media > meta ? "fora" : ""}">${s.media != null ? nf(s.media) + " d" : '<span class="text-mute">–</span>'}</span>`;
-      box.innerHTML = card(`Retorno das amostras <span class="text-sm font-normal text-mute">desde 2026 · meta ${M.fob === M.desenho ? nf(M.fob) + " dias" : `${nf(M.fob)} d (FOB) e ${nf(M.desenho)} d (desenho)`}</span>`,
-        `<div class="psd-ret"><div class="nums">${num("Envio → FOB", G.fob, M.fob)}${num("Envio → desenho", G.desenho, M.desenho)}</div>
-          <div class="mini"><span></span><span class="h">FOB</span><span></span><span class="h">Desenho</span><span></span>
-            ${A.por_fornecedor.map(f => `<a href="${ACOMP}&fornecedor=${encodeURIComponent(f.fornecedor)}" class="no-underline" title="Abrir o Acompanhamento de ${esc(f.fornecedor)}">${TW.badge(f.fornecedor, FORN[f.fornecedor] || "slate")}</a>${tri(f.fob, M.fob)}${tri(f.desenho, M.desenho)}`).join("")}</div>
+      /* update 38 (maquete update38b): os dois números e as mesmas barras do Acompanhamento (PSDTW.retornoBarras), sem o gráfico por mês */
+      const num = (rot, s, meta, k) => { const pas = A.linhas.filter(l => l[k] != null && l[k] > meta).length;
+        return `<a href="${ACOMP}" title="Abrir o Acompanhamento"><small>${rot}</small><b class="${s.media != null && s.media > meta ? "fora" : ""}">${s.media != null ? nf(s.media) + " dias" : "–"}</b>
+        <span>média de ${nf(s.n)} ${s.n === 1 ? "amostra" : "amostras"}${s.n ? `, ${nf(pas)} ${pas === 1 ? "passou" : "passaram"} de ${nf(meta)} dias` : ""}</span></a>`; };
+      const fo = f => `<a href="${ACOMP}&fornecedor=${encodeURIComponent(f)}" class="no-underline" title="Abrir o Acompanhamento de ${esc(f)}">${TW.badge(f, FORN[f] || "slate")}</a>`;
+      box.innerHTML = card(`Retorno das amostras <span class="text-sm font-normal text-mute">desde 2026, meta ${M.fob === M.desenho ? nf(M.fob) + " dias" : `${nf(M.fob)} dias (FOB) e ${nf(M.desenho)} (desenho)`}</span>`,
+        `<div class="psd-ret"><div class="nums">${num("Envio → FOB", G.fob, M.fob, "fob_dias")}${num("Envio → desenho", G.desenho, M.desenho, "desenho_dias")}</div>
+          ${TW.retornoBarras(A, { fo, sm: true })}
           <div class="rod">${at ? `<a href="${ACOMP}&atrasado=1">${TW.badge(`${nf(at)} ${at === 1 ? "passou" : "passaram"} da meta`, "red")}</a>` : TW.badge("nenhuma passou da meta", "green")}<a href="${ACOMP}">Abrir o acompanhamento ›</a></div></div>`);
     };
 

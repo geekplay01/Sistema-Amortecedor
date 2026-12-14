@@ -124,9 +124,13 @@ def lista():
                                        "O app não acessa o Gmail. Ordem das fontes: à mão &gt; e-mail &gt; pasta G: &gt; servidor &gt; app. O FOB do e-mail tira o «antes do acompanhamento». "
                                        "O e-mail só vale para o envio do mesmo código (ou do outro lado do par, LD × LE, quando só um lado foi enviado) e fornecedor, com data no dia do envio ou depois; "
                                        "o resto aparece em <b>Para corrigir no cadastro</b> com o motivo.",
-                                       "<b>Pista do retorno por fornecedor</b>: um ponto por amostra no dia em que está desde o envio (verde = desenho recebido; anel laranja = aguardando no prazo; "
-                                       "anel vermelho = passou da meta). A faixa cinza é a meta. À direita, a média simples de dias até o FOB e até o desenho (vermelha acima da meta). Amostra que "
-                                       "já tinha FOB na 1ª foto fica fora da média do FOB. Clicar no fornecedor filtra a lista; clicar no ponto leva até a amostra. A mesma média vai para o Dashboard.",
+                                       "<b>Quanto cada fornecedor demora</b>: duas barras por fornecedor com a média simples de dias desde o envio até o FOB e até o desenho. A barra é azul até "
+                                       "a meta e vermelha no que passou dela; o número está escrito ao lado. Entram só as datas já recebidas: as amostras que aguardam aparecem na linha "
+                                       "«n aguardando» do fornecedor, e a amostra que já tinha FOB na 1ª foto fica fora da média do FOB. Clicar no fornecedor filtra a lista. As mesmas barras "
+                                       "vão para o Dashboard.",
+                                       "<b>Retorno por mês de envio</b>: uma linha por fornecedor; cada ponto é a média de dias das amostras enviadas naquele mês (o lote). Mostra se o "
+                                       "fornecedor está melhorando: a frase de cima compara o 1º e o último lote. «Até o desenho» / «Até o FOB» troca a medida; clicar no nome do fornecedor "
+                                       "esconde a linha dele; passar o mouse no ponto mostra o lote, a média e quantas amostras entraram.",
                                        "<b>Lista</b>: agrupada por lote (lotes com amostra que passou da meta primeiro, depois os mais recentes); a seta recolhe o lote e «E-mail do lote» abre a conversa no Gmail. "
                                        "Lote = o do app; amostra enviada fora do app vira fornecedor + mês do envio (2ª data de envio no mesmo mês = parte 2). A faixa vai até 120 dias com o traço "
                                        "da meta: até o desenho, quando chegou; até hoje, quando espera. Cada data mostra de onde veio (e-mail, pasta G:, servidor, à mão, app). Clique na linha para marcar à mão a data do FOB "

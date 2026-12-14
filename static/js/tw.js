@@ -631,5 +631,21 @@ window.PSDTW = (() => {
     _doca.querySelector(".psd-dbt").innerHTML = (o.botoes || "") + `<button type="button" class="psd-btn psd-dlimpa" data-docalimpa>${X}<span>Limpar</span></button>`;
     document.body.classList.add("psd-com-doca"); };
   document.addEventListener("keydown", e => { if (e.key === "Escape" && _doca && !_doca.classList.contains("sai") && !document.querySelector("dialog[open]") && _docaO.aoLimpar) _docaO.aoLimpar(); });
-  return { seltopo, meio, doca, esc, nf, brl, brl0, dmy, badge, kpi, card, notice, empty, table, input, select, btn, csv, nome, filtros, ico, stripes, toast, confirmar, erro, editarCodigos, fobRD, enviar, carregando, esqueleto, grafico, curvaDamping, CORES, curto, segmentos, medidor, rosca, anel, legenda, barra, pintarBarra, ligarBarra, botao, ops, etiquetas, zonaPlanilha, ligarPlanilha, UFN };
+  /* Update 38 (maquete maquetes/update38b_maquete.html): retorno das amostras por fornecedor, média de dias até o FOB e até o desenho. Barra azul até a meta,
+     vermelha no que passou, número escrito ao lado. A = /api/envios/acompanhamento; o.fo(f) = rótulo do fornecedor (botão que filtra ou link); o.sm = Dashboard. */
+  const retornoBarras = (A, o = {}) => {
+    const M = A.metas, P = A.por_fornecedor, vals = P.flatMap(f => [f.fob.media || 0, f.desenho.media || 0]);
+    const ESC = Math.max(90, Math.ceil(Math.max(M.fob, M.desenho, ...vals) / 30) * 30), p = v => 100 * Math.min(v, ESC) / ESC;
+    const linha = (rot, s, meta, cls) => {
+      const v = s.media, dica = v == null ? `${rot}: sem medida ainda` : `${rot}: ${nf(v)} dias em média (${nf(s.n)} ${s.n === 1 ? "amostra" : "amostras"}; meta ${nf(meta)})`;
+      return `<span class="et ${cls}">${rot}</span><div class="tk ${cls}" role="img" aria-label="${esc(dica)}" title="${esc(dica)}">${v == null ? "" : `<span class="a" style="width:${p(Math.min(v, meta))}%"></span>${v > meta ? `<span class="x" style="left:${p(meta)}%;width:${p(v) - p(meta)}%"></span>` : ""}`}<span class="m" style="left:${p(meta)}%"></span></div>
+        <span class="vl ${cls}">${v == null ? '<span class="text-mute">sem medida</span>' : `${nf(v)} dias<small class="${v > meta ? "" : "ok"}">${v > meta ? `${nf(v - meta)} acima da meta` : "dentro da meta"}</small>`}</span>`; };
+    const espera = f => { const ls = A.linhas.filter(l => l.fornecedor === f && l.situacao !== "completo"), at = ls.filter(l => l.atrasado).length;
+      return ls.length ? `${nf(ls.length)} aguardando${at ? `, ${nf(at)} ${at === 1 ? "passou" : "passaram"} da meta` : ""}` : "todas com retorno completo"; };
+    const marcas = [0, 30, 60, 90, 120, 150, 180].filter(m => m <= ESC), metaU = M.fob === M.desenho ? M.fob : null;
+    return `<div class="psd-rb${o.sm ? " sm" : ""}">${P.map(f => `<div class="fo">${o.fo ? o.fo(f.fornecedor) : badge(f.fornecedor)}<small>${nf(f.amostras)} ${f.amostras === 1 ? "amostra" : "amostras"}</small><small class="es">${espera(f.fornecedor)}</small></div>`
+      + linha("até o FOB", f.fob, M.fob, "r1") + linha("até o desenho", f.desenho, M.desenho, "")).join("")}
+      <div class="ax">${marcas.map(m => `<span class="${m === metaU ? "meta" : ""}" style="left:${p(m)}%">${m === metaU ? `meta ${nf(m)}` : nf(m)}${m === ESC ? " dias" : ""}</span>`).join("")}</div></div>`;
+  };
+  return { retornoBarras, seltopo, meio, doca, esc, nf, brl, brl0, dmy, badge, kpi, card, notice, empty, table, input, select, btn, csv, nome, filtros, ico, stripes, toast, confirmar, erro, editarCodigos, fobRD, enviar, carregando, esqueleto, grafico, curvaDamping, CORES, curto, segmentos, medidor, rosca, anel, legenda, barra, pintarBarra, ligarBarra, botao, ops, etiquetas, zonaPlanilha, ligarPlanilha, UFN };
 })();

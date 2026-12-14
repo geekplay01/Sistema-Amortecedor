@@ -552,16 +552,22 @@ Um cartão (`.psd-banc`): cabeçalho com o código, a descrição e os dados do 
   traço da meta). Só média; sem mediana nem faixas.
 - **Update 38 (/frontend-design + /ui-ux-pro-max pelas regras de prioridade; maquete `maquetes/update38_maquete.html` aprovada em 14/12/2026)**, substitui a régua
   e a linha do tempo do update 34:
-  - **Assinatura = a pista** `.psd-pista` «Pista do retorno por fornecedor»: por fornecedor, botão `.fo` que filtra, trilho `.trk` com a faixa da meta (`.banda`) e um
-    ponto `.dt` por amostra no dia em que está (verde = desenho recebido; anel laranja = aguardando no prazo; anel vermelho = passou da meta; empilhados de 9 em 9 px),
-    e à direita as médias de FOB e desenho (vermelho acima da meta). Escala 120–180 d. Passar o mouse no ponto acende a linha (e vice-versa); clicar leva até ela.
+  - **Barras do retorno** `.psd-rb` «Quanto cada fornecedor demora» (update 38b, maquete `maquetes/update38b_maquete.html` aprovada em 14/12/2026; substitui a
+    pista de pontos, «muito difícil de entender»): o gráfico responde «quantos dias cada fornecedor leva, em média, e se melhora»; amostra individual só na lista.
+    Por fornecedor (selo que filtra, n amostras, «n aguardando, n passaram da meta» ou «todas com retorno completo»), duas barras «até o FOB» e «até o desenho»:
+    `.a` azul (`--chart-1`) até a meta, `.x` vermelho (`--chart-4`) no excesso, traço `.m` da meta, número escrito ao lado («70 dias» + «40 acima da meta»).
+    Escala comum mín. 90 d, de 30 em 30. Uma função só, `PSDTW.retornoBarras(A, {fo, sm})`, para o Acompanhamento e o Dashboard (`.sm`).
+  - **«Retorno por mês de envio»** `.psd-rtr` (SVG, sem Chart.js): x = mês de envio, y = média de dias; uma linha por fornecedor na cor do selo (ZS `--chart-1`,
+    E-WIN `--chart-6`, XGM `--chart-5`), meta tracejada, rótulo no fim de cada linha (afastado 16 px quando se cruzam) + legenda-botão que esconde a linha,
+    frase de cima com o 1º e o último lote («piorou» vermelho, «melhorou» verde), `.psd-seg.sm` «Até o desenho | Até o FOB», dica no ponto (lote, média, n).
+    No celular o gráfico rola de lado (mín. 640 px).
   - **Lista**: a faixa é a de Pedidos em Aberto (`.psd-pvbar.psd-faixa`, 120 dias, traço da meta 30), pintada pela situação; colunas bolinha (relógio no cabeçalho),
     Código, SC, Enviada em, faixa, «Dias» à direita, FOB, Desenho. Cabeçalho do lote recolhível (`.tg`), progresso `.psd-prog` (FOB e desenho «n de N») e «E-mail do lote».
   - **Fonte de cada data** `.psd-src` com ícone: e-mail (link para o Gmail), pasta G:, servidor, à mão, app. Legenda das fontes abaixo da lista; legenda das cores
-    nunca só cor (texto ao lado). Anel da legenda = `.psd-aro` (`.psd-anel` é o anel de meta do Dashboard/Metas).
+    nunca só cor (texto ao lado).
   - **«Para corrigir no cadastro»** `.psd-corr`: itens dos e-mails que o app não liga a um envio, com o motivo e o link do e-mail.
 - **Cartão «Retorno das amostras» no Dashboard** (`.psd-ret`, ao lado de Metas): dois números-link (Envio → FOB, Envio → desenho; vermelho acima da meta, «média ·
-  N amostras medidas»), mini-régua por fornecedor com as mesmas barras `.psd-trilho.sm`, e no rodapé o selo «N passaram da meta» e «Abrir o acompanhamento ›».
+  média de N amostras, n passaram de 30 dias»), as mesmas barras do Acompanhamento em tamanho menor (`.psd-rb.sm`, número escrito; sem o gráfico por mês), e no rodapé o selo «N passaram da meta» e «Abrir o acompanhamento ›».
   Tudo abre a aba (fornecedor e atraso já filtrados).
 - Fornecedores (Configurações › Regras de negócio): um cartão por fornecedor (EX, endereço, CEP, telefone, contatos; o 1º com o selo «Dear»), campo vazio em âmbar «preencher».
 
