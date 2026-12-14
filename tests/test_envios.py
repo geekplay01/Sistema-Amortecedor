@@ -183,19 +183,25 @@ class Fluxo(unittest.TestCase):
             {"code": "AMD0901", "desenho_em": "2026-10-25", "desenho_link": L + "m3"},
             {"code": "AMD0903", "desenho_em": "2026-11-27", "desenho_link": L + "m4"},          # sem fornecedor no app
             {"code": "AMD0999", "desenho_em": "2026-11-27", "desenho_link": L + "m5"},          # fora do Envio de amostra
+            {"code": "AMD0998", "desenho_em": "2026-10-22", "desenho_link": L + "m7"},          # o outro lado do AMD0901: vale pela amostra enviada
+            {"code": "AMD0997", "desenho_em": "2026-11-27", "desenho_link": L + "m8"},          # o outro lado do AMD0903 (sem fornecedor): vai para corrigir
             {"code": "BAT0001", "fob_em": "2026-11-27", "fob_link": L + "m6"}]}]}, open(arq, "w", encoding="utf-8"))
         p = mock.patch.object(self.e, "EMAILS", arq); p.start(); self.addCleanup(p.stop)
+        import validacao as V
+        p = mock.patch.object(V, "par", lambda c: {"code": {"AMD0998": "AMD0901", "AMD0997": "AMD0903"}[c]} if c in ("AMD0998", "AMD0997") else None); p.start(); self.addCleanup(p.stop)
         self.hoje = datetime.date(2026, 12, 14); self.e.fotografar(g=False)
         a = self.e.acompanhamento(); r = {x["code"]: x for x in a["linhas"]}
         x = r["AMD0902"]          # já tinha FOB na 1ª foto («antes»), DATA APROV do servidor: o e-mail vence os dois
         self.assertEqual((x["fob_em"], x["fob_fonte"], x["fob_link"], x["fob_valor"], x["antes"], x["fob_dias"]), ("2026-11-05", "email", L + "m2", 13.3, False, 35))
         self.assertEqual((x["desenho_em"], x["desenho_fonte"], x["desenho_link"], x["desenho_dias"], x["lote_link"]), ("2026-10-28", "email", L + "m1", 27, L + "t1"))
-        self.assertEqual((r["AMD0901"]["desenho_fonte"], r["AMD0901"]["fob_em"], r["AMD0901"]["situacao"]), ("email", None, "fob"))
+        self.assertEqual((r["AMD0901"]["desenho_fonte"], r["AMD0901"]["desenho_em"], r["AMD0901"]["desenho_link"], r["AMD0901"]["fob_em"], r["AMD0901"]["situacao"]),
+                         ("email", "2026-10-22", L + "m7", None, "fob"))          # a 1ª data entre os dois lados do par
         self.assertIsNone(r["AMD0903"]["desenho_em"])
         self.assertEqual((a["geral"]["fob"]["n"], a["emails"]["lido_em"], a["emails"]["datas"]), (1, "2026-12-14T08:00:00", 3))
         mot = {c["code"]: c["motivo"] for c in a["corrigir"]}
         self.assertEqual(mot["AMD0903"], "Sem fornecedor no Envio de amostra. No e-mail é da ZS.")
-        self.assertEqual(mot["AMD0999"], "O item não está no Envio de amostra.")
+        self.assertEqual(mot["AMD0999"], "O item não está no Envio de amostra."); self.assertNotIn("AMD0998", mot)
+        self.assertEqual(mot["AMD0997"], "Par do AMD0903: Sem fornecedor no Envio de amostra. No e-mail é da ZS.")
         self.assertEqual(mot["BAT0001"], "O envio está como «Pendente projeto».")
         # a próxima sincronização não troca o e-mail pela data do servidor; a marcação manual vence o e-mail e não apaga o outro campo
         self.e.fotografar(g=False)

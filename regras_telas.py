@@ -122,7 +122,8 @@ def lista():
                                        "<b>Datas dos e-mails</b> (update 38): o Claude lê no Gmail os e-mails «Samples to …» dos lotes (toda segunda às 8h, ou quando você pedir) e grava a data em que o "
                                        "fornecedor mandou o <b>desenho</b> (1º anexo com o código no nome; revisão depois não muda) e o <b>FOB</b> (1º preço do código, no texto ou na planilha preenchida). "
                                        "O app não acessa o Gmail. Ordem das fontes: à mão &gt; e-mail &gt; pasta G: &gt; servidor &gt; app. O FOB do e-mail tira o «antes do acompanhamento». "
-                                       "O e-mail só vale para o envio do mesmo código e fornecedor, com data no dia do envio ou depois; o resto aparece em <b>Para corrigir no cadastro</b> com o motivo.",
+                                       "O e-mail só vale para o envio do mesmo código (ou do outro lado do par, LD × LE, quando só um lado foi enviado) e fornecedor, com data no dia do envio ou depois; "
+                                       "o resto aparece em <b>Para corrigir no cadastro</b> com o motivo.",
                                        "<b>Pista do retorno por fornecedor</b>: um ponto por amostra no dia em que está desde o envio (verde = desenho recebido; anel laranja = aguardando no prazo; "
                                        "anel vermelho = passou da meta). A faixa cinza é a meta. À direita, a média simples de dias até o FOB e até o desenho (vermelha acima da meta). Amostra que "
                                        "já tinha FOB na 1ª foto fica fora da média do FOB. Clicar no fornecedor filtra a lista; clicar no ponto leva até a amostra. A mesma média vai para o Dashboard.",

@@ -513,12 +513,17 @@ def _casar_emails(env, its):
     """Update 38 · Q6: liga cada item do e-mail a uma amostra do acompanhamento: mesmo código e fornecedor, e-mail no dia do envio ou depois (com dois envios,
     o mais recente antes do e-mail). Duas mensagens para a mesma amostra: vale a 1ª data de cada uma. O que não liga vai para «Para corrigir no cadastro»
     (o cadastro do app não é mudado). → ({shipment_id: item}, [corrigir])"""
+    import validacao as V
     por = {}
     for e in env: por.setdefault(_k(e["code"]), []).append(e)
     casou, corrigir = {}, []
     for i in its:
         d0 = min(x for x in (i.get("fob_em"), i.get("desenho_em")) if x)
-        mesmos = [e for e in por.get(i["code"], []) if _k(e["supplier"]) == _k(i["fornecedor"])]
+        outros, de = por.get(i["code"], []), ""
+        if not outros:          # o outro lado do par (LD × LE, validacao.par) vale pela amostra enviada do par
+            p = V.par(i["code"]); pc = _k(p["code"]) if p else ""
+            if por.get(pc): outros, de = por[pc], f"Par do {pc}: "
+        mesmos = [e for e in outros if _k(e["supplier"]) == _k(i["fornecedor"])]
         cand = [e for e in mesmos if e["shipped_at"][:10] <= d0]
         if cand:
             sid = max(cand, key=lambda e: e["shipped_at"])["id"]; j = casou.setdefault(sid, {})
@@ -526,10 +531,10 @@ def _casar_emails(env, its):
                 if i.get(k) and (not j.get(k) or i[k] < j[k]): j.update({k: i[k], k.replace("_em", "_link"): i.get(k.replace("_em", "_link")), **({"fob_valor": i.get("fob_valor")} if k == "fob_em" else {})})
             j.setdefault("lote_link", i.get("lote_link"))
             continue
-        outros = por.get(i["code"], []); dm = lambda s: f"{s[8:10]}/{s[5:7]}"
-        if mesmos: mot = f"O e-mail é de {dm(d0)}, antes do envio de {dm(mesmos[0]['shipped_at'])}."
-        elif any(not _k(e["supplier"]) for e in outros): mot = f"Sem fornecedor no Envio de amostra. No e-mail é da {i['fornecedor']}."
-        elif outros: mot = f"No Envio de amostra o fornecedor é {outros[0]['supplier']}; no e-mail é {i['fornecedor']}."
+        dm = lambda s: f"{s[8:10]}/{s[5:7]}"
+        if mesmos: mot = f"{de}O e-mail é de {dm(d0)}, antes do envio de {dm(mesmos[0]['shipped_at'])}."
+        elif any(not _k(e["supplier"]) for e in outros): mot = f"{de}Sem fornecedor no Envio de amostra. No e-mail é da {i['fornecedor']}."
+        elif outros: mot = f"{de}No Envio de amostra o fornecedor é {outros[0]['supplier']}; no e-mail é {i['fornecedor']}."
         else:
             s = q1("SELECT status,shipped_at FROM sample_shipments WHERE upper(perfect_code)=? ORDER BY id DESC LIMIT 1", (i["code"],))
             if s and s["shipped_at"] and s["shipped_at"][:10] < DESDE: continue          # Q8: envio de antes de 2026 fica fora do acompanhamento
