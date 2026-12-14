@@ -550,6 +550,16 @@ Um cartão (`.psd-banc`): cabeçalho com o código, a descrição e os dados do 
   da meta (`>i`), barra e número vermelhos acima da meta, escala comum (mín. 120 d, de 30 em 30); o fornecedor é botão que filtra. Lista `.psd-acp` agrupada
   por lote (lote com atraso primeiro) com a **linha do tempo** `.psd-tl` por amostra (envio → FOB → desenho, tracejado enquanto espera, vermelho passado da meta,
   traço da meta). Só média; sem mediana nem faixas.
+- **Update 38 (/frontend-design + /ui-ux-pro-max pelas regras de prioridade; maquete `maquetes/update38_maquete.html` aprovada em 14/12/2026)**, substitui a régua
+  e a linha do tempo do update 34:
+  - **Assinatura = a pista** `.psd-pista` «Pista do retorno por fornecedor»: por fornecedor, botão `.fo` que filtra, trilho `.trk` com a faixa da meta (`.banda`) e um
+    ponto `.dt` por amostra no dia em que está (verde = desenho recebido; anel laranja = aguardando no prazo; anel vermelho = passou da meta; empilhados de 9 em 9 px),
+    e à direita as médias de FOB e desenho (vermelho acima da meta). Escala 120–180 d. Passar o mouse no ponto acende a linha (e vice-versa); clicar leva até ela.
+  - **Lista**: a faixa é a de Pedidos em Aberto (`.psd-pvbar.psd-faixa`, 120 dias, traço da meta 30), pintada pela situação; colunas bolinha (relógio no cabeçalho),
+    Código, SC, Enviada em, faixa, «Dias» à direita, FOB, Desenho. Cabeçalho do lote recolhível (`.tg`), progresso `.psd-prog` (FOB e desenho «n de N») e «E-mail do lote».
+  - **Fonte de cada data** `.psd-src` com ícone: e-mail (link para o Gmail), pasta G:, servidor, à mão, app. Legenda das fontes abaixo da lista; legenda das cores
+    nunca só cor (texto ao lado). Anel da legenda = `.psd-aro` (`.psd-anel` é o anel de meta do Dashboard/Metas).
+  - **«Para corrigir no cadastro»** `.psd-corr`: itens dos e-mails que o app não liga a um envio, com o motivo e o link do e-mail.
 - **Cartão «Retorno das amostras» no Dashboard** (`.psd-ret`, ao lado de Metas): dois números-link (Envio → FOB, Envio → desenho; vermelho acima da meta, «média ·
   N amostras medidas»), mini-régua por fornecedor com as mesmas barras `.psd-trilho.sm`, e no rodapé o selo «N passaram da meta» e «Abrir o acompanhamento ›».
   Tudo abre a aba (fornecedor e atraso já filtrados).

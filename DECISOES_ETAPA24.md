@@ -985,3 +985,28 @@ Decisões (todas aceitas):
 - Q5: concluídas não mudam; «Nova revisão» de uma DES concluída antes deste ajuste copia o damping já invertido.
 - [x] Maquete `maquetes/update37_maquete.html`, aprovada em 11/12/2026.
 - [x] Construído: `validacao.py` (`ler` sem o damping do projeto em DES; `_tabela_damping` + `_lado_a_lado` em R11:AI25; `gerar` marca `damping_ordem`; `nova` inverte o damping de DES sem a marca; curvas com «Encontrado»), `validacao.js` (rótulos «encontrado», quadro «Valores encontrados» `.psd-vdft` que se refaz ao digitar), `marca.css`, REGRAS §18, DESIGN §6.4c, `regras_telas.py`. Teste `test_update37_damping_des_encontrado_e_tabela`; `testes.py validacao` verde.
+
+### Update 38: datas do Gmail no Acompanhamento e página redesenhada (pedido de 14/12/2026)
+Pedido: ler no Gmail os e-mails dos lotes («Samples to <fornecedor> - <mês> - <ano>») com as datas em que o fornecedor mandou o FOB e o desenho, para medir melhor
+os envios anteriores e os novos; e revisar a página com /frontend-design (mais visual, direta e interativa).
+Fatos: 39 threads «Samples to …» desde 2024. ZS manda o desenho anexado com o código no nome (`AMD0607-D45201353.png`) e o FOB na planilha do lote com o mesmo
+nome da nossa (`SAMPLES TO ZS - OCTOBER PART I - REV.00.xlsx`; em 20/10 ela voltou sem preço). E-WIN manda o preço no texto («AMD0225: $13.3») e o desenho anexado.
+O app marca datas atrasadas (AMD0607: desenho 27/11 no e-mail × 14/12 no app) ou nenhuma (AMD0608), e o FOB «antes do acompanhamento» fica fora da média.
+Decisões (Q1–Q8 aceitas):
+- Q1: o app não acessa o Gmail; o Claude lê (conector) e grava `data/envio_emails.json`, que o app importa; fonte «e-mail» com o link da mensagem. Novos
+  envios: tarefa agendada no app Claude (segunda 8h) ou quando pedir.
+- Q2: desenho = 1ª mensagem do fornecedor com anexo que tem o código no nome (revisão posterior não muda a data).
+- Q3: FOB = 1ª mensagem do fornecedor com o preço do código (texto ou planilha do lote com o preço preenchido); o valor em US$ entra.
+- Q4: prioridade manual > e-mail > G: > servidor > foto, para FOB e desenho; com a data do e-mail o FOB «antes» entra na média.
+- Q5: os dias contam da data de envio do app.
+- Q6: só amostras do Acompanhamento, pelo código e e-mail depois do envio; itens do e-mail fora do app ou sem fornecedor vão numa lista para corrigir.
+- Q7: fonte «e-mail de dd/mm» com «abrir no Gmail» na lista e na janela; maquete antes.
+- Q8: o Acompanhamento continua desde 01/01/2026.
+- Faixa da lista como a de Pedidos em Aberto (pedido de 14/12, Q1–Q5 aceitas): bolinha da situação (relógio no cabeçalho) + barra 120 × 7 px em
+  escala de 120 d com traço na meta de 30, cor da situação (verde completo, laranja no prazo, vermelho passou da meta); dias = envio → desenho (completo)
+  ou envio → hoje; coluna «Dias» à direita; sai a linha do tempo. Pedidos em Aberto não muda.
+- [x] Maquete `maquetes/update38_maquete.html` aprovada («Aprovar e construir», 14/12/2026).
+- [x] Backend: `envios._emails` / `_casar_emails` / passo do e-mail em `fotografar`; colunas `fob_fonte`, `desenho_fonte`, `fob_link`, `desenho_link`; `marcar_retorno` acumula `manual.campos`; Excel «Data do FOB vem de»; teste `test_update38_datas_do_email`. Envio de antes de 2026 não vai para «Para corrigir».
+- [x] Tela: pista por fornecedor, lista com a faixa de Pedidos em Aberto, fontes com ícone, «Para corrigir no cadastro». Conferida na cópia (psd-copia) com um JSON de teste: claro, escuro, 422 px, clique no ponto, filtro, recolher lote, marcação à mão. Corrigido: o anel da legenda usava `.psd-anel` (anel de meta do Dashboard/Metas) → `.psd-aro`.
+- [x] Tarefa agendada `psd-envio-emails` (segunda 8h02, modo Auto) que lê o Gmail e grava `data\envio_emails.json`. A 1ª execução «agora» foi barrada pelo modo automático: o usuário roda pelo botão «Executar agora» da tarefa.
+- [ ] `data\envio_emails.json` real (1ª leitura do Gmail).

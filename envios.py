@@ -8,7 +8,9 @@ sempre com o «Time do envio de amostra» em cópia. «Marcar enviadas» passa a
 Acompanhamento: cada sincronização fotografa os dados de Desenvolvimento das amostras enviadas desde 2026. FOB recebido = 1ª foto com FOB_FINAL (rd_projects.extra);
 desenho recebido (update 34) = a data real: o 1º «DES/RED - …» ou F-008 do fornecedor na pasta do item no G:; sem ele, a DATA APROV do servidor; sem ela, a 1ª foto
 sem «PENDENTE DESENHO FORNECEDOR» depois do FOB. Quem já tinha FOB na 1ª foto não tem dias do FOB; com data real, entra na média do desenho. Metas: 30 dias para o
-FOB e 30 para o desenho, contados do envio (Configurações › Regras de negócio). Médias simples. Marcação manual para o resto."""
+FOB e 30 para o desenho, contados do envio (Configurações › Regras de negócio). Médias simples. Marcação manual para o resto.
+Update 38: as datas dos e-mails «Samples to …» (lidas pelo Claude no Gmail para data/envio_emails.json) valem acima do G:, do servidor e da foto, para o FOB e o
+desenho; só a marcação manual vence o e-mail."""
 import os, re, json, datetime, urllib.parse
 import database as db
 from queries import q, q1
@@ -58,8 +60,10 @@ def ensure():
         # uma linha por amostra enviada: o que as sincronizações viram do FOB e do desenho (datas) e o que foi marcado à mão
         c.execute("""CREATE TABLE IF NOT EXISTS envio_retornos(shipment_id INTEGER PRIMARY KEY, code TEXT, primeira_leitura TEXT, antes INTEGER DEFAULT 0,
                      fob_em TEXT, fob_valor REAL, desenho_em TEXT, manual TEXT, updated_at TEXT)""")
-        if "desenho_fonte" not in {r[1] for r in c.execute("PRAGMA table_info(envio_retornos)")}:          # update 34: de onde veio a data do desenho (g, servidor, foto)
-            c.execute("ALTER TABLE envio_retornos ADD COLUMN desenho_fonte TEXT")
+        cols = {r[1] for r in c.execute("PRAGMA table_info(envio_retornos)")}
+        # update 34: de onde veio a data do desenho (g, servidor, foto); update 38: do FOB também, e o link da mensagem do Gmail
+        for col in ("desenho_fonte", "fob_fonte", "fob_link", "desenho_link"):
+            if col not in cols: c.execute(f"ALTER TABLE envio_retornos ADD COLUMN {col} TEXT")
         for sup, d in SEMENTE.items():
             c.execute("INSERT OR IGNORE INTO supplier_ex(supplier,ex_code,full_name) VALUES(?,?,?)", (sup, {"ZS": "EX0002117", "E-WIN": "EX0002110", "XGM": "EX0008042"}[sup], sup))
             for col in ("endereco", "cep", "telefone", "pasta"):
@@ -492,6 +496,52 @@ def datas_g(pares):
                     out[(code, sup)] = min(out.get((code, sup), d), d)
     return out
 
+EMAILS = os.path.join(db.DATA_DIR, "envio_emails.json")
+
+def _emails():
+    """Update 38: datas que o Claude leu nos e-mails «Samples to …» do Gmail (data/envio_emails.json; o app não acessa o Gmail).
+    {"lido_em", "lotes": [{"assunto", "fornecedor", "link", "itens": [{"code", "fob_em", "fob_valor", "fob_link", "desenho_em", "desenho_link"}]}]}.
+    Sem o arquivo (ou ilegível): nada."""
+    try:
+        with open(EMAILS, encoding="utf-8") as f: d = json.load(f)
+    except (OSError, ValueError): return {"lido_em": None, "itens": []}
+    its = [{**i, "code": _k(i.get("code")), "fornecedor": lt.get("fornecedor") or "", "assunto": lt.get("assunto") or "", "lote_link": lt.get("link")}
+           for lt in d.get("lotes") or [] for i in lt.get("itens") or [] if i.get("fob_em") or i.get("desenho_em")]
+    return {"lido_em": d.get("lido_em"), "itens": its}
+
+def _casar_emails(env, its):
+    """Update 38 · Q6: liga cada item do e-mail a uma amostra do acompanhamento: mesmo código e fornecedor, e-mail no dia do envio ou depois (com dois envios,
+    o mais recente antes do e-mail). Duas mensagens para a mesma amostra: vale a 1ª data de cada uma. O que não liga vai para «Para corrigir no cadastro»
+    (o cadastro do app não é mudado). → ({shipment_id: item}, [corrigir])"""
+    por = {}
+    for e in env: por.setdefault(_k(e["code"]), []).append(e)
+    casou, corrigir = {}, []
+    for i in its:
+        d0 = min(x for x in (i.get("fob_em"), i.get("desenho_em")) if x)
+        mesmos = [e for e in por.get(i["code"], []) if _k(e["supplier"]) == _k(i["fornecedor"])]
+        cand = [e for e in mesmos if e["shipped_at"][:10] <= d0]
+        if cand:
+            sid = max(cand, key=lambda e: e["shipped_at"])["id"]; j = casou.setdefault(sid, {})
+            for k in ("fob_em", "desenho_em"):
+                if i.get(k) and (not j.get(k) or i[k] < j[k]): j.update({k: i[k], k.replace("_em", "_link"): i.get(k.replace("_em", "_link")), **({"fob_valor": i.get("fob_valor")} if k == "fob_em" else {})})
+            j.setdefault("lote_link", i.get("lote_link"))
+            continue
+        outros = por.get(i["code"], []); dm = lambda s: f"{s[8:10]}/{s[5:7]}"
+        if mesmos: mot = f"O e-mail é de {dm(d0)}, antes do envio de {dm(mesmos[0]['shipped_at'])}."
+        elif any(not _k(e["supplier"]) for e in outros): mot = f"Sem fornecedor no Envio de amostra. No e-mail é da {i['fornecedor']}."
+        elif outros: mot = f"No Envio de amostra o fornecedor é {outros[0]['supplier']}; no e-mail é {i['fornecedor']}."
+        else:
+            s = q1("SELECT status,shipped_at FROM sample_shipments WHERE upper(perfect_code)=? ORDER BY id DESC LIMIT 1", (i["code"],))
+            if s and s["shipped_at"] and s["shipped_at"][:10] < DESDE: continue          # Q8: envio de antes de 2026 fica fora do acompanhamento
+            mot = f"O envio está como «{s['status'].replace('_', ' ').capitalize()}»." if s else "O item não está no Envio de amostra."
+        corrigir.append({"code": i["code"], "fornecedor": i["fornecedor"], "lote": i["assunto"], "link": i.get("desenho_link") or i.get("fob_link") or i.get("lote_link"), "motivo": mot})
+    return casou, corrigir
+
+def _manuais(r):
+    """Campos marcados à mão na linha de envio_retornos (a marcação manual nunca é trocada)."""
+    try: return set(json.loads(r["manual"]).get("campos") or []) if r and r.get("manual") else set()
+    except (ValueError, AttributeError): return set()
+
 def fotografar(g=None):
     """Uma foto por sincronização: grava a 1ª vez que o FOB e o desenho aparecem para cada amostra enviada. Nunca apaga nem muda uma data de FOB já gravada.
     Update 34 · Q5: a data do desenho é a real quando existe (G:, depois DATA APROV do servidor, nunca antes do envio); a da foto fica só sem elas. O G: é
@@ -502,12 +552,10 @@ def fotografar(g=None):
     fd = _fob_desenho({e["code"] for e in env}); ja = {r["shipment_id"]: r for r in q("SELECT * FROM envio_retornos")}
     srv = _aprovacao_servidor({e["code"] for e in env})
     if g is None: g = rules._setting("envio_g_em") != hoje
-    def manual_des(r):
-        try: return "desenho_em" in (json.loads(r["manual"]).get("campos") or []) if r and r.get("manual") else False
-        except (ValueError, AttributeError): return False
+    manual_des = lambda r: "desenho_em" in _manuais(r)
     gd = {}
     if g:
-        try: gd = datas_g({(e["code"], e["supplier"] or "") for e in env if (ja.get(e["id"]) or {}).get("desenho_fonte") != "g" and not manual_des(ja.get(e["id"]))})
+        try: gd = datas_g({(e["code"], e["supplier"] or "") for e in env if (ja.get(e["id"]) or {}).get("desenho_fonte") not in ("g", "email") and not manual_des(ja.get(e["id"]))})
         except OSError: gd = {}
         rules.set_setting("envio_g_em", hoje)
     novos = mudou = 0
@@ -525,7 +573,7 @@ def fotografar(g=None):
             ch = {}
             if fob and not r["fob_em"] and not r["antes"]: ch.update(fob_em=hoje, fob_valor=fob)
             elif fob and r["fob_valor"] is None: ch["fob_valor"] = fob
-            if not manual_des(r):
+            if not manual_des(r) and r.get("desenho_fonte") != "email":          # update 38: a data do e-mail só perde para a marcação manual
                 fonte_r = r.get("desenho_fonte") or ("foto" if r["desenho_em"] else None)
                 if real[0] and (fonte_r != "g" or real[1] == "g") and (real[0], real[1]) != (r["desenho_em"], fonte_r) and not (fonte_r == "g" and real[1] == "servidor"):
                     ch.update(desenho_em=real[0], desenho_fonte=real[1])
@@ -534,6 +582,23 @@ def fotografar(g=None):
             if ch:
                 ch["updated_at"] = agora; mudou += 1
                 c.execute(f"UPDATE envio_retornos SET {','.join(k + '=?' for k in ch)} WHERE shipment_id=?", [*ch.values(), e["id"]])
+    # update 38 · Q4: prioridade manual > e-mail > G: > servidor > foto, para o FOB e o desenho; com a data do e-mail o FOB deixa de ser «antes do acompanhamento»
+    em = _casar_emails(env, _emails()["itens"])[0]
+    if em:
+        ja = {r["shipment_id"]: r for r in q("SELECT * FROM envio_retornos")}
+        with db.session() as c:
+            for sid, i in em.items():
+                r = ja.get(sid); man = _manuais(r); ch = {}
+                if not r: continue
+                if i.get("fob_em") and "fob_em" not in man:
+                    novo = {"fob_em": i["fob_em"], "fob_fonte": "email", "fob_link": i.get("fob_link"), "antes": 0}
+                    if i.get("fob_valor") is not None and "fob_valor" not in man: novo["fob_valor"] = _num(i["fob_valor"])
+                    ch.update({k: v for k, v in novo.items() if r.get(k) != v})
+                if i.get("desenho_em") and "desenho_em" not in man:
+                    ch.update({k: v for k, v in {"desenho_em": i["desenho_em"], "desenho_fonte": "email", "desenho_link": i.get("desenho_link")}.items() if r.get(k) != v})
+                if ch:
+                    ch["updated_at"] = agora; mudou += 1
+                    c.execute(f"UPDATE envio_retornos SET {','.join(k + '=?' for k in ch)} WHERE shipment_id=?", [*ch.values(), sid])
     return {"novos": novos, "mudou": mudou}
 
 def marcar_retorno(sid, d, quem=None):
@@ -551,8 +616,10 @@ def marcar_retorno(sid, d, quem=None):
             ch[k] = v
     if "fob_valor" in d: ch["fob_valor"] = _num(d.get("fob_valor"))
     if not ch: return
-    if "desenho_em" in ch: ch["desenho_fonte"] = "manual" if ch["desenho_em"] else None
-    ch["manual"] = json.dumps({"por": quem, "em": _agora().isoformat(timespec="seconds"), "campos": sorted(k for k in ch if k not in ("manual", "desenho_fonte"))}, ensure_ascii=False)
+    campos = sorted(set(ch) | _manuais(r))          # update 38: salvar só o FOB não apaga a marcação anterior do desenho (e vice-versa)
+    for k in ("fob", "desenho"):
+        if f"{k}_em" in ch: ch.update({f"{k}_fonte": "manual" if ch[f"{k}_em"] else None, f"{k}_link": None})
+    ch["manual"] = json.dumps({"por": quem, "em": _agora().isoformat(timespec="seconds"), "campos": campos}, ensure_ascii=False)
     with db.session() as c: c.execute(f"UPDATE envio_retornos SET {','.join(k + '=?' for k in ch)} WHERE shipment_id=?", [*ch.values(), sid])
 
 def _dias(a, b):
@@ -574,7 +641,7 @@ def acompanhamento():
     ensure(); fotografar()
     M = metas(); hoje = _hoje(); app = _lotes_por_envio()
     ret = {r["shipment_id"]: r for r in q("SELECT * FROM envio_retornos")}
-    env = _acompanhadas()
+    env = _acompanhadas(); E = _emails(); casou, corrigir = _casar_emails(env, E["itens"])
     datas = {}
     for e in env:          # partes dos lotes antigos: datas de envio distintas no mesmo fornecedor e mês
         datas.setdefault((e["supplier"] or "", e["shipped_at"][:7]), set()).add(e["shipped_at"][:10])
@@ -586,7 +653,8 @@ def acompanhamento():
             ds = sorted(datas[(sup, e["shipped_at"][:7])]); p = ds.index(e["shipped_at"][:10]) + 1
             a, mm = int(e["shipped_at"][:4]), int(e["shipped_at"][5:7]); lid, lot = None, rotulo(sup or "Sem fornecedor", a, mm, p)
         antes = bool(r.get("antes")); fob_ok = bool(r.get("fob_em") or antes); des_ok = bool(r.get("desenho_em"))
-        fonte = r.get("desenho_fonte") or ("foto" if des_ok else None); real = fonte in ("g", "servidor", "manual")
+        fonte = r.get("desenho_fonte") or ("foto" if des_ok else None); real = fonte in ("g", "servidor", "manual", "email")
+        fob_fonte = r.get("fob_fonte") or ("manual" if "fob_em" in _manuais(r) and r.get("fob_em") else "foto" if r.get("fob_em") else None)
         dias = _dias(e["shipped_at"], hoje.isoformat())
         if fob_ok and des_ok: sit, meta = "completo", None          # update 34: «antes» deixou de ser etapa
         elif fob_ok: sit, meta = "desenho", M["desenho"]
@@ -596,6 +664,7 @@ def acompanhamento():
                        "atrasado": bool(meta and dias is not None and dias > meta), "antes": antes, "fob_valor": r.get("fob_valor"), "fob_em": r.get("fob_em"),
                        "fob_dias": None if antes else _dias(e["shipped_at"], r.get("fob_em")), "desenho_em": r.get("desenho_em"),
                        "desenho_dias": _dias(e["shipped_at"], r.get("desenho_em")) if real or not antes else None, "desenho_fonte": fonte,
+                       "fob_fonte": fob_fonte, "fob_link": r.get("fob_link"), "desenho_link": r.get("desenho_link"), "lote_link": (casou.get(e["id"]) or {}).get("lote_link"),
                        "manual": json.loads(r["manual"]) if r.get("manual") else None})
     def grupo(ls):
         fob = [x["fob_dias"] for x in ls if x["fob_dias"] is not None]
@@ -608,4 +677,6 @@ def acompanhamento():
     atr = [x for x in linhas if x["atrasado"]]
     return {"metas": M, "linhas": linhas, "geral": grupo(linhas), "por_fornecedor": por, "contagem": cont,
             "atrasados": {"total": len(atr), "fob": sum(1 for x in atr if x["situacao"] == "fob"), "desenho": sum(1 for x in atr if x["situacao"] == "desenho")},
-            "desde": (q1("SELECT MIN(primeira_leitura) d FROM envio_retornos") or {}).get("d"), "hoje": hoje.isoformat()}
+            "desde": (q1("SELECT MIN(primeira_leitura) d FROM envio_retornos") or {}).get("d"), "hoje": hoje.isoformat(),
+            "emails": {"lido_em": E["lido_em"], "datas": sum(1 for x in linhas if x["fob_fonte"] == "email") + sum(1 for x in linhas if x["desenho_fonte"] == "email")},
+            "corrigir": corrigir}

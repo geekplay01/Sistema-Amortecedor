@@ -119,12 +119,17 @@ def lista():
                                        "a DATA APROV do servidor; sem ela, o 1º dia em que o sub status do desenho deixa de ser «PENDENTE DESENHO FORNECEDOR». Data anterior ao envio não conta. O G: é lido uma vez por dia.",
                                        "Etapas: <b>Aguardando FOB</b> → <b>Aguardando desenho</b> (já tem o FOB) → <b>Retorno completo</b>. Metas contadas do envio: 30 dias para o FOB e 30 para o desenho "
                                        "(Configurações › Regras de negócio). <b>Passaram da meta</b> = amostra ainda aguardando além da meta da etapa (bolinha vermelha): cobrar o fornecedor.",
-                                       "<b>Prazo por fornecedor</b>: média simples dos dias do envio ao FOB e do envio ao desenho, contra a meta (barra vermelha = média acima da meta). Amostra que já tinha FOB na 1ª foto "
-                                       "fica fora da média do FOB; com a data real do desenho, entra na média do desenho. A mesma média vai para o Dashboard («Retorno das amostras»).",
-                                       "<b>Lista</b>: agrupada por lote (lotes com amostra que passou da meta primeiro, depois os mais recentes). Lote = o do app; amostra enviada fora do app vira "
-                                       "fornecedor + mês do envio (2ª data de envio no mesmo mês = parte 2). A linha do tempo vai do envio (▪) ao FOB (●) e ao desenho (●, vermelho depois da meta); "
-                                       "o tracejado é a espera até hoje. Clique na linha para marcar à mão a data do FOB (e o valor) e a do desenho; vazio apaga a data. Fica registrado "
-                                       "quem marcou; a data do desenho marcada à mão não é trocada pela do G: nem pela do servidor. FOB marcado à mão não fecha o desenho sozinho."]),
+                                       "<b>Datas dos e-mails</b> (update 38): o Claude lê no Gmail os e-mails «Samples to …» dos lotes (toda segunda às 8h, ou quando você pedir) e grava a data em que o "
+                                       "fornecedor mandou o <b>desenho</b> (1º anexo com o código no nome; revisão depois não muda) e o <b>FOB</b> (1º preço do código, no texto ou na planilha preenchida). "
+                                       "O app não acessa o Gmail. Ordem das fontes: à mão &gt; e-mail &gt; pasta G: &gt; servidor &gt; app. O FOB do e-mail tira o «antes do acompanhamento». "
+                                       "O e-mail só vale para o envio do mesmo código e fornecedor, com data no dia do envio ou depois; o resto aparece em <b>Para corrigir no cadastro</b> com o motivo.",
+                                       "<b>Pista do retorno por fornecedor</b>: um ponto por amostra no dia em que está desde o envio (verde = desenho recebido; anel laranja = aguardando no prazo; "
+                                       "anel vermelho = passou da meta). A faixa cinza é a meta. À direita, a média simples de dias até o FOB e até o desenho (vermelha acima da meta). Amostra que "
+                                       "já tinha FOB na 1ª foto fica fora da média do FOB. Clicar no fornecedor filtra a lista; clicar no ponto leva até a amostra. A mesma média vai para o Dashboard.",
+                                       "<b>Lista</b>: agrupada por lote (lotes com amostra que passou da meta primeiro, depois os mais recentes); a seta recolhe o lote e «E-mail do lote» abre a conversa no Gmail. "
+                                       "Lote = o do app; amostra enviada fora do app vira fornecedor + mês do envio (2ª data de envio no mesmo mês = parte 2). A faixa vai até 120 dias com o traço "
+                                       "da meta: até o desenho, quando chegou; até hoje, quando espera. Cada data mostra de onde veio (e-mail, pasta G:, servidor, à mão, app). Clique na linha para marcar à mão a data do FOB "
+                                       "(e o valor) e a do desenho; vazio apaga a data. Fica registrado quem marcou, e a data à mão não é trocada por nenhuma outra fonte. FOB marcado à mão não fecha o desenho sozinho."]),
         ("damping", "Damping force", [
             "Faixa = DRAWING × (1 ± tolerância); se DRAWING for menor que 1.000 N, o mínimo ganha e o máximo perde 30 N. Ponto aprovado se mín ≤ FOUND ≤ máx.",
             "Regra fixa (padrão do app, Pf e Py): velocidades 0,079 / 0,157 / 0,314 / 0,52 / 0,75 m/s com tolerâncias 30 / 25 / 15 / 15 / 15 %. Ela não muda pela tela nem por planilha: só no código.",
