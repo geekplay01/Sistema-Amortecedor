@@ -584,6 +584,9 @@ def api_val_img(vid, nome):
 @app.post("/api/validacao/<int:vid>/ler")
 @_val
 def api_val_ler(vid): return jsonify(validacao.ler(vid))
+@app.post("/api/validacao/<int:vid>/carimbo")          # update 39 · Q5: lê de novo só o carimbo do desenho do fornecedor
+@_val
+def api_val_carimbo(vid): return jsonify(validacao.ler_carimbo(vid))
 @app.post("/api/validacao/<int:vid>/concluir")
 @_val
 def api_val_concluir(vid): return jsonify(validacao.gerar(vid, (request.get_json(force=True) or {}).get("decisao"), _quem()))

@@ -126,7 +126,11 @@
       const gs = Object.values(grupos).map(g => g.sort((a, b) => (b.atrasado - a.atrasado) || (ORD[a.situacao] - ORD[b.situacao]) || a.code.localeCompare(b.code)))
         .sort((a, b) => (b.some(l => l.atrasado) - a.some(l => l.atrasado)) || b[0].enviada.localeCompare(a[0].enviada));
       $("#an").innerHTML = `${nf(ls.length)} ${ls.length === 1 ? "amostra" : "amostras"},<span class="psd-dot ok"></span>retorno completo<span class="psd-dot atrasar"></span>aguardando, no prazo<span class="psd-dot vencida"></span>passou da meta`;
-      const linhaTr = l => `<tr data-id="${l.id}" tabindex="0" title="${esc(`${SIT[l.situacao]}${l.atrasado ? ": passou da meta, cobrar o fornecedor" : ""}`)}${l.manual ? `\nMarcado à mão${l.manual.por ? " por " + esc(l.manual.por) : ""}` : ""}"><td><span class="psd-dot ${sit(l)}"></span></td><td>${PSD.fcod(null, l.code)}</td>
+      /* update 39: «só no e-mail» = amostra fora do cadastro do Envio de amostra, com a data de envio do lote; não abre a marcação à mão */
+      const nota = l => l.so_email ? ` <span class="psd-so" title="${esc(`${l.so_email.motivo} Entra no estudo com a data de envio do lote «${l.so_email.assunto}».`)}">só no e-mail</span>`
+          + (l.so_email.code_email ? `<small class="block text-xs text-mute">no e-mail como ${esc(l.so_email.code_email)}</small>` : "")
+        : l.code_email ? `<small class="block text-xs text-mute">no e-mail como ${esc(l.code_email)}</small>` : "";
+      const linhaTr = l => `<tr data-id="${l.id}" tabindex="0" class="${l.so_email ? "so" : ""}" title="${esc(`${SIT[l.situacao]}${l.atrasado ? ": passou da meta, cobrar o fornecedor" : ""}`)}${l.manual ? `\nMarcado à mão${l.manual.por ? " por " + esc(l.manual.por) : ""}` : ""}${l.so_email ? "\nSó no e-mail: não está no Envio de amostra" : ""}"><td><span class="psd-dot ${sit(l)}"></span></td><td>${PSD.fcod(null, l.code)}${nota(l)}</td>
             <td class="tabular-nums">${esc(l.sc || "–")}${l.order_id ? ` <a class="text-blue-600" href="/amostras?tab=pedidos&q=${encodeURIComponent(l.code)}" title="Abrir na Compra de amostras">↗</a>` : ""}</td>
             <td class="tabular-nums">${dmy(l.enviada)}</td><td>${faixa(l)}</td><td class="text-right tabular-nums">${diasL(l) == null ? "–" : nf(diasL(l))}</td><td class="tabular-nums">${fobTx(l)}</td><td class="tabular-nums">${desTx(l)}</td></tr>`;
       const cab = g => { const aberto = !fechados.has(g[0].lote), link = (g.find(l => l.lote_link) || {}).lote_link;
@@ -140,7 +144,7 @@
         <div class="psd-leg mt-3">${Object.keys(FONTE).map(f => `<span>${ico(FONTE[f][0], "sm")} ${FONTE_L[f]}</span>`).join("")}</div>`;
     };
     /* marcação manual: datas do FOB (e valor) e do desenho; vazio apaga a data. Só vai o que mudou (update 38: o resto continua com a fonte que tinha) */
-    const marcar = l => { if (!l) return;
+    const marcar = l => { if (!l || l.so_email) return;
       const d = Object.assign(document.createElement("dialog"), { className: "psd-confirm" });
       const cmp = (rot, nome, tipo, val, attrs = "") => `<label class="flex flex-col gap-1"><span class="text-sm font-semibold text-ink">${rot}</span><input name="${nome}" type="${tipo}" value="${esc(val ?? "")}" ${attrs} class="rounded-lg border border-line bg-card px-3 py-2 text-ink"></label>`;
       const de = (f, link) => f ? (link ? `<a href="${esc(link)}" target="_blank" rel="noopener">${FONTE_L[f]}</a>` : FONTE_L[f]) : "";

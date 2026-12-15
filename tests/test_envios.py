@@ -197,10 +197,14 @@ class Fluxo(unittest.TestCase):
         self.assertEqual((r["AMD0901"]["desenho_fonte"], r["AMD0901"]["desenho_em"], r["AMD0901"]["desenho_link"], r["AMD0901"]["fob_em"], r["AMD0901"]["situacao"]),
                          ("email", "2026-10-22", L + "m7", None, "fob"))          # a 1ª data entre os dois lados do par
         self.assertIsNone(r["AMD0903"]["desenho_em"])
-        self.assertEqual((a["geral"]["fob"]["n"], a["emails"]["lido_em"], a["emails"]["datas"]), (1, "2026-12-14T08:00:00", 3))
+        self.assertEqual((a["geral"]["fob"]["n"], a["emails"]["lido_em"], a["emails"]["datas"]), (1, "2026-12-14T08:00:00", 4))
         mot = {c["code"]: c["motivo"] for c in a["corrigir"]}
         self.assertEqual(mot["AMD0903"], "Sem fornecedor no Envio de amostra. No e-mail é da ZS.")
-        self.assertEqual(mot["AMD0999"], "O item não está no Envio de amostra."); self.assertNotIn("AMD0998", mot)
+        self.assertNotIn("AMD0999", mot); self.assertNotIn("AMD0998", mot)
+        # update 39 · Q1: AMD0999 não está no Envio de amostra → entra no estudo «só no e-mail» com a data de envio do lote (AMD0901/0902: 01/10)
+        y = r["AMD0999"]
+        self.assertEqual((y["id"] < 0, y["enviada"], y["desenho_em"], y["desenho_dias"], y["desenho_fonte"], y["situacao"], y["so_email"]["assunto"]),
+                         (True, "2026-10-01", "2026-11-27", 57, "email", "fob", "Samples to ZS - October - 2026"))
         self.assertEqual(mot["AMD0997"], "Par do AMD0903: Sem fornecedor no Envio de amostra. No e-mail é da ZS.")
         self.assertEqual(mot["BAT0001"], "O envio está como «Pendente projeto».")
         # a próxima sincronização não troca o e-mail pela data do servidor; a marcação manual vence o e-mail e não apaga o outro campo
@@ -210,5 +214,12 @@ class Fluxo(unittest.TestCase):
         x = {x["code"]: x for x in self.e.acompanhamento()["linhas"]}["AMD0902"]
         self.assertEqual((x["fob_em"], x["fob_fonte"], x["fob_link"], x["desenho_em"], x["desenho_fonte"]), ("2026-11-06", "manual", None, "2026-10-29", "manual"))
         self.assertEqual(sorted(x["manual"]["campos"]), ["desenho_em", "fob_em"])
+
+    def test_update39_codigo_do_email(self):
+        """Q2: AMD0 + 4 dígitos que o app não conhece vira o código sem o zero, se esse existir; código de 5 dígitos real fica como está."""
+        with self.db.session() as c: c.execute("INSERT INTO products(perfect_code) VALUES('AMD08100')")
+        self.assertEqual(self.e._codigo_email("amd00901"), "AMD0901")
+        self.assertEqual(self.e._codigo_email("AMD08100"), "AMD08100")
+        self.assertEqual(self.e._codigo_email("AMD00777"), "AMD00777")
 
 if __name__ == "__main__": unittest.main()

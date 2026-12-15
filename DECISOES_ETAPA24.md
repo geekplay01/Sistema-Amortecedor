@@ -1016,3 +1016,27 @@ Decisões (Q1–Q8 aceitas):
 - [x] Maquete `maquetes/update38b_maquete.html` aprovada («Aprovar e construir», 14/12) e construída: `PSDTW.retornoBarras` (tw.js) nas duas telas, gráfico por mês
   em `acompanhamento.js` (SVG próprio), CSS `.psd-rb`/`.psd-rtr` no lugar de `.psd-pista`/`.psd-trilho`/`.psd-aro`/`.psd-ret .mini`. DESIGN §6.4o e
   `regras_telas.py` atualizados. Conferido na cópia (claro, escuro, 375 px, dica, alternar FOB, esconder linha, filtro).
+
+## Update 39 (pedido de 15/12/2026; Q1–Q8 aceitas, Q3 com dois acréscimos)
+
+- Q1: os itens dos e-mails que não estão no Envio de amostra (hoje AMD6304, AMD2519, AMD2520, AMD7612 da E-WIN e AMD0622 da ZS, «Pendente projeto») entram nas médias e na lista do Acompanhamento com a data de envio dos outros itens do mesmo e-mail de lote. Marca «só no e-mail» na lista; o cadastro do Envio de amostra não muda; «Para corrigir» fica só para o que não tiver data de lote.
+- Q2: código do e-mail que não existe no app → tenta sem o zero depois de «AMD» (AMD02445 → AMD2445) e só usa se esse existir. AMD08100 é real e fica. Regra no app (o JSON do Gmail é refeito toda segunda).
+- Q3: Validação (/ui-ux-pro-max sem a base de dados do plugin, regras de prioridade): checklist do que falta acima de «Aprovar»; etapa 1 com «✓ confere com o desenho» / «⚠ diferente»; ferramentas de máscara recolhidas em «Editar imagem»; botões de zoom/Ajustar/Tela cheia com 32 px; etapa 3 com «mm», rótulo no lugar do «Ap» solto e dica dos modos; etapa 4 com o damping acima e a decisão à direita. Acréscimos do usuário: Tol. − com o «−» fixo (digita 3, grava -3) e campos numéricos que aceitam conta («=400+300» → 700).
+- Q4: logo depois de enviar o desenho do fornecedor, o app lê o arquivo (código PERFECT, fornecedor, código do fornecedor), compara com a validação e oferece «Baixar desenho renomeado» com o nome padrão, sempre em PDF.
+- Q5: essa leitura é automática ao enviar (uma chamada curta ao Claude, só carimbo e código); a leitura das medidas continua no botão.
+- Q6: código PERFECT diferente → aviso vermelho na etapa 1 e a aprovação pede confirmação (não trava: par LD/LE pode ter um desenho só).
+- Q7: o original fica como chegou; o PDF sai na hora de baixar, aprovar e copiar para o G: pelo motor atual (`pdf_de_imagem`); a revisão do nome é a mesma que vai para Desenhos.
+- Q8: vale para Desenvolvimento e Redesenvolvimento.
+- [x] Maquete `maquetes/update39_maquete.html` (aprovada em 15/12/2026, «Aprovar e construir»).
+- [x] Acompanhamento: `envios._codigo_email` (AMD0 + 4 dígitos → sem o zero, se existir) e «só no e-mail» em `_casar_emails`/`acompanhamento` (data mais comum do
+  lote no app; id negativo, sem SC, sem marcação à mão; Excel com a coluna «Só no e-mail»). Com os dados reais: AMD6304, AMD2519, AMD2520 (19/03), AMD7612 (24/06) e
+  AMD0622 (17/09) entram no estudo; «Para corrigir» fica vazio; AMD02445 liga ao envio 292 (AMD2445). Tela: selo `.psd-so`, «no e-mail como …».
+- [x] Validação: `ler_carimbo` (chamada curta ao enviar, esforço baixo, `SCHEMA_CARIMBO`; falha vira `carimbo_erro`), `conferencia` (code/supplier/supplier_code),
+  `desenho_renomeado` (rota `arquivo/desenho`, PDF com `nome_desenho` + `proxima_rev`), `codigo_perfect` no `SCHEMA`, rota POST `/carimbo`.
+- [x] Tela (`validacao.js` + `marca.css`): «Editar imagem», «Lido no desenho», confere/diferente, aviso vermelho do código, «Baixar desenho renomeado»; faixa com mm,
+  «+»/«−» fixos, «Situação», dica do modo, zoom 32 px; Tol. − com «−» fixo também na tabela e no campo do desenho; conta com «=» (Enter ou ao sair); lista
+  «Antes de aprovar» e «Aprovar mesmo assim» (medida sem conferir continua travando no servidor); damping do fornecedor vazio em âmbar.
+- [x] Conferido na cópia (porta 5055): passo 1 claro e escuro, download (PDF, nome «DES - AMD0217 - ZS - DQ41746 - REV.01.pdf»), «=400+300» → 700, «-5» → 5 (grava −5),
+  checklist e confirmação, Acompanhamento com AMD0622 «só no e-mail» e AMD2445 «no e-mail como AMD02445».
+- [x] Testes novos: `test_envios.test_update39_codigo_do_email` e o trecho do update 39 em `test_update38_datas_do_email`; `test_validacao.test_update39_carimbo_ao_enviar_e_desenho_renomeado`.
+- [x] Documentos: REGRAS_DE_NEGOCIO §17 e §18, DESIGN §6.4c e §6.4o, `regras_telas.py` (Validação e Envio de amostra).

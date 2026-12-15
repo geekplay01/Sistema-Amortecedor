@@ -328,6 +328,7 @@ def obter(vid):
         w = q1("SELECT id, status FROM validacoes WHERE kind=? AND upper(code)=? ORDER BY id DESC", (v["kind"], pr["code"]))
         v["par"] = {**pr, "lado": LADO_CURTO[pr["side"]], "meu": LADO_CURTO[pr["meu_lado"]], "validacao": dict(w) if w else None}
     else: v["par"] = None
+    v["confere"] = conferencia(v); v["carimbo_erro"] = d.get("carimbo_erro")
     v["reaproveitar"] = {}
     if v["status"] == "andamento":          # só oferece quando a outra validação tem número para alguma linha que aqui ainda não tem
         for lado, f in _fonte_posicoes(v).items():
@@ -468,12 +469,17 @@ def desenho(vid, lado, storage):
     for k in ("supplier", "supplier_code"):          # Q4: fornecedor e código do fornecedor pelo nome do arquivo; update 33 · Q3: o digitado fica
         if lido.get(k) and (not v.get(k) or orig.get(k) != "digitado"): campos[k] = lido[k]; orig[k] = "nome"
     campos["dados"] = v["dados"]
+    if lado == "fornecedor": v["dados"].pop("carimbo_lido", None); v["dados"].pop("carimbo_erro", None)          # update 39: desenho novo, leitura nova
     if lado == "perfect":           # desenho novo: a máscara anterior não vale mais
         try: os.remove(os.path.join(p, "perfect_limpo.png"))
         except OSError: pass
         v["dados"]["mascara"] = []
         if v["kind"] == "des" and v["dados"].get("fotos"): _tirar_fotos(vid, v["dados"])          # update 36 · Q1/Q10: projeto ou fotos, um anexo só
     _gravar(vid, **campos)
+    if lado == "fornecedor" and ia_disponivel()["ok"]:          # update 39 · Q5: lê o carimbo sozinho ao enviar; falha não desfaz o envio
+        try: ler_carimbo(vid)
+        except Exception as e:
+            w = _row(vid); w["dados"]["carimbo_erro"] = str(e)[:300]; _gravar(vid, dados=w["dados"])
     out = obter(vid); out["lido_do_nome"] = lido
     return out
 
@@ -613,8 +619,9 @@ SCHEMA = {"type": "object", "additionalProperties": False, "required": ["medidas
           "properties": {"medidas": {"type": "array", "items": {"type": "object", "additionalProperties": False, "required": ["nome", "perfect", "fornecedor", "observacao"],
                                                                 "properties": {"nome": {"type": "string"}, "perfect": _VAL, "fornecedor": _VAL, "observacao": {"type": "string"}}}},
                          "damping": {"type": "object", "additionalProperties": False, "required": ["perfect", "fornecedor"], "properties": {"perfect": _DAMP, "fornecedor": _DAMP}},
-                         "carimbo": {"type": "object", "additionalProperties": False, "required": ["fornecedor", "codigo_fornecedor"],          # update 33 · Q3
-                                     "properties": {"fornecedor": {"type": "string"}, "codigo_fornecedor": {"type": "string"}}}}}
+                         "carimbo": {"type": "object", "additionalProperties": False, "required": ["fornecedor", "codigo_fornecedor", "codigo_perfect"],          # update 33 · Q3; 39 · Q4
+                                     "properties": {"fornecedor": {"type": "string"}, "codigo_fornecedor": {"type": "string"}, "codigo_perfect": {"type": "string"}}}}}
+SCHEMA_CARIMBO = {"type": "object", "additionalProperties": False, "required": ["carimbo"], "properties": {"carimbo": SCHEMA["properties"]["carimbo"]}}
 
 SISTEMA = """Você lê desenhos técnicos de amortecedores automotivos para a engenharia da PERFECT, que compara o desenho de referência (PERFECT) com o desenho de um fornecedor.
 Você só lê e lista: não aprova nem reprova nada. Quem confere cada valor é o engenheiro.
@@ -629,10 +636,13 @@ Nas medidas, ignore carimbo, logo e números de desenho. Não invente: na dúvid
 Use o nome da medida exatamente como está na lista. Damping force: os valores de Pf e Py nas 5 velocidades (0.079, 0.157, 0.314, 0.520, 0.750 m/s), só o número nominal
 («1155±365» → "1155"); velocidade sem valor: "".
 Carimbo (só do desenho do FORNECEDOR): fornecedor = o nome curto ou a sigla da empresa que fez o desenho (ex.: «ZS», «E-WIN», «XGM»); codigo_fornecedor = o número
-do desenho do fornecedor (ex.: «DQ41746»), sem a revisão. Sem desenho do fornecedor, ou sem a informação no carimbo: ""."""
+do desenho do fornecedor (ex.: «DQ41746»), sem a revisão; codigo_perfect = o código PERFECT escrito no desenho («AMD» + 4 dígitos, ex.: «AMD0217»; costuma estar
+no carimbo, no título ou numa nota de referência). Sem desenho do fornecedor, ou sem a informação: ""."""
 
-def _chamar_claude(imagens_png, texto):
-    """Uma chamada à Messages API (Claude Opus 5.5, esforço alto, saída em JSON pelo esquema). Devolve o dict lido. Os testes substituem esta função."""
+def _chamar_claude(imagens_png, texto, schema=None, esforco="high"):
+    """Uma chamada à Messages API (Claude Opus 5.5, saída em JSON pelo esquema; esforço alto na leitura das medidas, baixo na do carimbo). Devolve o dict lido.
+    Os testes substituem esta função."""
+    schema = schema or SCHEMA
     import base64, anthropic
     try:
         import data_pipeline; data_pipeline.load_env()
@@ -644,7 +654,7 @@ def _chamar_claude(imagens_png, texto):
     conteudo.append({"type": "text", "text": texto})
     try:
         with client.beta.messages.stream(model=MODELO_IA, max_tokens=32000, system=SISTEMA, messages=[{"role": "user", "content": conteudo}],
-                                         output_config={"effort": "high", "format": {"type": "json_schema", "schema": SCHEMA}},
+                                         output_config={"effort": esforco, "format": {"type": "json_schema", "schema": schema}},
                                          betas=["server-side-fallback-2026-07-01"], fallbacks="default") as st:
             msg = st.get_final_message()
     except anthropic.AuthenticationError: raise ValueError("A chave da API do Claude foi recusada. Confira ANTHROPIC_API_KEY no ~/.perfect_shock_data/.env.")
@@ -684,6 +694,7 @@ def ler(vid):
              " Devolva uma entrada para cada medida da lista.")
     r = _chamar_claude(([("Imagem 1: desenho PERFECT (referência)", _png_para_ia(pp))] if temp else []) + [(f"Imagem {2 if temp else 1}: desenho do fornecedor", _png_para_ia(pf))], texto)
     _carimbo(v, d, r.get("carimbo"))
+    if isinstance(r.get("carimbo"), dict): _guardar_carimbo(v, d, r["carimbo"])
     por_nome = {(m.get("nome") or "").strip().upper(): m for m in (r.get("medidas") or [])}
     pos = lambda x: [float(x["x"]), float(x["y"])] if isinstance(x, dict) and 0 <= float(x.get("x", -1)) <= 1 and 0 <= float(x.get("y", -1)) <= 1 else None
     n_lidas = 0
@@ -712,13 +723,49 @@ def _carimbo(v, d, cb):
     """Update 33 · Q3: fornecedor e código do fornecedor lidos no carimbo do desenho do fornecedor entram só no campo vazio (vale o digitado, depois o
     nome do arquivo, depois a leitura). O fornecedor lido vira o nome já usado no app quando bate com um conhecido (E-WIN, ZS…)."""
     cb = cb or {}; orig = d.setdefault("origem_forn", {})
-    forn = str(cb.get("fornecedor") or "").strip().upper()[:30]
-    if forn:
-        conh = _fornecedores_conhecidos(); kf = _chave(forn)
-        forn = conh.get(kf) or next((n for k, n in conh.items() if len(k) >= 2 and re.search(rf"(^|[^A-Z0-9]){re.escape(k)}([^A-Z0-9]|$)", forn.replace("-", ""))), forn)
-    cod = str(cb.get("codigo_fornecedor") or "").strip().upper()[:40]
+    forn = _forn_lido(cb.get("fornecedor")); cod = str(cb.get("codigo_fornecedor") or "").strip().upper()[:40]
     for k, val in (("supplier", forn), ("supplier_code", cod)):
         if val and not v.get(k): v[k] = val; orig[k] = "carimbo"
+
+def _forn_lido(t):
+    """Fornecedor do carimbo no nome já usado no app (E-WIN, ZS…), quando bate com um conhecido."""
+    forn = str(t or "").strip().upper()[:30]
+    if not forn: return ""
+    conh = _fornecedores_conhecidos()
+    return conh.get(_chave(forn)) or next((n for k, n in conh.items() if len(k) >= 2 and re.search(rf"(^|[^A-Z0-9]){re.escape(k)}([^A-Z0-9]|$)", forn.replace("-", ""))), forn)
+
+def _guardar_carimbo(v, d, cb):
+    """Update 39 · Q4: o que foi lido no desenho do fornecedor (código PERFECT, fornecedor, código do fornecedor) fica guardado para conferir com a validação."""
+    d["carimbo_lido"] = {"codigo_perfect": _chave(cb.get("codigo_perfect"))[:20], "fornecedor": _forn_lido(cb.get("fornecedor")),
+                         "codigo_fornecedor": str(cb.get("codigo_fornecedor") or "").strip().upper()[:40], "em": _agora(), "arquivo": v.get("supplier_name")}
+    d.pop("carimbo_erro", None)
+
+def ler_carimbo(vid, v=None):
+    """Update 39 · Q5: leitura curta (esforço baixo) só do carimbo do desenho do fornecedor: código PERFECT, fornecedor e código do fornecedor.
+    Roda sozinha ao enviar o desenho (com a leitura pelo Claude ligada) e no botão «Ler o carimbo». Preenche só o campo vazio, como a leitura completa."""
+    v = v or _row(vid); _so_andamento(v); d = v["dados"]
+    pf = _arquivo(vid, "fornecedor.png")
+    if not pf: raise ValueError("Envie o desenho do fornecedor antes.")
+    disp = ia_disponivel()
+    if not disp["ok"]: raise ValueError(disp["motivo"] or "A leitura pelo Claude está desligada (Configurações › Regras de negócio).")
+    r = _chamar_claude([("Imagem 1: desenho do fornecedor", _png_para_ia(pf, 1600))],
+                       "Leia só o carimbo deste desenho do fornecedor: fornecedor, codigo_fornecedor e codigo_perfect. Não leia as medidas.", SCHEMA_CARIMBO, "low")
+    cb = r.get("carimbo") if isinstance(r.get("carimbo"), dict) else {}
+    _carimbo(v, d, cb); _guardar_carimbo(v, d, cb)
+    _gravar(vid, dados=d, **{k: v[k] for k in ("supplier", "supplier_code")})
+    return obter(vid)
+
+def conferencia(v):
+    """Update 39 · Q4/Q6: o que foi lido no desenho do fornecedor bate com a validação? {code, supplier, supplier_code}: "ok", "diferente" ou None (não lido).
+    Código PERFECT diferente não trava: o par LD/LE pode usar o mesmo desenho (par=True quando o lido é o código do outro lado)."""
+    cl = v["dados"].get("carimbo_lido")
+    if not cl: return None
+    cmp = lambda a, b: None if not a else "ok" if _chave(a) == _chave(b) else "diferente"
+    out = {"lido": cl, "code": cmp(cl.get("codigo_perfect"), v["code"]), "supplier": cmp(cl.get("fornecedor"), v.get("supplier")),
+           "supplier_code": cmp(cl.get("codigo_fornecedor"), v.get("supplier_code")), "par": False}
+    if out["code"] == "diferente":
+        pr = par(v["code"]); out["par"] = bool(pr and _chave(pr["code"]) == _chave(cl.get("codigo_perfect")))
+    return out
 
 # ---------------- F-008 ----------------
 MDW = 7          # largura do dígito da fonte padrão dos modelos (Arial 10) em px
@@ -1251,8 +1298,20 @@ def abrir_pasta(vid):
     if not os.path.normcase(os.path.abspath(cam)).startswith(os.path.normcase(os.path.abspath(raiz)) + os.sep): raise ValueError("Pasta fora da pasta de controle.")
     os.startfile(cam)
 
+def desenho_renomeado(vid):
+    """Update 39 · Q4/Q7: o desenho do fornecedor em PDF, com o nome padrão (a revisão que Desenhos vai dar; concluída: o nome usado na aprovação).
+    PNG/JPG vira PDF aqui (`pdf_de_imagem`); o original fica como chegou."""
+    v = _row(vid)
+    orig = next(iter(glob.glob(os.path.join(DIR, str(int(vid)), "fornecedor_original.*"))), None)
+    if not orig: return None, None
+    nome = (v["status"] != "andamento" and v["dados"].get("desenho_nome")) or nome_desenho(v, ".pdf", proxima_rev(v["code"]))
+    if not nome.lower().endswith(".pdf"): nome = os.path.splitext(nome)[0] + ".pdf"
+    dst = os.path.join(_pasta(vid), "_desenho_renomeado.pdf"); pdf_de_imagem(orig, dst)
+    return dst, nome
+
 def arquivo_gerado(vid, tipo):
-    v = _row(vid); nome = v.get(tipo) if tipo in ("xlsx", "pdf") else (v["dados"].get("curvas") or {}).get("nome") if tipo == "curvas" else None
+    if tipo == "desenho": return desenho_renomeado(vid)
+    v = _row(vid); nome =v.get(tipo) if tipo in ("xlsx", "pdf") else (v["dados"].get("curvas") or {}).get("nome") if tipo == "curvas" else None
     p = _arquivo(vid, nome) if nome else None
     return (p, nome) if p else (None, None)
 

@@ -123,7 +123,10 @@ def lista():
                                        "fornecedor mandou o <b>desenho</b> (1º anexo com o código no nome; revisão depois não muda) e o <b>FOB</b> (1º preço do código, no texto ou na planilha preenchida). "
                                        "O app não acessa o Gmail. Ordem das fontes: à mão &gt; e-mail &gt; pasta G: &gt; servidor &gt; app. O FOB do e-mail tira o «antes do acompanhamento». "
                                        "O e-mail só vale para o envio do mesmo código (ou do outro lado do par, LD × LE, quando só um lado foi enviado) e fornecedor, com data no dia do envio ou depois; "
-                                       "o resto aparece em <b>Para corrigir no cadastro</b> com o motivo.",
+                                       "o resto aparece em <b>Para corrigir no cadastro</b> com o motivo. "
+                                       "Amortecedor que está no e-mail e não no Envio de amostra (update 39) entra no estudo com o selo «só no e-mail» e a data de envio das amostras do mesmo e-mail de lote "
+                                       "que estão no app; conta nas médias e no gráfico, sem SC e sem marcação à mão, e o cadastro não muda. Sem essa data, fica em «Para corrigir». "
+                                       "Código do e-mail que o app não conhece com um zero a mais (AMD02445) vale como o código sem o zero (AMD2445), quando esse existe; a lista mostra «no e-mail como AMD02445».",
                                        "<b>Quanto cada fornecedor demora</b>: duas barras por fornecedor com a média simples de dias desde o envio até o FOB e até o desenho. A barra é azul até "
                                        "a meta e vermelha no que passou dela; o número está escrito ao lado. Entram só as datas já recebidas: as amostras que aguardam aparecem na linha "
                                        "«n aguardando» do fornecedor, e a amostra que já tinha FOB na 1ª foto fica fora da média do FOB. Clicar no fornecedor filtra a lista. As mesmas barras "
@@ -163,10 +166,16 @@ def lista():
             "«Manter só a seleção» apaga o resto; «Desfazer» volta um passo. A versão limpa fica só na validação; o arquivo em Desenhos não muda.",
             "<b>2 · Família</b>: os modelos F-008 de <code>bases_exemplo\\VALIDATION</code> (Cartucho, Convencional, Estrutural, Semi-estrutural, Semi-estrutural interferência). "
             "As medidas são as da coluna B do modelo, na mesma ordem; até 25 linhas, as extras com nome em inglês. Trocar a família guarda os valores das medidas de mesmo nome.",
+            "<b>Carimbo conferido</b> (update 39, DES e R-D): com a leitura pelo Claude ligada, ao enviar o desenho do fornecedor o app lê só o carimbo, numa chamada curta: código PERFECT, fornecedor e código do fornecedor. "
+            "A caixa «Lido no desenho» mostra o que foi lido, e os campos dizem «confere com o desenho» ou «diferente do desenho». Código PERFECT diferente do da validação aparece em vermelho, mas não trava: "
+            "o mesmo desenho pode valer para o par (LD/LE); a aprovação pede «Aprovar mesmo assim». Se a leitura falhar, o desenho continua enviado; use «Ler o carimbo». "
+            "<b>Baixar desenho renomeado</b>: baixa o desenho do fornecedor sempre em PDF (PNG ou JPG vira PDF), com o nome que vai para Desenhos e para o G: e a revisão que Desenhos vai dar; o arquivo original fica na validação como chegou. "
+            "As ferramentas da máscara ficam em «Editar imagem».",
             "<b>3 · Medidas</b>: «Marcar no desenho» começa pela primeira linha sem número. Em «Só marcar» (padrão), cada clique na cota põe o número e passa para a próxima linha; "
             "Ctrl+Z tira o último; duplo clique num número abre o valor. Em «Marcar e digitar», o clique abre o campo ali mesmo (no PERFECT, «553±3» ou «12.1 +0.15/0» já separa as tolerâncias). "
             "O nome da cota pode ser trocado na tabela (só nesta validação). Roda do mouse aproxima, arrastar (ou a rodinha apertada) move, «Tela cheia» abre o desenho grande; arrastar um número muda o lugar dele. "
-            "Cada linha preenchida precisa ser marcada «Conferida».",
+            "Cada linha preenchida precisa ser marcada «Conferida». Nos campos de número (medidas e damping) dá para fazer conta começando com «=»: «=400+300» vira 700 ao apertar Enter ou sair do campo "
+            "(vírgula ou ponto; + − × ÷ e parênteses). A Tol. − já tem o «−» no campo: digite 3 para gravar −3.",
             "O fornecedor e o código do fornecedor saem do nome do arquivo do desenho («RED - AMD0128 - ZS - DQ32713 - REV.06») ou, sem eles, do carimbo do desenho na leitura pelo Claude; o que você digita vale sobre os dois. Preenchido pelo app, fica em itálico azul com a origem embaixo. A coluna PERFECT já vem preenchida (itálico azul) da última "
             "validação do mesmo código, do par ou do catálogo; confira. «Reaproveitar posições» traz os números de uma validação anterior do mesmo código ou do mesmo fornecedor e família. "
             "Na tabela, Enter desce na coluna e colar uma coluna do Excel preenche para baixo.",
@@ -181,7 +190,8 @@ def lista():
             "dentro de ±30/25/15/15/15 % do PERFECT (com ±30 N a menos abaixo de 1000 N); os outros: diferença de até 30/25/15/20/15 %, e sem valor do PERFECT numa velocidade o Ap fica vazio.",
             "<b>Ap à mão</b>: clique no Ap (faixa da medida, tabela ou damping) e escolha Automático, Aprovar ou Reprovar. A decisão vale sobre a conta, marca a medida como "
             "conferida, entra na contagem A/R e vai para o F-008 no lugar da fórmula do Ap (só nessa linha). Fica o selo «manual» com quem decidiu e quando; «Automático» volta à conta.",
-            "<b>4 · Revisão e aprovação</b>: só com todas as linhas conferidas. Aprovar ou Reprovar preenche o modelo da família (Dados, medidas, damping, as duas imagens e o X da conclusão) e grava "
+            "<b>4 · Revisão e aprovação</b>: a lista «Antes de aprovar» mostra o que falta, com o link para o lugar. Medida sem conferir trava a aprovação; código PERFECT ou fornecedor diferente do desenho e "
+            "damping do fornecedor vazio (em âmbar) só pedem «Aprovar mesmo assim». Só com todas as linhas conferidas. Aprovar ou Reprovar preenche o modelo da família (Dados, medidas, damping, as duas imagens e o X da conclusão) e grava "
             "«F-008 - Validation Test - Rev.00 - <código> - <fornecedor> - <código do fornecedor> - REV.nn» (nn = revisão da validação) em xlsx e pdf (o pdf pelo Excel do PC) em <code>data\\validacoes</code>. "
             "Só Aprovar sobe o desenho do fornecedor para Desenhos, sempre em PDF de 1 página (imagem vira PDF; «RED - AMD0128 - ZS - DQ32713 - REV.02.pdf», fonte «Validação»; DES em Desenvolvimento; a REV é a que Desenhos dá, a maior do código + 1; sem código do fornecedor, esse trecho sai), como a revisão vigente, e o copia com o mesmo nome para a pasta do G:. Reprovar não sobe nada e, se uma "
             "revisão anterior do mesmo item foi aprovada, tira de Desenhos o desenho que ela mandou (o original continua na pasta da validação; a revisão aprovada mostra quando saiu).",

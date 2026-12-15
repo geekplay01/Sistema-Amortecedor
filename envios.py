@@ -505,18 +505,29 @@ def _emails():
     try:
         with open(EMAILS, encoding="utf-8") as f: d = json.load(f)
     except (OSError, ValueError): return {"lido_em": None, "itens": []}
-    its = [{**i, "code": _k(i.get("code")), "fornecedor": lt.get("fornecedor") or "", "assunto": lt.get("assunto") or "", "lote_link": lt.get("link")}
-           for lt in d.get("lotes") or [] for i in lt.get("itens") or [] if i.get("fob_em") or i.get("desenho_em")]
+    its = [{**i, "code": _codigo_email(i.get("code")), "code_email": _k(i.get("code")), "fornecedor": lt.get("fornecedor") or "", "assunto": lt.get("assunto") or "",
+            "lote_link": lt.get("link")} for lt in d.get("lotes") or [] for i in lt.get("itens") or [] if i.get("fob_em") or i.get("desenho_em")]
     return {"lido_em": d.get("lido_em"), "itens": its}
+
+def _existe(code):
+    return bool(q1("""SELECT 1 FROM sample_shipments WHERE upper(perfect_code)=? UNION ALL SELECT 1 FROM rd_projects WHERE upper(code)=?
+                      UNION ALL SELECT 1 FROM products WHERE upper(perfect_code)=? LIMIT 1""", (code, code, code)))
+
+def _codigo_email(c):
+    """Update 39 · Q2: código do e-mail que o app não conhece → o mesmo sem o zero depois de «AMD», se esse existir (AMD02445 → AMD2445; AMD08100 é real e fica)."""
+    k = _k(c); m = re.fullmatch(r"AMD0(\d{4})", k)
+    return "AMD" + m.group(1) if m and not _existe(k) and _existe("AMD" + m.group(1)) else k
 
 def _casar_emails(env, its):
     """Update 38 · Q6: liga cada item do e-mail a uma amostra do acompanhamento: mesmo código e fornecedor, e-mail no dia do envio ou depois (com dois envios,
     o mais recente antes do e-mail). Duas mensagens para a mesma amostra: vale a 1ª data de cada uma. O que não liga vai para «Para corrigir no cadastro»
-    (o cadastro do app não é mudado). → ({shipment_id: item}, [corrigir])"""
+    (o cadastro do app não é mudado). Update 39 · Q1: amortecedor que não está no Envio de amostra (ou está lá sem ter sido enviado) entra no estudo «só no
+    e-mail», com a data de envio das amostras do mesmo e-mail de lote que estão no app; sem essa data, continua em «Para corrigir».
+    → ({shipment_id: item}, [corrigir], {código: item só no e-mail})"""
     import validacao as V
-    por = {}
+    por, de_id = {}, {e["id"]: e for e in env}
     for e in env: por.setdefault(_k(e["code"]), []).append(e)
-    casou, corrigir = {}, []
+    casou, corrigir, sem_envio, lote_de = {}, [], [], {}
     for i in its:
         d0 = min(x for x in (i.get("fob_em"), i.get("desenho_em")) if x)
         outros, de = por.get(i["code"], []), ""
@@ -530,6 +541,8 @@ def _casar_emails(env, its):
             for k in ("fob_em", "desenho_em"):
                 if i.get(k) and (not j.get(k) or i[k] < j[k]): j.update({k: i[k], k.replace("_em", "_link"): i.get(k.replace("_em", "_link")), **({"fob_valor": i.get("fob_valor")} if k == "fob_em" else {})})
             j.setdefault("lote_link", i.get("lote_link"))
+            if i["code_email"] != i["code"]: j["code_email"] = i["code_email"]
+            lote_de.setdefault((i["assunto"], _k(i["fornecedor"])), []).append((de_id[sid]["shipped_at"][:10], sid))
             continue
         dm = lambda s: f"{s[8:10]}/{s[5:7]}"
         if mesmos: mot = f"{de}O e-mail é de {dm(d0)}, antes do envio de {dm(mesmos[0]['shipped_at'])}."
@@ -539,8 +552,20 @@ def _casar_emails(env, its):
             s = q1("SELECT status,shipped_at FROM sample_shipments WHERE upper(perfect_code)=? ORDER BY id DESC LIMIT 1", (i["code"],))
             if s and s["shipped_at"] and s["shipped_at"][:10] < DESDE: continue          # Q8: envio de antes de 2026 fica fora do acompanhamento
             mot = f"O envio está como «{s['status'].replace('_', ' ').capitalize()}»." if s else "O item não está no Envio de amostra."
+            if i["code"].startswith("AMD"): sem_envio.append((i, mot)); continue
         corrigir.append({"code": i["code"], "fornecedor": i["fornecedor"], "lote": i["assunto"], "link": i.get("desenho_link") or i.get("fob_link") or i.get("lote_link"), "motivo": mot})
-    return casou, corrigir
+    so = {}
+    for i, mot in sem_envio:
+        par = lote_de.get((i["assunto"], _k(i["fornecedor"]))) or []; ds = [d for d, _s in par]
+        if not ds:
+            corrigir.append({"code": i["code"], "fornecedor": i["fornecedor"], "lote": i["assunto"], "link": i.get("desenho_link") or i.get("fob_link") or i.get("lote_link"),
+                             "motivo": mot + " Nenhuma amostra deste e-mail de lote está no Envio de amostra para dar a data do envio."}); continue
+        j = so.setdefault(i["code"], {"code": i["code"], "code_email": i["code_email"], "fornecedor": i["fornecedor"], "assunto": i["assunto"], "lote_link": i.get("lote_link"),
+                                      "enviada": sorted(set(ds), key=lambda d: (-ds.count(d), d))[0], "motivo": mot})          # a data mais comum do lote (empate: a mais antiga)
+        j["irma"] = next(s for d, s in par if d == j["enviada"])          # amostra do app no mesmo lote: dá o rótulo do lote na lista
+        for k in ("fob_em", "desenho_em"):
+            if i.get(k) and (not j.get(k) or i[k] < j[k]): j.update({k: i[k], k.replace("_em", "_link"): i.get(k.replace("_em", "_link")), **({"fob_valor": i.get("fob_valor")} if k == "fob_em" else {})})
+    return casou, corrigir, so
 
 def _manuais(r):
     """Campos marcados à mão na linha de envio_retornos (a marcação manual nunca é trocada)."""
@@ -646,7 +671,7 @@ def acompanhamento():
     ensure(); fotografar()
     M = metas(); hoje = _hoje(); app = _lotes_por_envio()
     ret = {r["shipment_id"]: r for r in q("SELECT * FROM envio_retornos")}
-    env = _acompanhadas(); E = _emails(); casou, corrigir = _casar_emails(env, E["itens"])
+    env = _acompanhadas(); E = _emails(); casou, corrigir, so = _casar_emails(env, E["itens"])
     datas = {}
     for e in env:          # partes dos lotes antigos: datas de envio distintas no mesmo fornecedor e mês
         datas.setdefault((e["supplier"] or "", e["shipped_at"][:7]), set()).add(e["shipped_at"][:10])
@@ -671,6 +696,20 @@ def acompanhamento():
                        "desenho_dias": _dias(e["shipped_at"], r.get("desenho_em")) if real or not antes else None, "desenho_fonte": fonte,
                        "fob_fonte": fob_fonte, "fob_link": r.get("fob_link"), "desenho_link": r.get("desenho_link"), "lote_link": (casou.get(e["id"]) or {}).get("lote_link"),
                        "manual": json.loads(r["manual"]) if r.get("manual") else None})
+    # update 39 · Q1: amostras «só no e-mail» (fora do cadastro do Envio de amostra): id negativo, sem SC nem marcação à mão
+    lote_sid = {x["id"]: x for x in linhas}; rd = _rd(list(so))
+    for n, (code, i) in enumerate(sorted(so.items()), 1):
+        irma = lote_sid.get(i["irma"]) or {}; fob_ok, des_ok = bool(i.get("fob_em")), bool(i.get("desenho_em")); dias = _dias(i["enviada"], hoje.isoformat())
+        sit, meta = ("completo", None) if fob_ok and des_ok else ("desenho", M["desenho"]) if fob_ok else ("fob", M["fob"])
+        linhas.append({"id": -n, "code": code, "fornecedor": i["fornecedor"], "lote": irma.get("lote") or i["assunto"], "lote_id": irma.get("lote_id"), "sc": "", "order_id": None,
+                       "aplicacao": _aplicacao(rd.get(code), {}), "enviada": i["enviada"], "dias": dias, "situacao": sit, "meta": meta,
+                       "atrasado": bool(meta and dias is not None and dias > meta), "antes": False, "fob_valor": _num(i.get("fob_valor")), "fob_em": i.get("fob_em"),
+                       "fob_dias": _dias(i["enviada"], i.get("fob_em")), "desenho_em": i.get("desenho_em"), "desenho_dias": _dias(i["enviada"], i.get("desenho_em")),
+                       "desenho_fonte": "email" if des_ok else None, "fob_fonte": "email" if fob_ok else None, "fob_link": i.get("fob_link"), "desenho_link": i.get("desenho_link"),
+                       "lote_link": i.get("lote_link") or irma.get("lote_link"), "manual": None,
+                       "so_email": {"assunto": i["assunto"], "motivo": i["motivo"], "code_email": i["code_email"] if i["code_email"] != code else None}})
+    for x in linhas:          # Q2: código corrigido do e-mail (AMD02445 → AMD2445) aparece na linha da amostra do app também
+        if x["id"] > 0 and casou.get(x["id"], {}).get("code_email") not in (None, x["code"]): x["code_email"] = casou[x["id"]]["code_email"]
     def grupo(ls):
         fob = [x["fob_dias"] for x in ls if x["fob_dias"] is not None]
         des = [x["desenho_dias"] for x in ls if x["desenho_dias"] is not None]

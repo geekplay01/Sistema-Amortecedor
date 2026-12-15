@@ -431,10 +431,11 @@ def _acompanhamento(a):
           and all(t.upper() in f"{l['code']} {l['sc']} {l['lote']} {l['aplicacao']}".upper() for t in (a.get("q") or "").split())]
     dt = lambda s: f"{s[8:10]}/{s[5:7]}/{s[:4]}" if s else ""
     return [("Acompanhamento", ["Código", "Fornecedor", "Lote", "SC", "Enviada em", "Situação", "Dias desde o envio", "Meta (dias)", "Passou da meta", "FOB (US$)", "FOB recebido em", "Dias até o FOB",
-                                "Data do FOB vem de", "Desenho recebido em", "Dias até o desenho", "Data do desenho vem de", "Marcado à mão por"],
+                                "Data do FOB vem de", "Desenho recebido em", "Dias até o desenho", "Data do desenho vem de", "Marcado à mão por", "Só no e-mail (fora do Envio de amostra)"],
              [[l["code"], l["fornecedor"], l["lote"], l["sc"], dt(l["enviada"]), SIT.get(l["situacao"], ""), l["dias"], l["meta"] or "", "Sim" if l["atrasado"] else "", l["fob_valor"],
-               dt(l["fob_em"]), l["fob_dias"], FONTE.get(l.get("fob_fonte"), ""), dt(l["desenho_em"]), l["desenho_dias"], FONTE.get(l.get("desenho_fonte"), ""), (l["manual"] or {}).get("por") or ""] for l in ls],
-             [14, 12, 26, 12, 12, 22, 12, 10, 12, 11, 14, 12, 22, 16, 14, 24, 16])], len(ls)
+               dt(l["fob_em"]), l["fob_dias"], FONTE.get(l.get("fob_fonte"), ""), dt(l["desenho_em"]), l["desenho_dias"], FONTE.get(l.get("desenho_fonte"), ""), (l["manual"] or {}).get("por") or "",
+               "Sim" if l.get("so_email") else ""] for l in ls],
+             [14, 12, 26, 12, 12, 22, 12, 10, 12, 11, 14, 12, 22, 16, 14, 24, 16, 18])], len(ls)
 BUILD["acompanhamento-envios"] = _acompanhamento
 LABELS["acompanhamento-envios"] = "Acompanhamento dos envios"; FLABEL.update({"situacao": FLABEL.get("situacao", "Situação"), "lote": "Lote", "atrasado": "Passaram da meta", "fornecedor": FLABEL.get("fornecedor", "Fornecedor")})
 FVALUE.setdefault("situacao", {}).update({"fob": "Aguardando FOB", "desenho": "Aguardando desenho", "completo": "Retorno completo"})

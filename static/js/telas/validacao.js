@@ -40,6 +40,12 @@
     const d = Math.abs(c * TOLR[i]) + (i === 0 ? 0.03 : 0); return [c - d, c + d]; };
   const usada = l => String(l.p || "").trim() || String(l.f || "").trim();
   const conta = ls => { const u = ls.filter(usada); return { linhas: u.length, conferidas: u.filter(l => l.conferida).length, A: u.filter(l => ap(l) === "A").length, R: u.filter(l => ap(l) === "R").length }; };
+  /* update 39 · Q3: «=400+300» num campo de número vira 700 (vírgula ou ponto; × e ÷ valem). Tol. − tem o «−» fixo: digita 3, grava −3 */
+  const calc = t => { const s = String(t ?? "").trim(); if (!s.startsWith("=")) return null; const e = s.slice(1).replace(/,/g, ".").replace(/×/g, "*").replace(/÷/g, "/").replace(/−/g, "-");
+    if (!/^[\d.\s+\-*/()]+$/.test(e)) return null;
+    try { const x = Function(`"use strict";return (${e})`)(); return Number.isFinite(x) ? String(Math.round(x * 1000) / 1000) : null; } catch (er) { return null; } };
+  const negTol = t => { const s = String(t ?? "").trim().replace(/^[-−]\s*/, ""); return numv(s) ? "-" + s : s; };
+  const semMenos = t => { const s = String(t ?? "").trim(); return numv(s) != null ? s.replace(/^[-−]\s*/, "") : s; };
   const apTag = a => a ? `<span class="psd-ap ${a}">${a}</span>` : '<span class="text-mute">–</span>';
   /* update 12: o selo do Ap vira botão (Automático | Aprovar | Reprovar); decidido à mão = contorno e «manual» com quem e quando */
   const dmyh = s => s ? `${String(s).slice(8, 10)}/${String(s).slice(5, 7)} ${String(s).slice(11, 16)}` : "";
@@ -62,7 +68,7 @@
 
   /* ======================= bancada ======================= */
   function bancada(el, vid, o = {}) {
-    let v = null, passo = null, armado = null, timer = null, sel = null, base = null, esc3 = null, tecla3 = null, modo = "marcar", cur3 = null;          // cur3: a medida da faixa do passo 3 (update 11)
+    let v = null, passo = null, armado = null, timer = null, sel = null, base = null, esc3 = null, tecla3 = null, modo = "marcar", cur3 = null, editImg = false;          // cur3: a medida da faixa do passo 3 (update 11)
     const zoom = {}, desfazer = [];          // zoom e posição de cada desenho no passo 3 (ficam ao trocar de passo); números postos (Ctrl+Z)
     const ro = () => v.status !== "andamento";
     /* versão leve do desenho (JPEG 1600 px); o endereço só muda quando a imagem muda (img_ver), então o navegador reaproveita */
@@ -111,10 +117,13 @@
 
     /* ---------- passo 1: desenhos ---------- */
     /* update 36: em DESENVOLVIMENTO a esquerda é o projeto PERFECT OU as fotos (um anexo só; um troca o outro); a direita é o desenho do fornecedor, como no R-D */
-    const ferrPerfect = extra => ro() ? "" : `<div class="psd-ferr"><span class="psd-ferr-dica">${ico("square-dashed", "sm")}Arraste para selecionar</span>
+    /* update 39 · Q3: as ferramentas da máscara ficam recolhidas em «Editar imagem»; fechado, arrastar no desenho não seleciona */
+    const ferrPerfect = extra => ro() ? "" : `<div class="psd-ferr"><button type="button" class="psd-btn sm" data-editimg aria-expanded="${editImg}">${ico("pencil", "sm")}<span>${editImg ? "Fechar edição" : "Editar imagem"}</span></button>
+            ${v.dados.mascara.length ? `<span class="psd-ferr-dica">máscara limpa (${nf(v.dados.mascara.length)})</span>` : ""}<span class="ml-auto">${extra}${trocar("perfect")}</span></div>
+          <div class="psd-ferr psd-ferr-ed" data-ferred ${editImg ? "" : "hidden"}><span class="psd-ferr-dica">${ico("square-dashed", "sm")}Arraste para selecionar</span>
             <button type="button" class="psd-btn sm" data-m="apagar" title="Delete">${ico("eraser", "sm")}Apagar seleção</button><button type="button" class="psd-btn sm" data-m="manter">${ico("crop", "sm")}Manter só a seleção</button>
-            <button type="button" class="psd-btn sm" data-m="desfazer" ${v.dados.mascara.length ? "" : "disabled"}>${ico("rotate-ccw", "sm")}Desfazer</button><span class="ml-auto">${extra}${trocar("perfect")}</span></div>`;
-    const blocoPerfect = (extra = "") => `${ferrPerfect(extra)}<div class="psd-papel psd-masc" id="vpm" tabindex="0" aria-label="Desenho PERFECT: arraste para selecionar a área da máscara"><canvas></canvas><div class="psd-sel" hidden></div></div>`;
+            <button type="button" class="psd-btn sm" data-m="desfazer" ${v.dados.mascara.length ? "" : "disabled"}>${ico("rotate-ccw", "sm")}Desfazer</button></div>`;
+    const blocoPerfect = (extra = "") => `${ferrPerfect(extra)}<div class="psd-papel psd-masc${editImg ? " edita" : ""}" id="vpm" tabindex="0" aria-label="Desenho PERFECT: arraste para selecionar a área da máscara"><canvas></canvas><div class="psd-sel" hidden></div></div>`;
     const blocoFotos = () => `<div class="psd-vfotos">${fotos().map((f, k) => `<div class="psd-vfoto"><img alt="Foto ${k + 1}" src="/api/validacao/${vid}/img/foto_${f.n}.png?tela=1&u=${f.n}"><span class="n">${k + 1}</span>
             ${ro() ? (f.legenda ? `<span class="leg">${esc(f.legenda)}</span>` : "") : `<button type="button" class="x" data-ftira="${f.n}" aria-label="Tirar a foto ${k + 1}" title="Tirar a foto">${ico("x", "sm")}</button><input data-fleg="${f.n}" value="${esc(f.legenda || "")}" maxlength="80" placeholder="Legenda (opcional)" aria-label="Legenda da foto ${k + 1}">`}</div>`).join("")}
           ${ro() || fotos().length >= MAXF ? "" : `<label class="psd-drop" data-fdrop>${ico("image", "lg")}<b>Soltar fotos aqui</b><span>ou Ctrl+V; cabem mais ${MAXF - fotos().length}</span><input type="file" accept=".png,.jpg,.jpeg,.bmp,.webp" multiple data-fup hidden></label>`}</div>`;
@@ -126,12 +135,26 @@
         <p class="psd-vsub">${des() ? "Um ou outro; vai no F-008 em «Drawing image and/or picture of OEM/Reference» (as fotos em grade)" : "Vai no F-008 em «Drawing image and/or picture of OEM/Reference»"}</p>
         ${des() ? anexoDes() : v.imagens.perfect ? blocoPerfect() : drop("perfect", "o desenho PERFECT")}</section>
       <section><h3>Desenho do fornecedor</h3><p class="psd-vsub">Recebe os números das medidas; vai no F-008 em «Drawing image and/or Sample received»</p>
-        ${v.imagens.fornecedor ? `${ro() ? "" : `<div class="psd-ferr"><span class="ml-auto">${trocar("fornecedor")}</span></div>`}<div class="psd-papel"><img alt="Desenho do fornecedor" src="${src("fornecedor")}"></div>` : drop("fornecedor", "o desenho do fornecedor")}
+        ${v.imagens.fornecedor ? `${ro() ? "" : `<div class="psd-ferr"><span class="ml-auto">${trocar("fornecedor")}</span></div>`}<div class="psd-papel"><img alt="Desenho do fornecedor" src="${src("fornecedor")}"></div>${lidoBox()}` : drop("fornecedor", "o desenho do fornecedor")}
         <div class="psd-vcampos">
-          <label><span>Fornecedor</span><input data-c="supplier" list="vforn" value="${esc(v.supplier || "")}" ${pre("supplier")} ${ro() ? "disabled" : ""}><datalist id="vforn">${(v.info.suppliers || []).map(s => `<option value="${esc(s)}">`).join("")}</datalist>${deOnde("supplier")}</label>
-          <label><span>Código do fornecedor${des() ? " (opcional)" : ""}</span><input data-c="supplier_code" value="${esc(v.supplier_code || "")}" placeholder="Nº do desenho, ex.: DQ41746" ${pre("supplier_code")} ${ro() ? "disabled" : ""}>${deOnde("supplier_code")}</label>
+          <label><span>Fornecedor</span><input data-c="supplier" list="vforn" value="${esc(v.supplier || "")}" ${pre("supplier")} ${ro() ? "disabled" : ""}><datalist id="vforn">${(v.info.suppliers || []).map(s => `<option value="${esc(s)}">`).join("")}</datalist>${deOnde("supplier")}<span data-cf="supplier">${confNota("supplier")}</span></label>
+          <label><span>Código do fornecedor${des() ? " (opcional)" : ""}</span><input data-c="supplier_code" value="${esc(v.supplier_code || "")}" placeholder="Nº do desenho, ex.: DQ41746" ${pre("supplier_code")} ${ro() ? "disabled" : ""}>${deOnde("supplier_code")}<span data-cf="supplier_code">${confNota("supplier_code")}</span></label>
           <label><span>Recebido em</span><input data-c="received_at" type="date" value="${esc(v.received_at || "")}" ${ro() ? "disabled" : ""}></label>
-        </div></section></div>${rodape(1, "Próximo: família")}`;
+        </div>${avisoCod()}${baixaDes()}</section></div>${rodape(1, "Próximo: família")}`;
+    /* update 39 · Q4–Q7: o que o Claude leu no carimbo do desenho do fornecedor (ao enviar), conferido com a validação; código PERFECT diferente só avisa */
+    const lidoBox = () => { const cf = v.confere, l = cf && cf.lido, pode = v.ia.ok && !ro();
+      const bt = pode ? `<button type="button" class="psd-btn sm" data-lercb>${ico("refresh-cw", "sm")}${l ? "Ler de novo" : "Ler o carimbo"}</button>` : "";
+      if (l) return `<div class="psd-vlido">${ico("sparkles", "sm")}<span class="r">Lido no desenho</span><span class="v">${[["código PERFECT", l.codigo_perfect], ["fornecedor", l.fornecedor], ["código do fornecedor", l.codigo_fornecedor]]
+        .map(([t, x]) => `<span><small>${t}</small><b>${esc(x || "–")}</b></span>`).join("")}</span><span class="q">${l.em ? "ao enviar, " + dmyh(l.em) : ""}${bt}</span></div>`;
+      if (v.carimbo_erro && !ro()) return `<div class="psd-vlido erro">${ico("triangle-alert", "sm")}<span class="r">O carimbo não foi lido: ${esc(v.carimbo_erro)}</span><span class="q">${bt}</span></div>`;
+      return v.ia.ligada && !ro() ? `<div class="psd-vlido">${ico("sparkles", "sm")}<span class="r">O carimbo ainda não foi lido.</span><span class="q">${bt}</span></div>` : ""; };
+    const confNota = k => { const cf = v.confere; if (!cf || !cf[k] || !v[k]) return "";
+      return cf[k] === "ok" ? `<small class="ok">${ico("check", "sm")}confere com o desenho</small>` : `<small class="dif">${ico("triangle-alert", "sm")}diferente do desenho: ${esc(cf.lido[k === "supplier" ? "fornecedor" : "codigo_fornecedor"])}</small>`; };
+    const avisoCod = () => { const cf = v.confere; if (ro() || !cf || cf.code !== "diferente") return "";
+      return `<div class="psd-vavc" role="alert">${ico("triangle-alert", "sm")}<span>O desenho mostra o código <b>${esc(cf.lido.codigo_perfect)}</b>, e esta validação é do <b>${esc(v.code)}</b>. ${cf.par ? `É o código do outro lado do par: se o desenho vale para os dois, siga;` : "Confira se é o arquivo certo; se o desenho vale para o par (LD/LE), siga;"} a aprovação vai pedir confirmação.</span></div>`; };
+    const nomeDes = () => String(v.nome_desenho || "").replace(/\.pdf$/i, "") + ".pdf";
+    const baixaDes = () => !v.imagens.fornecedor || !v.nome_desenho ? "" : `<div class="psd-vbaixa">${ico("file", "sm")}<span class="min-w-0"><b data-nomedes>${esc(nomeDes())}</b><small>${ro() ? "o nome com que foi para Desenhos e para o G:" : "o arquivo que chegou sai em PDF, com o nome que vai para Desenhos e para o G:"}</small></span>
+        <a class="psd-btn sm" href="/api/validacao/${vid}/arquivo/desenho" download>${ico("download", "sm")}Baixar desenho renomeado</a></div>`;
     /* update 33 · Q3: fornecedor e código preenchidos pelo app (nome do arquivo ou carimbo) ficam em itálico azul, com a origem embaixo, até serem digitados */
     const origem = k => ((v.dados.origem_forn || {})[k] || ""), auto = k => v[k] && ["nome", "carimbo"].includes(origem(k));
     const pre = k => auto(k) ? 'class="pre"' : "";
@@ -146,7 +169,14 @@
     const listaFotos = () => fotos().map(f => ({ n: f.n, legenda: f.legenda || "" }));
     const ligar1 = c => {
       ligarEnvio(c);
-      c.querySelectorAll("[data-c]").forEach(i => i.addEventListener("change", () => salvar({ [i.dataset.c]: i.value })));
+      c.querySelectorAll("[data-c]").forEach(i => i.addEventListener("change", async () => { await salvar({ [i.dataset.c]: i.value });
+        c.querySelectorAll("[data-cf]").forEach(x => x.innerHTML = confNota(x.dataset.cf)); const n = c.querySelector("[data-nomedes]"); if (n) n.textContent = nomeDes(); }));
+      const lc = c.querySelector("[data-lercb]");
+      if (lc) lc.addEventListener("click", async () => { lc.disabled = true; lc.innerHTML = `${ico("loader-circle", "sm psd-gira")}Lendo o carimbo…`;
+        try { v = await JS(`/${vid}/carimbo`, "POST"); redesenharTopo(); corpo(); TW.toast("Carimbo lido."); } catch (e) { TW.erro(e); corpo(); } });
+      const ed = c.querySelector("[data-editimg]");
+      if (ed) ed.addEventListener("click", () => { editImg = !editImg; ed.setAttribute("aria-expanded", editImg); ed.querySelector("span").textContent = editImg ? "Fechar edição" : "Editar imagem";
+        const f = c.querySelector("[data-ferred]"); if (f) f.hidden = !editImg; const b = $("#vpm", c); if (b) b.classList.toggle("edita", editImg); });
       c.querySelectorAll("[data-fup]").forEach(i => i.addEventListener("change", () => enviarFotos(i.files)));
       c.querySelectorAll("[data-fdrop]").forEach(z => { z.addEventListener("dragover", e => { e.preventDefault(); z.classList.add("sobre"); }); z.addEventListener("dragleave", () => z.classList.remove("sobre"));
         z.addEventListener("drop", e => { e.preventDefault(); z.classList.remove("sobre"); enviarFotos(e.dataTransfer.files); }); });
@@ -164,7 +194,7 @@
       const fr = e => { const b = cv.getBoundingClientRect(); return [Math.min(Math.max((e.clientX - b.left) / b.width, 0), 1), Math.min(Math.max((e.clientY - b.top) / b.height, 0), 1)]; };
       const mostra = () => { if (!sel) { sx.hidden = true; return; } const [x, y, w, h] = sel; Object.assign(sx.style, { left: x * 100 + "%", top: y * 100 + "%", width: w * 100 + "%", height: h * 100 + "%" }); sx.hidden = false; };
       let ini = null;
-      box.addEventListener("pointerdown", e => { if (e.button !== 0) return; box.focus(); box.setPointerCapture(e.pointerId); ini = fr(e); sel = [...ini, 0, 0]; mostra(); });
+      box.addEventListener("pointerdown", e => { if (e.button !== 0 || !editImg) return; box.focus(); box.setPointerCapture(e.pointerId); ini = fr(e); sel = [...ini, 0, 0]; mostra(); });
       box.addEventListener("pointermove", e => { if (!ini) return; const p = fr(e); sel = [Math.min(ini[0], p[0]), Math.min(ini[1], p[1]), Math.abs(p[0] - ini[0]), Math.abs(p[1] - ini[1])]; mostra(); });
       box.addEventListener("pointerup", () => { ini = null; if (sel && (sel[2] < 0.004 || sel[3] < 0.004)) { sel = null; mostra(); } });
       const op = async t => {
@@ -205,7 +235,7 @@
       return `<tr data-i="${i}" class="${armado === i ? "armada" : ""}">
         <td><button type="button" class="psd-num${armado === i ? " armado" : ""}" data-arma="${i}" ${dis} title="Digitar esta medida no desenho">${l.n}</button></td>
         <td class="nome">${!ro() ? `<input data-k="nome" class="nm" value="${esc(l.nome)}" title="Nome da cota no F-008 (só nesta validação)" aria-label="Nome da cota em inglês">` : `<span>${esc(l.nome)}</span>`}${l.obs ? `<small title="${esc(l.obs)}">${esc(l.obs)}</small>` : ""}</td>
-        ${["p", "f", "tm", "tn"].map(k => `<td><input data-k="${k}" value="${esc(l[k] || "")}" class="r${k === "p" && l.fonte_p ? " pre" : ""}" ${k === "p" && l.fonte_p ? `title="Já preenchido: ${esc(l.fonte_p)}. Confira."` : ""} ${dis} aria-label="${{ p: "PERFECT", f: "Fornecedor", tm: "Tolerância +", tn: "Tolerância −" }[k]}"></td>`).join("")}
+        ${["p", "f", "tm", "tn"].map(k => `<td>${k === "tn" ? '<span class="psd-neg">' : ""}<input data-k="${k}" ${k === "tn" ? "data-neg" : ""} value="${esc((k === "tn" ? semMenos(l[k]) : l[k]) || "")}" class="r${k === "p" && l.fonte_p ? " pre" : ""}" ${k === "p" && l.fonte_p ? `title="Já preenchido: ${esc(l.fonte_p)}. Confira."` : ""} ${dis} aria-label="${{ p: "PERFECT", f: "Fornecedor", tm: "Tolerância +", tn: "Tolerância − (o sinal já está no campo)" }[k]}">${k === "tn" ? "</span>" : ""}</td>`).join("")}
         <td class="c" data-ap>${apCel(l, i)}</td>
         <td><input data-k="melhoria" value="${esc(l.melhoria || "")}" ${dis} aria-label="Melhoria (Improve)"></td>
         <td class="c"><input type="checkbox" data-k="conferida" ${l.conferida ? "checked" : ""} ${dis} aria-label="Conferida"></td>
@@ -216,14 +246,17 @@
     /* update 11 (maquete aprovada em 01/12/2026): faixa de UMA medida por vez embaixo dos desenhos. A medida da faixa fica «armada»: clicar a cota no desenho
        põe o número (ou abre o campo, em «Marcar e digitar») e passa para a próxima; ‹ › e Enter andam; os campos são os mesmos da tabela (que fica recolhida). */
     const faixa3 = () => { const L = v.dados.linhas; if (!L.length) return ""; const i = Math.min(cur3, L.length - 1), l = L[i], dis = ro() ? "disabled" : "";
-      const campo = (k, rot, cls = "") => `<label><span>${rot}</span><input data-fk="${k}" class="${cls}" value="${esc(l[k] || "")}" ${dis} aria-label="${rot}"${k === "p" && l.fonte_p ? ` title="Já preenchido: ${esc(l.fonte_p)}. Confira."` : ""}></label>`;
+      /* update 39 · Q3: «mm» dentro do campo (só quando a medida é número), «+» e «−» fixos nas tolerâncias */
+      const mm = [l.p, l.f].every(x => !String(x || "").trim() || numv(x) != null), sinal = { tm: "+", tn: "−" };
+      const campo = (k, rot, cls = "") => `<label><span>${rot}</span><span class="psd-vin${sinal[k] ? " pre" : ""}${mm ? " suf" : ""}">${sinal[k] ? `<i aria-hidden="true">${sinal[k]}</i>` : ""}<input data-fk="${k}" ${k === "tn" ? "data-neg" : ""} class="${cls}" value="${esc((k === "tn" ? semMenos(l[k]) : l[k]) || "")}" ${dis} aria-label="${rot}${k === "tn" ? " (o sinal já está no campo)" : ""}"${k === "p" && l.fonte_p ? ` title="Já preenchido: ${esc(l.fonte_p)}. Confira."` : ""}>${mm ? '<em aria-hidden="true">mm</em>' : ""}</span></label>`;
       return `<button type="button" class="psd-vnav ant" data-nav="-1" aria-label="Medida anterior">${ico("chevron-right")}</button>
         <div class="qual"><span class="psd-mk${estMk(l)} atual"><b>${l.n}</b></span><div><b>${esc(l.nome)}</b><span>Medida ${i + 1} de ${L.length}${armado === i && !ro() ? ", clique a cota no desenho" : ""}</span></div></div>
-        <div class="campos">${campo("p", "PERFECT")}${campo("tm", "Tol. +", "tol")}${campo("tn", "Tol. −", "tol")}${campo("f", "Fornecedor")}<label><span>Ap</span><span class="ap" data-fap>${apCel(l, i)}</span></label>
+        <div class="campos">${campo("p", "PERFECT")}${campo("tm", "Tol. +", "tol")}${campo("tn", "Tol. −", "tol")}${campo("f", "Fornecedor")}<label><span>Situação</span><span class="ap" data-fap>${apCel(l, i)}</span></label>
           <span class="pos" aria-label="Número nos desenhos">${v.imagens.perfect ? `<span class="${l.pp ? "on" : ""}">PERFECT</span>` : ""}<span class="${l.pf ? "on" : ""}">Fornecedor</span></span></div>
         <div class="dir"><button type="button" class="psd-vconf" data-fconf aria-pressed="${!!l.conferida}" ${dis}>${ico("check", "sm")}Conferida</button>
           <button type="button" class="psd-vnav" data-nav="1" aria-label="Próxima medida">${ico("chevron-right")}</button></div>`; };
-    const modoSeg = () => ro() ? "" : `<span class="psd-seg sm" role="group" aria-label="Ao clicar a cota"><button type="button" data-modo="marcar" aria-pressed="${modo === "marcar"}">Só marcar</button><button type="button" data-modo="digitar" aria-pressed="${modo === "digitar"}">Marcar e digitar</button></span>`;
+    const modoSeg = () => ro() ? "" : `<span class="psd-vmodo-r">Clique no desenho:</span><span class="psd-seg sm" role="group" aria-label="Ao clicar a cota no desenho"><button type="button" data-modo="marcar" aria-pressed="${modo === "marcar"}" title="Guarda onde está a cota e passa para a próxima medida">Só marcar</button><button type="button" data-modo="digitar" aria-pressed="${modo === "digitar"}" title="Guarda onde está a cota e abre o campo do valor ali mesmo">Marcar e digitar</button></span>
+      <small class="psd-vmodo-d">${modo === "marcar" ? "Guarda onde está a cota e passa para a próxima." : "Guarda onde está a cota e abre o campo do valor."}</small>`;
     const passo3 = () => { const c = conta(v.dados.linhas), lida = v.leitura_em, podeLer = v.ia.ok && !ro() && pronto1() && v.family;
       if (cur3 == null || cur3 >= v.dados.linhas.length) { const k = v.dados.linhas.findIndex(l => !l.conferida); cur3 = k < 0 ? 0 : k; }
       return `<div class="psd-vmedidas"><div class="min-w-0">
@@ -261,7 +294,7 @@
       const foco = i => c.querySelectorAll(".psd-mk, .psd-vtab tr").forEach(x => x.classList.toggle("foco", i != null && x.dataset.i === String(i)));
       const tab = c.querySelector(".psd-vtab");
       const atualiza = i => { const tr = tab && tab.querySelector(`tr[data-i="${i}"]`), l = v.dados.linhas[i]; if (!tr) return;
-        ["p", "f", "tm", "tn", "melhoria"].forEach(k => { const x = tr.querySelector(`[data-k="${k}"]`); if (x) x.value = l[k] || ""; }); tr.querySelector("[data-ap]").innerHTML = apCel(l, i);
+        ["p", "f", "tm", "tn", "melhoria"].forEach(k => { const x = tr.querySelector(`[data-k="${k}"]`); if (x) x.value = (k === "tn" ? semMenos(l[k]) : l[k]) || ""; }); tr.querySelector("[data-ap]").innerHTML = apCel(l, i);
         const cb = tr.querySelector('[data-k="conferida"]'); if (cb) cb.checked = !!l.conferida; };
       const melhoria = l => { const a = ap(l); if (a === "R" && !l.melhoria && l.p) l.melhoria = `CHANGE TO ${l.p}`.toUpperCase(); else if (a !== "R" && /^CHANGE TO /.test(l.melhoria || "")) l.melhoria = ""; };
       /* update 11: cor dos números da linha i (nos dois desenhos) e a faixa da medida atual */
@@ -307,7 +340,7 @@
           if (vals.length < 2) return; e.preventDefault(); let x = i;
           for (const val of vals) { if (!x) break; x.value = val; x.dispatchEvent(new Event("input", { bubbles: true })); x = celula(x, 1); } });
         tab.addEventListener("input", e => { const i = e.target.closest("[data-k]"); if (!i) return; const tr = i.closest("tr"), l = v.dados.linhas[+tr.dataset.i], k = i.dataset.k;
-          if (k === "conferida") l.conferida = i.checked; else l[k] = i.value;
+          if (k === "conferida") l.conferida = i.checked; else l[k] = k === "tn" ? negTol(i.value) : i.value;
           if (k === "p" && l.fonte_p) { delete l.fonte_p; i.classList.remove("pre"); i.removeAttribute("title"); }
           if (["p", "f", "tm", "tn"].includes(k)) { melhoria(l); tr.querySelector("[data-ap]").innerHTML = apCel(l, +tr.dataset.i); tr.querySelector('[data-k="melhoria"]').value = l.melhoria || ""; }
           pintaMk(+tr.dataset.i); if (+tr.dataset.i === cur3) pintaFaixa();
@@ -388,15 +421,15 @@
         Object.assign(pop.style, { left: Math.max(0, x) + "px", top: y + "px" });
         pop.innerHTML = `<div class="t"><span class="psd-num armado">${l.n}</span><b>${esc(l.nome)}</b><small>${LADO[lado]}</small></div>
           <label><span>Valor</span><input name="v" value="${esc(l[k] || "")}" placeholder="${lado === "pp" ? "553±3" : "552"}" required></label>
-          ${lado === "pp" ? `<div class="dois"><label><span>Tol. +</span><input name="tm" value="${esc(l.tm || "")}"></label><label><span>Tol. −</span><input name="tn" value="${esc(l.tn || "")}"></label></div>` : ""}
+          ${lado === "pp" ? `<div class="dois"><label><span>Tol. +</span><input name="tm" value="${esc(l.tm || "")}"></label><label><span>Tol. −</span><span class="psd-neg"><input name="tn" data-neg value="${esc(semMenos(l.tn) || "")}" aria-label="Tolerância − (o sinal já está no campo)"></span></label></div>` : ""}
           <div class="a"><button type="submit" class="psd-btn sm prim">Gravar</button><button type="button" class="psd-btn sm" data-fechar>Cancelar</button><small>Enter grava, Esc fecha</small></div>`;
         box.appendChild(pop); const iv = pop.querySelector("[name=v]"); iv.focus(); iv.select();
         const rp = pop.getBoundingClientRect(); if (rp.bottom > innerHeight - 8) pop.style.top = Math.max(0, y - rp.height - 28) + "px";          // sem espaço embaixo: abre acima do clique
-        if (lado === "pp") iv.addEventListener("input", () => { const s = separa(iv.value); if (s.tm != null) { pop.querySelector("[name=tm]").value = s.tm; pop.querySelector("[name=tn]").value = s.tn; } });
+        if (lado === "pp") iv.addEventListener("input", () => { const s = separa(iv.value); if (s.tm != null) { pop.querySelector("[name=tm]").value = s.tm; pop.querySelector("[name=tn]").value = semMenos(s.tn); } });
         pop.addEventListener("keydown", ev => { if (ev.key === "Escape") { ev.preventDefault(); ev.stopPropagation(); fecharPop(); } });
         pop.querySelector("[data-fechar]").addEventListener("click", fecharPop);
         pop.addEventListener("submit", ev => { ev.preventDefault(); const s = separa(iv.value);
-          l[k] = s.v; if (lado === "pp") { l.tm = (pop.querySelector("[name=tm]").value || "").trim(); l.tn = (pop.querySelector("[name=tn]").value || "").trim(); const t = numv(l.tn); if (t != null && t > 0) l.tn = "-" + l.tn; }
+          l[k] = s.v; if (lado === "pp") { l.tm = (pop.querySelector("[name=tm]").value || "").trim(); l.tn = negTol(pop.querySelector("[name=tn]").value); }
           if (String(l[lado]) !== String(pt)) desfazer.push({ i, lado, antes: l[lado] });
           l[lado] = pt; melhoria(l); atualiza(i);
           z.querySelectorAll(`.psd-mk[data-i="${i}"]`).forEach(m => m.remove()); z.insertAdjacentHTML("beforeend", marca(l, i, lado));
@@ -420,7 +453,7 @@
         fx.addEventListener("click", e => { const nv = e.target.closest("[data-nav]"); if (nv) return vai(+nv.dataset.nav);
           if (e.target.closest("[data-fconf]") && !ro()) { const l = v.dados.linhas[cur3]; l.conferida = !l.conferida; const cb = tab && tab.querySelector(`tr[data-i="${cur3}"] [data-k="conferida"]`); if (cb) cb.checked = l.conferida;
             pintaMk(cur3); pintaFaixa(); salvarLinhas(); } });
-        fx.addEventListener("input", e => { const inp = e.target.closest("[data-fk]"); if (!inp) return; const i = cur3, l = v.dados.linhas[i], k = inp.dataset.fk; l[k] = inp.value;
+        fx.addEventListener("input", e => { const inp = e.target.closest("[data-fk]"); if (!inp) return; const i = cur3, l = v.dados.linhas[i], k = inp.dataset.fk; l[k] = k === "tn" ? negTol(inp.value) : inp.value;
           if (k === "p" && l.fonte_p) { delete l.fonte_p; inp.removeAttribute("title"); }
           melhoria(l); atualiza(i); pintaMk(i); fx.querySelector("[data-fap]").innerHTML = apCel(l, i); fx.querySelector(".qual .psd-mk").className = `psd-mk${estMk(l)} atual`; salvarLinhas(); });
         fx.addEventListener("change", e => { const inp = e.target.closest('[data-fk="p"]'); if (!inp) return; const s = separa(inp.value); if (s.tm == null) return;          // «553±3» separa as tolerâncias
@@ -523,8 +556,20 @@
         try { const g2 = await JS(`/${vid}/pasta/copiar`, "POST"); v.dados.pasta_g = g2; fim(); await msgPasta(g2, ok, g2.ok ? `Agora os arquivos estão na pasta ${ondeG()}.` : texto, nota); } catch (x) { TW.erro(x); b.disabled = false; } });
       document.body.appendChild(d); d.showModal(); d.querySelector(foi || av ? ".c-acts .prim" : "[data-f]").focus();
     });
+    /* update 39 · Q3/Q6: o que falta antes de aprovar. «trava» = o servidor não deixa concluir (botões desligados); o resto pede «Aprovar mesmo assim» */
+    const pendencias = () => { const c = conta(v.dados.linhas), cf = v.confere, dm = v.dados.damping, falta = c.linhas - c.conferidas, its = [];
+      const vaz = ["pf", "py"].reduce((n, g) => n + dm.f[g].filter(x => !String(x || "").trim()).length, 0);
+      its.push(v.imagens.fornecedor ? { ok: true, t: "Desenho do fornecedor enviado" } : { trava: true, t: "Falta o desenho do fornecedor", ir: 0 });
+      if (cf && cf.code === "diferente") its.push({ t: `O desenho mostra ${cf.lido.codigo_perfect}, não ${v.code}`, ir: 0 });
+      else if (cf && cf.code === "ok") its.push({ ok: true, t: `Código PERFECT do desenho confere (${v.code})` });
+      [["supplier", "Fornecedor", "fornecedor"], ["supplier_code", "Código do fornecedor", "codigo_fornecedor"]].forEach(([k, t, kl]) => { if (cf && cf[k] === "diferente" && v[k]) its.push({ t: `${t} diferente do desenho (${cf.lido[kl]})`, ir: 0 }); });
+      its.push(!c.linhas ? { trava: true, t: "Nenhuma medida preenchida", ir: 2 } : falta ? { trava: true, t: `${nf(falta)} ${falta === 1 ? "medida sem conferir" : "medidas sem conferir"}`, ir: 2 } : { ok: true, t: `${nf(c.linhas)} ${c.linhas === 1 ? "medida conferida" : "medidas conferidas"}` });
+      if (vaz) its.push({ t: `Damping do fornecedor: ${nf(vaz)} de 10 campos vazios`, vazio: true });
+      return its; };
+    const checklist = () => `<div class="psd-vfalta"><div class="psd-rot">Antes de aprovar</div><ul>${pendencias().map(x => `<li class="${x.ok ? "ok" : x.trava ? "trava" : "av"}">${ico(x.ok ? "circle-check" : x.trava ? "circle-alert" : "triangle-alert", "sm")}<span>${esc(x.t)}${x.ok ? ""
+        : x.ir != null ? ` <button type="button" class="lk" data-irpasso="${x.ir}">${x.ir === 2 ? "Ver as medidas" : "Ver os desenhos"}</button>` : x.vazio ? ' <button type="button" class="lk" data-dvazio>Preencher</button>' : ""}</span></li>`).join("")}</ul></div>`;
     const passo4 = () => { const c = conta(v.dados.linhas), dm = v.dados.damping, dis = ro() ? "disabled" : "", falta = c.linhas - c.conferidas;
-      const lin = (g, lado, rot) => `<tr><td>${rot}</td>${[0, 1, 2, 3, 4].map(j => `<td><input class="r" data-dg="${g}" data-dl="${lado}" data-dj="${j}" value="${esc(dm[lado][g][j] || "")}" ${dis} aria-label="${rot} ${VEL[j]} m/s"></td>`).join("")}${lado === "p" ? `<td class="c" rowspan="2" data-dap="${g}">${dampCel(g)}</td>` : ""}</tr>`;
+      const lin = (g, lado, rot) => `<tr><td>${rot}</td>${[0, 1, 2, 3, 4].map(j => `<td><input class="r${lado === "f" && !ro() && !String(dm[lado][g][j] || "").trim() ? " vazio" : ""}" data-dg="${g}" data-dl="${lado}" data-dj="${j}" value="${esc(dm[lado][g][j] || "")}" ${dis} aria-label="${rot} ${VEL[j]} m/s"></td>`).join("")}${lado === "p" ? `<td class="c" rowspan="2" data-dap="${g}">${dampCel(g)}</td>` : ""}</tr>`;
       return `<div class="psd-vrev"><section><h3>Damping force</h3>
           <div class="psd-vtab-w"><table class="psd-vtab"><thead><tr><th>F (N)</th>${VEL.map(x => `<th class="r">${x}</th>`).join("")}<th class="c">Ap</th></tr></thead>
           <tbody>${lin("pf", "p", `Pf ${REFD()}`)}${lin("pf", "f", "Pf fornecedor")}${lin("py", "p", `Py ${REFD()}`)}${lin("py", "f", "Py fornecedor")}</tbody></table></div>
@@ -533,7 +578,7 @@
         <section><h3>Conclusão</h3>
           <div class="psd-est psd-vconta"><button type="button" tabindex="-1"><span class="t">Aprovadas (A)</span><span class="n">${nf(c.A)}</span></button><button type="button" tabindex="-1" class="${c.R ? "red" : ""}"><span class="t">Reprovadas (R)</span><span class="n">${nf(c.R)}</span></button>
             <button type="button" tabindex="-1" class="${falta ? "amb" : ""}"><span class="t">Conferidas</span><span class="n">${nf(c.conferidas)}</span><span class="l">de ${nf(c.linhas)}</span></button></div>
-          ${ro() ? "" : falta ? notice(`Faltam ${nf(falta)} linha(s) para conferir no passo 3.`, "amber") : ""}
+          ${ro() ? "" : `<div data-vfalta>${checklist()}</div>`}
           ${!ro() && v.dados.origem_par ? notice(`O outro lado, <b>${esc(v.dados.origem_par.code)} (${esc(v.dados.origem_par.lado)})</b>, foi ${v.dados.origem_par.decisao === "aprovada" ? "aprovado" : "reprovado"}. Conclua este lado com a mesma decisão, ou com outra se o desenho deste lado for diferente.`, "blue") : ""}
           ${ro() ? feitoPasta() : `<div class="${destCls(pastaG)}" data-vdest>${destHtml(pastaG)}</div>
           <div class="psd-vdecide"><button type="button" class="psd-btn ${(v.dados.origem_par || {}).decisao === "reprovada" ? "" : "prim"}" data-dec="aprovada" ${falta || !c.linhas ? "disabled" : ""}>${ico(pastaG && !pastaG.sem_pasta ? "folder-check" : "circle-check", "sm")}<span>${rotDec("aprovada", pastaG)}</span></button><button type="button" class="psd-btn psd-vrepr${(v.dados.origem_par || {}).decisao === "reprovada" ? " forte" : ""}" data-dec="reprovada" ${falta || !c.linhas ? "disabled" : ""}><span>${rotDec("reprovada", pastaG)}</span></button></div>
@@ -622,7 +667,10 @@
           ref: i => numv(dm().p[g][i]), med: i => numv(dm().f[g][i]), faixa: i => faixaDamp(numv(dm().p[g][i]), i, v.damping_regra),
           lendo: i => c.querySelectorAll(`[data-dg="${g}"]`).forEach(x => x.parentElement.classList.toggle("lido", +x.dataset.dj === i)) }); });
       const grava = i => { const dm = v.dados.damping; dm[i.dataset.dl][i.dataset.dg][+i.dataset.dj] = i.value; if (curvas[i.dataset.dg]) curvas[i.dataset.dg].atualizar(); const dft = c.querySelector("[data-dft]"); if (dft) dft.innerHTML = tabEnc();
-        c.querySelector(`[data-dap="${i.dataset.dg}"]`).innerHTML = dampCel(i.dataset.dg); clearTimeout(timer); timer = setTimeout(() => salvar({ damping: dm }), 700); };
+        c.querySelector(`[data-dap="${i.dataset.dg}"]`).innerHTML = dampCel(i.dataset.dg); clearTimeout(timer); timer = setTimeout(() => salvar({ damping: dm }), 700);
+        if (i.dataset.dl === "f") i.classList.toggle("vazio", !String(i.value).trim()); const vf = c.querySelector("[data-vfalta]"); if (vf) vf.innerHTML = checklist(); };
+      c.querySelector(".psd-vrev").addEventListener("click", e => { const b = e.target.closest("[data-irpasso]");          /* no conteúdo do passo (novo a cada desenho), não em #vbc */ if (b) { if (+b.dataset.irpasso === 2) cur3 = null; ir(+b.dataset.irpasso); return; }
+        if (e.target.closest("[data-dvazio]")) { const i = [...c.querySelectorAll('[data-dl="f"]')].find(x => !String(x.value).trim()); if (i) { i.scrollIntoView({ block: "center" }); i.focus(); } } });
       /* update 12: Ap do damping à mão (grava na hora e redesenha o passo: a conta A/R da conclusão não muda, mas o selo sim) */
       if (!ro()) c.querySelector(".psd-vrev").addEventListener("click", e => { const b = e.target.closest('[data-apm^="d"]'); if (!b) return; e.preventDefault();
         const g = b.dataset.apm.slice(1);
@@ -649,7 +697,9 @@
           await msgPasta(g, v.status === "aprovada", g.ok ? `${esc(v.code)} Rev.${String(v.revisao || 0).padStart(2, "0")}, fornecedor ${esc(v.supplier || "")}.` : `${esc(g.erro || "A cópia falhou.")} O F-008 continua no app.`); corpo(); }
         catch (e) { TW.erro(e); corpo(); } });
       c.querySelectorAll("[data-dec]").forEach(b => b.addEventListener("click", async () => { const ok = b.dataset.dec === "aprovada", dg = pastaG, vai = dg && !dg.sem_pasta && !dg.erro;
-        if (!(await TW.confirmar({ titulo: ok ? "Aprovar o desenho e gerar o F-008?" : "Reprovar o desenho e gerar o F-008?", texto: `${v.nome_f008}.xlsx e .pdf`, botao: ok ? "Aprovar e gerar" : "Reprovar e gerar", perigo: !ok, icone: ok ? "circle-check" : "",
+        const av = ok ? pendencias().filter(x => !x.ok && !x.trava).map(x => x.t) : [];          /* update 39 · Q6: código diferente ou damping vazio não travam, mas pedem confirmação */
+        if (!(await TW.confirmar({ titulo: ok ? (av.length ? "Aprovar mesmo assim?" : "Aprovar o desenho e gerar o F-008?") : "Reprovar o desenho e gerar o F-008?", texto: av.length ? `Ainda falta: ${av.join("; ")}.` : `${v.nome_f008}.xlsx e .pdf`,
+          botao: ok ? (av.length ? "Aprovar mesmo assim" : "Aprovar e gerar") : "Reprovar e gerar", perigo: !ok, icone: ok ? (av.length ? "triangle-alert" : "circle-check") : "",
           nota: (ok ? `O desenho do fornecedor vai para Desenhos como ${v.nome_desenho || ""}. A validação fica fechada para edição.`
             : `A validação fica fechada para edição; para validar de novo, abra uma nova revisão.${v.revisoes.some(r => r.id < v.id && r.status === "aprovada") ? " O desenho que uma revisão anterior aprovada mandou para Desenhos sai de lá." : ""}`)
             + (vai ? ` Os arquivos vão para a pasta ${dg.pasta}${ok ? "" : "\\REPROVA"} no G:.` : "") }))) return;
@@ -698,6 +748,13 @@
       if (nv) nv.addEventListener("click", async () => { try { const r = await JS(`/${vid}/nova`, "POST"); location.href = (o.base || location.pathname) + "?" + new URLSearchParams({ ...(o.params || {}), v: r.id }); } catch (e) { TW.erro(e); } });
     };
 
+    /* update 39 · Q3: conta com «=» nos campos de número das medidas e do damping; o resultado fica no campo e vai gravado */
+    const fazConta = e => { const i = e.target; if (!el.isConnected || !(i instanceof HTMLInputElement) || !i.closest(".psd-vmedidas, .psd-vrev, .psd-vdes, .psd-vrec")) return;
+      if (e.type === "keydown" && e.key !== "Enter") return; const x = calc(i.value);
+      if (x == null && i.hasAttribute("data-neg") && /^\s*[-−]/.test(i.value)) { i.value = semMenos(i.value); i.dispatchEvent(new Event("input", { bubbles: true })); return; }          /* colou «-3»: o sinal já está no campo */
+      if (x == null) { if (e.type === "change" && /^\s*=/.test(i.value)) TW.toast("Conta inválida: use números e + − × ÷ ( ).", { tom: "aviso" }); return; }
+      i.value = i.hasAttribute("data-neg") ? semMenos(x) : x; i.dispatchEvent(new Event("input", { bubbles: true })); };
+    document.addEventListener("keydown", fazConta, true); document.addEventListener("change", fazConta, true);
     el.addEventListener("click", e => { const b = e.target.closest("[data-passo]"); if (b && el.contains(b)) ir(+b.dataset.passo);
       const pr = e.target.closest("[data-irpar]"); if (pr) { e.preventDefault(); irPara(pr.dataset.irpar); }
       if (e.target.closest("[data-excluir]")) excluir();

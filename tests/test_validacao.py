@@ -536,4 +536,33 @@ class Bancada(unittest.TestCase):
         r1 = V.criar("rd", "AMD0454"); n = V.obter(r1)
         self.assertEqual((n["revisao"], n["serie"], n["status"]), (1, pid, "andamento"))
 
+    def test_update39_carimbo_ao_enviar_e_desenho_renomeado(self):
+        """Q4–Q7: ao enviar o desenho do fornecedor (leitura ligada) o app lê só o carimbo, numa chamada curta, e confere código PERFECT, fornecedor e código
+        do fornecedor; código diferente só avisa. «Baixar desenho renomeado» sai em PDF com o nome padrão; o original PNG fica como chegou."""
+        import validacao as V
+        with self.db.session() as c:
+            c.execute("INSERT INTO rd_projects(code,suggestion,description,status) VALUES('AMD2700','DESENVOLVIMENTO','AMORTECEDOR DIANT.','EM DESENVOLVIMENTO')")
+        vid = V.criar("des", "AMD2700"); V.salvar(vid, {"family": "ESTRUTURAL", "supplier": "ZS"})
+        self.assertEqual(V.desenho_renomeado(vid), (None, None))
+        cb = {"carimbo": {"fornecedor": "Zhejiang ZS Shock", "codigo_fornecedor": "dq41746", "codigo_perfect": "AMD 2700"}}
+        with mock.patch.object(V, "ia_disponivel", return_value={"ok": True, "motivo": ""}), mock.patch.object(V, "_chamar_claude", return_value=cb) as chamada:
+            v = V.desenho(vid, "fornecedor", _Arq("desenho.png", _png((90, 90, 90))))
+        self.assertEqual((len(chamada.call_args[0][0]), chamada.call_args[0][2], chamada.call_args[0][3]), (1, V.SCHEMA_CARIMBO, "low"))
+        self.assertEqual((v["supplier_code"], v["confere"]["code"], v["confere"]["supplier"], v["confere"]["supplier_code"]), ("DQ41746", "ok", "ok", "ok"))
+        V.salvar(vid, {"supplier_code": "DQ999"}); self.assertEqual(V.obter(vid)["confere"]["supplier_code"], "diferente")          # o digitado fica; a tela avisa
+        cb["carimbo"]["codigo_perfect"] = "AMD0218"
+        with mock.patch.object(V, "ia_disponivel", return_value={"ok": True, "motivo": ""}), mock.patch.object(V, "_chamar_claude", return_value=cb):
+            v = V.ler_carimbo(vid)
+        self.assertEqual((v["confere"]["code"], v["confere"]["par"], v["confere"]["lido"]["codigo_perfect"]), ("diferente", False, "AMD0218"))
+        # erro na leitura não desfaz o envio; desenho novo apaga a leitura anterior; leitura desligada: nada é chamado
+        with mock.patch.object(V, "ia_disponivel", return_value={"ok": True, "motivo": ""}), mock.patch.object(V, "_chamar_claude", side_effect=ValueError("Sem conexão")):
+            v = V.desenho(vid, "fornecedor", _Arq("novo.png", _png((10, 10, 10))))
+        self.assertEqual((v["imagens"]["fornecedor"], v["confere"], v["carimbo_erro"]), (True, None, "Sem conexão"))
+        with mock.patch.object(V, "_chamar_claude") as nunca: V.desenho(vid, "fornecedor", _Arq("outro.png", _png())); nunca.assert_not_called()
+        p, nome = V.desenho_renomeado(vid)
+        self.assertEqual(nome, "DES - AMD2700 - ZS - DQ999 - REV.00.pdf")
+        with open(p, "rb") as fh: self.assertEqual(fh.read(5), b"%PDF-")
+        self.assertEqual([os.path.basename(x) for x in glob.glob(os.path.join(V.DIR, str(vid), "fornecedor_original.*"))], ["fornecedor_original.png"])
+        self.assertEqual(V.arquivo_gerado(vid, "desenho")[1], nome)
+
 if __name__ == "__main__": unittest.main()

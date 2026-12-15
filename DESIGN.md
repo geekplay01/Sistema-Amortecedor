@@ -219,6 +219,18 @@ Um cartão (`.psd-banc`): cabeçalho com o código, a descrição e os dados do 
   Em tela cheia o bloco vai para o `<body>` (fora do recorte do cartão) e Esc volta (Esc fecha antes o campo aberto).
 - **Revisão**: tabela de damping, faixa de três números (A, R em vermelho quando houver, conferidas em laranja enquanto faltar), duas ações (Aprovar = principal;
   Reprovar = contorno vermelho, não preenchido) e os arquivos do F-008. Concluída, a bancada fica só leitura.
+- **Update 39 (/ui-ux-pro-max, maquete `maquetes/update39_maquete.html` aprovada em 15/12/2026):**
+  - **Passo 1:** os botões da máscara ficam recolhidos em «Editar imagem» (`.psd-ferr-ed`, borda tracejada; fechado, arrastar no projeto não seleciona e o
+    cursor é o normal). Embaixo do desenho do fornecedor, a caixa `.psd-vlido` «Lido no desenho» (código PERFECT, fornecedor e código do fornecedor, cada um
+    com rótulo pequeno; hora da leitura e «Ler de novo» à direita; `.erro` em laranja quando a leitura falhou). Nos campos, `small.ok` verde «confere com o
+    desenho» ou `small.dif` laranja «diferente do desenho: X». Código PERFECT diferente = faixa vermelha `.psd-vavc` (ícone, texto, sem botão). Embaixo, a
+    caixa `.psd-vbaixa` com o nome do PDF e «Baixar desenho renomeado».
+  - **Passo 3:** os campos da faixa levam a unidade «mm» dentro (`.psd-vin.suf`, só quando a medida é número) e o sinal fixo nas tolerâncias (`.psd-vin.pre`,
+    «+» e «−»); na tabela e no campo aberto no desenho a Tol. − tem o «−» fixo (`.psd-neg`). O «Ap» solto vira «Situação». O seletor de modo ganha o rótulo
+    «Clique no desenho:» e a linha de apoio com o que o modo faz (`.psd-vmodo-d`). Botões de zoom com 32 px.
+  - **Passo 4:** lista «Antes de aprovar» (`.psd-vfalta`) acima dos botões: ícone verde (ok), laranja (aviso, pede «Aprovar mesmo assim») ou vermelho (trava),
+    com o link para o lugar («Ver os desenhos», «Ver as medidas», «Preencher»). Campo vazio do damping do fornecedor em âmbar (`input.vazio`).
+  - Conta com «=» nos campos de número (`=400+300` → 700): sem marca visual; conta inválida dá aviso.
 - **Pasta do redesenvolvimento (update 23, maquete aprovada):** acima dos botões, a faixa `.psd-vdest` diz para onde o F-008 vai antes do clique — ícone
   de pasta, «Vai para», o caminho em trechos separados por › (`.cam`) e o selo «pasta nova» (azul) ou «pasta do item» (cinza); variações `.sem` (fornecedor
   fora de ZS/E-WIN/XGM: aviso neutro, sem cópia), `.erro` (G: fora: laranja, «o F-008 é gerado mesmo assim») e `.feito` (concluída: «Salvo em …» com
@@ -566,6 +578,9 @@ Um cartão (`.psd-banc`): cabeçalho com o código, a descrição e os dados do 
   - **Fonte de cada data** `.psd-src` com ícone: e-mail (link para o Gmail), pasta G:, servidor, à mão, app. Legenda das fontes abaixo da lista; legenda das cores
     nunca só cor (texto ao lado).
   - **«Para corrigir no cadastro»** `.psd-corr`: itens dos e-mails que o app não liga a um envio, com o motivo e o link do e-mail.
+  - **Update 39 (maquete `maquetes/update39_maquete.html`):** amostra que só está no e-mail entra na lista, no lote do e-mail, com o selo laranja `.psd-so`
+    «só no e-mail» ao lado do código (motivo no título) e sem SC; a linha não abre a marcação à mão (`tr.so`, cursor normal). Código corrigido do e-mail
+    aparece embaixo do código em texto pequeno: «no e-mail como AMD02445».
 - **Cartão «Retorno das amostras» no Dashboard** (`.psd-ret`, ao lado de Metas): dois números-link (Envio → FOB, Envio → desenho; vermelho acima da meta, «média ·
   média de N amostras, n passaram de 30 dias»), as mesmas barras do Acompanhamento em tamanho menor (`.psd-rb.sm`, número escrito; sem o gráfico por mês), e no rodapé o selo «N passaram da meta» e «Abrir o acompanhamento ›».
   Tudo abre a aba (fornecedor e atraso já filtrados).
