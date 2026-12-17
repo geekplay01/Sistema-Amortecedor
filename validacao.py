@@ -91,6 +91,21 @@ def _aplicar_mola(linhas, mola, antiga=None):
     for i, l in enumerate(sem, 1): l["n"] = i
     return sem
 
+PRATO = ("SPRING SEAT LENGTH", "SPRING SEAT DIAMETER")          # update 40 · Q9: Semi-estrutural com prato
+FAM_PRATO = "SEMI-ESTRUTURAL"
+def _aplicar_prato(linhas, prato, antigas=None):
+    """Update 40 · Q9: Semi-estrutural com prato: SPRING SEAT LENGTH e SPRING SEAT DIAMETER entram logo depois do Body Length (sem ele, no fim); desligado,
+    elas saem. `antigas` = as linhas do prato de antes (guardam os valores)."""
+    sem = [l for l in linhas if not l.get("prato")]
+    if prato:
+        if len(sem) + len(PRATO) > NLINHAS: raise ValueError("A tabela já tem medidas demais: tire duas antes de ligar «Com prato».")
+        ant = {(l.get("nome") or "").upper(): l for l in antigas or []}
+        novas = [{**(ant.get(n) or {**_linha_vazia(), "nome": n}), "prato": True, "extra": False} for n in PRATO]
+        pos = next((i + 1 for i, l in enumerate(sem) if (l.get("nome") or "").upper() == "BODY LENGTH"), len(sem))
+        sem = sem[:pos] + novas + sem[pos:]
+    for i, l in enumerate(sem, 1): l["n"] = i
+    return sem
+
 def _linha_vazia(): return {"n": 0, "nome": "", "p": "", "f": "", "tm": "", "tn": "", "melhoria": "", "conferida": False, "lida": False, "pp": None, "pf": None, "obs": "", "extra": False,
                             "ap_manual": "", "ap_por": "", "ap_em": ""}          # update 12: Ap decidido à mão (A/R), quem e quando
 
@@ -298,6 +313,7 @@ def _row(vid):
     v = q1("SELECT * FROM validacoes WHERE id=?", (vid,))
     if not v: raise LookupError("Validação não encontrada.")
     v["dados"] = json.loads(v["dados"] or "{}"); v["dados"].setdefault("linhas", []); v["dados"].setdefault("damping", _damping_vazio()); v["dados"].setdefault("mascara", []); v["dados"].setdefault("mola", False)
+    v["dados"].setdefault("prato", False); v["dados"].setdefault("mascara_f", [])
     return v
 
 def _arquivo(vid, nome):
@@ -372,16 +388,18 @@ def salvar(vid, patch, por=None):
     if "family" in patch and (patch["family"] or "").upper() != (v["family"] or ""):
         fam = (patch["family"] or "").upper()
         if fam and fam not in {x["v"] for x in familias()}: raise ValueError("Família sem modelo F-008.")
-        antiga = next((l for l in d["linhas"] if l.get("mola")), None)
-        campos["family"] = fam or None; d["linhas"] = _linhas_da_familia(fam, [l for l in d["linhas"] if not l.get("mola")]) if fam else []
+        antiga = next((l for l in d["linhas"] if l.get("mola")), None); pratos = [l for l in d["linhas"] if l.get("prato")]
+        campos["family"] = fam or None; d["linhas"] = _linhas_da_familia(fam, [l for l in d["linhas"] if not l.get("mola") and not l.get("prato")]) if fam else []
         if fam and d.get("mola"): d["linhas"] = _aplicar_mola(d["linhas"], True, antiga)
+        if fam != FAM_PRATO: d["prato"] = False          # update 40 · Q9: «Com prato» é só do Semi-estrutural
+        if fam and d.get("prato"): d["linhas"] = _aplicar_prato(d["linhas"], True, pratos)
         d["linhas"] = _preencher_perfect(v["code"], d["linhas"], vid)
     if "linhas" in patch:
         novas = []
         for i, l in enumerate(patch["linhas"][:NLINHAS], 1):
             x = {**_linha_vazia(), **{k: l.get(k) for k in _linha_vazia() if k in l}}; x["n"] = i
             for k in ("nome", "p", "f", "tm", "tn", "melhoria", "obs"): x[k] = str(x[k] or "").strip()
-            x["nome"] = x["nome"].upper(); x["conferida"] = bool(x["conferida"]); x["mola"] = bool(l.get("mola"))
+            x["nome"] = x["nome"].upper(); x["conferida"] = bool(x["conferida"]); x["mola"] = bool(l.get("mola")); x["prato"] = bool(l.get("prato"))
             if l.get("fonte_p") and str(l.get("p") or "").strip(): x["fonte_p"] = str(l["fonte_p"])[:80]
             t = num(x["tn"])
             if t is not None and t > 0: x["tn"] = f"-{x['tn']}"          # tolerância «−» sempre negativa (a fórmula soma F + M)
@@ -395,6 +413,10 @@ def salvar(vid, patch, por=None):
     if "mola" in patch:
         d["mola"] = bool(patch["mola"])
         if d["linhas"]: d["linhas"] = _aplicar_mola(d["linhas"], d["mola"], next((l for l in d["linhas"] if l.get("mola")), None))
+    if "prato" in patch:          # update 40 · Q9
+        if patch["prato"] and (campos["family"] if "family" in campos else v["family"]) != FAM_PRATO: raise ValueError("«Com prato» é só da família Semi-estrutural.")
+        d["prato"] = bool(patch["prato"])
+        if d["linhas"]: d["linhas"] = _aplicar_prato(d["linhas"], d["prato"], [l for l in d["linhas"] if l.get("prato")])
     if patch.get("reaproveitar"):          # posições dos números de outra validação (só nas linhas sem número)
         fonte = _fonte_posicoes(v)
         for lado in [x for x in patch["reaproveitar"] if x in ("pp", "pf")]:
@@ -410,11 +432,12 @@ def salvar(vid, patch, por=None):
         rec = d.setdefault("recorte", {})
         for k, r in patch["recorte"].items():
             if k not in ("pp", "pf"): continue
-            ok = _ops_mascara([{"t": "manter", "r": r}]) if r else []
+            ok = ops_edicao([{"t": "manter", "r": r}]) if r else []
             rec[k] = ok[0]["r"] if ok else None
-    if "mascara" in patch:
-        if not _arquivo(vid, "perfect.png"): raise ValueError("Envie primeiro o desenho PERFECT.")
-        d["mascara"] = _ops_mascara(patch["mascara"]); _aplicar_mascara(vid, d["mascara"])
+    for chave, lado in (("mascara", "perfect"), ("mascara_f", "fornecedor")):          # update 40 · Q18: as edições do desenho (o original não muda)
+        if chave in patch:
+            if not _arquivo(vid, lado + ".png"): raise ValueError("Envie primeiro o desenho " + ("PERFECT." if lado == "perfect" else "do fornecedor."))
+            d[chave] = ops_edicao(patch[chave]); _aplicar_edicoes(vid, lado, d[chave])
     if "damping" in patch:
         dm = patch["damping"] or {}
         nominal = lambda x: str(x or "").split("±")[0].strip()          # «1155±365» → 1155 (o modelo usa só o nominal)
@@ -469,7 +492,11 @@ def desenho(vid, lado, storage):
     for k in ("supplier", "supplier_code"):          # Q4: fornecedor e código do fornecedor pelo nome do arquivo; update 33 · Q3: o digitado fica
         if lido.get(k) and (not v.get(k) or orig.get(k) != "digitado"): campos[k] = lido[k]; orig[k] = "nome"
     campos["dados"] = v["dados"]
-    if lado == "fornecedor": v["dados"].pop("carimbo_lido", None); v["dados"].pop("carimbo_erro", None)          # update 39: desenho novo, leitura nova
+    if lado == "fornecedor":
+        v["dados"].pop("carimbo_lido", None); v["dados"].pop("carimbo_erro", None)          # update 39: desenho novo, leitura nova
+        try: os.remove(os.path.join(p, "fornecedor_limpo.png"))          # update 40: as edições do desenho anterior não valem mais
+        except OSError: pass
+        v["dados"]["mascara_f"] = []
     if lado == "perfect":           # desenho novo: a máscara anterior não vale mais
         try: os.remove(os.path.join(p, "perfect_limpo.png"))
         except OSError: pass
@@ -531,37 +558,69 @@ def _gravar_foto(vid, storage, base):
     img.save(os.path.join(p, f"{base}.png"), optimize=True)
     return nome
 
-def _aplicar_mascara(vid, ops):
-    """Desenho PERFECT com a máscara limpa = perfect.png + as operações da ferramenta de seleção, na ordem: «apagar» pinta o retângulo de branco;
-    «manter» deixa só o retângulo. Coordenadas em fração da imagem. Sem operações, não há versão limpa (vale o desenho como veio)."""
+CORES_ED = ("#111111", "#E11D2A", "#2F4A8C")          # update 40 · Q20: preto, vermelho e azul da marca
+def ops_edicao(lst):
+    """Update 40 · Q19: as edições do desenho, validadas. Coordenadas em fração da imagem. «apagar» / «manter» {r: [x, y, w, h]} (a seleção);
+    «pin» (pincel) e «bor» (borracha) {p: [[x, y]…]}; «lin» e «ret» {a, b}; «txt» {a, s}. c = cor (uma das três), e = espessura ou tamanho do texto (1 a 3)."""
+    fr = lambda x: round(min(max(float(x), 0.0), 1.0), 5); pt = lambda q: [fr(q[0]), fr(q[1])]; out = []
+    for o in (lst or [])[:500]:
+        try:
+            t = o.get("t")
+            if t in ("apagar", "manter"):
+                r = [fr(x) for x in o.get("r")][:4]
+                if len(r) == 4 and r[2] > 0.001 and r[3] > 0.001: out.append({"t": t, "r": r})
+                continue
+            c = str(o.get("c") or "").upper(); c = c if c in CORES_ED else CORES_ED[0]
+            e = int(o.get("e") or 2); e = e if e in (1, 2, 3) else 2
+            if t in ("pin", "bor"):
+                q = [pt(x) for x in (o.get("p") or [])[:3000]]
+                if q: out.append({"t": t, "c": c, "e": e, "p": q})
+            elif t in ("lin", "ret"): out.append({"t": t, "c": c, "e": e, "a": pt(o["a"]), "b": pt(o["b"])})
+            elif t == "txt":
+                tx = str(o.get("s") or "").strip()[:120]
+                if tx: out.append({"t": t, "c": c, "e": e, "a": pt(o["a"]), "s": tx})
+        except (TypeError, ValueError, AttributeError, KeyError, IndexError): continue
+    return out
+
+def editar(img, ops):
+    """Update 40 · Q21: o desenho com as edições, na ordem, numa imagem só (as mesmas contas do editor da tela: espessura e texto proporcionais à largura)."""
     from PIL import Image, ImageDraw
-    base = _arquivo(vid, "perfect.png"); destino = os.path.join(_pasta(vid), "perfect_limpo.png")
+    img = img.convert("RGB"); W, H = img.size; k = W / 700
+    for o in ops:
+        dr = ImageDraw.Draw(img)
+        if o["t"] in ("apagar", "manter"):
+            x, y, w, h = o["r"]; box = (round(x * W), round(y * H), round((x + w) * W), round((y + h) * H))
+            if o["t"] == "apagar": dr.rectangle(box, fill=(255, 255, 255))
+            else: novo = Image.new("RGB", img.size, (255, 255, 255)); novo.paste(img.crop(box), box[:2]); img = novo
+            continue
+        cor = "#FFFFFF" if o["t"] == "bor" else o["c"]; lw = max(1, round([1.5, 3, 6][o["e"] - 1] * k * (5 if o["t"] == "bor" else 1)))
+        P = lambda q: (q[0] * W, q[1] * H)
+        if o["t"] in ("pin", "bor"):
+            pts = [P(q) for q in o["p"]]
+            if len(pts) > 1: dr.line(pts, fill=cor, width=lw, joint="curve")
+            for x, y in (pts[0], pts[-1]): dr.ellipse((x - lw / 2, y - lw / 2, x + lw / 2, y + lw / 2), fill=cor)
+        elif o["t"] == "lin": dr.line([P(o["a"]), P(o["b"])], fill=cor, width=lw)
+        elif o["t"] == "ret":
+            (x0, y0), (x1, y1) = P(o["a"]), P(o["b"]); dr.rectangle((min(x0, x1), min(y0, y1), max(x0, x1), max(y0, y1)), outline=cor, width=lw)
+        elif o["t"] == "txt": dr.text(P(o["a"]), o["s"], fill=cor, font=_fonte(max(8, round([12, 18, 26][o["e"] - 1] * k))), anchor="lm")
+    return img
+
+def _aplicar_edicoes(vid, lado, ops):
+    """Desenho editado = <lado>.png + as edições (máscara do PERFECT, edições do fornecedor) em <lado>_limpo.png. Sem edições, não há versão editada
+    (vale o desenho como veio)."""
+    from PIL import Image
+    base = _arquivo(vid, lado + ".png"); destino = os.path.join(_pasta(vid), lado + "_limpo.png")
     if not ops or not base:
         try: os.remove(destino)
         except OSError: pass
         return
     with Image.open(base) as im: img = im.convert("RGB"); img.load()
-    W, H = img.size
-    for o in ops:
-        x, y, w, h = o["r"]; box = (round(x * W), round(y * H), round((x + w) * W), round((y + h) * H))
-        if o["t"] == "apagar": ImageDraw.Draw(img).rectangle(box, fill=(255, 255, 255))
-        else:
-            novo = Image.new("RGB", img.size, (255, 255, 255)); novo.paste(img.crop(box), box[:2]); img = novo
-    img.save(destino, optimize=True)
-
-def _ops_mascara(lst):
-    out = []
-    for o in (lst or [])[:200]:
-        try:
-            t = o.get("t"); r = [min(max(float(v), 0.0), 1.0) for v in o.get("r")][:4]
-            if t in ("apagar", "manter") and len(r) == 4 and r[2] > 0.001 and r[3] > 0.001: out.append({"t": t, "r": r})
-        except (TypeError, ValueError, AttributeError): continue
-    return out
+    editar(img, ops).save(destino, optimize=True)
 
 TELA = 1600
 def imagem(vid, nome, tela=False):
     """PNG cheio (F-008) ou, com `tela`, a versão leve da bancada (JPEG de 1600 px, refeita quando o PNG muda)."""
-    if nome not in ("perfect", "perfect_limpo", "fornecedor", "foto_damping") and not re.fullmatch(r"foto_\d+", nome): return None
+    if nome not in ("perfect", "perfect_limpo", "fornecedor", "fornecedor_limpo", "foto_damping") and not re.fullmatch(r"foto_\d+", nome): return None
     p = _arquivo(vid, nome + ".png")
     if not p or not tela: return p
     t = os.path.join(os.path.dirname(p), nome + "_tela.jpg")
@@ -576,7 +635,7 @@ def imagem(vid, nome, tela=False):
 def _versoes(vid):
     """Chave de cada imagem para o navegador: muda só quando a imagem muda (antes mudava a cada gravação e o desenho era baixado de novo)."""
     out = {}
-    for k in ("perfect", "perfect_limpo", "fornecedor", "foto_damping"):
+    for k in ("perfect", "perfect_limpo", "fornecedor", "fornecedor_limpo", "foto_damping"):
         p = _arquivo(vid, k + ".png"); out[k] = int(os.path.getmtime(p) * 1000) if p else 0
     return out
 
@@ -592,6 +651,7 @@ def _fotos(vid, d):
     return out
 
 def _img_perfect(vid): return _arquivo(vid, "perfect_limpo.png") or _arquivo(vid, "perfect.png")
+def _img_forn(vid): return _arquivo(vid, "fornecedor_limpo.png") or _arquivo(vid, "fornecedor.png")          # update 40: com as edições
 
 # ---------------- leitura pelo Claude ----------------
 def ia_disponivel():
@@ -639,7 +699,7 @@ Carimbo (só do desenho do FORNECEDOR): fornecedor = o nome curto ou a sigla da 
 do desenho do fornecedor (ex.: «DQ41746»), sem a revisão; codigo_perfect = o código PERFECT escrito no desenho («AMD» + 4 dígitos, ex.: «AMD0217»; costuma estar
 no carimbo, no título ou numa nota de referência). Sem desenho do fornecedor, ou sem a informação: ""."""
 
-def _chamar_claude(imagens_png, texto, schema=None, esforco="high"):
+def _chamar_claude(imagens_png, texto, schema=None, esforco="high", sistema=None):
     """Uma chamada à Messages API (Claude Opus 5.5, saída em JSON pelo esquema; esforço alto na leitura das medidas, baixo na do carimbo). Devolve o dict lido.
     Os testes substituem esta função."""
     schema = schema or SCHEMA
@@ -653,7 +713,7 @@ def _chamar_claude(imagens_png, texto, schema=None, esforco="high"):
         conteudo += [{"type": "text", "text": rotulo}, {"type": "image", "source": {"type": "base64", "media_type": "image/png", "data": base64.standard_b64encode(png).decode("ascii")}}]
     conteudo.append({"type": "text", "text": texto})
     try:
-        with client.beta.messages.stream(model=MODELO_IA, max_tokens=32000, system=SISTEMA, messages=[{"role": "user", "content": conteudo}],
+        with client.beta.messages.stream(model=MODELO_IA, max_tokens=32000, system=sistema or SISTEMA, messages=[{"role": "user", "content": conteudo}],
                                          output_config={"effort": esforco, "format": {"type": "json_schema", "schema": schema}},
                                          betas=["server-side-fallback-2026-07-01"], fallbacks="default") as st:
             msg = st.get_final_message()
@@ -680,7 +740,7 @@ def ler(vid):
     as outras voltam a «não conferida». Nada é aprovado aqui."""
     v = _row(vid); _so_andamento(v); d = v["dados"]
     if not v["family"]: raise ValueError("Escolha a família antes de ler as medidas.")
-    pp, pf = _img_perfect(vid), _arquivo(vid, "fornecedor.png")
+    pp, pf = _img_perfect(vid), _img_forn(vid)
     des = v["kind"] == "des"          # update 36 · Q3/Q7: em DES o fornecedor é medido como no R-D; o projeto PERFECT, quando é o anexo, também (com fotos, PERFECT digitado)
     if not pf: raise ValueError("Envie o desenho do fornecedor antes de ler as medidas." if des else "Envie os dois desenhos antes de ler as medidas.")
     if not pp and not des: raise ValueError("Envie os dois desenhos antes de ler as medidas.")
@@ -841,8 +901,17 @@ def _lado_a_lado(a, b, W, H):
         tela.paste(im.resize((w, h), Image.LANCZOS), (round(i * (cw + gap) + (cw - w) / 2), round((H - h) / 2)))
     return tela
 
-def _por_imagem(ws, pil, faixa):
-    """Põe a imagem dentro da área mesclada `faixa` (ex.: S10:AJ34), mantendo a proporção, com 6 px de folga."""
+def _sem_margem(img, folga=0.01):
+    """Update 40 · Q10: tira a margem branca em volta (o projeto PERFECT sai do PDF com borda), para a imagem ocupar a área na maior proporção."""
+    from PIL import ImageOps
+    b = ImageOps.invert(img.convert("L")).point(lambda x: 255 if x > 24 else 0).getbbox()
+    if not b: return img
+    m = round(max(img.size) * folga)
+    return img.crop((max(0, b[0] - m), max(0, b[1] - m), min(img.width, b[2] + m), min(img.height, b[3] + m)))
+
+def _por_imagem(ws, pil, faixa, centro=False):
+    """Põe a imagem dentro da área mesclada `faixa` (ex.: S10:AJ34), mantendo a proporção, com 6 px de folga. `centro` (update 40 · Q10): centrada,
+    com a mesma margem dos dois lados (sem ele, presa no canto de cima, à esquerda: o Excel acha o desenho do fornecedor pela célula A37)."""
     from openpyxl.drawing.image import Image as XLImage
     from openpyxl.utils import range_boundaries, get_column_letter
     c1, r1, c2, r2 = range_boundaries(faixa)
@@ -852,16 +921,18 @@ def _por_imagem(ws, pil, faixa):
     xi = XLImage(b); xi.width, xi.height = int(pil.width * esc), int(pil.height * esc)
     from openpyxl.drawing.spreadsheet_drawing import TwoCellAnchor, AnchorMarker
     from openpyxl.utils.units import pixels_to_EMU
-    def fim(ini, ult, px, tam):          # célula (índice 0) e deslocamento onde a imagem termina, andando a partir de `ini` com 6 px de folga
-        resta = 6 + tam
+    def ponto(ini, ult, px, pos):          # célula (índice 0) e deslocamento a `pos` px do começo da área
         for k in range(ini, ult + 1):
             p = px(k)
-            if resta <= p: return k - 1, resta
-            resta -= p
+            if pos <= p: return k - 1, int(pos)
+            pos -= p
         return ult - 1, px(ult)
-    cf, cof = fim(c1, c2, lambda k: _px_coluna(ws, get_column_letter(k)), xi.width); rf, rof = fim(r1, r2, lambda k: _px_linha(ws, k), xi.height)
+    cpx, rpx = (lambda k: _px_coluna(ws, get_column_letter(k))), (lambda k: _px_linha(ws, k))
+    dx, dy = ((W - xi.width) / 2, (H - xi.height) / 2) if centro else (0, 0)
+    ci, cio = ponto(c1, c2, cpx, 6 + dx); ri, rio = ponto(r1, r2, rpx, 6 + dy)
+    cf, cof = ponto(c1, c2, cpx, 6 + dx + xi.width); rf, rof = ponto(r1, r2, rpx, 6 + dy + xi.height)
     # update 22: presa nas células dos dois cantos (antes só no de cima): o Excel mantém a imagem dentro da área também ao imprimir o PDF
-    xi.anchor = TwoCellAnchor(editAs="oneCell", _from=AnchorMarker(col=c1 - 1, colOff=pixels_to_EMU(6), row=r1 - 1, rowOff=pixels_to_EMU(6)),
+    xi.anchor = TwoCellAnchor(editAs="oneCell", _from=AnchorMarker(col=ci, colOff=pixels_to_EMU(cio), row=ri, rowOff=pixels_to_EMU(rio)),
                               to=AnchorMarker(col=cf, colOff=pixels_to_EMU(cof), row=rf, rowOff=pixels_to_EMU(rof)))
     ws.add_image(xi)
 
@@ -873,18 +944,16 @@ def _fonte(tam, negrito=True):
     return ImageFont.load_default()
 
 def marcar(path, linhas, campo):
-    """Imagem com os números das medidas (quadrado vermelho de borda, número vermelho, como no F-008) na posição `campo` (pp | pf)."""
+    """Imagem com os números das medidas na posição `campo` (pp | pf). Update 40 · Q11: só o número vermelho em negrito, sem quadrado (como no F-008)."""
     from PIL import Image, ImageDraw
     with Image.open(path) as im: img = im.convert("RGB"); img.load()
     dr = ImageDraw.Draw(img); lado = max(14, round(img.width * 0.009)); ft = _fonte(round(lado * 0.72)); vermelho = (231, 43, 59)          # update 14: menores (antes 1,6 % da largura)
     for l in linhas:
         pt = l.get(campo)
         if not pt or not (str(l.get("p") or "").strip() or str(l.get("f") or "").strip()): continue
-        x, y = pt[0] * img.width, pt[1] * img.height; t = str(l["n"]); w = max(lado, dr.textlength(t, font=ft) + lado * 0.4)
-        box = [x - w / 2, y - lado - 2, x + w / 2, y - 2]
-        if box[1] < 0: box = [box[0], y + 2, box[2], y + 2 + lado]
-        dr.rectangle(box, fill=(255, 255, 255), outline=vermelho, width=max(1, lado // 12))
-        dr.text(((box[0] + box[2]) / 2, (box[1] + box[3]) / 2), t, fill=vermelho, font=ft, anchor="mm")
+        x, y = pt[0] * img.width, pt[1] * img.height; cy = y - lado / 2 - 2
+        if cy - lado / 2 < 0: cy = y + 2 + lado / 2
+        dr.text((x, cy), str(l["n"]), fill=vermelho, font=ft, anchor="mm")
     return img
 
 def _valor_excel(s):
@@ -914,7 +983,7 @@ def gerar(vid, decisao, by=None, pdf=True):
     if des: d["damping_ordem"] = "encontrado"          # update 37 · Q1/Q5: linha de cima = ensaio; a «Nova revisão» de uma DES sem esta marca inverte o damping
     if not v.get("supplier"): raise ValueError("Informe o fornecedor (vai no nome do F-008).")
     if not des and not v.get("supplier_code"): raise ValueError("Informe o fornecedor e o código do fornecedor (vão no nome do F-008).")
-    pp, pf = _img_perfect(vid), _arquivo(vid, "fornecedor.png")
+    pp, pf = _img_perfect(vid), _img_forn(vid)
     if not pf: raise ValueError("Envie o desenho do fornecedor." if des else "Envie os dois desenhos.")
     if not pp and not (des and _fotos(vid, d)): raise ValueError("Envie o projeto PERFECT ou as fotos." if des else "Envie os dois desenhos.")
     usadas = [l for l in d["linhas"] if str(l.get("p") or "").strip() or str(l.get("f") or "").strip()]
@@ -1102,8 +1171,8 @@ def _montar_f008(modelo, v, d, decisao, pp, pf, xlsx, caixas):
     ifn = fr if caixas else marcar(pf, d["linhas"], "pf")          # com caixas de texto (Excel), o desenho vai limpo e os números por cima
     if v.get("kind") == "des":          # update 36: como no R-D, o fornecedor numerado embaixo; em cima o projeto PERFECT (sem números) ou a grade das fotos
         fotos = [] if ip is not None else _fotos(v["id"], d)
-        if ip is not None: _por_imagem(ws, ip, "S10:AJ34")
-        elif fotos: _por_imagem(ws, _grade_fotos(fotos, *_regiao_px(ws, "S10:AJ34")), "S10:AJ34")
+        if ip is not None: _por_imagem(ws, _sem_margem(ip), "S10:AJ34", centro=True)
+        elif fotos: _por_imagem(ws, _grade_fotos(fotos, *_regiao_px(ws, "S10:AJ34")), "S10:AJ34", centro=True)
         _por_imagem(ws, ifn, "A37:R57")
         fd = _arquivo(v["id"], "foto_damping.png"); ifd = None          # aba de damping: a foto do ensaio em cima («picture of OEM/Reference»)
         if fd:
@@ -1113,7 +1182,7 @@ def _montar_f008(modelo, v, d, decisao, pp, pf, xlsx, caixas):
         if topo: _por_imagem(dmp, topo, "R11:AI25")
         _por_imagem(dmp, _recortar(fr, rec["pf"]) if rec.get("pf") else ifn, "A28:Q48")          # embaixo, a seleção no desenho do fornecedor
     else:
-        _por_imagem(ws, ip, "S10:AJ34"); _por_imagem(ws, ifn, "A37:R57")
+        _por_imagem(ws, _sem_margem(ip), "S10:AJ34", centro=True); _por_imagem(ws, ifn, "A37:R57")
         _por_imagem(dmp, _recortar(ip, rec.get("pp")), "R11:AI25"); _por_imagem(dmp, _recortar(fr, rec["pf"]) if rec.get("pf") else ifn, "A28:Q48")          # aba de damping: só a tabela, se recortada
     ws["S50" if decisao == "aprovada" else "S52"] = "X"
     dd = decisao_damping(v, d) or decisao          # update 22: a aba de damping conclui pelo Ap do próprio damping; sem damping, pela decisão das medidas
@@ -1142,7 +1211,7 @@ try {
         $l = $pic.Left + [double]$k.x * $pic.Width - $w / 2; $t = $pic.Top + [double]$k.y * $pic.Height - $lado - 1
         if ($t -lt $pic.Top) { $t = $pic.Top + [double]$k.y * $pic.Height + 1 }
         $b = $ws.Shapes.AddTextbox(1, $l, $t, $w, $lado); $b.Name = "Medida " + $k.n
-        $b.Fill.ForeColor.RGB = 16777215; $b.Line.ForeColor.RGB = 3877863; $b.Line.Weight = 0.75
+        $b.Fill.Visible = 0; $b.Line.Visible = 0          # update 40 · Q11: só o número vermelho, sem forma
         $tf = $b.TextFrame2; $tf.MarginLeft = 0; $tf.MarginRight = 0; $tf.MarginTop = 0; $tf.MarginBottom = 0; $tf.VerticalAnchor = 3; $tf.WordWrap = 0
         $tr = $tf.TextRange; $tr.Text = [string]$k.n; $tr.Font.Bold = 1; $tr.Font.Size = [Math]::Max(6, [Math]::Round($lado * 0.72)); $tr.Font.Fill.ForeColor.RGB = 3877863; $tr.ParagraphFormat.Alignment = 2
       }
@@ -1243,7 +1312,7 @@ def pasta_destino(v, decisao=None):
     trecho = [os.path.basename(G_RAIZ.rstrip("\\/"))] + os.path.relpath(cam, G_RAIZ).split(os.sep)
     return {"fornecedor": f, "pasta": nome, "numero": n, "nova": nova, "caminho": cam, "trecho": trecho}
 
-def _pasta_projeto(v, decisao=None):
+def _pasta_projeto(v, decisao=None, sub="VALIDAÇÃO"):
     """Update 29 · Q5: DESENVOLVIMENTO → «1 - Projetos e validacoes\\<nº>- <código>\\VALIDAÇÃO», qualquer fornecedor. Reaproveita a pasta do item ou,
     sem ela, a do par LD/LE (o nome da pasta pode trazer os dois códigos); senão, «<maior nº + 1>- <código>». Reprovar acrescenta REPROVA."""
     try: nums = _numeradas(G_DES_RAIZ) if os.path.isdir(G_DES_RAIZ) else None
@@ -1256,7 +1325,7 @@ def _pasta_projeto(v, decisao=None):
         if meus: break
     if meus: n, nome, _ = max(meus); nova = False
     else: n = max([x[0] for x in nums], default=0) + 1; nome = f"{n}- {_seguro(v['code'])}"; nova = True
-    cam = os.path.join(G_DES_RAIZ, nome, "VALIDAÇÃO")
+    cam = os.path.join(G_DES_RAIZ, nome, sub)          # update 40 · Q15: o projeto PERFECT vai em PROJETO
     if (decisao or v.get("status")) == "reprovada": cam = os.path.join(cam, "REPROVA")
     trecho = [os.path.basename(G_DES_RAIZ.rstrip("\\/"))] + os.path.relpath(cam, G_DES_RAIZ).split(os.sep)
     return {"projeto": True, "pasta": nome, "numero": n, "nova": nova, "caminho": cam, "trecho": trecho}

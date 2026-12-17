@@ -143,6 +143,13 @@ CREATE TABLE IF NOT EXISTS validacoes(id INTEGER PRIMARY KEY, kind TEXT NOT NULL
   xlsx TEXT, pdf TEXT, aviso TEXT, drawing_file_id INTEGER, by_user TEXT, created_at TEXT DEFAULT CURRENT_TIMESTAMP, updated_at TEXT DEFAULT CURRENT_TIMESTAMP);
 CREATE INDEX IF NOT EXISTS ix_val_code ON validacoes(kind, code);
 """
+# update 40: Projeto PERFECT (Desenhos › Projeto PERFECT): rascunho → gerado; `dados` = JSON com o cabeçalho, as medidas, as edições do desenho e as fotos
+SCHEMA_V9 = """
+CREATE TABLE IF NOT EXISTS projetos(id INTEGER PRIMARY KEY, code TEXT NOT NULL, revisao INTEGER DEFAULT 0, origem TEXT DEFAULT 'PERFECT', referencia TEXT, family TEXT,
+  status TEXT NOT NULL DEFAULT 'rascunho', dados TEXT, desenho_nome TEXT, xlsx TEXT, pdf TEXT, aviso TEXT, drawing_file_id INTEGER, by_user TEXT, gerado_em TEXT,
+  created_at TEXT DEFAULT CURRENT_TIMESTAMP, updated_at TEXT DEFAULT CURRENT_TIMESTAMP);
+CREATE INDEX IF NOT EXISTS ix_proj_code ON projetos(code);
+"""
 NEW_COLUMNS["import_batches"] = [("rows_read","INTEGER")]
 NEW_COLUMNS["validacoes"] = [("revisao", "INTEGER DEFAULT 0"), ("serie", "INTEGER")]          # etapa 24: revisões da mesma validação (serie = id da Rev.00)
 NEW_COLUMNS["products"] += [("catalog_position","INTEGER"),("catalog_group","TEXT"),("fob","REAL"),("fob_supplier","TEXT"),("catalog_subgroup","TEXT"),("catalog_highlight","TEXT"),("catalog_photo","TEXT")]   # FOB em USD (menor preço) e fornecedor do melhor preço
@@ -169,7 +176,7 @@ def rebuild_flags_view():
 
 def migrate():
     with session() as c:
-        c.executescript(SCHEMA_V2 + SCHEMA_V3 + SCHEMA_V4 + SCHEMA_V5 + SCHEMA_V6 + SCHEMA_V7 + SCHEMA_V8)
+        c.executescript(SCHEMA_V2 + SCHEMA_V3 + SCHEMA_V4 + SCHEMA_V5 + SCHEMA_V6 + SCHEMA_V7 + SCHEMA_V8 + SCHEMA_V9)
         for t, cols in NEW_COLUMNS.items():
             have = {r["name"] for r in c.execute(f"PRAGMA table_info({t})")}
             for n, ty in cols:

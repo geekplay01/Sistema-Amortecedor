@@ -474,6 +474,77 @@ div:has(>.psd-kpi,>a>.psd-kpi):not(:has(>:not(.psd-kpi,a)))>a:hover{background:v
 .psd-papel img,.psd-papel canvas{display:block;width:100%;height:auto;-webkit-user-drag:none}
 .psd-masc{cursor:crosshair;outline:none}.psd-masc:focus-visible{box-shadow:0 0 0 2px var(--focus)}
 .psd-sel{position:absolute;border:2px dashed var(--b500);background:rgb(47 74 140/.1);pointer-events:none}
+/* update 40 · Q18–Q22: editor do desenho (static/js/editor_desenho.js), recolhido em «Editar imagem»; a barra entra deslizando, a ferramenta escolhida tem contorno */
+.psd-edbar{display:flex;flex-wrap:wrap;align-items:center;gap:4px;margin:-4px 0 10px;padding:6px;border:1px solid var(--line);border-radius:12px;background:var(--card);animation:psd-edentra .16s ease-out}
+.psd-edbar[hidden]{display:none}.psd-edbar .sep{width:1px;height:22px;margin:0 4px;background:var(--line)}
+@keyframes psd-edentra{from{opacity:0;transform:translateY(-4px)}}
+.psd-edtl{display:inline-flex;align-items:center;justify-content:center;min-width:36px;height:36px;padding:0 6px;border:1px solid transparent;border-radius:9px;background:none;color:var(--tx);cursor:pointer}
+.psd-edtl:hover{background:var(--hover)}.psd-edtl[aria-pressed=true]{background:var(--hover);border-color:var(--b600)}.psd-edtl:disabled{opacity:.4;cursor:not-allowed}
+.psd-edtl i{display:block;width:var(--d);height:var(--d);border-radius:50%;background:currentColor}
+.psd-edcor{width:24px;height:24px;margin:0 3px;padding:0;border:2px solid var(--card);border-radius:50%;background:var(--c);box-shadow:0 0 0 1px var(--line);cursor:pointer}
+.psd-edcor[aria-pressed=true]{box-shadow:0 0 0 2px var(--b600)}
+.psd-edsel{display:inline-flex;align-items:center;gap:4px}.psd-edsel[hidden]{display:none}
+.psd-ed{outline:none}.psd-ed:focus-visible{box-shadow:0 0 0 2px var(--focus)}.psd-ed.edita{cursor:crosshair}
+.psd-edt{position:absolute;min-width:10rem;padding:2px 5px;border:1px dashed var(--focus);border-radius:4px;background:rgb(255 255 255/.94);font:700 14px Arial,sans-serif;transform:translateY(-50%);outline:none}
+.psd-edt[hidden]{display:none}
+@media (prefers-reduced-motion:reduce){.psd-edbar{animation:none}}
+/* update 40: Projeto PERFECT (Desenhos › Projeto PERFECT): lista com «Novo projeto» e a bancada em 4 passos no molde da Validação (DESIGN §6.4d) */
+.psd-plista{display:flex;flex-direction:column;gap:14px;padding:18px 20px;border:1px solid var(--line);border-radius:16px;background:var(--card);box-shadow:var(--shadow)}
+.psd-pcab{display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;gap:10px 16px}.psd-pcab h3{margin:0;font:600 16px/1.2 var(--fontd);color:var(--tx)}.psd-pcab p{margin:4px 0 0;font-size:13px;color:var(--mut)}
+.psd-pnovo{display:flex;flex-wrap:wrap;align-items:flex-end;gap:8px 12px;padding:12px;border:1px dashed var(--line);border-radius:12px;animation:psd-edentra .16s ease-out}.psd-pnovo[hidden]{display:none}
+.psd-pnovo label{display:flex;flex-direction:column;gap:4px;font:600 13px var(--fontd);color:var(--mut)}.psd-pnovo small{flex-basis:100%;font-size:12.5px;color:var(--mut)}
+.psd-pnovo input,.psd-pextra input{width:18rem;max-width:100%;height:40px;padding:0 12px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--tx);font-size:15px}
+.psd-pnovo input:focus,.psd-pextra input:focus{outline:none;border-color:var(--b500)}
+.psd-plink{color:var(--cobalt);text-decoration:none}.psd-plink:hover{text-decoration:underline}
+.psd-pentra{animation:psd-edentra .2s ease-out}
+.psd-pdados{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:18px;align-items:start}
+.psd-pdados section{padding:16px 18px;border:1px solid var(--line);border-radius:14px;background:var(--card)}.psd-pdados h3,.psd-pfim h3{margin:0;font:600 16px var(--fontd);color:var(--tx)}
+.psd-pdados .psd-vcampos{grid-template-columns:repeat(2,minmax(0,1fr))}.psd-pdados .psd-vcampos.uma{grid-template-columns:minmax(0,1fr)}
+.psd-pdados .larga{grid-column:1/-1}.psd-pdados textarea{min-height:76px;padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--tx);font:15px/1.4 "Segoe UI",sans-serif;resize:vertical}
+.psd-pdados textarea:focus{outline:none;border-color:var(--b500)}
+.psd-pano{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.psd-pnome{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:14px;padding:10px 12px;border-radius:12px;background:var(--hover);color:var(--tx)}.psd-pnome b{font:600 13.5px Consolas,monospace;overflow-wrap:anywhere}.psd-pnome small{color:var(--mut)}
+.psd-pnome b{transition:color .2s}
+.psd-vlista li.psd-pnova{animation:psd-pbrilha 1.2s ease-out}@keyframes psd-pbrilha{from{background:color-mix(in srgb,var(--ok) 18%,transparent)}}
+.psd-vlista li.extra{font-style:italic}.psd-pxm{display:inline-grid;place-items:center;width:22px;height:22px;margin-left:2px;border:0;border-radius:6px;background:none;color:var(--mut);cursor:pointer;vertical-align:middle}.psd-pxm:hover{background:var(--hover);color:var(--t-red-600)}
+.psd-pextra{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.psd-pdes img{display:block;width:100%;height:auto;user-select:none;pointer-events:none}
+.psd-pn{position:absolute;transform:translate(-50%,-50%);padding:2px 3px;border:0;background:none;color:var(--pf-red);font:700 15px/1 Arial,sans-serif;text-shadow:0 0 2px #fff,0 0 2px #fff,0 0 3px #fff;cursor:grab;touch-action:none;animation:psd-ppop .16s ease-out}
+.psd-pn.atual{outline:1.5px dashed var(--tx);outline-offset:1px;border-radius:3px;z-index:2}.psd-pn:focus-visible{outline:2px solid var(--focus)}
+@keyframes psd-ppop{from{transform:translate(-50%,-50%) scale(.5);opacity:0}}
+.psd-pfaixa{grid-template-columns:auto minmax(12rem,auto) minmax(0,1fr) auto}
+.psd-pnum{display:grid;place-items:center;flex:none;min-width:36px;height:36px;color:var(--pf-red);font:700 28px/1 Arial,sans-serif}
+.psd-vfaixa .qual .psd-pnum{font-size:28px;color:var(--pf-red)}
+.psd-pnum.sm{min-width:26px;height:26px;border:0;background:none;font-size:16px;cursor:pointer}
+.psd-pmm{position:relative;display:inline-flex}.psd-pmm input{padding-right:34px}.psd-pmm i{position:absolute;right:10px;top:50%;transform:translateY(-50%);font-style:normal;font-size:12.5px;color:var(--mut)}
+.psd-vtab input.r{width:6rem;height:32px;padding:0 8px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--tx);text-align:right}
+.psd-pfim{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:18px;align-items:start}
+.psd-pfim section{display:flex;flex-direction:column;gap:6px;padding:16px 18px;border:1px solid var(--line);border-radius:14px;background:var(--card)}
+.psd-vsub-n{font:500 13px var(--fontd);color:var(--mut)}
+.psd-ptira{display:flex;gap:8px;overflow-x:auto;padding:4px 2px 8px}
+.psd-ptira figure{position:relative;flex:none;width:84px;height:150px;margin:0;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:#fff;cursor:grab;transition:transform .18s ease,opacity .18s}
+.psd-ptira figure img{display:block;width:100%;height:100%;object-fit:contain;pointer-events:none}
+.psd-ptira figure .n{position:absolute;left:5px;top:4px;padding:0 5px;border-radius:6px;background:var(--navy);color:#fff;font:700 12px var(--fontd)}
+.psd-ptira figure .x{position:absolute;right:3px;top:3px;display:grid;place-items:center;width:24px;height:24px;border:0;border-radius:6px;background:rgb(0 0 0/.55);color:#fff;cursor:pointer}
+.psd-ptira figure.pega{opacity:.4}.psd-ptira figure:focus-visible{outline:none;box-shadow:0 0 0 2px var(--focus)}
+.psd-ptira .psd-pmais{flex:none;width:120px;min-height:150px;padding:8px;gap:4px}.psd-pmais span{font-size:11.5px}
+.psd-pdmp{margin-top:8px;padding:8px 12px;border:1px solid var(--line);border-radius:12px}.psd-pdmp summary{cursor:pointer;font:600 13.5px var(--fontd);color:var(--tx)}
+.psd-pdmp .psd-vtab input.r{width:100%;min-width:4rem}
+.psd-pfolha{aspect-ratio:297/210;display:grid;grid-template-columns:22% 1fr 26%;grid-template-rows:9% 1fr 26%;gap:1.2%;padding:2.2%;border:1px solid #C9CED8;border-radius:4px;background:#fff;color:#1B2238;font-family:Calibri,"Segoe UI",sans-serif;box-shadow:0 10px 30px -12px rgb(27 34 56/.35);overflow:hidden}
+.psd-pfolha .cab{grid-column:1/4;display:grid;grid-template-columns:22% 1fr;gap:1.2%;align-items:center}.psd-pfolha .cab img{width:100%}.psd-pfolha .cab b{font:700 clamp(7px,1.05vw,12px) Calibri,sans-serif;text-align:center}
+.psd-pfolha dl{margin:0;display:flex;flex-direction:column;gap:3%;font-size:clamp(4px,.55vw,7px)}.psd-pfolha dl div{display:flex;justify-content:space-between;gap:4px;border-bottom:1px solid #E3E6EC}.psd-pfolha dt{font-weight:700}.psd-pfolha dd{margin:0;text-align:right;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.psd-pfolha .des{position:relative;border:1px solid #E3E6EC}.psd-pfolha .des img{position:absolute;inset:3%;width:94%;height:94%;object-fit:contain}
+.psd-pfolha .des i{position:absolute;transform:translate(-50%,-50%);color:#E11D2A;font:700 clamp(4px,.6vw,8px) Calibri,sans-serif;font-style:normal}
+.psd-pfolha table{width:100%;border-collapse:collapse;align-self:start;font-size:clamp(3.5px,.48vw,6.5px)}.psd-pfolha th{background:#F1F4F9;text-align:left}.psd-pfolha td,.psd-pfolha th{padding:0 2%;border-bottom:1px solid #EEF0F4}
+.psd-pfolha .fo{grid-column:1/4;display:flex;flex-direction:column;min-height:0;overflow:hidden}.psd-pfolha .fo span{background:#F1F4F9;text-align:center;font:700 clamp(4px,.55vw,7px) Calibri,sans-serif}
+.psd-pfolha .fo div{flex:1;min-height:0;display:flex;justify-content:center;gap:1%;padding-top:1%}.psd-pfolha .fo img{height:100%;max-width:7.2%;min-width:0;object-fit:contain}
+.psd-parq{display:flex;flex-direction:column;gap:6px;margin-top:8px}
+.psd-pdoc{display:flex;align-items:center;gap:10px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;font-size:12.5px;color:var(--tx);text-decoration:none;overflow-wrap:anywhere}a.psd-pdoc:hover{background:var(--hover)}a.psd-pdoc .psd-ico{margin-left:auto;flex:none}
+.psd-pdest{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;font-size:12.5px;color:var(--mut)}.psd-pdest span{overflow-wrap:anywhere}
+.psd-prev{width:4.5rem;height:30px;padding:0 8px;border:1px solid var(--b500);border-radius:8px;background:var(--card);color:var(--tx);font:700 13px var(--fontd)}
+.psd-pgerar{width:100%;justify-content:center;min-height:44px;margin-top:6px}
+@media (max-width:1100px){.psd-pdados,.psd-pfim{grid-template-columns:minmax(0,1fr)}.psd-pfaixa{grid-template-columns:auto minmax(0,1fr) auto}}
+@media (prefers-reduced-motion:reduce){.psd-pentra,.psd-pnovo,.psd-pn,.psd-vlista li.psd-pnova{animation:none}.psd-ptira figure{transition:none}}
 .psd-papel.armado{cursor:crosshair;box-shadow:0 0 0 1.5px color-mix(in srgb,var(--b500) 55%,transparent)}          /* update 11: a medida da faixa fica sempre armada; contorno discreto */
 /* etapa 24: o destaque das chaves de escolha desliza (tw.js põe .psd-ind atrás dos botões e a classe .psd-anim na chave); o botão escolhido fica
    transparente e o marcador pinta o fundo e a faixa inclinada. Sem JS, vale o estilo de antes. */

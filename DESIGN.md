@@ -586,6 +586,24 @@ Um cartão (`.psd-banc`): cabeçalho com o código, a descrição e os dados do 
   Tudo abre a aba (fornecedor e atraso já filtrados).
 - Fornecedores (Configurações › Regras de negócio): um cartão por fornecedor (EX, endereço, CEP, telefone, contatos; o 1º com o selo «Dear»), campo vazio em âmbar «preencher».
 
+### 6.4p Projeto PERFECT e editor do desenho (update 40, /frontend-design e /ui-ux-pro-max; maquete `maquetes/update40_maquete.html` aprovada em 17/12/2026)
+- **Lista** (`.psd-plista`, aba Projeto PERFECT de Desenhos, acima da galeria): título «Projetos montados no app», botão primário «Novo projeto» que abre a caixa `.psd-pnovo`
+  (campo com a lista dos DES, sem projeto primeiro, e «Abrir a bancada»), três números (gerados, rascunhos, DES sem projeto) e a tabela padrão. A bancada abre em
+  `/desenhos?kind=projeto&p=<id>` (`telas/projetos.js`).
+- **Bancada**: o molde da Validação (§6.4c): topo `.psd-banc-top` (voltar, código, REV editável, origem/referência/família, situação, excluir rascunho) e os 4 passos `.psd-passos`.
+  1 · dados em duas colunas (`.psd-pdados`, itálico azul `pre` no que veio do Desenvolvimento; o nome do documento `.psd-pnome` atualiza ao vivo);
+  2 · desenho com o editor + família e lista de medidas (prato em destaque com brilho curto `.psd-pnova`; medidas acrescentadas em itálico, com «×»);
+  3 · desenho grande com os números `.psd-pn` (só o número vermelho com halo branco, como no documento; a medida atual tem contorno tracejado) e a faixa fixa embaixo `.psd-pfaixa`
+  (número grande vermelho, nome, valor com «mm», «Tirar do desenho»); o redesenho não anima nem mexe na rolagem;
+  4 · fileira de fotos `.psd-ptira` (84×150, número no canto, arrastar ou setas do teclado), «Aba Damping force (opcional)» recolhida, e a **prévia da folha** `.psd-pfolha`
+  (a peça principal: a folha A4 deitada se montando com cabeçalho, desenho numerado, tabela e fotos), os dois arquivos `.psd-pdoc`, o destino `.psd-pdest` (selo «pasta nova» âmbar
+  ou «pasta do item» verde) e «Gerar projeto (xlsx e pdf)» largo. Gerado: links de download, «Abrir a pasta» e «Nova revisão».
+- **Editor do desenho** (`static/js/editor_desenho.js`, `PSD.editor`; Validação passo 1 nos dois desenhos e Projeto passo 2): recolhido em «Editar imagem»; aberto, a barra
+  `.psd-edbar` entra deslizando: ferramentas (seleção, pincel, linha, retângulo, texto, borracha), três cores `.psd-edcor` (preto, vermelho, azul da marca), três espessuras,
+  desfazer/refazer, «Voltar ao original», e «Apagar seleção»/«Manter só a seleção» só com seleção. Contador «N edições, o original não muda». Só desenhos, nunca as fotos.
+- **Números das medidas no F-008 e no projeto**: só o número vermelho em negrito, sem caixa e sem borda (substitui a caixa branca com borda vermelha).
+- Movimento: entrada curta dos passos (`.psd-pentra`, 0,2 s) e do número posto (`psd-ppop`); `prefers-reduced-motion` desliga tudo.
+
 ### 6.5 Retorno e estados
 - Carregando: `PSDTW.esqueleto(linhas, kpis)` no lugar do conteúdo (preferir a texto «Carregando…»); `carregando()` para blocos pequenos.
 - Vazio: `PSDTW.empty(texto)` — frase curta com o que fazer.

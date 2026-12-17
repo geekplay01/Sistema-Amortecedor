@@ -615,6 +615,59 @@ def api_val_arquivo(vid, tipo):
     if not p: abort(404)
     return send_file(p, as_attachment=True, download_name=nome)
 
+# ---- Projeto PERFECT (update 40): Desenhos › Projeto PERFECT; rascunho → gera o xlsx e o pdf na pasta PROJETO do item no G: ----
+import projetos
+def _arq_enviado(msg):
+    f = request.files.get("file")
+    if not f or not f.filename: raise ValueError(msg)
+    return f
+@app.get("/api/projetos")
+@_val
+def api_proj_lista(): return jsonify(projetos.listagem())
+@app.post("/api/projetos")
+@_val
+def api_proj_criar(): return jsonify(id=projetos.criar((request.get_json(force=True) or {}).get("code"), _quem()))
+@app.get("/api/projetos/<int:pid>")
+@_val
+def api_proj_obter(pid): return jsonify(projetos.obter(pid))
+@app.patch("/api/projetos/<int:pid>")
+@_val
+def api_proj_salvar(pid): return jsonify(projetos.salvar(pid, request.get_json(force=True) or {}, _quem()))
+@app.delete("/api/projetos/<int:pid>")
+@_val
+def api_proj_excluir(pid): return jsonify(ok=True, **projetos.excluir(pid))
+@app.post("/api/projetos/<int:pid>/desenho")
+@_val
+def api_proj_desenho(pid): return jsonify(projetos.desenho(pid, _arq_enviado("Escolha o arquivo do desenho.")))
+@app.post("/api/projetos/<int:pid>/foto")
+@_val
+def api_proj_foto(pid): return jsonify(projetos.foto(pid, _arq_enviado("Escolha a foto.")))
+@app.get("/api/projetos/<int:pid>/img/<nome>.png")
+def api_proj_img(pid, nome):
+    tela = request.args.get("tela") == "1"; f = projetos.imagem(pid, nome, tela)
+    if not f: abort(404)
+    r = send_file(f, mimetype="image/jpeg" if tela else "image/png")
+    r.headers["Cache-Control"] = "private, max-age=604800" if request.args.get("u") else "no-store"
+    return r
+@app.post("/api/projetos/<int:pid>/ler")
+@_val
+def api_proj_ler(pid): return jsonify(projetos.ler(pid))
+@app.post("/api/projetos/<int:pid>/gerar")
+@_val
+def api_proj_gerar(pid): return jsonify(projetos.gerar(pid, _quem()))
+@app.post("/api/projetos/<int:pid>/nova")
+@_val
+def api_proj_nova(pid): return jsonify(id=projetos.nova(pid, _quem()))
+@app.post("/api/projetos/<int:pid>/pasta/abrir")
+@_val
+def api_proj_pasta(pid): projetos.abrir_pasta(pid); return jsonify(ok=True)
+@app.get("/api/projetos/<int:pid>/arquivo/<tipo>")
+@_val
+def api_proj_arquivo(pid, tipo):
+    f, nome = projetos.arquivo(pid, tipo)
+    if not f: abort(404)
+    return send_file(f, as_attachment=True, download_name=nome)
+
 # ---- ECO (update 26): F-101 de alteração de desenho vigente; xlsx e pdf na pasta do mês, rascunho do e-mail no Gmail ----
 import eco
 @app.get("/api/eco/config")

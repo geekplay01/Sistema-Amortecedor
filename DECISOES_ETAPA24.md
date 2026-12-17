@@ -1040,3 +1040,26 @@ Decisões (Q1–Q8 aceitas):
   checklist e confirmação, Acompanhamento com AMD0622 «só no e-mail» e AMD2445 «no e-mail como AMD02445».
 - [x] Testes novos: `test_envios.test_update39_codigo_do_email` e o trecho do update 39 em `test_update38_datas_do_email`; `test_validacao.test_update39_carimbo_ao_enviar_e_desenho_renomeado`.
 - [x] Documentos: REGRAS_DE_NEGOCIO §17 e §18, DESIGN §6.4c e §6.4o, `regras_telas.py` (Validação e Envio de amostra).
+## Update 40 (pedido de 17/12/2026; rodada 1 · Q1–Q11 aceitas)
+
+Pedido: refazer a aba Projetos de Desenhos (bancada como a Validação: imagens, família com modelo pronto, medidas nas posições, documento no molde dos projetos anexados e renomeado); na Validação, Semi-estrutural «com prato» (SPRING SEAT LENGTH e SPRING SEAT DIAMETER), projetos mais bem alinhados no F-008 e números do Excel só em vermelho, sem forma. Modelos lidos: `G:\...\CONTROLE\10 - PROJETOS (DESENHOS)\PROJETO PERFECT\PROJECT - PERFECT CODE - PERFECT - REV.01.xlsx` e 8 projetos (AMD0824, 0170, 0453, 0608, 0607, 7615, 2170, 0456).
+- Q1: a aba Projeto PERFECT vira lista (gerados + enviados; a galeria atual continua) com «Novo projeto» → bancada em 4 passos (item e dados · desenho e família · medidas · fotos e gerar).
+- Q2: medidas = lista do F-008 da família (mesmos nomes e ordem), editável, com linhas extras.
+- Q3: «Reaproveitar posições» do último projeto da mesma família sempre; leitura pelo Claude (valores e posições) quando ligada.
+- Q4: RESPONSIBLE = usuário; DATE fixa (data da geração, não `=TODAY()`); FAMILY = «Amortecedor»; veículo, modelo, aplicação, descrição e anos do Desenvolvimento, editáveis; peso, notas e System digitados.
+- Q5: nome «PROJ - <AMD> - <PERFECT|OEM> - <código de referência> - REV.nn» (seletor Origem, padrão PERFECT; REV = próxima de projeto do código).
+- Q6: xlsx + pdf (Excel) na pasta do item no G: (lógica da Validação DES) e registrado em Desenhos como Projeto PERFECT vigente.
+- Q7: aba «Damping force» opcional (só com Pf/Py digitados).
+- Q8: o projeto gerado vira o anexo PERFECT da validação DES do código em andamento, com a coluna PERFECT preenchida; concluída não muda.
+- Q9: chave «Com prato» na Semi-estrutural (não na interferência): SPRING SEAT LENGTH e SPRING SEAT DIAMETER logo depois de Body Length; também no Novo projeto.
+- Q10: no F-008, projeto e grade das fotos centrados, na maior proporção, com margens iguais.
+- Q11: números do F-008 (DES e R-D) só o número vermelho em negrito, sem fundo e sem borda, no tamanho atual; projetos novos também em vermelho. F-008 já gerados não mudam.
+- Rodada 2 (17/12/2026): Q12 «Novo projeto» lista as DES em andamento (servidor), sem projeto primeiro, e aceita código digitado. Q13 rascunho no app → gerar conclui → «Nova revisão» abre a REV seguinte. Q14 até 13 fotos numa linha, mesma altura, sem corte, ordem arrastando. Q15 (resposta do usuário): os arquivos gerados vão para `1 - Projetos e validacoes\<nº>- <código>\PROJETO`; usa a pasta do código se existir, senão cria a pasta com o próximo número da sequência (mesma lógica da VALIDAÇÃO). O modelo REV.01 fica copiado em `bases_exemplo\PROJETO\` (fora do Git). Q16 título corrigido para «PERFECT PRODUCT (DRAWING)» só nos gerados. Q17 o relatório das curvas vai num commit separado, antes do update 40.
+- [x] Maquete `maquetes/update40_maquete.html` (/frontend-design + /ui-ux-pro-max), aprovada em 17/12/2026 («Aprovar e construir»).
+- Rodada 3 (17/12/2026, editor «Paint», Q18–Q22 aceitas): Q18 o mesmo editor no passo 2 do Novo projeto e no passo 1 da Validação (PERFECT e fornecedor), dentro de «Editar imagem». Q19 ferramentas: seleção (apagar / manter só a seleção, já existente), pincel, linha (Shift = reta), retângulo, texto e borracha (pinta de branco); sem balde, seta, camadas ou filtros. Q20 três cores (preto, vermelho, azul da marca), três espessuras e três tamanhos de texto; a última escolha fica guardada. Q21 edições guardadas à parte, por cima do desenho; o original nunca muda; Ctrl+Z / Ctrl+Y sem limite na sessão; «Voltar ao original»; ao gerar, desenho + edições viram uma imagem só. Q22 só os desenhos (fotos não).
+- [x] Construído (17/12/2026), sem commit:
+  - Validação: «Com prato» (Semi-estrutural), números do F-008 só vermelhos, projeto/fotos centrados em S10:AJ34, editor do desenho nos dois lados (`editor_desenho.js`, `ops_edicao`/`editar`).
+  - Projetos: `projetos.py` (tabela `projetos`, SCHEMA_V9), rotas `/api/projetos*`, `telas/projetos.js` (lista + bancada), ligado em `desenhos.js` (aba Projeto PERFECT, `?p=<id>`).
+  - Ajustes do teste no navegador: passo 3 mantém a rolagem (o painel `#psd-main` rola) e o clique deixa o cursor no valor da mesma medida; a tabela do modelo tinha fonte branca 22 nos valores → fonte 10 negrito preta e AH = 35, como nos projetos à mão; números vermelhos maiores (2,4% da largura do desenho).
+  - Testes: `tests/test_projetos.py` (3). Conferido na cópia (porta 5055): Novo projeto → 4 passos → xlsx + pdf pelo Excel na pasta de teste, REV.01 pela «Nova revisão»; Validação: editor no fornecedor e «Com prato».
+  - Docs: REGRAS §19, DESIGN §6.4p, `regras_telas.py` (desenhos e validação).

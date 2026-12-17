@@ -168,7 +168,7 @@ class Bancada(unittest.TestCase):
         self.assertEqual(v["nome_desenho"], nome)
         pg = v["pasta_g"]; self.assertEqual((pg["caminho"], [a["nome"] for a in pg["arquivos"]]), (os.path.join(V.G_DES_RAIZ, "1- AMD2600", "VALIDAÇÃO"), [v["xlsx"], nome]))
         wb = openpyxl.load_workbook(V.arquivo_gerado(vid, "xlsx")[0]); ws, dm = wb.worksheets[0], wb.worksheets[1]
-        self.assertEqual(sorted((i.anchor._from.col, i.anchor._from.row) for i in ws._images)[1:], [(0, 36), (18, 9)])          # update 36: projeto (S10) + fornecedor (A37)
+        self.assertEqual(sorted((i.anchor._from.col, i.anchor._from.row) for i in ws._images)[1:], [(0, 36), (18, 10)])          # update 36: projeto (S10) + fornecedor (A37); update 40 · Q10: centrado, desce uma linha
         self.assertEqual((len(dm._images), {(0, 27), (17, 10)} <= {(i.anchor._from.col, i.anchor._from.row) for i in dm._images}), (3, True))          # foto do damping em cima (R11), fornecedor embaixo (A28)
         n = V.obter(V.nova(vid)); self.assertTrue(n["imagens"]["foto_damping"]); self.assertIsNone(n["dados"].get("desenho_nome"))
         self.assertEqual(n["nome_desenho"], "DES - AMD2600 - ZS - DQ50001-A - REV.03")          # a próxima revisão de Desenhos

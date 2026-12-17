@@ -68,12 +68,12 @@
 
   /* ======================= bancada ======================= */
   function bancada(el, vid, o = {}) {
-    let v = null, passo = null, armado = null, timer = null, sel = null, base = null, esc3 = null, tecla3 = null, modo = "marcar", cur3 = null, editImg = false;          // cur3: a medida da faixa do passo 3 (update 11)
+    let v = null, passo = null, armado = null, timer = null, esc3 = null, tecla3 = null, modo = "marcar", cur3 = null;          // cur3: a medida da faixa do passo 3 (update 11)
     const zoom = {}, desfazer = [];          // zoom e posição de cada desenho no passo 3 (ficam ao trocar de passo); números postos (Ctrl+Z)
     const ro = () => v.status !== "andamento";
     /* versão leve do desenho (JPEG 1600 px); o endereço só muda quando a imagem muda (img_ver), então o navegador reaproveita */
     const src = n => `/api/validacao/${vid}/img/${n}.png?tela=1&u=${v.img_ver[n] || 0}`;
-    const imgPerfect = () => v.imagens.perfect_limpo ? "perfect_limpo" : "perfect";
+    const imgPerfect = () => v.imagens.perfect_limpo ? "perfect_limpo" : "perfect", imgForn = () => v.imagens.fornecedor_limpo ? "fornecedor_limpo" : "fornecedor";
     const PASSOS = ["Desenhos", "Família", "Medidas", "Revisão e aprovação"];
     const des = () => v.kind === "des", fotos = () => v.dados.fotos || [], MAXF = 25;          // update 35: até 25 fotos (update 33: 10; antes 6)
     const pronto1 = () => v.imagens.fornecedor && (v.imagens.perfect || (des() && fotos().length > 0));          // update 36: DES = fornecedor + projeto ou fotos
@@ -117,13 +117,8 @@
 
     /* ---------- passo 1: desenhos ---------- */
     /* update 36: em DESENVOLVIMENTO a esquerda é o projeto PERFECT OU as fotos (um anexo só; um troca o outro); a direita é o desenho do fornecedor, como no R-D */
-    /* update 39 · Q3: as ferramentas da máscara ficam recolhidas em «Editar imagem»; fechado, arrastar no desenho não seleciona */
-    const ferrPerfect = extra => ro() ? "" : `<div class="psd-ferr"><button type="button" class="psd-btn sm" data-editimg aria-expanded="${editImg}">${ico("pencil", "sm")}<span>${editImg ? "Fechar edição" : "Editar imagem"}</span></button>
-            ${v.dados.mascara.length ? `<span class="psd-ferr-dica">máscara limpa (${nf(v.dados.mascara.length)})</span>` : ""}<span class="ml-auto">${extra}${trocar("perfect")}</span></div>
-          <div class="psd-ferr psd-ferr-ed" data-ferred ${editImg ? "" : "hidden"}><span class="psd-ferr-dica">${ico("square-dashed", "sm")}Arraste para selecionar</span>
-            <button type="button" class="psd-btn sm" data-m="apagar" title="Delete">${ico("eraser", "sm")}Apagar seleção</button><button type="button" class="psd-btn sm" data-m="manter">${ico("crop", "sm")}Manter só a seleção</button>
-            <button type="button" class="psd-btn sm" data-m="desfazer" ${v.dados.mascara.length ? "" : "disabled"}>${ico("rotate-ccw", "sm")}Desfazer</button></div>`;
-    const blocoPerfect = (extra = "") => `${ferrPerfect(extra)}<div class="psd-papel psd-masc${editImg ? " edita" : ""}" id="vpm" tabindex="0" aria-label="Desenho PERFECT: arraste para selecionar a área da máscara"><canvas></canvas><div class="psd-sel" hidden></div></div>`;
+    /* update 40 · Q18: o editor do desenho (static/js/editor_desenho.js), recolhido em «Editar imagem», no PERFECT e no fornecedor; o original não muda */
+    const blocoPerfect = (extra = "") => PSD.editor.html("vpm", { extra: extra + trocar("perfect"), ro: ro(), n: v.dados.mascara.length, rotulo: "Desenho PERFECT" });
     const blocoFotos = () => `<div class="psd-vfotos">${fotos().map((f, k) => `<div class="psd-vfoto"><img alt="Foto ${k + 1}" src="/api/validacao/${vid}/img/foto_${f.n}.png?tela=1&u=${f.n}"><span class="n">${k + 1}</span>
             ${ro() ? (f.legenda ? `<span class="leg">${esc(f.legenda)}</span>` : "") : `<button type="button" class="x" data-ftira="${f.n}" aria-label="Tirar a foto ${k + 1}" title="Tirar a foto">${ico("x", "sm")}</button><input data-fleg="${f.n}" value="${esc(f.legenda || "")}" maxlength="80" placeholder="Legenda (opcional)" aria-label="Legenda da foto ${k + 1}">`}</div>`).join("")}
           ${ro() || fotos().length >= MAXF ? "" : `<label class="psd-drop" data-fdrop>${ico("image", "lg")}<b>Soltar fotos aqui</b><span>ou Ctrl+V; cabem mais ${MAXF - fotos().length}</span><input type="file" accept=".png,.jpg,.jpeg,.bmp,.webp" multiple data-fup hidden></label>`}</div>`;
@@ -135,7 +130,7 @@
         <p class="psd-vsub">${des() ? "Um ou outro; vai no F-008 em «Drawing image and/or picture of OEM/Reference» (as fotos em grade)" : "Vai no F-008 em «Drawing image and/or picture of OEM/Reference»"}</p>
         ${des() ? anexoDes() : v.imagens.perfect ? blocoPerfect() : drop("perfect", "o desenho PERFECT")}</section>
       <section><h3>Desenho do fornecedor</h3><p class="psd-vsub">Recebe os números das medidas; vai no F-008 em «Drawing image and/or Sample received»</p>
-        ${v.imagens.fornecedor ? `${ro() ? "" : `<div class="psd-ferr"><span class="ml-auto">${trocar("fornecedor")}</span></div>`}<div class="psd-papel"><img alt="Desenho do fornecedor" src="${src("fornecedor")}"></div>${lidoBox()}` : drop("fornecedor", "o desenho do fornecedor")}
+        ${v.imagens.fornecedor ? `${PSD.editor.html("vpf", { extra: trocar("fornecedor"), ro: ro(), n: (v.dados.mascara_f || []).length, rotulo: "Desenho do fornecedor" })}${lidoBox()}` : drop("fornecedor", "o desenho do fornecedor")}
         <div class="psd-vcampos">
           <label><span>Fornecedor</span><input data-c="supplier" list="vforn" value="${esc(v.supplier || "")}" ${pre("supplier")} ${ro() ? "disabled" : ""}><datalist id="vforn">${(v.info.suppliers || []).map(s => `<option value="${esc(s)}">`).join("")}</datalist>${deOnde("supplier")}<span data-cf="supplier">${confNota("supplier")}</span></label>
           <label><span>Código do fornecedor${des() ? " (opcional)" : ""}</span><input data-c="supplier_code" value="${esc(v.supplier_code || "")}" placeholder="Nº do desenho, ex.: DQ41746" ${pre("supplier_code")} ${ro() ? "disabled" : ""}>${deOnde("supplier_code")}<span data-cf="supplier_code">${confNota("supplier_code")}</span></label>
@@ -174,37 +169,13 @@
       const lc = c.querySelector("[data-lercb]");
       if (lc) lc.addEventListener("click", async () => { lc.disabled = true; lc.innerHTML = `${ico("loader-circle", "sm psd-gira")}Lendo o carimbo…`;
         try { v = await JS(`/${vid}/carimbo`, "POST"); redesenharTopo(); corpo(); TW.toast("Carimbo lido."); } catch (e) { TW.erro(e); corpo(); } });
-      const ed = c.querySelector("[data-editimg]");
-      if (ed) ed.addEventListener("click", () => { editImg = !editImg; ed.setAttribute("aria-expanded", editImg); ed.querySelector("span").textContent = editImg ? "Fechar edição" : "Editar imagem";
-        const f = c.querySelector("[data-ferred]"); if (f) f.hidden = !editImg; const b = $("#vpm", c); if (b) b.classList.toggle("edita", editImg); });
       c.querySelectorAll("[data-fup]").forEach(i => i.addEventListener("change", () => enviarFotos(i.files)));
       c.querySelectorAll("[data-fdrop]").forEach(z => { z.addEventListener("dragover", e => { e.preventDefault(); z.classList.add("sobre"); }); z.addEventListener("dragleave", () => z.classList.remove("sobre"));
         z.addEventListener("drop", e => { e.preventDefault(); z.classList.remove("sobre"); enviarFotos(e.dataTransfer.files); }); });
       c.querySelectorAll("[data-fleg]").forEach(i => i.addEventListener("change", () => { const f = fotos().find(x => x.n === +i.dataset.fleg); if (f) f.legenda = i.value; salvar({ fotos: listaFotos() }); }));
       c.querySelectorAll("[data-ftira]").forEach(b => b.addEventListener("click", () => salvar({ fotos: listaFotos().filter(f => f.n !== +b.dataset.ftira) }, true)));
-      const box = $("#vpm", c); if (!box) return;
-      const cv = box.querySelector("canvas"), sx = box.querySelector(".psd-sel"), ctx = cv.getContext("2d");
-      base = new Image(); base.src = src("perfect");
-      const pinta = () => { if (!base.naturalWidth) return; cv.width = base.naturalWidth; cv.height = base.naturalHeight; ctx.drawImage(base, 0, 0); const W = cv.width, H = cv.height;
-        for (const op of v.dados.mascara) { const [x, y, w, h] = op.r, r = [x * W, y * H, w * W, h * H];
-          if (op.t === "apagar") { ctx.fillStyle = "#fff"; ctx.fillRect(...r); }
-          else { const d = ctx.getImageData(...r.map(Math.round)); ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, W, H); ctx.putImageData(d, Math.round(r[0]), Math.round(r[1])); } } };
-      base.onload = pinta;
-      if (ro()) return;
-      const fr = e => { const b = cv.getBoundingClientRect(); return [Math.min(Math.max((e.clientX - b.left) / b.width, 0), 1), Math.min(Math.max((e.clientY - b.top) / b.height, 0), 1)]; };
-      const mostra = () => { if (!sel) { sx.hidden = true; return; } const [x, y, w, h] = sel; Object.assign(sx.style, { left: x * 100 + "%", top: y * 100 + "%", width: w * 100 + "%", height: h * 100 + "%" }); sx.hidden = false; };
-      let ini = null;
-      box.addEventListener("pointerdown", e => { if (e.button !== 0 || !editImg) return; box.focus(); box.setPointerCapture(e.pointerId); ini = fr(e); sel = [...ini, 0, 0]; mostra(); });
-      box.addEventListener("pointermove", e => { if (!ini) return; const p = fr(e); sel = [Math.min(ini[0], p[0]), Math.min(ini[1], p[1]), Math.abs(p[0] - ini[0]), Math.abs(p[1] - ini[1])]; mostra(); });
-      box.addEventListener("pointerup", () => { ini = null; if (sel && (sel[2] < 0.004 || sel[3] < 0.004)) { sel = null; mostra(); } });
-      const op = async t => {
-        if (t === "desfazer") { v.dados.mascara.pop(); }
-        else { if (!sel) return TW.toast("Arraste no desenho para selecionar a área primeiro.", { tom: "aviso" }); v.dados.mascara.push({ t, r: sel }); sel = null; mostra(); }
-        pinta(); c.querySelector('[data-m="desfazer"]').disabled = !v.dados.mascara.length; await salvar({ mascara: v.dados.mascara });
-      };
-      c.querySelectorAll("[data-m]").forEach(b => b.addEventListener("click", () => op(b.dataset.m)));
-      box.addEventListener("keydown", e => { if ((e.key === "Delete" || e.key === "Backspace") && sel) { e.preventDefault(); op("apagar"); } else if (e.key === "Escape") { sel = null; mostra(); }
-        else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z" && v.dados.mascara.length) { e.preventDefault(); op("desfazer"); } });
+      if (v.imagens.perfect) PSD.editor.ligar(c, "vpm", { src: src("perfect"), ops: v.dados.mascara, ro: ro(), salvar: ops => salvar({ mascara: ops }) });
+      if (v.imagens.fornecedor) PSD.editor.ligar(c, "vpf", { src: src("fornecedor"), ops: v.dados.mascara_f || [], ro: ro(), salvar: ops => salvar({ mascara_f: ops }) });
     };
 
     /* ---------- passo 2: família ---------- */
@@ -213,13 +184,15 @@
         <div class="psd-est psd-linha" role="group" aria-label="Família">${v.familias.map(x => `<button type="button" data-fam="${esc(x.v)}" aria-pressed="${x.v === v.family}" ${ro() ? "disabled" : ""}><span class="t">${esc(x.l)}</span><span class="n" title="medidas no modelo">${nf(x.n)}</span></button>`).join("")}</div>
         ${!v.family && v.info.family ? notice(`A família do item no catálogo é «${esc(FAM(v.info.family))}», que não tem modelo F-008. Escolha o modelo mais próximo.`, "amber") : ""}
         <label class="psd-switch"><input type="checkbox" data-mola ${v.dados.mola ? "checked" : ""} ${ro() ? "disabled" : ""}><span class="tr" aria-hidden="true"></span><span class="tx"><b>Item com mola</b><small>Acrescenta a medida LMAX2, logo abaixo do LMAX</small></span></label>
-        ${f ? `<div class="psd-vlista"><div class="psd-rot">Medidas desta validação, na ordem do F-008</div><ol>${(v.dados.linhas.length ? v.dados.linhas.map(l => l.nome) : f.medidas).map(m => `<li${m === "LMAX2" ? ' class="mola"' : ""}>${esc(m)}</li>`).join("")}</ol></div>` : empty("Escolha a família para ver as medidas do modelo.")}
+        ${v.family === "SEMI-ESTRUTURAL" ? `<label class="psd-switch"><input type="checkbox" data-prato ${v.dados.prato ? "checked" : ""} ${ro() ? "disabled" : ""}><span class="tr" aria-hidden="true"></span><span class="tx"><b>Com prato</b><small>Acrescenta SPRING SEAT LENGTH e SPRING SEAT DIAMETER, logo depois do Body Length</small></span></label>` : ""}
+        ${f ? `<div class="psd-vlista"><div class="psd-rot">Medidas desta validação, na ordem do F-008</div><ol>${(v.dados.linhas.length ? v.dados.linhas.map(l => l.nome) : f.medidas).map(m => `<li${m === "LMAX2" || m.startsWith("SPRING SEAT ") ? ' class="mola"' : ""}>${esc(m)}</li>`).join("")}</ol></div>` : empty("Escolha a família para ver as medidas do modelo.")}
       </div>${rodape(v.family ? 2 : null, "Próximo: medidas")}`; };
     const ligar2 = c => { ligarEnvio(c);
       c.querySelectorAll("[data-fam]").forEach(b => b.addEventListener("click", async () => { const nova = b.dataset.fam; if (nova === v.family) return;
         if (v.family && conta(v.dados.linhas).linhas && !(await TW.confirmar({ titulo: `Trocar para ${FAM(nova)}?`, texto: "As medidas com o mesmo nome guardam os valores; as que não existem no outro modelo saem da tabela.", botao: "Trocar a família" }))) return;
         salvar({ family: nova }, true); }));
-      const ml = c.querySelector("[data-mola]"); if (ml) ml.addEventListener("change", () => salvar({ mola: ml.checked }, true)); };
+      const ml = c.querySelector("[data-mola]"); if (ml) ml.addEventListener("change", () => salvar({ mola: ml.checked }, true));
+      const pr = c.querySelector("[data-prato]"); if (pr) pr.addEventListener("change", () => salvar({ prato: pr.checked }, true)); };
 
     /* ---------- passo 3: medidas ----------
        Digitação no desenho (padrão, sem API): «Digitar no desenho» marca a linha; o clique na cota abre o campo ali mesmo (PERFECT: valor e tolerâncias,
@@ -276,7 +249,7 @@
           return `<div class="psd-vaviso">${ico("history", "sm")}<span>Dá para reaproveitar as posições dos números: ${esc(de)}. Só entram nas linhas sem número; depois é só corrigir arrastando.</span><button type="button" class="psd-btn sm" data-reap="${ks.join(",")}">Reaproveitar posições</button></div>`; })()}
         <div class="psd-vpilha${des() && !v.imagens.perfect ? " um" : ""}">
           ${des() && !v.imagens.perfect ? "" : papel("pp", des() ? "Projeto PERFECT" : "Desenho PERFECT", v.dados.mascara.length ? "máscara limpa" : "", v.imagens.perfect ? src(imgPerfect()) : "")}
-          ${papel("pf", "Desenho do fornecedor", esc([v.supplier, v.supplier_code].filter(Boolean).join(" ")), v.imagens.fornecedor ? src("fornecedor") : "")}
+          ${papel("pf", "Desenho do fornecedor", esc([v.supplier, v.supplier_code].filter(Boolean).join(" ")), v.imagens.fornecedor ? src(imgForn()) : "")}
         </div>
         <div class="psd-vleg" aria-hidden="true"><span><i class="psd-mk"></i>falta conferir</span><span><i class="psd-mk ok"></i>conferida</span><span><i class="psd-mk rep"></i>reprovada</span><span><i class="psd-mk atual"></i>medida atual</span><span class="psd-vmodo" id="vmodo">${modoSeg()}</span></div>
         ${v.dados.linhas.length ? `<div class="psd-vfaixa" id="vfaixa">${faixa3()}</div>
@@ -477,7 +450,7 @@
        mínimos quadrados, 2 ou mais linhas); arrastar move o desenho do fornecedor, a roda muda o tamanho dele. Não lê números: mostra onde os desenhos diferem. */
     const sobrepor = async () => {
       const carrega = s => new Promise((ok, er) => { const im = new Image(); im.onload = () => ok(im); im.onerror = () => er(new Error("Não foi possível abrir os desenhos.")); im.src = s; });
-      let a, b; try { [a, b] = await Promise.all([carrega(src(imgPerfect())), carrega(src("fornecedor"))]); } catch (e) { return TW.erro(e); }
+      let a, b; try { [a, b] = await Promise.all([carrega(src(imgPerfect())), carrega(src(imgForn()))]); } catch (e) { return TW.erro(e); }
       const tinge = (im, cor) => { const cv = document.createElement("canvas"); cv.width = im.naturalWidth; cv.height = im.naturalHeight; const x = cv.getContext("2d"); x.drawImage(im, 0, 0);
         const d = x.getImageData(0, 0, cv.width, cv.height), p = d.data;
         for (let k = 0; k < p.length; k += 4) { const tinta = 255 - (p[k] + p[k + 1] + p[k + 2]) / 3; p[k] = cor[0]; p[k + 1] = cor[1]; p[k + 2] = cor[2]; p[k + 3] = tinta < 40 ? 0 : Math.min(255, tinta * 1.6); }
@@ -603,7 +576,7 @@
             /* update 13: as imagens do damping grandes, lado a lado (como no passo 3), com zoom e mover; a seleção acompanha o zoom */
             return `<div class="psd-vrec psd-vdes" data-des="r${k}"><h4><span class="tt"><b>${k === "pp" ? "PERFECT" : "Fornecedor"}</b><small>${r ? "só a tabela" : "desenho inteiro"}</small></span>
                 <span class="psd-zctl"><button type="button" data-z="mais" aria-label="Aproximar">${ico("plus", "sm")}</button><button type="button" data-z="menos" aria-label="Afastar"><b>−</b></button><button type="button" data-z="ajustar">Ajustar</button><button type="button" data-z="cheia">Tela cheia</button></span></h4>
-              <div class="psd-papel psd-masc" data-recp="${k}" tabindex="0"><div class="psd-zoom"><img alt="" src="${src(k === "pp" ? imgPerfect() : "fornecedor")}">${r ? `<div class="psd-recorte" style="left:${r[0] * 100}%;top:${r[1] * 100}%;width:${r[2] * 100}%;height:${r[3] * 100}%"></div>` : ""}<div class="psd-sel" hidden></div></div></div>
+              <div class="psd-papel psd-masc" data-recp="${k}" tabindex="0"><div class="psd-zoom"><img alt="" src="${src(k === "pp" ? imgPerfect() : imgForn())}">${r ? `<div class="psd-recorte" style="left:${r[0] * 100}%;top:${r[1] * 100}%;width:${r[2] * 100}%;height:${r[3] * 100}%"></div>` : ""}<div class="psd-sel" hidden></div></div></div>
               ${ro() ? "" : `<div class="a"><button type="button" class="psd-btn sm" data-recok="${k}">${ico("crop", "sm")}Manter só a seleção</button>${r ? `<button type="button" class="psd-btn sm" data-recx="${k}">Desenho inteiro</button>` : ""}</div>`}</div>`; }).join("")}</div></div>` : ""}
         <div class="psd-vrecs"><div class="psd-rot">Curvas força por velocidade</div>
           <div class="psd-vdcurvas">${["pf", "py"].map(g => `<div class="psd-dm-ch"><h4>${g === "pf" ? "Pf" : "Py"}</h4><div data-dcurva="${g}"></div></div>`).join("")}</div>

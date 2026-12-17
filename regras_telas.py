@@ -97,7 +97,18 @@ def lista():
             "«Nosso código» corrigido na tela vale sobre o CrossCatalogo e o servidor, e aparece em Anomalias › Cross corrigido para levar à planilha."]),
         ("desenhos", "Desenhos", [
             "Código e revisão pelo nome do arquivo (RED = redesenvolvimento, DES = desenvolvimento); os cadastros mostram a maior revisão; arquivo idêntico é ignorado.",
-            "«Sem desenho» = produto do catálogo sem desenho técnico. «Sem projeto» = DESENVOLVIMENTO em andamento fora do catálogo (não bloqueado, sem ITEM RECEBIDO, sem cancelado) sem Projeto PERFECT."]),
+            "«Sem desenho» = produto do catálogo sem desenho técnico. «Sem projeto» = DESENVOLVIMENTO em andamento fora do catálogo (não bloqueado, sem ITEM RECEBIDO, sem cancelado) sem Projeto PERFECT.",
+            "<b>Projetos montados no app</b> (update 40, aba Projeto PERFECT): «Novo projeto» lista os itens DES em andamento (os sem projeto primeiro) e aceita outro código. Código com rascunho abre o rascunho; "
+            "com projeto gerado, abre a próxima revisão. A bancada tem 4 passos e salva sozinha: <b>1 · Item e dados</b> (veículo, modelo, aplicação, descrição em inglês e anos vêm do Desenvolvimento em itálico azul; "
+            "peso, notas e System são digitados; Origem PERFECT ou OEM e o código de referência entram no nome); <b>2 · Desenho e família</b> (o desenho de referência, com «Editar imagem»; as medidas são as do F-008 "
+            "da família, na mesma ordem, e dá para acrescentar outras; «Com prato» só no Semi-estrutural); <b>3 · Medidas</b> (clique na cota para pôr o número da medida da faixa, digite o valor e Enter passa para a próxima; "
+            "arraste um número para mudar o lugar; «Reaproveitar posições» traz os números do último projeto da mesma família; com a leitura pelo Claude ligada, ele lê valores e lugares das linhas vazias); "
+            "<b>4 · Fotos e gerar</b> (até 13 fotos numa fileira, na mesma altura e sem cortar, na ordem em que você arrastar; aba «Damping force» só com Pf ou Py preenchido).",
+            "<b>Gerar projeto</b> preenche o modelo <code>bases_exemplo\\PROJETO</code> (título «PERFECT PRODUCT (DRAWING)», data do dia da geração, medidas, peso, notas, Reference/Code/System, o desenho com as edições "
+            "e os números em vermelho, sem forma, e as fotos centradas) e grava «PROJ - &lt;código&gt; - &lt;PERFECT|OEM&gt; - &lt;referência&gt; - REV.nn» em xlsx e pdf (pelo Excel do PC; sem ele, só o xlsx, com os números pintados). "
+            "Os dois vão para «1 - Projetos e validacoes\\&lt;nº&gt;- &lt;código&gt;\\PROJETO» (a pasta do item ou do par LD/LE; sem ela, uma nova com o próximo número). O projeto entra aqui como o Projeto PERFECT vigente, na revisão dele, "
+            "e vira o anexo PERFECT da validação DES em andamento do código (as fotos dela saem; a coluna PERFECT é preenchida só nas linhas vazias, pelo nome da medida). Validação concluída não muda. "
+            "Projeto gerado não muda: «Nova revisão» abre a próxima REV com tudo do anterior. Rascunho pode ser excluído."]),
         ("envio", "Envio de amostra", ["Compra (SC) → Chegou ⇒ Pendente projeto → Enviada (com o EX do fornecedor) → Finalizada. Na importação da Compra_de_amostra só campos vazios são preenchidos.",
                                        "<b>Montar lote</b> (update 32): só amortecedor. Lote = fornecedor + mês; o 2º lote do mesmo mês vira «Parte 2» (pasta «Parte 2», «PART II» no e-mail em inglês). "
                                        "As amostras «sem fornecedor» aparecem no fim da lista para entrar no lote do fornecedor escolhido.",
@@ -162,8 +173,9 @@ def lista():
         ("validacao", "Validação", [
             "Validação de desenho que gera o F-008: o desenho PERFECT (referência) contra o desenho do fornecedor, para itens de Redesenvolvimento e de Desenvolvimento. "
             "<b>Pendentes</b> soma os dois tipos (a linha de baixo mostra cada um); o filtro Tipo separa, e clicar em Pendentes abre «Validar itens» do tipo filtrado.",
-            "<b>1 · Desenhos</b>: os dois são enviados na hora (PDF, PNG ou JPG; o PDF vale pela 1ª página). No PERFECT, arraste para selecionar: «Apagar seleção» (Delete) pinta de branco e "
-            "«Manter só a seleção» apaga o resto; «Desfazer» volta um passo. A versão limpa fica só na validação; o arquivo em Desenhos não muda.",
+            "<b>1 · Desenhos</b>: os dois são enviados na hora (PDF, PNG ou JPG; o PDF vale pela 1ª página). <b>Editar imagem</b> (update 40, no PERFECT e no fornecedor) é um editor simples: seleção "
+            "(«Apagar seleção» ou Delete pinta de branco, «Manter só a seleção» apaga o resto), pincel, linha (Shift = reta), retângulo, texto e borracha; preto, vermelho ou azul, três espessuras e três tamanhos de texto "
+            "(a última escolha fica). Ctrl+Z / Ctrl+Y sem limite; «Voltar ao original» tira tudo. As edições ficam por cima: o arquivo original não muda, e o F-008, a leitura e o recorte usam o desenho editado.",
             "<b>2 · Família</b>: os modelos F-008 de <code>bases_exemplo\\VALIDATION</code> (Cartucho, Convencional, Estrutural, Semi-estrutural, Semi-estrutural interferência). "
             "As medidas são as da coluna B do modelo, na mesma ordem; até 25 linhas, as extras com nome em inglês. Trocar a família guarda os valores das medidas de mesmo nome.",
             "<b>Carimbo conferido</b> (update 39, DES e R-D): com a leitura pelo Claude ligada, ao enviar o desenho do fornecedor o app lê só o carimbo, numa chamada curta: código PERFECT, fornecedor e código do fornecedor. "
@@ -181,7 +193,8 @@ def lista():
             "Na tabela, Enter desce na coluna e colar uma coluna do Excel preenche para baixo.",
             "<b>Itens com lados</b> (LD × LE na planilha Lados): ao concluir um lado, o outro fica pronto — família, medidas, conferência, posições, damping e o desenho PERFECT vigente dele. "
             "Falta enviar o desenho do fornecedor do outro lado e concluir; o botão da mesma decisão fica em destaque. «Espelhar posições» vira os números se o desenho for espelhado.",
-            "«Item com mola» (passo 2) acrescenta a medida LMAX2 logo abaixo do LMAX. «Sobrepor» mostra os dois desenhos juntos (PERFECT vermelho, fornecedor azul, coincidência escura); com "
+            "«Item com mola» (passo 2) acrescenta a medida LMAX2 logo abaixo do LMAX; «Com prato» (só Semi-estrutural) acrescenta SPRING SEAT LENGTH e SPRING SEAT DIAMETER logo depois do Body Length. "
+            "No F-008, o projeto (ou as fotos) fica centrado no espaço, no maior tamanho que cabe, e os números das medidas são só o número vermelho em negrito, sem forma. «Sobrepor» mostra os dois desenhos juntos (PERFECT vermelho, fornecedor azul, coincidência escura); com "
             "2 ou mais linhas marcadas nos dois desenhos, alinha sozinho; arraste para mover o desenho do fornecedor e use a roda do mouse para mudar o tamanho dele. Damping: Enter passa para o valor ao lado; colar vários números preenche a linha.",
             "Leitura pelo Claude: desligada por padrão (Configurações › Regras de negócio). Ligada, o Claude (Opus 5.5, pela API, com a chave ANTHROPIC_API_KEY do ~/.perfect_shock_data/.env) "
             "lê os dois desenhos e preenche valor, tolerância e lugar de cada cota; não aprova nada. As imagens dos desenhos saem do PC para a API da Anthropic.",

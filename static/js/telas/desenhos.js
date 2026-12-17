@@ -13,12 +13,14 @@
 
   function desenhos() {
     const abrir = new URLSearchParams(location.search).get("open");          // lido antes de filtros() reescrever a URL
+    const pid = +new URLSearchParams(location.search).get("p");          /* update 40: ?kind=projeto&p=<id> abre a bancada do Projeto PERFECT (projetos.js) */
+    if (pid && PSD.projetos) { root.innerHTML = `<div id="pj-b"></div>`; PSD.projetos.bancada($("#pj-b"), pid); return; }
     const F = TW.filtros("desenhos", CHAVES); let pg = 1, t, st = null;
     const kind = () => F.get().kind === "projeto" ? "projeto" : "desenho";
     const TXT = { desenho: "Solte os arquivos de desenho em <b>qualquer formato</b>, um <b>ZIP</b> ou uma pasta. O nome diz a <b>origem</b> (começa com <b>RED</b> = redesenvolvimento, <b>DES</b> = desenvolvimento), o <b>código</b> e a <b>revisão</b> (ex.: <code>RED_AMD0170_REV02.pdf</code>). O desenho vale para todos os cadastros (catálogo, DES e R-D), as revisões anteriores ficam guardadas e os cadastros mostram sempre a <b>vigente</b>.",
       projeto: "Anexe aqui o <b>Projeto PERFECT</b> (ex.: <code>1BP31901AB_REV01.pdf</code>). Ele aparece no cadastro dos itens <b>em desenvolvimento que ainda não estão no catálogo</b>, na <b>Compra de amostras</b> e no <b>Envio de amostra</b>. Mesma lógica: código e revisão pelo nome, revisões anteriores guardadas." };
     root.innerHTML = `<div class="flex flex-col gap-5">
-      <div id="dw-kind" class="flex flex-wrap gap-2" role="tablist"></div>
+      <div id="dw-kind" class="flex flex-wrap gap-2" role="tablist"></div><div id="dw-proj"></div>
       <section id="hero" class="grid gap-4 rounded-2xl border border-line bg-card p-5 shadow-sm lg:grid-cols-5">
         <div class="lg:col-span-3"><h3 id="dw-h2" class="m-0 text-base font-semibold text-ink"></h3><p id="dw-p" class="mb-0 mt-2 text-sm text-mute"></p></div>
         <label id="dz" class="flex cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed border-line px-4 py-5 text-center transition hover:border-blue-500 lg:col-span-2">
@@ -41,6 +43,8 @@
       const k = kind(), s = st || {}, w = F.get().where || "";
       $("#dw-kind").innerHTML = [["desenho", "Desenhos técnicos"], ["projeto", "Projeto PERFECT"]].map(([v, l]) => `<button type="button" role="tab" data-k="${v}" aria-selected="${v === k}" class="rounded-lg px-4 py-2 text-sm font-semibold ${v === k ? "bg-blue-600 text-white" : "border border-line bg-card text-ink hover:bg-slate-500/10"}">${l}</button>`).join("");
       $("#dw-h2").textContent = k === "projeto" ? "Projeto PERFECT" : "Desenhos técnicos"; $("#dw-p").innerHTML = TXT[k];
+      const pj = $("#dw-proj");          /* update 40: na aba Projeto PERFECT, os projetos montados no app ficam acima da galeria */
+      if (k === "projeto" && !pj.dataset.on && PSD.projetos) { pj.dataset.on = "1"; PSD.projetos.lista(pj); } else if (k !== "projeto" && pj.dataset.on) { pj.innerHTML = ""; delete pj.dataset.on; }
       if (!st) return;
       $("#dw-k").innerHTML = kpi(k === "projeto" ? "Códigos com projeto" : "Códigos com desenho", nf(s.codes), `${nf(s.files)} arquivo(s) guardado(s)`, "blue") +
         kpi("Revisões anteriores", nf(s.old), "guardadas no histórico", "slate") +
