@@ -128,7 +128,7 @@
       c.querySelectorAll("[data-tira]").forEach(b => b.addEventListener("click", () => salvar({ linhas: L().filter(l => l.n !== +b.dataset.tira) }, true))); };
 
     /* ---------- passo 3: medidas no desenho (Q3, Q11) ---------- */
-    const marca = (l, i) => `<button type="button" class="psd-pn${i === cur ? " atual" : ""}" data-pn="${i}" style="left:${l.pos[0] * 100}%;top:${l.pos[1] * 100}%" aria-label="Medida ${l.n}: ${esc(l.nome)}" ${ro() ? "tabindex=-1" : ""}>${l.n}</button>`;
+    const marca = (l, i) => `<button type="button" class="psd-pmk${i === cur ? " atual" : ""}" data-pn="${i}" style="left:${l.pos[0] * 100}%;top:${l.pos[1] * 100}%" aria-label="Medida ${l.n}: ${esc(l.nome)}" ${ro() ? "tabindex=-1" : ""}>${l.n}</button>`;
     const passo3 = () => { const l = L()[cur] || L()[0];
       if (!L().length) return empty("Escolha a família no passo 2.");
       const reap = p.reaproveitar && !ro() ? `<div class="psd-vaviso">${ico("sparkles", "sm")}<span>O projeto <b>${esc(p.reaproveitar.code)} REV.${String(p.reaproveitar.revisao).padStart(2, "0")}</b> é da mesma família e tem ${nf(p.reaproveitar.n)} ${p.reaproveitar.n === 1 ? "número" : "números"} que faltam aqui.</span><button type="button" class="psd-btn sm" data-reap>Reaproveitar posições</button></div>` : "";

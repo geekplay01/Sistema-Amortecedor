@@ -28,7 +28,7 @@
         <span class="psd-edsel" data-ed-sel hidden><button type="button" class="psd-btn sm" data-ed-op="apagar" title="Delete">${ico("eraser", "sm")}Apagar seleção</button><button type="button" class="psd-btn sm" data-ed-op="manter">${ico("crop", "sm")}Manter só a seleção</button><span class="sep"></span></span>
         <button type="button" class="psd-edtl" data-ed-z title="Desfazer (Ctrl+Z)" aria-label="Desfazer">${ico("undo-2", "sm")}</button><button type="button" class="psd-edtl" data-ed-y title="Refazer (Ctrl+Y)" aria-label="Refazer">${ico("redo-2", "sm")}</button>
         <button type="button" class="psd-btn sm" data-ed-orig>${ico("rotate-ccw", "sm")}Voltar ao original</button></div>`}
-      <div class="psd-papel psd-ed${on ? " edita" : ""}" id="${id}" tabindex="0" aria-label="${rotulo}"><canvas></canvas><input class="psd-edt" data-ed-txt maxlength="120" hidden aria-label="Texto no desenho"></div></div>`;
+      <div class="psd-papel psd-edarea${on ? " edita" : ""}" id="${id}" tabindex="0" aria-label="${rotulo}"><canvas></canvas><input class="psd-edt" data-ed-txt maxlength="120" hidden aria-label="Texto no desenho"></div></div>`;
   }
 
   function ligar(el, id, { src, ops = [], salvar = () => { }, ro = false } = {}) {

@@ -484,7 +484,7 @@ div:has(>.psd-kpi,>a>.psd-kpi):not(:has(>:not(.psd-kpi,a)))>a:hover{background:v
 .psd-edcor{width:24px;height:24px;margin:0 3px;padding:0;border:2px solid var(--card);border-radius:50%;background:var(--c);box-shadow:0 0 0 1px var(--line);cursor:pointer}
 .psd-edcor[aria-pressed=true]{box-shadow:0 0 0 2px var(--b600)}
 .psd-edsel{display:inline-flex;align-items:center;gap:4px}.psd-edsel[hidden]{display:none}
-.psd-ed{outline:none}.psd-ed:focus-visible{box-shadow:0 0 0 2px var(--focus)}.psd-ed.edita{cursor:crosshair}
+.psd-edarea{outline:none}.psd-edarea:focus-visible{box-shadow:0 0 0 2px var(--focus)}.psd-edarea.edita{cursor:crosshair}
 .psd-edt{position:absolute;min-width:10rem;padding:2px 5px;border:1px dashed var(--focus);border-radius:4px;background:rgb(255 255 255/.94);font:700 14px Arial,sans-serif;transform:translateY(-50%);outline:none}
 .psd-edt[hidden]{display:none}
 @media (prefers-reduced-motion:reduce){.psd-edbar{animation:none}}
@@ -509,8 +509,8 @@ div:has(>.psd-kpi,>a>.psd-kpi):not(:has(>:not(.psd-kpi,a)))>a:hover{background:v
 .psd-vlista li.extra{font-style:italic}.psd-pxm{display:inline-grid;place-items:center;width:22px;height:22px;margin-left:2px;border:0;border-radius:6px;background:none;color:var(--mut);cursor:pointer;vertical-align:middle}.psd-pxm:hover{background:var(--hover);color:var(--t-red-600)}
 .psd-pextra{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
 .psd-pdes img{display:block;width:100%;height:auto;user-select:none;pointer-events:none}
-.psd-pn{position:absolute;transform:translate(-50%,-50%);padding:2px 3px;border:0;background:none;color:var(--pf-red);font:700 15px/1 Arial,sans-serif;text-shadow:0 0 2px #fff,0 0 2px #fff,0 0 3px #fff;cursor:grab;touch-action:none;animation:psd-ppop .16s ease-out}
-.psd-pn.atual{outline:1.5px dashed var(--tx);outline-offset:1px;border-radius:3px;z-index:2}.psd-pn:focus-visible{outline:2px solid var(--focus)}
+.psd-pmk{position:absolute;transform:translate(-50%,-50%);padding:2px 3px;border:0;background:none;color:var(--pf-red);font:700 15px/1 Arial,sans-serif;text-shadow:0 0 2px #fff,0 0 2px #fff,0 0 3px #fff;cursor:grab;touch-action:none;animation:psd-ppop .16s ease-out}
+.psd-pmk.atual{outline:1.5px dashed var(--tx);outline-offset:1px;border-radius:3px;z-index:2}.psd-pmk:focus-visible{outline:2px solid var(--focus)}
 @keyframes psd-ppop{from{transform:translate(-50%,-50%) scale(.5);opacity:0}}
 .psd-pfaixa{grid-template-columns:auto minmax(12rem,auto) minmax(0,1fr) auto}
 .psd-pnum{display:grid;place-items:center;flex:none;min-width:36px;height:36px;color:var(--pf-red);font:700 28px/1 Arial,sans-serif}
@@ -544,7 +544,7 @@ div:has(>.psd-kpi,>a>.psd-kpi):not(:has(>:not(.psd-kpi,a)))>a:hover{background:v
 .psd-prev{width:4.5rem;height:30px;padding:0 8px;border:1px solid var(--b500);border-radius:8px;background:var(--card);color:var(--tx);font:700 13px var(--fontd)}
 .psd-pgerar{width:100%;justify-content:center;min-height:44px;margin-top:6px}
 @media (max-width:1100px){.psd-pdados,.psd-pfim{grid-template-columns:minmax(0,1fr)}.psd-pfaixa{grid-template-columns:auto minmax(0,1fr) auto}}
-@media (prefers-reduced-motion:reduce){.psd-pentra,.psd-pnovo,.psd-pn,.psd-vlista li.psd-pnova{animation:none}.psd-ptira figure{transition:none}}
+@media (prefers-reduced-motion:reduce){.psd-pentra,.psd-pnovo,.psd-pmk,.psd-vlista li.psd-pnova{animation:none}.psd-ptira figure{transition:none}}
 .psd-papel.armado{cursor:crosshair;box-shadow:0 0 0 1.5px color-mix(in srgb,var(--b500) 55%,transparent)}          /* update 11: a medida da faixa fica sempre armada; contorno discreto */
 /* etapa 24: o destaque das chaves de escolha desliza (tw.js põe .psd-ind atrás dos botões e a classe .psd-anim na chave); o botão escolhido fica
    transparente e o marcador pinta o fundo e a faixa inclinada. Sem JS, vale o estilo de antes. */
@@ -1540,7 +1540,7 @@ a.psd-eco-arq:hover .nm{text-decoration:underline}a.psd-eco-arq > .psd-ico{margi
 .psd-eco-ib{width:32px;height:32px;border-radius:8px;border:1px solid var(--line);display:grid;place-items:center;color:var(--mut);background:var(--card);cursor:pointer}
 .psd-eco-ib:hover{color:var(--tx);background:var(--hover)}.psd-eco-ib:focus-visible{outline:none;box-shadow:0 0 0 2px var(--focus)}
 .psd-ecomenu{max-width:26rem}
-@media (max-width:1180px){.psd-eco-rap,.psd-eco-f101,.psd-eco-ini{grid-template-columns:1fr}.psd-eco-saida,.psd-eco-lado{position:static}}
+@media (max-width:1180px){.psd-eco-rap,.psd-eco-f101,.psd-eco-ini{grid-template-columns:minmax(0,1fr)}.psd-eco-saida,.psd-eco-lado{position:static}}
 /* ECO etapa 2 (update 27, maquete maquetes/eco2_maquete.html): par LD/LE, medida alterada com a marca no desenho novo, fonte do overview, doca do envio */
 .psd-eco-par{display:flex;align-items:center;gap:12px;margin:14px 18px 0;padding:10px 14px;border-radius:12px;border:1px solid color-mix(in srgb,var(--b500) 35%,var(--line));background:color-mix(in srgb,var(--b500) 6%,var(--card));font-size:13.5px}
 .psd-eco-par .ic{width:30px;height:30px;border-radius:8px;display:grid;place-items:center;background:var(--b600);color:#fff;flex:none}

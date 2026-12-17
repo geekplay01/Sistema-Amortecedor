@@ -593,7 +593,7 @@ Um cartão (`.psd-banc`): cabeçalho com o código, a descrição e os dados do 
 - **Bancada**: o molde da Validação (§6.4c): topo `.psd-banc-top` (voltar, código, REV editável, origem/referência/família, situação, excluir rascunho) e os 4 passos `.psd-passos`.
   1 · dados em duas colunas (`.psd-pdados`, itálico azul `pre` no que veio do Desenvolvimento; o nome do documento `.psd-pnome` atualiza ao vivo);
   2 · desenho com o editor + família e lista de medidas (prato em destaque com brilho curto `.psd-pnova`; medidas acrescentadas em itálico, com «×»);
-  3 · desenho grande com os números `.psd-pn` (só o número vermelho com halo branco, como no documento; a medida atual tem contorno tracejado) e a faixa fixa embaixo `.psd-pfaixa`
+  3 · desenho grande com os números `.psd-pmk` (só o número vermelho com halo branco, como no documento; a medida atual tem contorno tracejado) e a faixa fixa embaixo `.psd-pfaixa`
   (número grande vermelho, nome, valor com «mm», «Tirar do desenho»); o redesenho não anima nem mexe na rolagem;
   4 · fileira de fotos `.psd-ptira` (84×150, número no canto, arrastar ou setas do teclado), «Aba Damping force (opcional)» recolhida, e a **prévia da folha** `.psd-pfolha`
   (a peça principal: a folha A4 deitada se montando com cabeçalho, desenho numerado, tabela e fotos), os dois arquivos `.psd-pdoc`, o destino `.psd-pdest` (selo «pasta nova» âmbar

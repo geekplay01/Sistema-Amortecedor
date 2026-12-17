@@ -88,6 +88,7 @@
 .h-full{height:100%}
 .h-screen{height:100vh}
 .hidden{display:none}
+.inline-block{display:inline-block}
 .inline-flex{display:inline-flex}
 .inset-x-0{left:0;right:0}
 .inset-y-0{top:0;bottom:0}
@@ -237,6 +238,7 @@
 .text-xl{font-size:1.25rem;line-height:1.75rem}
 .text-xs{font-size:.75rem;line-height:1rem}
 .top-0{top:0}
+.transition{transition-property:color,background-color,border-color,text-decoration-color,fill,stroke,opacity,box-shadow,transform,filter;transition-timing-function:cubic-bezier(.4,0,.2,1);transition-duration:150ms}
 .truncate{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .w-12{width:3rem}
 .w-14{width:3.5rem}
