@@ -2,8 +2,9 @@
 desenho (números vermelhos, sem forma) → fotos da amostra e gerar. Gera o xlsx do modelo «PROJECT - PERFECT CODE - PERFECT - REV.01» (bases_exemplo\\PROJETO)
 e o pdf pelo Excel do PC, na pasta PROJETO do item no G:, entra em Desenhos como o Projeto PERFECT vigente e vira o anexo PERFECT da validação DES em andamento.
 Medidas = a lista do F-008 da família (validacao.familias), na mesma ordem; Semi-estrutural pode ter prato. Update 41: o editor de tela cheia salva o desenho
-editado como PNG (o enviado fica guardado) e o damping force (foto do ensaio e valores encontrados) vai para a faixa das fotos, a aba «Damping force» e a
-validação DES em andamento. Regras: REGRAS_DE_NEGOCIO.md §19."""
+editado como PNG (o enviado fica guardado) e o damping force (foto do ensaio e valores encontrados) vai para a validação DES em andamento. Update 43: a folha
+como a do AMD0219 ajustado à mão (tabela do damping no canto do desenho, foto do ensaio em GENERAL NOTES, fotos soltas, uma página só), até 30 fotos, e a
+ficha do projeto (ficha(), só leitura). Regras: REGRAS_DE_NEGOCIO.md §19."""
 import datetime, glob, io, json, os, re, shutil, subprocess, uuid
 import database as db
 import validacao as val
@@ -11,14 +12,14 @@ from queries import q, q1
 
 DIR = os.path.join(db.DATA_DIR, "projetos")          # ao lado do banco (cópia de teste ≠ pasta real)
 MODELOS = os.path.join(db.BASE, "bases_exemplo", "PROJETO")
-MAX_FOTOS = 13          # Q14: numa fileira só
+MAX_FOTOS, POR_FILEIRA = 30, 16          # update 43 · Q3: até 16 numa fileira; de 17 a 30, em duas
 NMED = 35               # linhas 4 a 38 da tabela «Technical Information» do modelo
 ORIGENS = ("PERFECT", "OEM")          # update 42 · Q2: mais as marcas do cross (origens())
 STATUS = {"rascunho": "Rascunho", "gerado": "Gerado"}
 RESPONSAVEL = "ITALO CUELLAS"
 SISTEMAS = ("GAS", "OIL")
 REGIAO_DESENHO, REGIAO_FOTOS = "I3:AD34", "A41:AK57"
-REGIAO_DAMPING = "A1:Q30"          # update 41 · Q8: a área da aba «Damping force» (foto e tabela lado a lado)
+REGIAO_DAMPING, REGIAO_ENSAIO, REGIAO_SEM_TAB = "V25:AD32", "A25:H37", "I3:AD24"          # update 43 · Q1: tabela no canto do desenho, foto do ensaio nas notas e o desenho quando a tabela o cobriria
 
 def _agora(): return datetime.datetime.now().isoformat(timespec="seconds")
 def _pasta(pid): p = os.path.join(DIR, str(int(pid))); os.makedirs(p, exist_ok=True); return p
@@ -179,6 +180,32 @@ def obter(pid):
             if n: p["reaproveitar"] = {"id": f["id"], "code": f["code"], "revisao": f["revisao"], "n": n}
     return p
 
+def _recorte(p):
+    """A parte do desenho que tem traço ou número, em frações (x0, y0, x1, y1), com folga: a ficha abre o desenho sem a margem branca da folha."""
+    from PIL import Image, ImageOps
+    nm = next((k for k in ("desenho_editado", "desenho_limpo", "desenho") if _arquivo(p["id"], k + ".png")), None)
+    if not nm: return None
+    with Image.open(imagem(p["id"], nm, True)) as im: b = ImageOps.invert(im.convert("L")).point(lambda x: 255 if x > 40 else 0).getbbox(); W, H = im.size
+    b = b or (0, 0, W, H); pos = [l["pos"] for l in p["dados"]["linhas"] if l.get("pos")]
+    x, y = [b[0] / W, b[2] / W, *(q_[0] for q_ in pos)], [b[1] / H, b[3] / H, *(q_[1] for q_ in pos)]
+    return [max(0, min(x) - .02), max(0, min(y) - .03), min(1, max(x) + .02), min(1, max(y) + .03)]
+
+def ficha(pid):
+    """Update 43 · Q5/Q6: tudo o que a ficha do projeto mostra (só leitura): o projeto, o recorte do desenho, a faixa aceita do damping (a regra da família em
+    volta do encontrado, validacao.faixa_damping), o que o fornecedor mandou na última validação DES com valores, as revisões do código e os arquivos."""
+    p = obter(pid); dm = p["dados"]["damping"]; regra = val._regra_damping(p["family"]); num = lambda x: val.num(x)
+    faixa = {g: [[round(v) for v in val.faixa_damping(abs(num(x)), i, regra)] if num(x) else None for i, x in enumerate(dm[g])] for g in ("pf", "py")}
+    vs = []
+    for v in q("SELECT id, status, revisao, supplier, dados FROM validacoes WHERE kind='des' AND upper(code)=upper(?) ORDER BY id DESC", (p["code"],)):
+        f = (json.loads(v.pop("dados") or "{}").get("damping") or {}).get("f") or {}
+        v["damping"] = {g: [num(x) for x in (f.get(g) or [])] for g in ("pf", "py")} if any(num(x) for g in ("pf", "py") for x in (f.get(g) or [])) else None
+        vs.append(v)
+    revs = q("SELECT id, code, revisao, origem, referencia, status, gerado_em, updated_at, xlsx, pdf FROM projetos WHERE upper(code)=upper(?) ORDER BY revisao DESC, id DESC", (p["code"],))
+    for r in revs: r["nome"] = nome(r)
+    p["ficha"] = {"velocidades": val.VELOCIDADES, "faixa": faixa, "fornecedor": next((v for v in vs if v["damping"]), None), "validacoes": [{k: v[k] for k in ("id", "status", "revisao", "supplier")} for v in vs],
+                  "revisoes": revs, "recorte": _recorte(p)}
+    return p
+
 def _validacao_des(code):
     r = q1("SELECT id, status, revisao FROM validacoes WHERE kind='des' AND upper(code)=upper(?) AND status='andamento' ORDER BY id DESC", (code,))
     return dict(r) if r else None
@@ -271,6 +298,12 @@ def salvar(pid, patch, por=None):
                 try: os.remove(os.path.join(DIR, str(int(pid)), nm))
                 except OSError: pass
         d["fotos"] = novas
+    if patch.get("girar") is not None:          # update 43: a foto gira 90° no arquivo, para a direita
+        f = next((x for x in d["fotos"] if x["n"] == patch["girar"]), None); fp = f and _arquivo(pid, f"foto_{f['n']}.png")
+        if not fp: raise ValueError("Essa foto não está mais no projeto.")
+        from PIL import Image
+        with Image.open(fp) as im: g = im.convert("RGB").transpose(Image.Transpose.ROTATE_270)
+        g.save(fp, optimize=True); f["v"] = int(f.get("v") or 0) + 1
     campos["dados"] = d; _gravar(pid, **campos)
     return obter(pid)
 
@@ -341,7 +374,7 @@ def desenho(pid, storage):
 
 def foto(pid, storage):
     p = _row(pid); _so_rascunho(p); d = p["dados"]
-    if len(d["fotos"]) >= MAX_FOTOS: raise ValueError(f"Já são {MAX_FOTOS} fotos (uma fileira): tire uma antes de pôr outra.")
+    if len(d["fotos"]) >= MAX_FOTOS: raise ValueError(f"Já são {MAX_FOTOS} fotos: tire uma antes de pôr outra.")
     nm = os.path.basename((storage.filename or "foto.png").replace("\\", "/")); ext = os.path.splitext(nm)[1].lower() or ".png"
     if ext not in (".png", ".jpg", ".jpeg", ".bmp", ".webp"): raise ValueError("Envie a foto em PNG ou JPG.")
     n = d["fotos_seq"] = int(d.get("fotos_seq") or 0) + 1
@@ -409,30 +442,34 @@ def marcar(img, linhas):
         if l.get("pos"): dr.text((l["pos"][0] * img.width, l["pos"][1] * img.height), str(l["n"]), fill=vermelho, font=ft, anchor="mm")
     return img
 
-def _tira_fotos(fotos, W, H):
-    """Q14: as fotos numa fileira só, todas na mesma altura, inteiras (sem cortar) e centradas; se não couberem na largura, diminuem juntas."""
-    from PIL import Image
-    k = 2400 / max(W, 1); W, H = round(W * k), round(H * k); gap = round(W * 0.008); h = H - 2 * gap
-    ws = [im.width * h / im.height for im in fotos]; tot = sum(ws) + gap * (len(fotos) - 1)
-    e = min(1, (W - 2 * gap) / tot) if tot else 1; h2 = h * e
-    tela = Image.new("RGB", (W, H), "white"); x = (W - tot * e) / 2
-    for im, w in zip(fotos, ws):
-        w2 = max(1, round(w * e)); tela.paste(im.resize((w2, max(1, round(h2))), Image.LANCZOS), (round(x), round((H - h2) / 2))); x += w2 + gap * e
-    return tela
+def _fileiras(razoes, W, H, gap=8):
+    """Update 43 · Q1/Q3: onde fica cada foto na faixa REFERENCE SAMPLE: [(x, y, largura, altura)] em px. Todas na mesma altura, inteiras, centradas na faixa
+    toda; até 16 numa fileira, mais que isso em duas."""
+    n = len(razoes); k = 1 if n <= POR_FILEIRA else 2; por = -(-n // k); filas = [razoes[a:a + por] for a in range(0, n, por)]
+    h = min([(H - gap * (k - 1)) / k] + [(W - gap * (len(f) - 1)) / sum(f) for f in filas]); y = (H - h * k - gap * (k - 1)) / 2; out = []
+    for f in filas:
+        x = (W - h * sum(f) - gap * (len(f) - 1)) / 2
+        for r in f: out.append((x, y, h * r, h)); x += h * r + gap
+        y += h + gap
+    return out
 
-def _faixa(fotos, tab, W, H):
-    """Update 41 · Q7: a faixa REFERENCE SAMPLE. Sem a tabela do damping, as fotos na faixa toda; com ela, as fotos à esquerda e a tabela
-    «Damping force in hydraulic» no canto inferior direito, em 35 % da largura."""
+def _foto_doc(ws, fp, faixa, caixa):
+    """Uma foto na folha, como imagem solta (dá para mover e trocar no Excel), em JPEG com 4× o tamanho em que aparece."""
     from PIL import Image
-    if tab is None: return _tira_fotos(fotos, W, H)
-    k = 2400 / max(W, 1); W2, H2 = round(W * k), round(H * k); tela = Image.new("RGB", (W2, H2), "white")
-    m = round(W2 * 0.008); tw = round(W2 * 0.35) - m
-    e = min(tw / tab.width, (H2 - 2 * m) / tab.height); t = tab.resize((max(1, round(tab.width * e)), max(1, round(tab.height * e))), Image.LANCZOS)
-    tela.paste(t, (W2 - m - t.width, H2 - m - t.height))
-    if fotos:
-        wl = W2 - tw - 2 * m
-        tela.paste(_tira_fotos(fotos, wl, H2).resize((wl, H2), Image.LANCZOS), (0, 0))
-    return tela
+    with Image.open(fp) as im: x = im.convert("RGB"); x.load()
+    x.thumbnail((max(1, round(caixa[2] * 4)), max(1, round(caixa[3] * 4))), Image.LANCZOS)
+    val._por_imagem(ws, x, faixa, centro=True, caixa=caixa, jpeg=True)
+
+def _tabela_cobre(ws, p):
+    """A tabela do damping (V25:AD32) cairia em cima de traço ou número do desenho? Aí o desenho sobe e diminui (I3:AD24)."""
+    from PIL import ImageOps
+    from openpyxl.utils import get_column_letter
+    des = _pintado(p).convert("L"); W, H = val._regiao_px(ws, REGIAO_DESENHO); e = min(W / des.width, H / des.height)
+    ox, oy = (W - des.width * e) / 2, (H - des.height * e) / 2          # px desde I3: onde o desenho começa e onde a tabela começa
+    tx = sum(val._px_coluna(ws, get_column_letter(c)) for c in range(9, 22)); ty = sum(val._px_linha(ws, r) for r in range(3, 25))
+    cx = [max(0, round(v)) for v in ((tx - ox) / e, (ty - oy) / e)]; fim = [round((tx + val._regiao_px(ws, REGIAO_DAMPING)[0] - ox) / e), round((ty + val._regiao_px(ws, REGIAO_DAMPING)[1] - oy) / e)]
+    cx += [min(des.width, fim[0]), min(des.height, fim[1])]
+    return cx[2] > cx[0] and cx[3] > cx[1] and bool(ImageOps.invert(des.crop(cx)).point(lambda v: 255 if v > 40 else 0).getbbox())
 
 def _tem_damping(dm): return any(str(x or "").strip() for g in ("pf", "py") for x in dm[g])
 
@@ -443,8 +480,9 @@ def _num_excel(s):
     except ValueError: return s
 
 def _montar(p, xlsx, pintar=False):
-    """Preenche o modelo: cabeçalho (data fixa da geração, Q4), título corrigido (Q16), tabela de medidas, peso, notas e referência, o desenho (editado) e as fotos;
-    a aba «Damping force» só com Pf/Py digitados (Q7). `pintar` (sem Excel): os números vão pintados no desenho; senão, o Excel põe caixas de texto por cima."""
+    """Preenche o modelo: cabeçalho (data fixa da geração, Q4), título corrigido (Q16), tabela de medidas, peso, notas e referência, o desenho (editado), o damping e as fotos.
+    Update 43 · Q1/Q2: como o AMD0219 ajustado à mão: a tabela do damping no canto inferior direito do desenho (acima de «Notes»), a foto do ensaio na área de
+    GENERAL NOTES, cada foto da amostra solta na faixa toda, e uma página só (a aba «Damping force» saiu). `pintar` (sem Excel): os números vão pintados no desenho; senão, o Excel põe caixas de texto por cima."""
     import openpyxl
     from openpyxl.styles import Alignment, Font
     from PIL import Image
@@ -466,28 +504,25 @@ def _montar(p, xlsx, pintar=False):
         for col in (31, 34, 35):          # o modelo traz fonte branca 22 na coluna do valor: fica a dos projetos de exemplo (10, negrito, preta)
             x = ws.cell(r, col); x.font = Font(name=x.font.name, sz=10, b=True); x.alignment = Alignment(horizontal="center", vertical="center", wrap_text=False, shrink_to_fit=True)
     ws["AI3"].font = Font(name=ws["AI3"].font.name, sz=10, b=True)
+    dm = d["damping"]; tab = val._tabela_damping(dm) if _tem_damping(dm) else None
     img = _img_desenho(p["id"]); caixas = []
     if img:
         if pintar: des = _pintado(p)
         else:
             with Image.open(img) as im: des = im.convert("RGB"); des.load()
             caixas = [{"n": l["n"], "x": l["pos"][0], "y": l["pos"][1]} for l in d["linhas"] if l.get("pos")]
-        val._por_imagem(ws, des, REGIAO_DESENHO, centro=True)
-    fotos = []
-    for f in d["fotos"]:
-        fp = _arquivo(p["id"], f"foto_{f['n']}.png")
-        if fp:
-            with Image.open(fp) as im: x = im.convert("RGB"); x.load(); fotos.append(x)
-    dm = d["damping"]; tab = val._tabela_damping(dm) if _tem_damping(dm) else None
-    if fotos or tab: val._por_imagem(ws, _faixa(fotos, tab, *val._regiao_px(ws, REGIAO_FOTOS)), REGIAO_FOTOS, centro=True)
-    fd = _arquivo(p["id"], "foto_damping.png"); ifd = None
-    if fd:
-        with Image.open(fd) as im: ifd = im.convert("RGB"); ifd.load()
-    if ifd or tab:          # update 41 · Q8: a aba «Damping force» como a do F-008 da DES: a foto do ensaio à esquerda e a tabela à direita
-        dw = wb.create_sheet("Damping force", 1); dw.sheet_view.showGridLines = False
-        dw.page_setup.orientation = "landscape"; dw.page_setup.fitToWidth = dw.page_setup.fitToHeight = 1; dw.sheet_properties.pageSetUpPr.fitToPage = True
-        dw.print_area = REGIAO_DAMPING
-        val._por_imagem(dw, val._lado_a_lado(ifd, tab, *val._regiao_px(dw, REGIAO_DAMPING)) if ifd and tab else ifd or tab, REGIAO_DAMPING, centro=True)
+        val._por_imagem(ws, des, REGIAO_SEM_TAB if tab and _tabela_cobre(ws, p) else REGIAO_DESENHO, centro=True)
+    if tab: val._por_imagem(ws, val._sem_margem(tab), REGIAO_DAMPING, centro=True)
+    fd = _arquivo(p["id"], "foto_damping.png")
+    if fd:          # com notas digitadas, o texto fica em cima e a foto embaixo
+        W, H = val._regiao_px(ws, REGIAO_ENSAIO); t = 0
+        if c.get("notas"):
+            t = min(H * 0.5, 14 * sum(1 + len(x) // 48 for x in c["notas"].splitlines()) + 6); ws["A25"].alignment = Alignment(horizontal="left", vertical="top", wrap_text=True)
+        _foto_doc(ws, fd, REGIAO_ENSAIO, (0, t, W, H - t))
+    fps = [x for x in (_arquivo(p["id"], f"foto_{f['n']}.png") for f in d["fotos"]) if x]; razoes = []
+    for x in fps:
+        with Image.open(x) as im: razoes.append(im.width / im.height)
+    for x, cx in zip(fps, _fileiras(razoes, *val._regiao_px(ws, REGIAO_FOTOS)) if fps else []): _foto_doc(ws, x, REGIAO_FOTOS, cx)
     wb.save(xlsx)
     return caixas
 

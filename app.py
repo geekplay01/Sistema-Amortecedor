@@ -629,7 +629,7 @@ def api_proj_lista(): return jsonify(projetos.listagem())
 def api_proj_criar(): return jsonify(id=projetos.criar((request.get_json(force=True) or {}).get("code"), _quem()))
 @app.get("/api/projetos/<int:pid>")
 @_val
-def api_proj_obter(pid): return jsonify(projetos.obter(pid))
+def api_proj_obter(pid): return jsonify((projetos.ficha if request.args.get("ficha") else projetos.obter)(pid))          # update 43: ?ficha=1 = a página de leitura
 @app.patch("/api/projetos/<int:pid>")
 @_val
 def api_proj_salvar(pid): return jsonify(projetos.salvar(pid, request.get_json(force=True) or {}, _quem()))

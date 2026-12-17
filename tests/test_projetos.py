@@ -1,5 +1,5 @@
-"""Update 40/41: Projeto PERFECT (projetos.py) — rascunho com o cabeçalho do Desenvolvimento, medidas da família (com prato no Semi-estrutural), nome e revisão,
-desenho com edições, até 13 fotos, geração do xlsx pelo modelo (sem Excel no teste: números pintados), cópia para «<nº>- <código>\\PROJETO», entrada em
+"""Update 40 a 43: Projeto PERFECT (projetos.py) — rascunho com o cabeçalho do Desenvolvimento, medidas da família (com prato no Semi-estrutural), nome e revisão,
+desenho com edições, até 30 fotos, geração do xlsx pelo modelo (sem Excel no teste: números pintados), cópia para «<nº>- <código>\\PROJETO», entrada em
 Desenhos e anexo PERFECT da validação DES em andamento. Banco e pastas temporários; o G: e o Excel nunca são tocados."""
 import os, sys, io, json, glob, shutil, tempfile, unittest
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -72,8 +72,8 @@ class Projetos(unittest.TestCase):
         P.editado(pid, _Arq("e.png", _png((225, 29, 42), (1000, 700))))
         p = P.foto_damping(pid, _Arq("ensaio.jpg", _png((0, 90, 0), (400, 600)))); self.assertTrue(p["imagens"]["foto_damping"])
         for k in range(P.MAX_FOTOS): P.foto(pid, _Arq(f"f{k}.jpg", _png((k * 15, 0, 0), (300, 600))))
-        with self.assertRaises(ValueError): P.foto(pid, _Arq("f14.png", _png()))          # até 13, numa fileira
-        p = P.salvar(pid, {"fotos": [{"n": 2}, {"n": 1}] + [{"n": n} for n in range(3, 12)]})          # ordem; 12 e 13 saem com o arquivo
+        with self.assertRaises(ValueError): P.foto(pid, _Arq("f14.png", _png()))          # até 30
+        p = P.salvar(pid, {"fotos": [{"n": 2}, {"n": 1}] + [{"n": n} for n in range(3, 12)]})          # ordem; as outras saem com o arquivo
         self.assertEqual([f["n"] for f in p["dados"]["fotos"]][:3], [2, 1, 3]); self.assertIsNone(P.imagem(pid, "foto_13"))
         ls = p["dados"]["linhas"]; ls[0]["valor"] = "553"; P.salvar(pid, {"linhas": ls})
         with self.assertRaises(ValueError): P.gerar(pid, pdf=False)          # valor sem número no desenho
@@ -85,8 +85,10 @@ class Projetos(unittest.TestCase):
         wb = openpyxl.load_workbook(os.path.join(P.DIR, str(pid), p["xlsx"])); ws = wb.worksheets[0]
         self.assertEqual((ws["I1"].value, ws["E9"].value, ws["E11"].value, ws["E13"].value, ws["E19"].value), ("PERFECT PRODUCT (DRAWING)", "AMD2600", "Amortecedor", "BYD", "REAR LH"))
         self.assertEqual((ws["AE4"].value, ws["AH4"].value, ws["AI4"].value, ws["AH38"].value), (1, "LMAX", 400, "-"))
-        self.assertIn("Code: SA-1", ws["Z36"].value); self.assertEqual(len(ws._images), 3)          # logo, desenho numerado e a faixa (fotos + tabela do damping)
-        self.assertEqual(wb.sheetnames[1], "Damping force"); self.assertEqual(len(wb["Damping force"]._images), 1)          # foto e tabela lado a lado
+        self.assertIn("Code: SA-1", ws["Z36"].value); self.assertEqual(len(ws._images), 1 + 1 + 1 + 1 + 11)          # logo, desenho, tabela do damping, foto do ensaio e as 11 fotos soltas
+        cel = [(i.anchor._from.col, i.anchor._from.row) for i in ws._images[2:]]          # índices a partir de 0: V25 = (21, 24), A25 = (0, 24), A41 = (0, 40)
+        self.assertTrue(cel[0][0] >= 21 and 24 <= cel[0][1] < 32); self.assertTrue(cel[1][0] < 8 and 24 <= cel[1][1] < 37); self.assertTrue(all(r >= 40 for _c, r in cel[2:]))
+        self.assertNotIn("Damping force", wb.sheetnames)          # update 43 · Q2: uma página só
         g = os.path.join(V.G_DES_RAIZ, "77 - AMD2600", "PROJETO", p["xlsx"]); self.assertTrue(os.path.isfile(g))
         self.assertEqual([(f["rev_num"], f["ext"]) for f in drawings._rows_for("AMD2600", "projeto")], [(0, ".xlsx")])          # entrou em Desenhos › Projeto PERFECT
         v = V.obter(vid); self.assertTrue(v["imagens"]["perfect"]); self.assertEqual(p["validacao"]["valores"], 3)
@@ -117,15 +119,34 @@ class Projetos(unittest.TestCase):
         ws = openpyxl.load_workbook(bio).worksheets[0]; vals = [c.value for r in ws.iter_rows() for c in r]
         self.assertIn("PROJ - AMD2600 - MONROE - HG33001 - REV.00", vals); self.assertNotIn("AMD2700", vals)
 
-    def test_faixa_com_tabela_do_damping(self):
+    def test_fileiras_das_fotos_girar_e_tabela_sobre_o_desenho(self):
+        """Update 43 · Q1/Q3: mesma altura, dentro da faixa, uma fileira até 16 e duas de 17 a 30; girar muda o arquivo; a tabela não cobre o desenho."""
+        import projetos as P, validacao as V, openpyxl
+        from PIL import Image, ImageDraw
+        for n, filas in ((1, 1), (16, 1), (17, 2), (30, 2)):
+            cx = P._fileiras([0.5625] * n, 1633, 328)
+            self.assertEqual((len(cx), len({round(y) for _x, y, _w, _h in cx}), len({round(h, 3) for *_r, h in cx})), (n, filas, 1))
+            self.assertTrue(all(x >= -.01 and y >= -.01 and x + w <= 1633.01 and y + h <= 328.01 for x, y, w, h in cx))
+            self.assertTrue(all(a[0] + a[2] < b[0] or a[1] < b[1] for a, b in zip(cx, cx[1:])))          # sem encostar
+        pid = P.criar("AMD2600"); P.salvar(pid, {"family": "ESTRUTURAL"}); P.desenho(pid, _Arq("a.png", _png((255, 255, 255), (1200, 800))))
+        P.foto(pid, _Arq("f.jpg", _png((9, 9, 9), (300, 600)))); p = P.salvar(pid, {"girar": 1}); self.assertEqual(p["dados"]["fotos"][0]["v"], 1)
+        with Image.open(P.imagem(pid, "foto_1")) as im: self.assertEqual(im.size, (600, 300))
+        with self.assertRaises(ValueError): P.salvar(pid, {"girar": 9})
+        ws = openpyxl.load_workbook(P.modelo()).worksheets[0]; self.assertFalse(P._tabela_cobre(ws, P._row(pid)))          # desenho sem nada no canto
+        im = Image.new("RGB", (1200, 800), "white"); ImageDraw.Draw(im).rectangle((900, 620, 1100, 700), fill="black"); im.save(P._arquivo(pid, "desenho.png"))
+        self.assertTrue(P._tabela_cobre(ws, P._row(pid)))
+
+    def test_ficha_do_projeto(self):
+        """Update 43 · Q5/Q6: faixa aceita pela regra da família, os pontos do fornecedor da última validação com valores, revisões e recorte do desenho."""
         import projetos as P, validacao as V
-        from PIL import Image
-        tab = V._tabela_damping({"pf": ["1155"] * 5, "py": ["480"] * 5}); foto = Image.new("RGB", (300, 600), (0, 120, 0))
-        so = P._faixa([foto], None, 1000, 200); com = P._faixa([foto], tab, 1000, 200)
-        self.assertEqual(com.size, (2400, 480)); self.assertEqual(so.size, com.size)
-        escuro = lambda im, cx: sum(1 for x in range(cx[0], cx[2], 4) for y in range(cx[1], cx[3], 4) if sum(im.getpixel((x, y))) < 200)
-        self.assertGreater(escuro(com, (1600, 240, 2390, 470)), 50); self.assertEqual(escuro(so, (1600, 240, 2390, 470)), 0)          # a tabela no canto inferior direito
-        self.assertEqual(escuro(com, (1600, 0, 2390, 60)), 0)          # e embaixo: o alto do canto direito fica branco
+        vid = V.criar("des", "AMD2600"); V.salvar(vid, {"family": "ESTRUTURAL", "supplier": "EWIN"})
+        pid = P.criar("AMD2600"); P.salvar(pid, {"family": "ESTRUTURAL"}); f = P.ficha(pid)["ficha"]
+        self.assertEqual((f["faixa"]["pf"], f["fornecedor"], f["recorte"]), ([None] * 5, None, None)); self.assertEqual([x["id"] for x in f["validacoes"]], [vid])
+        P.desenho(pid, _Arq("a.png", _png())); self._medir(pid); P.salvar(pid, {"damping": {"pf": ["312", "784", "", "1075", "1200"], "py": ["-291"]}})
+        v = V._row(vid); v["dados"]["damping"]["f"]["pf"][1] = "690"; V._gravar(vid, dados=v["dados"]); f = P.ficha(pid)["ficha"]
+        self.assertEqual(f["faixa"]["pf"], [[218, 406], [588, 980], None, [860, 1290], [1020, 1380]]); self.assertEqual(f["faixa"]["py"][0], [204, 378])
+        self.assertEqual((f["fornecedor"]["id"], f["fornecedor"]["damping"]["pf"][1]), (vid, 690.0)); self.assertEqual([r["id"] for r in f["revisoes"]], [pid])
+        self.assertTrue(all(0 <= x <= 1 for x in f["recorte"]))
 
     def test_reaproveitar_posicoes_e_leitura_pelo_claude(self):
         import projetos as P, validacao as V

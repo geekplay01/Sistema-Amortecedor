@@ -99,7 +99,7 @@ def lista():
             "Código e revisão pelo nome do arquivo (RED = redesenvolvimento, DES = desenvolvimento); os cadastros mostram a maior revisão; arquivo idêntico é ignorado.",
             "«Sem desenho» = produto do catálogo sem desenho técnico. «Sem projeto» = DESENVOLVIMENTO em andamento fora do catálogo (não bloqueado, sem ITEM RECEBIDO, sem cancelado) sem Projeto PERFECT.",
             "<b>Projetos montados no app</b> (update 40, aba Projeto PERFECT; lista no molde da Validação no update 42): os números Gerados e Rascunhos filtram a tabela; «DES sem projeto» mostra os itens em "
-            "desenvolvimento sem projeto e clicar num cria o rascunho. Busca por código, nome ou referência, filtros Família, Origem e Situação e «Baixar Excel»; clicar na linha abre a bancada. "
+            "desenvolvimento sem projeto e clicar num cria o rascunho. Busca por código, nome ou referência, filtros Família, Origem e Situação e «Baixar Excel»; clicar na linha abre a ficha do projeto gerado ou a bancada do rascunho. "
             "«Novo projeto» lista os itens DES em andamento (os sem projeto primeiro) e aceita outro código. Código com rascunho abre o rascunho; "
             "com projeto gerado, abre a próxima revisão. A bancada tem 4 passos e salva sozinha: <b>1 · Item e dados</b> (veículo, modelo, aplicação, descrição em inglês e anos vêm do Desenvolvimento em itálico azul; "
             "peso, notas e System são digitados; a Origem (PERFECT, OEM ou uma marca do cross de amortecedor; as marcas do cross do item vêm primeiro e trazem o código) e o código de referência entram no nome); "
@@ -108,14 +108,17 @@ def lista():
             "da família, na mesma ordem, e dá para acrescentar outras; «Com prato» só no Semi-estrutural); <b>3 · Medidas</b> (o desenho à esquerda: roda do mouse = zoom, espaço ou botão do meio = mover, «Ajustar» e «Tela cheia»; "
             "a lista das medidas à direita: clique numa linha para escolher a medida, clique na cota para pôr o número, digite o valor e Enter passa para a próxima sem número; «×» tira o número do desenho; "
             "arraste um número para mudar o lugar; «Reaproveitar posições» traz os números do último projeto da mesma família; com a leitura pelo Claude ligada, ele lê valores e lugares das linhas vazias); "
-            "<b>4 · Fotos e gerar</b> (até 13 fotos numa fileira, na mesma altura e sem cortar, na ordem em que você arrastar; <b>Damping force</b>, opcional: a foto do ensaio e os valores encontrados Pf e Py. "
-            "Com valores, a tabela «Damping force in hydraulic» vai no canto inferior direito da faixa das fotos; a aba «Damping force» (foto e tabela) só existe com a foto ou os valores; ao gerar, valores e foto "
+            "<b>4 · Fotos e gerar</b> (até 30 fotos, na mesma altura e sem cortar, na ordem em que você arrastar: até 16 numa fileira, de 17 a 30 em duas; o botão de girar vira a foto 90°; <b>Damping force</b>, opcional: a foto do ensaio e os valores encontrados Pf e Py. "
+            "Com valores, a tabela «Damping force in hydraulic» vai no canto inferior direito do desenho (se ali houver traço, o desenho sobe e diminui) e a foto do ensaio em GENERAL NOTES, abaixo das notas; ao gerar, valores e foto "
             "vão para a validação DES em andamento só onde estiverem vazios).",
             "<b>Gerar projeto</b> preenche o modelo <code>bases_exemplo\\PROJETO</code> (título «PERFECT PRODUCT (DRAWING)», data do dia da geração, medidas, peso, notas, Reference/Code/System, o desenho com as edições "
             "e os números em vermelho, sem forma, e as fotos centradas) e grava «PROJ - &lt;código&gt; - &lt;origem&gt; - &lt;referência&gt; - REV.nn» em xlsx e pdf (pelo Excel do PC; sem ele, só o xlsx, com os números pintados). "
             "Os dois vão para «1 - Projetos e validacoes\\&lt;nº&gt;- &lt;código&gt;\\PROJETO» (a pasta do item ou do par LD/LE; sem ela, uma nova com o próximo número). O projeto entra aqui como o Projeto PERFECT vigente, na revisão dele, "
             "e vira o anexo PERFECT da validação DES em andamento do código (as fotos dela saem; a coluna PERFECT é preenchida só nas linhas vazias, pelo nome da medida). Validação concluída não muda. "
-            "Projeto gerado não muda: «Nova revisão» abre a próxima REV com tudo do anterior. Rascunho pode ser excluído."]),
+            "Projeto gerado não muda: «Nova revisão» abre a próxima REV com tudo do anterior. Rascunho pode ser excluído.",
+            "<b>Ficha do projeto</b> (update 43): a página de leitura, só no app. O amortecedor do topo está em escala com LMAX, LMIN, corpo e diâmetros do projeto (sem LMAX e LMIN, não aparece). "
+            "Nas medidas, apontar um número ou uma linha lê a medida e clicar aproxima o desenho. No gráfico do damping, Pf (extensão) fica acima do zero e Py (compressão) abaixo. A faixa aceita é a regra de aprovação da "
+            "família na Validação (30, 25, 15, 20 e 15% nas cinco velocidades; Cartucho tem a própria) em volta do encontrado. Com valores do fornecedor numa validação DES, os da mais nova aparecem em verde (dentro) ou vermelho (fora)."]),
         ("envio", "Envio de amostra", ["Compra (SC) → Chegou ⇒ Pendente projeto → Enviada (com o EX do fornecedor) → Finalizada. Na importação da Compra_de_amostra só campos vazios são preenchidos.",
                                        "<b>Montar lote</b> (update 32): só amortecedor. Lote = fornecedor + mês; o 2º lote do mesmo mês vira «Parte 2» (pasta «Parte 2», «PART II» no e-mail em inglês). "
                                        "As amostras «sem fornecedor» aparecem no fim da lista para entrar no lote do fornecedor escolhido.",

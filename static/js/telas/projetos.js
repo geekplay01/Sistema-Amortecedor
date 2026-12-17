@@ -1,9 +1,9 @@
 /* Desenhos › Projeto PERFECT (update 40; lista no molde da Validação e origem do cross no update 42): a lista dos projetos (rascunhos e gerados) com «Novo projeto» e a bancada em 4 passos, no molde da Validação:
    1 · Item e dados (cabeçalho do Desenvolvimento, editável; origem e referência dão o nome) → 2 · Desenho e família («Abrir no editor» = editor de tela
    cheia, editor_pintura.js, update 41; medidas do F-008; «Com prato» no Semi-estrutural) → 3 · Medidas (desenho com zoom à esquerda, clicar na cota põe o número
-   vermelho; a lista das medidas com o valor à direita, update 42) → 4 · Fotos e gerar (fileira de até 13 fotos; damping force com foto e valores encontrados, update 41; prévia da folha; gera xlsx
+   vermelho; a lista das medidas com o valor à direita, update 42) → 4 · Fotos e gerar (até 30 fotos, com girar; damping force com foto e valores encontrados; prévia da folha, update 43; gera xlsx
    e pdf na pasta PROJETO do item no G:). Abre em /desenhos?kind=projeto&p=<id>.
-   desenhos.js chama PSD.projetos.lista e PSD.projetos.bancada. Regras: Configurações › Regras das telas. */
+   Projeto gerado abre na ficha de leitura (ficha.js, update 43). desenhos.js chama PSD.projetos.lista e PSD.projetos.bancada. Regras: Configurações › Regras das telas. */
 (function () {
   const { $, esc, J } = PSD;
   const TW = window.PSDTW, { nf, badge, notice, empty, ico, kpi, dmy } = TW;
@@ -12,11 +12,11 @@
   const FAM = v => v ? v.charAt(0) + v.slice(1).toLowerCase().replace("interferencia", "interferência") : "";
   const ST = { rascunho: ["Rascunho", "amber"], gerado: ["Gerado", "green"] };
   const VEL = ["0,079", "0,157", "0,314", "0,520", "0,750"];
-  const url = id => `/desenhos?kind=projeto&p=${id}`;
+  const url = id => `/desenhos?kind=projeto&p=${id}`, urlFicha = id => `/desenhos?kind=projeto&ficha=${id}`;
   const animar = !matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   /* ======================= lista (update 42 · Q1: no molde da Validação) =======================
-     números que filtram, busca e filtros (Família, Origem, Situação), «Baixar Excel», etiqueta da ficha no código, arquivos na linha; a linha abre a bancada.
+     números que filtram, busca e filtros (Família, Origem, Situação), «Baixar Excel», etiqueta da ficha no código, arquivos na linha; a linha abre a ficha do projeto gerado (update 43) ou a bancada do rascunho.
      «DES sem projeto» troca a tabela pelos itens em desenvolvimento sem projeto: clicar num cria o rascunho. Filtros só na memória (a URL é de desenhos.js). */
   async function lista(el) {
     el.innerHTML = `<section class="psd-plista">${TW.esqueleto(4)}</section>`;
@@ -55,7 +55,7 @@
       const ativos = Object.keys(s).filter(c => s[c]).length;
       $("[data-pmeta]", el).innerHTML = `<b class="text-ink">${nf(r.length)}</b> projeto(s)${ativos ? `, ${ativos} filtro(s) ativo(s)` : ""}`;
       $("[data-plista]", el).innerHTML = r.length || ativos ? TW.table([{ h: "Código" }, { h: "Nome do documento" }, { h: "Família" }, { h: "Origem" }, { h: "Medidas no desenho", r: true }, { h: "Fotos", r: true }, { h: "Situação" }, { h: "Atualizado" }, { h: "Arquivos" }],
-        r.map(x => [`${PSD.fcod(null, x.code)}<span data-prow="${x.id}" hidden></span> <span class="psd-vrevn">Rev.${String(x.revisao).padStart(2, "0")}</span>`, `<span class="block max-w-[22rem] truncate" title="${esc(x.nome)}">${esc(x.nome)}</span>`,
+        r.map(x => [`${PSD.fcod(null, x.code)}<span data-prow="${x.status === "gerado" ? urlFicha(x.id) : url(x.id)}" hidden></span> <span class="psd-vrevn">Rev.${String(x.revisao).padStart(2, "0")}</span>`, `<span class="block max-w-[22rem] truncate" title="${esc(x.nome)}">${esc(x.nome)}</span>`,
           esc(FAM(x.family) || "–"), esc(x.origem), `${nf(x.no_desenho)} de ${nf(x.medidas)}`, nf(x.fotos), badge(ST[x.status][0], ST[x.status][1]), dmy(x.gerado_em || x.updated_at),
           x.xlsx || x.pdf ? `<span class="inline-flex gap-1.5">${x.xlsx ? `<a class="psd-vfile" href="${API}/${x.id}/arquivo/xlsx">xlsx</a>` : ""}${x.pdf ? `<a class="psd-vfile" href="${API}/${x.id}/arquivo/pdf">pdf</a>` : ""}</span>` : '<span class="text-mute">–</span>']), { h: "max-h-[60vh]" })
         : empty("Nenhum projeto montado no app ainda. Clique em «DES sem projeto» ou em «Novo projeto» e escolha o item.");
@@ -68,7 +68,7 @@
       desenhar(); });
     $("[data-plista]", el).addEventListener("click", e => { if (e.target.closest("a,button")) return; const tr = e.target.closest("tr"); if (!tr) return;
       const m = tr.querySelector("[data-prow]"), c = tr.querySelector("[data-pcria]");
-      if (m) location.href = url(m.dataset.prow); else if (c) criar(c.dataset.pcria); });
+      if (m) location.href = m.dataset.prow; else if (c) criar(c.dataset.pcria); });
     const box = $("[data-pnovo-box]", el), bt = $("[data-pnovo]", el), cod = $("[data-pcod]", el);
     bt.addEventListener("click", () => { box.hidden = !box.hidden; bt.setAttribute("aria-expanded", !box.hidden); if (!box.hidden) cod.focus(); });
     const abrir = () => { const c = cod.value.trim(); if (!c) return cod.focus(); $("[data-pabrir]", el).disabled = true; criar(c).finally(() => { const b = $("[data-pabrir]", el); if (b) b.disabled = false; }); };
@@ -98,7 +98,7 @@
           : `<button type="button" class="psd-vrevn" data-rev title="Trocar o número da revisão (vai no nome)">REV.${String(p.revisao).padStart(2, "0")}${ico("pencil", "sm")}</button>`}
         <span class="desc">${esc([C().vehicle, C().model, C().description].filter(x => x && x !== "-").join(" "))}</span>
         <dl class="psd-par"><div><dt>Origem</dt><dd>${esc(p.origem)}</dd></div><div><dt>Referência</dt><dd>${esc(p.referencia || "–")}</dd></div><div><dt>Família</dt><dd>${esc(FAM(p.family) || "–")}</dd></div></dl>
-        <span class="dir">${badge(ST[p.status][0], ST[p.status][1])}<span class="text-xs text-mute">${ro() ? "" : "rascunho salvo " + String(p.updated_at || "").slice(11, 16)}</span>
+        <span class="dir"><a class="psd-btn sm" href="${urlFicha(pid)}">${ico("eye", "sm")}Ver a ficha</a>${badge(ST[p.status][0], ST[p.status][1])}<span class="text-xs text-mute">${ro() ? "" : "rascunho salvo " + String(p.updated_at || "").slice(11, 16)}</span>
           ${ro() ? "" : `<button type="button" class="psd-vx" data-excluir title="Excluir este rascunho" aria-label="Excluir este rascunho">${ico("trash-2", "sm")}</button>`}</span></div>
       <div class="psd-passos" role="tablist">${PASSOS.map((t, i) => `<button type="button" role="tab" data-passo="${i}" aria-selected="${i === passo}" class="${feito(i) ? "feito" : ""}">${i + 1} · ${t}<small>${sub(i)}</small></button>`).join("")}</div>`;
     const redesenharTopo = () => { const t = $("#ptopo", el); if (t) t.innerHTML = topo(); };
@@ -269,26 +269,27 @@
     };
 
     /* ---------- passo 4: fotos e gerar (Q6, Q7, Q14, Q15) ---------- */
-    const fotoSrc = f => `${API}/${pid}/img/foto_${f.n}.png?tela=1&u=${f.n}`;
-    /* update 41 · Q6/Q7: a tabela «Damping force in hydraulic» (como a do F-008 da DES); na folha, no canto inferior direito da faixa das fotos */
+    const fotoSrc = f => `${API}/${pid}/img/foto_${f.n}.png?tela=1&u=${f.n}_${f.v || 0}`;
+    /* update 41 · Q6/Q7: a tabela «Damping force in hydraulic» (como a do F-008 da DES); na folha, no canto inferior direito do desenho (update 43) */
     const temDmp = () => ["pf", "py"].some(g => p.dados.damping[g].some(x => String(x || "").trim()));
     const tabDmp = () => { const dm = p.dados.damping;
       return `<div class="t">Damping force in hydraulic</div><table><tr><td>V(m/s)</td>${VEL.map(v => `<td>${v.replace(",", ".")}</td>`).join("")}</tr>${["pf", "py"].map(g => `<tr><td>${g === "pf" ? "Pf" : "Py"}(N)</td>${dm[g].map(x => `<td>${esc(x || "")}</td>`).join("")}</tr>`).join("")}</table>`; };
+    const filas = fs => fs.length > 16 ? [fs.slice(0, Math.ceil(fs.length / 2)), fs.slice(Math.ceil(fs.length / 2))] : [fs];          /* update 43 · Q3: até 16 numa fileira; acima disso, duas (projetos._fileiras) */
     const folha = () => { const c = C(), ls = L();
       return `<div class="psd-pfolha" aria-label="Prévia da folha do projeto"><div class="cab"><img src="/static/img/logo-perfect.png" alt="PERFECT"><b>PERFECT PRODUCT (DRAWING)</b></div>
         <dl>${[["RESPONSIBLE", c.responsavel], ["DATE", "na geração"], ["PERFECT CODE", p.code], ["FAMILY", "Amortecedor"], ["VEHICLE", c.vehicle], ["MODEL", c.model], ["APPLICATION", c.application], ["DESCRIPTION", c.description], ["YEAR", [c.ano_de, c.ano_ate].filter(Boolean).join(" a ")]]
-          .map(([k, v]) => `<div><dt>${k}</dt><dd>${esc(v || "–")}</dd></div>`).join("")}</dl>
-        <div class="des">${p.imagens.desenho ? `<img src="${src(imgD())}" alt="">${ls.map(l => l.pos ? `<i style="left:${l.pos[0] * 100}%;top:${l.pos[1] * 100}%">${l.n}</i>` : "").join("")}` : ""}</div>
+          .map(([k, v]) => `<div><dt>${k}</dt><dd>${esc(v || "–")}</dd></div>`).join("")}<div class="nt">GENERAL NOTES${c.notas ? `<p>${esc(c.notas)}</p>` : ""}${p.imagens.foto_damping ? `<img src="${src("foto_damping")}" alt="">` : ""}</div></dl>
+        <div class="des">${p.imagens.desenho ? `<div class="im"><img src="${src(imgD())}" alt="">${ls.map(l => l.pos ? `<i style="left:${l.pos[0] * 100}%;top:${l.pos[1] * 100}%">${l.n}</i>` : "").join("")}</div>` : ""}<div class="dmp psd-vdft" data-fdmp ${temDmp() ? "" : "hidden"}>${tabDmp()}</div></div>
         <table><tr><th>Nº</th><th>MEASURE DESCRIPTION</th><th>(MM)</th></tr>${ls.map(l => `<tr><td>${l.n}</td><td>${esc(l.nome)}</td><td>${esc(l.valor || "")}</td></tr>`).join("")}</table>
-        <div class="fo"><span>REFERENCE SAMPLE</span><div class="fx"><div>${p.dados.fotos.map(f => `<img src="${fotoSrc(f)}" alt="">`).join("")}</div><div class="dmp psd-vdft" data-fdmp ${temDmp() ? "" : "hidden"}>${tabDmp()}</div></div></div></div>`; };
+        <div class="fo"><span>REFERENCE SAMPLE</span>${filas(p.dados.fotos).map(q => `<div class="fx">${q.map(f => `<img src="${fotoSrc(f)}" alt="">`).join("")}</div>`).join("")}</div></div>`; };
     const destino = () => { const g = p.destino || {};
       if (g.erro) return notice(esc(g.erro), "amber");
       if (!g.trecho) return "";
       return `<div class="psd-pdest">${ico("folder", "sm")}<span>${ro() ? "Foi para" : "Vai para"} ${g.trecho.map(esc).join(" › ")}</span>${ro() ? "" : g.nova ? badge("pasta nova", "amber") : badge("pasta do item", "green")}</div>`; };
     const passo4 = () => { const fs = p.dados.fotos, dm = p.dados.damping;
       return `<div class="psd-pfim">
-        <section><h3>Fotos da amostra <span class="psd-vsub-n">${nf(fs.length)} de ${nf(p.max_fotos)}</span></h3><p class="psd-vsub">Numa fileira só, na mesma altura, sem cortar. ${ro() ? "" : "Arraste para mudar a ordem (ou use as setas do teclado)."}</p>
-          <div class="psd-ptira" data-tira-fotos>${fs.map((f, i) => `<figure draggable="${!ro()}" data-foto="${f.n}" tabindex="0" aria-label="Foto ${i + 1} de ${fs.length}"><img src="${fotoSrc(f)}" alt=""><span class="n">${i + 1}</span>${ro() ? "" : `<button type="button" class="x" data-ftira="${f.n}" aria-label="Tirar a foto ${i + 1}" title="Tirar a foto">${ico("x", "sm")}</button>`}</figure>`).join("")}
+        <section><h3>Fotos da amostra <span class="psd-vsub-n">${nf(fs.length)} de ${nf(p.max_fotos)}</span></h3><p class="psd-vsub">Na folha, todas na mesma altura, sem cortar. ${ro() ? "" : "Arraste para mudar a ordem (ou use as setas do teclado)."}</p>
+          <div class="psd-ptira" data-tira-fotos>${fs.map((f, i) => `<figure draggable="${!ro()}" data-foto="${f.n}" tabindex="0" aria-label="Foto ${i + 1} de ${fs.length}"><img src="${fotoSrc(f)}" alt=""><span class="n">${i + 1}</span>${ro() ? "" : `<button type="button" class="x" data-ftira="${f.n}" aria-label="Tirar a foto ${i + 1}" title="Tirar a foto">${ico("x", "sm")}</button><button type="button" class="g" data-fgira="${f.n}" aria-label="Girar a foto ${i + 1}" title="Girar">${ico("rotate-cw", "sm")}</button>`}</figure>`).join("")}
             ${ro() || fs.length >= p.max_fotos ? "" : `<label class="psd-drop psd-pmais" data-fdrop>${ico("image", "lg")}<b>Adicionar fotos</b><span>ou solte aqui; cabem mais ${nf(p.max_fotos - fs.length)}</span><input type="file" accept=".png,.jpg,.jpeg,.bmp,.webp" multiple data-fup hidden></label>`}</div>
           <div class="psd-pdmp"><h3>Damping force <span class="psd-vsub-n">opcional</span></h3><p class="psd-vsub">Só entra no documento com a foto ou os valores.</p>
             <div class="g"><div class="foto">${p.imagens.foto_damping ? `<div class="psd-papel"><img alt="Foto do ensaio de damping force" src="${src("foto_damping")}"></div>
@@ -301,7 +302,7 @@
             : `<div class="psd-pdoc">${badge(l, t === "pdf" ? "red" : "green")}<span>${esc(p.nome)}.${t}</span></div>`).join("")}</div>
           ${destino()}
           ${ro() ? `${p.aviso ? notice(esc(p.aviso), "amber") : ""}${p.validacao ? `<p class="psd-vsub">Anexo PERFECT da <a class="psd-vpar" href="/validacao?v=${p.validacao.id}">validação DES em andamento</a>${p.validacao.valores ? `, com ${nf(p.validacao.valores)} valor(es) na coluna PERFECT` : ""}.</p>` : ""}
-            <div class="psd-vrodape gap-2">${(p.destino || {}).caminho ? `<button type="button" class="psd-btn" data-pasta>${ico("folder", "sm")}Abrir a pasta</button>` : ""}<button type="button" class="psd-btn prim" data-nova>${ico("plus", "sm")}Nova revisão</button></div>`
+            <div class="psd-vrodape gap-2">${(p.destino || {}).caminho ? `<button type="button" class="psd-btn" data-pasta>${ico("folder", "sm")}Abrir a pasta</button>` : ""}<button type="button" class="psd-btn" data-nova>${ico("plus", "sm")}Nova revisão</button><a class="psd-btn prim" href="${urlFicha(pid)}">${ico("eye", "sm")}Ver a ficha</a></div>`
           : `<button type="button" class="psd-btn prim psd-pgerar" data-gerar>${ico("download", "sm")}Gerar projeto (xlsx e pdf)</button>
             <p class="psd-vsub">Também entra em Desenhos como o Projeto PERFECT vigente do ${esc(p.code)}${p.validacao ? " e vira o anexo PERFECT da validação DES em andamento (coluna PERFECT preenchida nas linhas vazias)" : ""}.</p>`}</section></div>`; };
     const enviarFotos = async fs => { const lista = [...(fs || [])].filter(f => /^image\//.test(f.type) || /\.(png|jpe?g|bmp|webp)$/i.test(f.name)); if (!lista.length) return;
@@ -329,6 +330,7 @@
       c.querySelectorAll("[data-fdrop]").forEach(z => { z.addEventListener("dragover", e => { if (e.dataTransfer.types.includes("Files")) { e.preventDefault(); z.classList.add("sobre"); } }); z.addEventListener("dragleave", () => z.classList.remove("sobre"));
         z.addEventListener("drop", e => { e.preventDefault(); z.classList.remove("sobre"); enviarFotos(e.dataTransfer.files); }); });
       c.querySelectorAll("[data-ftira]").forEach(b => b.addEventListener("click", () => ordem(p.dados.fotos.map(f => f.n).filter(n => n !== +b.dataset.ftira))));
+      c.querySelectorAll("[data-fgira]").forEach(b => b.addEventListener("click", () => { b.disabled = true; salvar({ girar: +b.dataset.fgira }, true); }));
       const tira = $("[data-tira-fotos]", c), ns = () => [...tira.querySelectorAll("[data-foto]")].map(x => +x.dataset.foto); let pega = null;
       tira.addEventListener("dragstart", e => { pega = e.target.closest("[data-foto]"); if (pega) { pega.classList.add("pega"); e.dataTransfer.effectAllowed = "move"; } });
       tira.addEventListener("dragover", e => { if (!pega) return; e.preventDefault(); const alvo = e.target.closest("[data-foto]"); if (!alvo || alvo === pega) return;

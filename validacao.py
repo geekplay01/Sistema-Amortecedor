@@ -462,7 +462,7 @@ def salvar(vid, patch, por=None):
 # ---------------- desenhos ----------------
 LARGURA = 2400
 def _png_de(path, ext):
-    from PIL import Image
+    from PIL import Image, ImageOps
     if ext == ".pdf":
         import pypdfium2 as pdfium
         pdf = pdfium.PdfDocument(path)
@@ -470,7 +470,7 @@ def _png_de(path, ext):
             pg = pdf[0]; w, _ = pg.get_size(); img = pg.render(scale=LARGURA / max(w, 1)).to_pil()
         finally: pdf.close()
     else:
-        with Image.open(path) as im: img = im.convert("RGB"); img.load()
+        with Image.open(path) as im: img = ImageOps.exif_transpose(im).convert("RGB"); img.load()          # update 43: a foto do celular entra em pé, como aparece no PC
         if img.width > LARGURA: img = img.resize((LARGURA, round(img.height * LARGURA / img.width)))
     return img.convert("RGB")
 
@@ -909,15 +909,16 @@ def _sem_margem(img, folga=0.01):
     m = round(max(img.size) * folga)
     return img.crop((max(0, b[0] - m), max(0, b[1] - m), min(img.width, b[2] + m), min(img.height, b[3] + m)))
 
-def _por_imagem(ws, pil, faixa, centro=False):
+def _por_imagem(ws, pil, faixa, centro=False, caixa=None, jpeg=False):
     """Põe a imagem dentro da área mesclada `faixa` (ex.: S10:AJ34), mantendo a proporção, com 6 px de folga. `centro` (update 40 · Q10): centrada,
-    com a mesma margem dos dois lados (sem ele, presa no canto de cima, à esquerda: o Excel acha o desenho do fornecedor pela célula A37)."""
+    com a mesma margem dos dois lados (sem ele, presa no canto de cima, à esquerda: o Excel acha o desenho do fornecedor pela célula A37).
+    Update 43: `caixa` = (x, y, largura, altura) em px dentro da área, para pôr várias imagens nela; `jpeg` para foto (arquivo menor)."""
     from openpyxl.drawing.image import Image as XLImage
     from openpyxl.utils import range_boundaries, get_column_letter
     c1, r1, c2, r2 = range_boundaries(faixa)
-    W, H = _regiao_px(ws, faixa)
+    X, Y, W, H = caixa or (0, 0, *_regiao_px(ws, faixa))
     esc = min(W / pil.width, H / pil.height)
-    b = io.BytesIO(); pil.save(b, "PNG"); b.seek(0)
+    b = io.BytesIO(); pil.save(b, "JPEG", quality=90) if jpeg else pil.save(b, "PNG"); b.seek(0)
     xi = XLImage(b); xi.width, xi.height = int(pil.width * esc), int(pil.height * esc)
     from openpyxl.drawing.spreadsheet_drawing import TwoCellAnchor, AnchorMarker
     from openpyxl.utils.units import pixels_to_EMU
@@ -928,7 +929,7 @@ def _por_imagem(ws, pil, faixa, centro=False):
             pos -= p
         return ult - 1, px(ult)
     cpx, rpx = (lambda k: _px_coluna(ws, get_column_letter(k))), (lambda k: _px_linha(ws, k))
-    dx, dy = ((W - xi.width) / 2, (H - xi.height) / 2) if centro else (0, 0)
+    dx, dy = (X + (W - xi.width) / 2, Y + (H - xi.height) / 2) if centro else (X, Y)
     ci, cio = ponto(c1, c2, cpx, 6 + dx); ri, rio = ponto(r1, r2, rpx, 6 + dy)
     cf, cof = ponto(c1, c2, cpx, 6 + dx + xi.width); rf, rof = ponto(r1, r2, rpx, 6 + dy + xi.height)
     # update 22: presa nas células dos dois cantos (antes só no de cima): o Excel mantém a imagem dentro da área também ao imprimir o PDF

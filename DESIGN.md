@@ -595,7 +595,7 @@ Um cartão (`.psd-banc`): cabeçalho com o código, a descrição e os dados do 
   2 · desenho com o editor + família e lista de medidas (prato em destaque com brilho curto `.psd-pnova`; medidas acrescentadas em itálico, com «×»);
   3 · desenho grande com os números `.psd-pmk` (só o número vermelho com halo branco, como no documento; a medida atual tem contorno tracejado) e a faixa fixa embaixo `.psd-pfaixa`
   (número grande vermelho, nome, valor com «mm», «Tirar do desenho»); o redesenho não anima nem mexe na rolagem;
-  4 · fileira de fotos `.psd-ptira` (84×150, número no canto, arrastar ou setas do teclado), «Aba Damping force (opcional)» recolhida, e a **prévia da folha** `.psd-pfolha`
+  4 · fotos `.psd-ptira` (84×150, quebra linha, número no canto, girar e tirar em 32 px, arrastar ou setas do teclado), «Aba Damping force (opcional)» recolhida, e a **prévia da folha** `.psd-pfolha`
   (a peça principal: a folha A4 deitada se montando com cabeçalho, desenho numerado, tabela e fotos), os dois arquivos `.psd-pdoc`, o destino `.psd-pdest` (selo «pasta nova» âmbar
   ou «pasta do item» verde) e «Gerar projeto (xlsx e pdf)» largo. Gerado: links de download, «Abrir a pasta» e «Nova revisão».
 - **Editor do desenho** (`static/js/editor_desenho.js`, `PSD.editor`; Validação passo 1 nos dois desenhos e Projeto passo 2): recolhido em «Editar imagem»; aberto, a barra
@@ -611,15 +611,28 @@ Um cartão (`.psd-banc`): cabeçalho com o código, a descrição e os dados do 
   `#3F4757` (escuro `#262C3A`) com o desenho, Histórico à direita e barra de estado (dica, tamanho, posição, zoom). Só no computador (abaixo de 900 px avisa). Atalhos de teclado e espaço para mover.
 - **Validação**: o editor simples ganhou zoom na roda do mouse, «Ajustar» e «Tela cheia» (`.psd-edw:fullscreen`).
 - **Damping force** no passo 4 (`.psd-pdmp`): foto do ensaio à esquerda (180 px), à direita a tabela dos valores encontrados e «Como sai no documento» (`.psd-vdft`, preto no branco).
-  Na prévia da folha, a tabela fica no canto inferior direito da faixa das fotos (`.psd-pfolha .fo .fx .dmp`, 35%).
+  Na prévia da folha (update 43), a tabela fica no canto inferior direito do desenho (`.psd-pfolha .des .dmp`), a foto do ensaio em GENERAL NOTES (`.nt`) e as fotos em uma ou duas fileiras (`.fx`).
 - **Lista dos projetos** no molde da Validação (§6.4c): números `.psd-est` que filtram (Gerados verde, Rascunhos âmbar, DES sem projeto vermelho), barra padrão (`TW.pintarBarra`:
-  busca, Família, Origem, Situação, «Baixar Excel»), tabela com a etiqueta da ficha no código (`PSD.fcod`), REV, nome do documento, arquivos `.psd-vfile`; a linha inteira abre a bancada.
+  busca, Família, Origem, Situação, «Baixar Excel»), tabela com a etiqueta da ficha no código (`PSD.fcod`), REV, nome do documento, arquivos `.psd-vfile`; a linha inteira abre a ficha do projeto gerado ou a bancada do rascunho.
   Em «DES sem projeto» a tabela vira a dos itens sem projeto, com «Criar rascunho» na linha.
 - **Origem** (passo 1): lista `.psd-psel` com grupos «Do cross deste item» (marca · código), «Base» e «Outras marcas do cross», e os códigos do cross do item em chips `.psd-pcross`.
 - **Medidas** (passo 3, `.psd-pmed2`): desenho à esquerda (`.psd-pdw`: barra `.zbar` com −, zoom, +, «Ajustar», «Tela cheia»; área com zoom na roda no ponto do mouse e mover
   com espaço ou botão do meio; o número `.psd-pmk` mantém o tamanho na tela em qualquer zoom; dica da medida atual embaixo) e a lista fixa de 360 px à direita (`.psd-pml`:
   resumo e barra de progresso, «Reaproveitar», uma linha por medida com o número vermelho, o nome, o valor em mm, o ponto verde «no desenho» e «×» para tirar; a atual com
   fundo azul claro e filete). «Tela cheia» leva o desenho e a lista. Abaixo de 1024 px a lista desce. Sai a faixa presa embaixo e o «Ver todas as medidas».
+
+### 6.4r Ficha do projeto (update 43, /frontend-design; maquete `maquetes/update43_maquete.html` aprovada em 17/12/2026; `telas/ficha.js`, `.psd-fic` e `.fic-*` em marca.css)
+A página de leitura de um projeto PERFECT, só no app. Tem composição própria, a pedido do usuário: **uma página contínua**, sem cartões, sem KPIs e sem repetir a folha do Excel. Guarda do app o menu, a
+barra de cima, as cores da marca, a Barlow e os dois temas. Abre em `/desenhos?kind=projeto&ficha=<id>`, pela lista, pela bancada («Ver a ficha») e pelas revisões.
+- **Topo** `.fic-topo`: faixa azul-marinho com o código em 40 a 68 px, veículo, posição, referência e revisão; ações à direita (a principal em branco). É o único bloco escuro no tema claro.
+- **Amortecedor em escala** (o elemento da página): corpo, haste, rosca e prato desenhados com as medidas do projeto sobre uma régua em mm; a haste abre uma vez de LMIN a LMAX ao entrar (1,1 s) e depois
+  segue a barra. Suporte só no Estrutural, olhal no Convencional e no Semi-estrutural. Sem LMAX e LMIN, não aparece. Com `prefers-reduced-motion`, já nasce aberto.
+- **Medidas** `.fic-med`: o desenho em papel branco (também no escuro), sem a margem da folha, e a lista de 340 px ligados nos dois sentidos: apontar lê (os outros números esmaecem, leitura grande embaixo),
+  clicar aproxima 2,1×. O número escolhido ganha só um anel, para não cobrir a cota.
+- **Damping force** `.fic-dmp`: gráfico em SVG próprio, porque as duas curvas dividem o mesmo eixo de velocidade: Pf (`--chart-1`) acima do zero e Py (`--chart-2`) abaixo, rótulo na ponta, sem legenda separada. Faixa
+  aceita na cor da série a 14%; fornecedor em losango verde (dentro) ou vermelho (fora), sempre com a palavra na leitura. Mouse ou setas leem cada velocidade; a tabela ao lado acende a mesma linha.
+- **Fotos** `.fic-gal`: 212 px de altura, na proporção de cada uma; clicar amplia em tela cheia (`.fic-amp`), setas trocam, Esc fecha.
+- Sem dado, a parte some ou diz em uma frase o que falta. Abaixo de 1150 px o desenho fica em cima da lista (em duas colunas) e o gráfico em cima da tabela; até 767 px, uma coluna.
 
 ### 6.5 Retorno e estados
 - Carregando: `PSDTW.esqueleto(linhas, kpis)` no lugar do conteúdo (preferir a texto «Carregando…»); `carregando()` para blocos pequenos.

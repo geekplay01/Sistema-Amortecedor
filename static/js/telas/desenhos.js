@@ -14,6 +14,8 @@
   function desenhos() {
     const abrir = new URLSearchParams(location.search).get("open");          // lido antes de filtros() reescrever a URL
     const pid = +new URLSearchParams(location.search).get("p");          /* update 40: ?kind=projeto&p=<id> abre a bancada do Projeto PERFECT (projetos.js) */
+    const fid = +new URLSearchParams(location.search).get("ficha");          /* update 43: ?kind=projeto&ficha=<id> abre a ficha do projeto (ficha.js) */
+    if (fid && PSD.ficha) { root.innerHTML = `<div id="pj-b"></div>`; PSD.ficha($("#pj-b"), fid); return; }
     if (pid && PSD.projetos) { root.innerHTML = `<div id="pj-b"></div>`; PSD.projetos.bancada($("#pj-b"), pid); return; }
     const F = TW.filtros("desenhos", CHAVES); let pg = 1, t, st = null;
     const kind = () => F.get().kind === "projeto" ? "projeto" : "desenho";

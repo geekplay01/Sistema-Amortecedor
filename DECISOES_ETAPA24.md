@@ -1093,3 +1093,25 @@ Pedido: «nos itens em projetos deixe a forma de acessar de acordo com os modelo
 - [x] Maquete `maquetes/update42_maquete.html` (aprovada em 17/12, «Aprovar e construir»).
 - [x] Construído: `projetos.marcas`/`origens` (origem validada contra o cross), `listagem` com xlsx/pdf e fornecedor dos candidatos, `exporter._projetos` (`/api/export/projetos.xlsx`); `projetos.js`: lista no molde da Validação (filtros só na memória, porque a URL é de `desenhos.js`), origem em lista com grupos e chips do cross, passo 3 com `.psd-pmed2` (zoom guardado em `vz`, atualização no lugar). CSS `.psd-psel`, `.psd-pcross`, `.psd-pmed2`, `.psd-pdw` (`.zbar`: `.bar` é classe global), `.psd-pml`. Teste `test_origem_do_cross_e_excel_da_lista`. DESIGN §6.4q, REGRAS §19 (updates 41 e 42), `regras_telas.py`. Conferido na cópia (5055): lista, KPIs, Excel, criar rascunho, origem do cross, passo 3 (pôr número, Enter, zoom, mover, tirar), tema escuro.
 - [x] `tools/testes.py` completo (12/13; só `test_relatorio_curvas`, que já falhava e fica fora), graphify, commit «update 41 e 42» (17/12).
+
+## Update 43 (pedido de 17/12/2026; Q1–Q8 aceitas, «sim para todas»)
+Pedido: verificar o projeto do AMD0219 (ajustado à mão no G:, «COFAP … REV.00») e gerar da mesma forma; mais de 13 fotos; página nova, só no app, sem se basear no Excel nem no design atual, com a curva do damping force em gráfico.
+- Q1 documento como o do AMD0219: tabela do damping dentro do desenho, canto inferior direito, acima de «Notes» (V25:AD32); foto do ensaio na coluna da esquerda abaixo de GENERAL NOTES (A25:H37); fotos da amostra cada uma como imagem própria, mesma altura, na faixa toda.
+- Q2 sai a aba «Damping force» do xlsx e do PDF (1 página).
+- Q3 até 30 fotos: até 16 numa fileira; de 17 a 30, duas fileiras.
+- Q4 acertar os registros do AMD0219 para ficarem iguais ao G: (com backup antes): projeto 2 vira REV.00 com os arquivos ajustados; projeto 1 (PERFECT REV.00) e a entrada dele em Desenhos saem. A regra da revisão não muda.
+- Q5 página nova = ficha do projeto, só de leitura, aberta pela lista e pela bancada (a bancada continua sendo o lugar de editar): identidade e cross, desenho com as medidas ligadas à tabela, galeria, gráfico do damping, revisões e arquivos.
+- Q6 gráfico força (N) × velocidade (m/s), linhas Pf e Py nos 5 pontos, valores ao passar o mouse, tabela ao lado; faixa de tolerância quando a validação DES tiver o nominal com ±.
+- Q7 composição e linguagem próprias, mantendo menu, topo, cores da marca e tema escuro; regra nova no DESIGN.md.
+- Q8 maquete → construir → testes e documentos → commit «update 43».
+- [x] Maquete `maquetes/update43_maquete.html` (ficha, documento novo e fotos na bancada) aprovada em 17/12.
+- Correção da Q6: nenhuma validação guarda «±» (o app fica só com o nominal). A faixa é a regra de aprovação da família (`ap_damping`: 30/25/15/20/15 % nas 5 velocidades; Cartucho tem a própria) em volta do encontrado; com fornecedor na validação, os pontos dele entram em verde (dentro) ou vermelho (fora). Pf = extensão, acima do zero; Py = compressão, abaixo.
+- Na maquete, além do pedido: botão de girar a foto (no AMD0219 duas fotos foram viradas à mão no Excel); na lista, projeto gerado abre a ficha e rascunho abre a bancada.
+- Achado no AMD0219 (app e arquivo do G:): os números 5 a 7 e 9 a 21 do desenho não apontam a medida de mesmo número da tabela (ex.: o 5 está na cota 366,79, que é a linha 6, BODY DISTANCE), e SPRING SEAT DIAMETER está vazio, com 174,12 no desenho. Perguntado ao usuário se corrige (Q9).
+- [x] Documento (`_montar`): tabela, foto do ensaio e fotos soltas como na Q1; gerado pelo Excel com 13 e com 30 fotos, 1 página cada.
+- [x] Ficha (`telas/ficha.js`, `projetos.ficha`): conferida em claro, escuro, 1440 e 375 px, com projeto vazio e com fornecedor dentro e fora da faixa.
+- [x] Bancada: girar foto, até 30 fotos, prévia da folha igual ao documento (o tamanho dos textos agora acompanha a largura da folha; antes a tabela de medidas empurrava as fotos para fora); a lista abre a ficha do projeto gerado.
+- [x] Q4 aplicada no banco real em 17/12 15:58: projeto 2 = COFAP REV.00 com os arquivos do G: (Desenhos, arquivo 27); saíram o projeto 1 e os arquivos 25 e 26 de Desenhos. Cópia em `backups\antes_amd0219_20261217_155814` (.db e pasta).
+- [x] Q9 («sim», 17/12 16:05): AMD0219 REV.00 regravada no app, em Desenhos (arquivo 28) e no G:. Cada número foi para a cota da própria linha (os antigos pulavam SYSTEM e trocavam 7 e 8); SYSTEM ficou sem número, porque não tem cota; DUST COVER MATERIAL = 5, na peça Ø52,15; SPRING SEAT DIAMETER = 174,12.
+  As fotos são as 15 do arquivo ajustado à mão (8 não estavam no app), na mesma ordem, com as duas viradas, pelas originais da pasta do item. Cópia em `backups\antes_q9_amd0219_20261217_160504` (.db e pasta, com os dois arquivos ajustados à mão).
+  Feita por script, porque `gerar` exige número no desenho também para medida de texto (SYSTEM); essa regra não mudou.
