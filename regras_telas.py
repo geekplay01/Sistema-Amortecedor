@@ -98,14 +98,21 @@ def lista():
         ("desenhos", "Desenhos", [
             "Código e revisão pelo nome do arquivo (RED = redesenvolvimento, DES = desenvolvimento); os cadastros mostram a maior revisão; arquivo idêntico é ignorado.",
             "«Sem desenho» = produto do catálogo sem desenho técnico. «Sem projeto» = DESENVOLVIMENTO em andamento fora do catálogo (não bloqueado, sem ITEM RECEBIDO, sem cancelado) sem Projeto PERFECT.",
-            "<b>Projetos montados no app</b> (update 40, aba Projeto PERFECT): «Novo projeto» lista os itens DES em andamento (os sem projeto primeiro) e aceita outro código. Código com rascunho abre o rascunho; "
+            "<b>Projetos montados no app</b> (update 40, aba Projeto PERFECT; lista no molde da Validação no update 42): os números Gerados e Rascunhos filtram a tabela; «DES sem projeto» mostra os itens em "
+            "desenvolvimento sem projeto e clicar num cria o rascunho. Busca por código, nome ou referência, filtros Família, Origem e Situação e «Baixar Excel»; clicar na linha abre a bancada. "
+            "«Novo projeto» lista os itens DES em andamento (os sem projeto primeiro) e aceita outro código. Código com rascunho abre o rascunho; "
             "com projeto gerado, abre a próxima revisão. A bancada tem 4 passos e salva sozinha: <b>1 · Item e dados</b> (veículo, modelo, aplicação, descrição em inglês e anos vêm do Desenvolvimento em itálico azul; "
-            "peso, notas e System são digitados; Origem PERFECT ou OEM e o código de referência entram no nome); <b>2 · Desenho e família</b> (o desenho de referência, com «Editar imagem»; as medidas são as do F-008 "
-            "da família, na mesma ordem, e dá para acrescentar outras; «Com prato» só no Semi-estrutural); <b>3 · Medidas</b> (clique na cota para pôr o número da medida da faixa, digite o valor e Enter passa para a próxima; "
+            "peso, notas e System são digitados; a Origem (PERFECT, OEM ou uma marca do cross de amortecedor; as marcas do cross do item vêm primeiro e trazem o código) e o código de referência entram no nome); "
+            "<b>2 · Desenho e família</b> (o desenho de referência; «Abrir no editor» abre o editor de tela cheia, com seleção, pincel, balde, texto, formas, girar e virar; «Salvar e fechar» guarda o editado e o arquivo enviado fica; "
+            "«Voltar ao original» descarta a edição; as medidas são as do F-008 "
+            "da família, na mesma ordem, e dá para acrescentar outras; «Com prato» só no Semi-estrutural); <b>3 · Medidas</b> (o desenho à esquerda: roda do mouse = zoom, espaço ou botão do meio = mover, «Ajustar» e «Tela cheia»; "
+            "a lista das medidas à direita: clique numa linha para escolher a medida, clique na cota para pôr o número, digite o valor e Enter passa para a próxima sem número; «×» tira o número do desenho; "
             "arraste um número para mudar o lugar; «Reaproveitar posições» traz os números do último projeto da mesma família; com a leitura pelo Claude ligada, ele lê valores e lugares das linhas vazias); "
-            "<b>4 · Fotos e gerar</b> (até 13 fotos numa fileira, na mesma altura e sem cortar, na ordem em que você arrastar; aba «Damping force» só com Pf ou Py preenchido).",
+            "<b>4 · Fotos e gerar</b> (até 13 fotos numa fileira, na mesma altura e sem cortar, na ordem em que você arrastar; <b>Damping force</b>, opcional: a foto do ensaio e os valores encontrados Pf e Py. "
+            "Com valores, a tabela «Damping force in hydraulic» vai no canto inferior direito da faixa das fotos; a aba «Damping force» (foto e tabela) só existe com a foto ou os valores; ao gerar, valores e foto "
+            "vão para a validação DES em andamento só onde estiverem vazios).",
             "<b>Gerar projeto</b> preenche o modelo <code>bases_exemplo\\PROJETO</code> (título «PERFECT PRODUCT (DRAWING)», data do dia da geração, medidas, peso, notas, Reference/Code/System, o desenho com as edições "
-            "e os números em vermelho, sem forma, e as fotos centradas) e grava «PROJ - &lt;código&gt; - &lt;PERFECT|OEM&gt; - &lt;referência&gt; - REV.nn» em xlsx e pdf (pelo Excel do PC; sem ele, só o xlsx, com os números pintados). "
+            "e os números em vermelho, sem forma, e as fotos centradas) e grava «PROJ - &lt;código&gt; - &lt;origem&gt; - &lt;referência&gt; - REV.nn» em xlsx e pdf (pelo Excel do PC; sem ele, só o xlsx, com os números pintados). "
             "Os dois vão para «1 - Projetos e validacoes\\&lt;nº&gt;- &lt;código&gt;\\PROJETO» (a pasta do item ou do par LD/LE; sem ela, uma nova com o próximo número). O projeto entra aqui como o Projeto PERFECT vigente, na revisão dele, "
             "e vira o anexo PERFECT da validação DES em andamento do código (as fotos dela saem; a coluna PERFECT é preenchida só nas linhas vazias, pelo nome da medida). Validação concluída não muda. "
             "Projeto gerado não muda: «Nova revisão» abre a próxima REV com tudo do anterior. Rascunho pode ser excluído."]),
@@ -195,7 +202,7 @@ def lista():
             "Falta enviar o desenho do fornecedor do outro lado e concluir; o botão da mesma decisão fica em destaque. «Espelhar posições» vira os números se o desenho for espelhado.",
             "«Item com mola» (passo 2) acrescenta a medida LMAX2 logo abaixo do LMAX; «Com prato» (só Semi-estrutural) acrescenta SPRING SEAT LENGTH e SPRING SEAT DIAMETER logo depois do Body Length. "
             "No F-008, o projeto (ou as fotos) fica centrado no espaço, no maior tamanho que cabe, e os números das medidas são só o número vermelho em negrito, sem forma. «Sobrepor» mostra os dois desenhos juntos (PERFECT vermelho, fornecedor azul, coincidência escura); com "
-            "2 ou mais linhas marcadas nos dois desenhos, alinha sozinho; arraste para mover o desenho do fornecedor e use a roda do mouse para mudar o tamanho dele. Damping: Enter passa para o valor ao lado; colar vários números preenche a linha.",
+            "2 ou mais linhas marcadas nos dois desenhos, alinha sozinho; arraste para mover o desenho do fornecedor e use a roda do mouse para mudar o tamanho dele. No passo 1, cada desenho tem zoom na roda do mouse (arraste com espaço ou botão do meio), «Ajustar» e «Tela cheia» (update 41). Damping: Enter passa para o valor ao lado; colar vários números preenche a linha.",
             "Leitura pelo Claude: desligada por padrão (Configurações › Regras de negócio). Ligada, o Claude (Opus 5.5, pela API, com a chave ANTHROPIC_API_KEY do ~/.perfect_shock_data/.env) "
             "lê os dois desenhos e preenche valor, tolerância e lugar de cada cota; não aprova nada. As imagens dos desenhos saem do PC para a API da Anthropic.",
             "<b>Ap</b> (A/R) é a fórmula do modelo: tolerância «OK» aprova e «N» reprova; roscas (M…), ângulos e textos comparam como texto; números aprovam dentro da tolerância "

@@ -642,6 +642,12 @@ def api_proj_desenho(pid): return jsonify(projetos.desenho(pid, _arq_enviado("Es
 @app.post("/api/projetos/<int:pid>/foto")
 @_val
 def api_proj_foto(pid): return jsonify(projetos.foto(pid, _arq_enviado("Escolha a foto.")))
+@app.post("/api/projetos/<int:pid>/desenho-editado")          # update 41 · Q3: o PNG do editor de tela cheia
+@_val
+def api_proj_editado(pid): return jsonify(projetos.editado(pid, _arq_enviado("O editor não mandou a imagem.")))
+@app.post("/api/projetos/<int:pid>/foto-damping")          # update 41 · Q6: a foto do ensaio de damping force
+@_val
+def api_proj_foto_damping(pid): return jsonify(projetos.foto_damping(pid, _arq_enviado("Escolha a foto do damping force.")))
 @app.get("/api/projetos/<int:pid>/img/<nome>.png")
 def api_proj_img(pid, nome):
     tela = request.args.get("tela") == "1"; f = projetos.imagem(pid, nome, tela)

@@ -1,7 +1,9 @@
 """Update 40: Projeto PERFECT (Desenhos › Projeto PERFECT). Bancada em 4 passos: item e dados → desenho e família (com o editor do desenho) → medidas no
 desenho (números vermelhos, sem forma) → fotos da amostra e gerar. Gera o xlsx do modelo «PROJECT - PERFECT CODE - PERFECT - REV.01» (bases_exemplo\\PROJETO)
 e o pdf pelo Excel do PC, na pasta PROJETO do item no G:, entra em Desenhos como o Projeto PERFECT vigente e vira o anexo PERFECT da validação DES em andamento.
-Medidas = a lista do F-008 da família (validacao.familias), na mesma ordem; Semi-estrutural pode ter prato. Regras: REGRAS_DE_NEGOCIO.md §19."""
+Medidas = a lista do F-008 da família (validacao.familias), na mesma ordem; Semi-estrutural pode ter prato. Update 41: o editor de tela cheia salva o desenho
+editado como PNG (o enviado fica guardado) e o damping force (foto do ensaio e valores encontrados) vai para a faixa das fotos, a aba «Damping force» e a
+validação DES em andamento. Regras: REGRAS_DE_NEGOCIO.md §19."""
 import datetime, glob, io, json, os, re, shutil, subprocess, uuid
 import database as db
 import validacao as val
@@ -11,11 +13,12 @@ DIR = os.path.join(db.DATA_DIR, "projetos")          # ao lado do banco (cópia 
 MODELOS = os.path.join(db.BASE, "bases_exemplo", "PROJETO")
 MAX_FOTOS = 13          # Q14: numa fileira só
 NMED = 35               # linhas 4 a 38 da tabela «Technical Information» do modelo
-ORIGENS = ("PERFECT", "OEM")
+ORIGENS = ("PERFECT", "OEM")          # update 42 · Q2: mais as marcas do cross (origens())
 STATUS = {"rascunho": "Rascunho", "gerado": "Gerado"}
 RESPONSAVEL = "ITALO CUELLAS"
 SISTEMAS = ("GAS", "OIL")
 REGIAO_DESENHO, REGIAO_FOTOS = "I3:AD34", "A41:AK57"
+REGIAO_DAMPING = "A1:Q30"          # update 41 · Q8: a área da aba «Damping force» (foto e tabela lado a lado)
 
 def _agora(): return datetime.datetime.now().isoformat(timespec="seconds")
 def _pasta(pid): p = os.path.join(DIR, str(int(pid))); os.makedirs(p, exist_ok=True); return p
@@ -82,6 +85,22 @@ def _gravar(pid, **campos):
 def _so_rascunho(p):
     if p["status"] != "rascunho": raise ValueError("Este projeto já foi gerado. Para mudar, abra uma nova revisão.")
 
+def marcas():
+    """Update 42 · Q2: as marcas do cross de amortecedor (CrossCatalogo e servidor), com o nome único de concorrentes.nome; sem PERFECT e OEM."""
+    import concorrentes as K
+    rows = q("SELECT DISTINCT k.brand b FROM codes k JOIN sources s ON s.id=k.source_id WHERE s.name=? AND k.code_type='concorrente'", (K.CROSS_SRC,))
+    if K.available(): rows += q("SELECT DISTINCT competitor b FROM concorrentes WHERE is_oem=0")
+    return sorted({n for n in (K.nome(r["b"]) for r in rows) if n and n not in ORIGENS})
+
+def origens(code):
+    """{base, item: [{marca, codigo}] (o cross deste item, OEM incluído), marcas: as outras do cross}."""
+    import concorrentes as K
+    c = K.para_item((code or "").upper()); item = []
+    for x in c.get("concorrentes", []) + c.get("oem", []):
+        m = "OEM" if x in c.get("oem", []) else K.nome(x["marca"])
+        if m and m != "PERFECT" and x.get("codigo") and (m, x["codigo"]) not in {(i["marca"], i["codigo"]) for i in item}: item.append({"marca": m, "codigo": str(x["codigo"]).strip().upper()})
+    return {"base": list(ORIGENS), "item": item, "marcas": marcas()}
+
 def proxima_rev(code, sem_id=None):
     """Q5: a próxima revisão do projeto do código: uma acima da maior entre os projetos daqui e os Projetos PERFECT de Desenhos (00 no primeiro)."""
     import drawings
@@ -90,9 +109,9 @@ def proxima_rev(code, sem_id=None):
     return max(revs) + 1 if revs else 0
 
 def nome(p):
-    """Q5: «PROJ - <código> - <PERFECT|OEM> - <código de referência> - REV.nn» (sem referência, esse trecho sai)."""
+    """Q5: «PROJ - <código> - <origem> - <código de referência> - REV.nn» (sem referência, esse trecho sai); origem = PERFECT, OEM ou marca do cross."""
     ref = val._seguro(p.get("referencia"))
-    return f"PROJ - {val._seguro(p['code'])} - {p.get('origem') or 'PERFECT'}{' - ' + ref if ref else ''} - REV.{int(p.get('revisao') or 0):02d}"
+    return f"PROJ - {val._seguro(p['code'])} - {val._seguro(p.get('origem')) or 'PERFECT'}{' - ' + ref if ref else ''} - REV.{int(p.get('revisao') or 0):02d}"
 
 def criar(code, by=None):
     """Q12/Q13: abre o rascunho do código (se houver); com um projeto já gerado, a próxima revisão; senão, um projeto novo com o cabeçalho do Desenvolvimento."""
@@ -134,7 +153,7 @@ def excluir(pid):
 # ---------------- leitura para a tela ----------------
 def _versoes(pid):
     out = {}
-    for k in ("desenho", "desenho_limpo"):
+    for k in ("desenho", "desenho_limpo", "desenho_editado", "foto_damping"):
         f = _arquivo(pid, k + ".png"); out[k] = int(os.path.getmtime(f) * 1000) if f else 0
     return out
 
@@ -149,7 +168,7 @@ def obter(pid):
     p = _row(pid); d = p["dados"]
     p["nome"] = nome(p); p["status_label"] = STATUS.get(p["status"], p["status"]); p["familias"] = val.familias()
     p["img_ver"] = _versoes(pid); p["imagens"] = {k: bool(v) for k, v in p["img_ver"].items()}
-    p["ia"] = val.ia_disponivel(); p["max_fotos"] = MAX_FOTOS; p["origens"] = list(ORIGENS); p["fam_prato"] = val.FAM_PRATO
+    p["ia"] = val.ia_disponivel(); p["max_fotos"] = MAX_FOTOS; p["origens"] = origens(p["code"]); p["fam_prato"] = val.FAM_PRATO
     p["destino"] = destino(p) if p["status"] == "rascunho" else d.get("pasta_g")
     p["validacao"] = d.get("validacao") or _validacao_des(p["code"])
     p["reaproveitar"] = None
@@ -167,14 +186,14 @@ def _validacao_des(code):
 def listagem():
     """A aba Projeto PERFECT: os projetos (rascunhos e gerados), os números do topo e os itens DES em andamento para o «Novo projeto» (sem projeto primeiro)."""
     import drawings, rules, kinds
-    rows = q("SELECT id, code, revisao, origem, referencia, family, status, updated_at, gerado_em, dados FROM projetos ORDER BY updated_at DESC, id DESC")
+    rows = q("SELECT id, code, revisao, origem, referencia, family, status, updated_at, gerado_em, xlsx, pdf, dados FROM projetos ORDER BY updated_at DESC, id DESC")
     out = []
     for r in rows:
         d = json.loads(r.pop("dados") or "{}"); ls = d.get("linhas") or []
         r.update(nome=nome(r), medidas=len(ls), com_valor=sum(1 for l in ls if str(l.get("valor") or "").strip()), no_desenho=sum(1 for l in ls if l.get("pos")),
                  fotos=len(d.get("fotos") or []), status_label=STATUS.get(r["status"], r["status"]))
         out.append(r)
-    des = q(f"""SELECT r.code, MAX(r.description) description, MAX(r.make) make, MAX(r.vehicle) vehicle FROM rd_projects r WHERE r.suggestion=? AND {rules.desc_sql('r.description')}
+    des = q(f"""SELECT r.code, MAX(r.description) description, MAX(r.make) make, MAX(r.vehicle) vehicle, MAX(r.supplier) supplier FROM rd_projects r WHERE r.suggestion=? AND {rules.desc_sql('r.description')}
                 GROUP BY r.code HAVING MAX(upper(coalesce(r.status,''))='ITEM RECEBIDO')=0 AND MAX(upper(coalesce(r.status,'')) LIKE 'CANCEL%')=0""", (kinds.DES,))
     com = {drawings._key(r["code"]) for r in q("SELECT DISTINCT l.code FROM drawing_links l JOIN drawing_files f ON f.id=l.file_id WHERE coalesce(f.kind,'desenho')='projeto'")}
     com |= {drawings._key(r["code"]) for r in out}
@@ -189,8 +208,9 @@ def _txt(x, n=120): return str(x if x is not None else "").strip()[:n]
 def salvar(pid, patch, por=None):
     p = _row(pid); _so_rascunho(p); d = p["dados"]; campos = {}
     if "origem" in patch:
-        o = _txt(patch["origem"]).upper()
-        if o not in ORIGENS: raise ValueError("Origem é PERFECT ou OEM.")
+        import concorrentes as K
+        o = _txt(patch["origem"]).upper(); o = o if o in ORIGENS else K.nome(o)
+        if o not in ORIGENS and o not in marcas() and o not in {x["marca"] for x in origens(p["code"])["item"]}: raise ValueError("Origem é PERFECT, OEM ou uma marca do cross.")
         campos["origem"] = o
     if "referencia" in patch: campos["referencia"] = _txt(patch["referencia"], 60).upper() or None
     if "revisao" in patch:
@@ -228,11 +248,19 @@ def salvar(pid, patch, por=None):
         f = _fonte_posicoes({**p, "family": fam})
         for l in d["linhas"]:
             if f and not l.get("pos") and (l.get("nome") or "").upper() in f["pos"]: l["pos"] = f["pos"][l["nome"].upper()]
-    if "edicoes" in patch:          # Q18: o editor do desenho
+    if patch.get("original"):          # update 41 · Q3: «Voltar ao original» descarta o desenho editado (o arquivo enviado nunca muda)
+        for nm in ("desenho_editado.png", "desenho_editado_tela.jpg", "desenho_limpo.png", "desenho_limpo_tela.jpg"):
+            try: os.remove(os.path.join(DIR, str(int(pid)), nm))
+            except OSError: pass
+        d["edicoes"] = []
+    if "foto_damping" in patch and not patch["foto_damping"]:          # update 41 · Q6: tirar a foto do ensaio
+        for x in glob.glob(os.path.join(DIR, str(int(pid)), "foto_damping*")): os.remove(x)
+    if "edicoes" in patch:          # update 40 · Q18 (projetos antigos; o editor do update 41 manda o PNG editado)
         if not _arquivo(pid, "desenho.png"): raise ValueError("Envie primeiro o desenho.")
         d["edicoes"] = val.ops_edicao(patch["edicoes"]); _aplicar_edicoes(pid, d["edicoes"])
     if isinstance(patch.get("damping"), dict):          # Q7: aba «Damping force», só com Pf / Py digitados
-        dm = patch["damping"]; d["damping"] = {g: ([_txt(x, 12) for x in (dm.get(g) or [])][:5] + [""] * 5)[:5] for g in ("pf", "py")}
+        nominal = lambda x: _txt(str(x or "").split("±")[0], 12)          # como na Validação: «1155±365» → 1155
+        dm = patch["damping"]; d["damping"] = {g: ([nominal(x) for x in (dm.get(g) or [])][:5] + [""] * 5)[:5] for g in ("pf", "py")}
     if isinstance(patch.get("fotos"), list):          # Q14: ordem (arrastando) e fotos tiradas
         ant = {f["n"]: f for f in d["fotos"]}; novas = []
         for x in patch["fotos"]:
@@ -256,7 +284,46 @@ def _aplicar_edicoes(pid, ops):
     with Image.open(base) as im: img = im.convert("RGB"); img.load()
     val.editar(img, ops).save(dst, optimize=True)
 
-def _img_desenho(pid): return _arquivo(pid, "desenho_limpo.png") or _arquivo(pid, "desenho.png")
+def _img_desenho(pid): return _arquivo(pid, "desenho_editado.png") or _arquivo(pid, "desenho_limpo.png") or _arquivo(pid, "desenho.png")
+
+MAX_LADO = 8000          # px: o PNG editado que o editor manda (o desenho enviado vira 2400 px)
+def editado(pid, storage):
+    """Update 41 · Q3: o editor de tela cheia salva o desenho inteiro como PNG (desenho_editado.png); o arquivo enviado fica guardado (desenho.png) e
+    «Voltar ao original» descarta o editado. Reabrir edita a versão salva."""
+    from PIL import Image
+    p = _row(pid); _so_rascunho(p)
+    if not _arquivo(pid, "desenho.png"): raise ValueError("Envie primeiro o desenho.")
+    pasta = _pasta(pid); tmp = os.path.join(pasta, "desenho_editado_envio.png"); storage.save(tmp)
+    try:
+        with Image.open(tmp) as im:
+            if max(im.size) > MAX_LADO: raise ValueError(f"A imagem editada passa de {MAX_LADO} px.")
+            img = im.convert("RGB"); img.load()
+    except ValueError: raise
+    except Exception as e: raise ValueError(f"Não foi possível ler a imagem editada ({e}).")
+    finally:
+        try: os.remove(tmp)
+        except OSError: pass
+    img.save(os.path.join(pasta, "desenho_editado.png"), optimize=True)
+    for nm in ("desenho_limpo.png", "desenho_limpo_tela.jpg"):
+        try: os.remove(os.path.join(pasta, nm))
+        except OSError: pass
+    p["dados"]["edicoes"] = []; _gravar(pid, dados=p["dados"])
+    return obter(pid)
+
+def foto_damping(pid, storage):
+    """Update 41 · Q6: a foto do ensaio de damping force (uma; a nova troca a anterior), em foto_damping.png."""
+    p = _row(pid); _so_rascunho(p)
+    nm = os.path.basename((storage.filename or "foto.png").replace("\\", "/")); ext = os.path.splitext(nm)[1].lower() or ".png"
+    if ext not in (".png", ".jpg", ".jpeg", ".bmp", ".webp"): raise ValueError("Envie a foto em PNG ou JPG.")
+    pasta = _pasta(pid); tmp = os.path.join(pasta, f"foto_damping_envio{ext}"); storage.save(tmp)
+    try: img = val._png_de(tmp, ext)
+    except Exception as e: raise ValueError(f"Não foi possível abrir a foto ({e}).")
+    finally:
+        try: os.remove(tmp)
+        except OSError: pass
+    for x in glob.glob(os.path.join(pasta, "foto_damping*")): os.remove(x)
+    img.save(os.path.join(pasta, "foto_damping.png"), optimize=True); _gravar(pid)
+    return obter(pid)
 
 def desenho(pid, storage):
     """O desenho de referência (PDF, PNG ou JPG): a 1ª página vira desenho.png (2400 px). Desenho novo: as edições do anterior saem."""
@@ -290,7 +357,7 @@ def foto(pid, storage):
 
 def imagem(pid, nm, tela=False):
     """PNG cheio ou, com `tela`, o JPEG leve (1600 px) refeito quando o PNG muda."""
-    if nm not in ("desenho", "desenho_limpo") and not re.fullmatch(r"foto_\d+", nm): return None
+    if nm not in ("desenho", "desenho_limpo", "desenho_editado", "foto_damping") and not re.fullmatch(r"foto_\d+", nm): return None
     f = _arquivo(pid, nm + ".png")
     if not f or not tela: return f
     t = os.path.join(os.path.dirname(f), nm + "_tela.jpg")
@@ -353,6 +420,22 @@ def _tira_fotos(fotos, W, H):
         w2 = max(1, round(w * e)); tela.paste(im.resize((w2, max(1, round(h2))), Image.LANCZOS), (round(x), round((H - h2) / 2))); x += w2 + gap * e
     return tela
 
+def _faixa(fotos, tab, W, H):
+    """Update 41 · Q7: a faixa REFERENCE SAMPLE. Sem a tabela do damping, as fotos na faixa toda; com ela, as fotos à esquerda e a tabela
+    «Damping force in hydraulic» no canto inferior direito, em 35 % da largura."""
+    from PIL import Image
+    if tab is None: return _tira_fotos(fotos, W, H)
+    k = 2400 / max(W, 1); W2, H2 = round(W * k), round(H * k); tela = Image.new("RGB", (W2, H2), "white")
+    m = round(W2 * 0.008); tw = round(W2 * 0.35) - m
+    e = min(tw / tab.width, (H2 - 2 * m) / tab.height); t = tab.resize((max(1, round(tab.width * e)), max(1, round(tab.height * e))), Image.LANCZOS)
+    tela.paste(t, (W2 - m - t.width, H2 - m - t.height))
+    if fotos:
+        wl = W2 - tw - 2 * m
+        tela.paste(_tira_fotos(fotos, wl, H2).resize((wl, H2), Image.LANCZOS), (0, 0))
+    return tela
+
+def _tem_damping(dm): return any(str(x or "").strip() for g in ("pf", "py") for x in dm[g])
+
 def _num_excel(s):
     s = str(s if s is not None else "").strip()
     if not s: return None
@@ -363,7 +446,7 @@ def _montar(p, xlsx, pintar=False):
     """Preenche o modelo: cabeçalho (data fixa da geração, Q4), título corrigido (Q16), tabela de medidas, peso, notas e referência, o desenho (editado) e as fotos;
     a aba «Damping force» só com Pf/Py digitados (Q7). `pintar` (sem Excel): os números vão pintados no desenho; senão, o Excel põe caixas de texto por cima."""
     import openpyxl
-    from openpyxl.styles import Alignment, Border, Font, Side
+    from openpyxl.styles import Alignment, Font
     from PIL import Image
     mod = modelo()
     if not mod: raise ValueError("Modelo do projeto não encontrado em bases_exemplo\\PROJETO.")
@@ -395,20 +478,16 @@ def _montar(p, xlsx, pintar=False):
         fp = _arquivo(p["id"], f"foto_{f['n']}.png")
         if fp:
             with Image.open(fp) as im: x = im.convert("RGB"); x.load(); fotos.append(x)
-    if fotos: val._por_imagem(ws, _tira_fotos(fotos, *val._regiao_px(ws, REGIAO_FOTOS)), REGIAO_FOTOS, centro=True)
-    dm = d["damping"]
-    if any(str(x or "").strip() for g in ("pf", "py") for x in dm[g]):
-        dw = wb.create_sheet("Damping force", 1); fino = Side(style="thin"); bx = Border(left=fino, right=fino, top=fino, bottom=fino)
-        dw["B2"] = "DAMPING FORCE IN HYDRAULIC"; dw["B2"].font = Font(bold=True, size=14); dw.merge_cells("B2:G2"); dw["B2"].alignment = Alignment(horizontal="center")
-        lin = [("V (m/s)", val.VELOCIDADES), ("Pf (N)", [_num_excel(x) for x in dm["pf"]]), ("Py (N)", [_num_excel(x) for x in dm["py"]])]
-        for k, (rot, vals) in enumerate(lin):
-            dw.cell(4 + k, 2, rot).font = Font(bold=True)
-            for j, v in enumerate(vals): dw.cell(4 + k, 3 + j, v)
-        dw["B8"] = "System"; dw["C8"] = c.get("sistema") or ""; dw["B8"].font = Font(bold=True)
-        for row in dw.iter_rows(min_row=4, max_row=6, min_col=2, max_col=7):
-            for x in row: x.border = bx; x.alignment = Alignment(horizontal="center")
-        dw.column_dimensions["B"].width = 14
-        dw.page_setup.orientation = "landscape"
+    dm = d["damping"]; tab = val._tabela_damping(dm) if _tem_damping(dm) else None
+    if fotos or tab: val._por_imagem(ws, _faixa(fotos, tab, *val._regiao_px(ws, REGIAO_FOTOS)), REGIAO_FOTOS, centro=True)
+    fd = _arquivo(p["id"], "foto_damping.png"); ifd = None
+    if fd:
+        with Image.open(fd) as im: ifd = im.convert("RGB"); ifd.load()
+    if ifd or tab:          # update 41 · Q8: a aba «Damping force» como a do F-008 da DES: a foto do ensaio à esquerda e a tabela à direita
+        dw = wb.create_sheet("Damping force", 1); dw.sheet_view.showGridLines = False
+        dw.page_setup.orientation = "landscape"; dw.page_setup.fitToWidth = dw.page_setup.fitToHeight = 1; dw.sheet_properties.pageSetUpPr.fitToPage = True
+        dw.print_area = REGIAO_DAMPING
+        val._por_imagem(dw, val._lado_a_lado(ifd, tab, *val._regiao_px(dw, REGIAO_DAMPING)) if ifd and tab else ifd or tab, REGIAO_DAMPING, centro=True)
     wb.save(xlsx)
     return caixas
 
@@ -525,8 +604,14 @@ def _ligar_validacao(p, pdf):
     for l in d["linhas"]:
         a = por.get((l.get("nome") or "").upper())
         if a and not str(l.get("p") or "").strip(): l["p"] = a["valor"]; l["fonte_p"] = f"projeto REV.{int(p.get('revisao') or 0):02d}"; n += 1
+    dm = d.setdefault("damping", val._damping_vazio()); pdm = p["dados"].get("damping") or {}; nd = 0          # update 41 · Q9: o damping encontrado, só onde está vazio
+    for g in ("pf", "py"):
+        for j, x in enumerate((pdm.get(g) or [])[:5]):
+            if str(x or "").strip() and not str(dm["p"][g][j] or "").strip(): dm["p"][g][j] = x; nd += 1
+    fd = _arquivo(p["id"], "foto_damping.png"); foto = bool(fd and not val._arquivo(v["id"], "foto_damping.png"))
+    if foto: shutil.copy2(fd, os.path.join(pasta, "foto_damping.png"))
     val._gravar(v["id"], dados=d, perfect_name=nome(p) + (".pdf" if pdf else ".png"))
-    return {"id": v["id"], "revisao": v.get("revisao"), "valores": n}
+    return {"id": v["id"], "revisao": v.get("revisao"), "valores": n, "damping": nd, "foto_damping": foto}
 
 def arquivo(pid, tipo):
     p = _row(pid); nm = p.get("xlsx" if tipo == "xlsx" else "pdf")

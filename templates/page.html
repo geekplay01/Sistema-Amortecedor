@@ -58,7 +58,8 @@
     <script src="{{ url_for('static', filename='js/pages_exec.js') }}"></script>
     <script src="{{ url_for('static', filename='js/pages_new.js') }}"></script>
     <script src="{{ url_for('static', filename='js/core.js') }}"></script>
-    <script src="{{ url_for('static', filename='js/editor_desenho.js') }}"></script>{# update 40: editor do desenho (Validação e Projetos) #}
+    <script src="{{ url_for('static', filename='js/editor_desenho.js') }}"></script>{# update 40: editor simples do desenho (Validação) #}
+    <script src="{{ url_for('static', filename='js/editor_pintura.js') }}"></script>{# update 41: editor do desenho em tela cheia (Projeto PERFECT) #}
     {% if cur[0] in ('aplicacoes', 'item') %}<script src="{{ url_for('static', filename='vendor/gsap/gsap.min.js') }}"></script>{# update 30: GSAP 3.15.1 (licença padrão GSAP, gratuita), animação do Raio-X #}
     <script src="{{ url_for('static', filename='js/posicao3d.js') }}"></script>{% endif %}
     {% if cur[0] in ('garantia', 'vendas') %}<script src="{{ url_for('static', filename='js/brasil_uf.js') }}"></script>{# contorno dos estados (IBGE) para os mapas da Garantia e de Vendas #}{% endif %}

@@ -604,6 +604,23 @@ Um cartão (`.psd-banc`): cabeçalho com o código, a descrição e os dados do 
 - **Números das medidas no F-008 e no projeto**: só o número vermelho em negrito, sem caixa e sem borda (substitui a caixa branca com borda vermelha).
 - Movimento: entrada curta dos passos (`.psd-pentra`, 0,2 s) e do número posto (`psd-ppop`); `prefers-reduced-motion` desliga tudo.
 
+### 6.4q Editor de tela cheia, damping force, lista e medidas do Projeto (updates 41 e 42; maquetes `maquetes/update41_maquete.html` e `maquetes/update42_maquete.html` aprovadas em 17/12/2026)
+- **Editor de tela cheia** (`static/js/editor_pintura.js`, `PSD.pintura.abrir`; só no Projeto passo 2, botão «Abrir no editor»; substitui o `PSD.editor` lá): camada `.psd-pnt` por cima do app (z 80),
+  no arranjo do Paint.NET: barra de cima `.psd-pnt-t1` (desfazer/refazer, girar 90°, virar, recortar à seleção, «Voltar ao original», ajustar, tela cheia, «Cancelar», «Salvar e fechar»),
+  barra de opções da ferramenta `.psd-pnt-t2`, coluna de ferramentas e cores à esquerda (cor principal e secundária, troca, paleta de 24 e «Outra cor»), área cinza-azulada
+  `#3F4757` (escuro `#262C3A`) com o desenho, Histórico à direita e barra de estado (dica, tamanho, posição, zoom). Só no computador (abaixo de 900 px avisa). Atalhos de teclado e espaço para mover.
+- **Validação**: o editor simples ganhou zoom na roda do mouse, «Ajustar» e «Tela cheia» (`.psd-edw:fullscreen`).
+- **Damping force** no passo 4 (`.psd-pdmp`): foto do ensaio à esquerda (180 px), à direita a tabela dos valores encontrados e «Como sai no documento» (`.psd-vdft`, preto no branco).
+  Na prévia da folha, a tabela fica no canto inferior direito da faixa das fotos (`.psd-pfolha .fo .fx .dmp`, 35%).
+- **Lista dos projetos** no molde da Validação (§6.4c): números `.psd-est` que filtram (Gerados verde, Rascunhos âmbar, DES sem projeto vermelho), barra padrão (`TW.pintarBarra`:
+  busca, Família, Origem, Situação, «Baixar Excel»), tabela com a etiqueta da ficha no código (`PSD.fcod`), REV, nome do documento, arquivos `.psd-vfile`; a linha inteira abre a bancada.
+  Em «DES sem projeto» a tabela vira a dos itens sem projeto, com «Criar rascunho» na linha.
+- **Origem** (passo 1): lista `.psd-psel` com grupos «Do cross deste item» (marca · código), «Base» e «Outras marcas do cross», e os códigos do cross do item em chips `.psd-pcross`.
+- **Medidas** (passo 3, `.psd-pmed2`): desenho à esquerda (`.psd-pdw`: barra `.zbar` com −, zoom, +, «Ajustar», «Tela cheia»; área com zoom na roda no ponto do mouse e mover
+  com espaço ou botão do meio; o número `.psd-pmk` mantém o tamanho na tela em qualquer zoom; dica da medida atual embaixo) e a lista fixa de 360 px à direita (`.psd-pml`:
+  resumo e barra de progresso, «Reaproveitar», uma linha por medida com o número vermelho, o nome, o valor em mm, o ponto verde «no desenho» e «×» para tirar; a atual com
+  fundo azul claro e filete). «Tela cheia» leva o desenho e a lista. Abaixo de 1024 px a lista desce. Sai a faixa presa embaixo e o «Ver todas as medidas».
+
 ### 6.5 Retorno e estados
 - Carregando: `PSDTW.esqueleto(linhas, kpis)` no lugar do conteúdo (preferir a texto «Carregando…»); `carregando()` para blocos pequenos.
 - Vazio: `PSDTW.empty(texto)` — frase curta com o que fazer.

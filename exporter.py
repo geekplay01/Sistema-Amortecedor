@@ -440,6 +440,19 @@ BUILD["acompanhamento-envios"] = _acompanhamento
 LABELS["acompanhamento-envios"] = "Acompanhamento dos envios"; FLABEL.update({"situacao": FLABEL.get("situacao", "Situação"), "lote": "Lote", "atrasado": "Passaram da meta", "fornecedor": FLABEL.get("fornecedor", "Fornecedor")})
 FVALUE.setdefault("situacao", {}).update({"fob": "Aguardando FOB", "desenho": "Aguardando desenho", "completo": "Retorno completo"})
 FVALUE.setdefault("atrasado", {})["1"] = "Sim"
+def _projetos(a):
+    """Desenhos › Projeto PERFECT (update 42 · Q1): os projetos com os filtros da lista (busca, família, origem, situação)."""
+    import projetos
+    t = (a.get("q") or "").upper().split()
+    ls = [r for r in projetos.listagem()["projetos"] if (not a.get("family") or r["family"] == a["family"]) and (not a.get("origem") or r["origem"] == a["origem"])
+          and (not a.get("status") or r["status"] == a["status"]) and all(w in f"{r['code']} {r['nome']} {r['referencia'] or ''}".upper() for w in t)]
+    return [("Projetos", ["Código", "Revisão", "Nome do documento", "Família", "Origem", "Referência", "Medidas", "No desenho", "Com valor", "Fotos", "Situação", "Atualizado", "Gerado em"],
+             [[r["code"], f"{int(r['revisao'] or 0):02d}", r["nome"], (r["family"] or "").capitalize(), r["origem"], r["referencia"] or "", r["medidas"], r["no_desenho"], r["com_valor"], r["fotos"],
+               r["status_label"], (r["updated_at"] or "")[:16].replace("T", " "), (r["gerado_em"] or "")[:16].replace("T", " ")] for r in ls],
+             [14, 8, 50, 16, 12, 16, 9, 10, 10, 7, 11, 16, 16])], len(ls)
+BUILD["projetos"] = _projetos
+LABELS["projetos"] = "Projeto PERFECT"
+FVALUE.setdefault("status", {}).update({"rascunho": "Rascunho", "gerado": "Gerado"})
 from queries import q1
 
 def build(name, args, usuario=None):

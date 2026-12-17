@@ -2,6 +2,8 @@
    Fica recolhido em «Editar imagem». Ferramentas: seleção (apagar ou manter só a área), pincel, linha (Shift = reta), retângulo, texto e borracha (pinta de
    branco); três cores e três espessuras (também o tamanho do texto), lembradas. As edições ficam à parte, por cima do desenho: o original não muda.
    Ctrl+Z / Ctrl+Y sem limite na sessão; «Voltar ao original» tira todas. O servidor junta desenho e edições (validacao.editar) com as mesmas contas.
+   Update 41 · Q1: roda do mouse = zoom no ponto do cursor (vale também só para ver); com zoom, arrastar (ou espaço/botão do meio, editando) move a vista;
+   «Ajustar» volta ao desenho inteiro e «Tela cheia» põe o quadro (com a barra) na tela toda. O Projeto PERFECT usa o editor de tela cheia (editor_pintura.js).
    Uso: PSD.editor.html(id, {extra, ro, n}) e, depois de pôr na tela, PSD.editor.ligar(el, id, {src, ops, salvar(ops), ro}). */
 (function () {
   const ico = (n, c) => window.PSDTW.ico(n, c);
@@ -20,7 +22,7 @@
     const bt = (attr, v, atual, conteudo, tit) => `<button type="button" class="psd-edtl" ${attr}="${v}" aria-pressed="${v === atual}" title="${tit}" aria-label="${tit}">${conteudo}</button>`;
     return `<div class="psd-edw" data-ed="${id}">
       <div class="psd-ferr">${ro ? "" : `<button type="button" class="psd-btn sm" data-ed-abre aria-expanded="${on}">${ico("pencil", "sm")}<span>${on ? "Fechar edição" : "Editar imagem"}</span></button>`}
-        <span class="psd-ferr-dica" data-ed-n>${nEd(n)}</span><span class="ml-auto">${extra}</span></div>
+        <span class="psd-ferr-dica" data-ed-n>${nEd(n)}</span><span class="ml-auto inline-flex flex-wrap items-center gap-1.5"><button type="button" class="psd-btn sm" data-ed-fit title="Ajustar: o desenho inteiro (a roda do mouse dá o zoom)" disabled>${ico("ajustar", "sm")}Ajustar</button><button type="button" class="psd-btn sm" data-ed-full title="Tela cheia (Esc sai)">${ico("maximize", "sm")}Tela cheia</button>${extra}</span></div>
       ${ro ? "" : `<div class="psd-edbar" role="toolbar" aria-label="Editar o desenho" data-ed-bar ${on ? "" : "hidden"}>
         ${FERR.map(([t, i, tit]) => bt("data-ed-t", t, p.t || "pin", ico(i, "sm"), tit)).join("")}<span class="sep"></span>
         ${CORES.map(([c, l]) => `<button type="button" class="psd-edcor" data-ed-c="${c}" aria-pressed="${c === (p.c || CORES[0][0])}" title="${l}" aria-label="${l}" style="--c:${c}"></button>`).join("")}<span class="sep"></span>
@@ -52,6 +54,26 @@
       agora().forEach(o => um(o, W, H)); if (cur) um(cur, W, H);
       if (sel) { ctx.save(); ctx.setLineDash([W / 160, W / 240]); ctx.strokeStyle = "#2F8FCB"; ctx.lineWidth = Math.max(1, W / 700); ctx.strokeRect(sel[0] * W, sel[1] * H, sel[2] * W, sel[3] * H); ctx.restore(); } };
     base.onload = pinta; base.src = src;
+    /* update 41 · Q1: zoom e vista (transformação no canvas; as frações de fr() já contam com ela) */
+    let z = 1, ox = 0, oy = 0, pan = null, espaco = false; const fit = w.querySelector("[data-ed-fit]"), full = w.querySelector("[data-ed-full]");
+    const vista = () => { const cw = cv.offsetWidth, ch = cv.offsetHeight; ox = Math.min(0, Math.max(cw - cw * z, ox)); oy = Math.min(0, Math.max(ch - ch * z, oy));
+      cv.style.transform = z === 1 ? "" : `translate(${ox}px,${oy}px) scale(${z})`; box.classList.toggle("zoom", z > 1); fit.disabled = z === 1; };
+    const ajusta = () => { z = 1; ox = oy = 0; vista(); };
+    box.addEventListener("wheel", e => { if (z <= 1 && e.deltaY > 0) return; e.preventDefault();
+      const r = box.getBoundingClientRect(), lx = e.clientX - r.left - cv.offsetLeft, ly = e.clientY - r.top - cv.offsetTop, nz = Math.min(8, Math.max(1, z * (e.deltaY < 0 ? 1.2 : 1 / 1.2)));
+      ox = lx - (lx - ox) * nz / z; oy = ly - (ly - oy) * nz / z; z = nz; vista(); }, { passive: false });
+    box.addEventListener("pointerdown", e => { const ed = !!w.querySelector("[data-ed-bar]:not([hidden])");
+      if (!(e.button === 1 || (z > 1 && e.button === 0 && (espaco || !ed)))) return;
+      e.preventDefault(); e.stopImmediatePropagation(); pan = { x: e.clientX, y: e.clientY, ox, oy }; box.classList.add("arr"); try { box.setPointerCapture(e.pointerId); } catch (er) { } });
+    box.addEventListener("pointermove", e => { if (!pan) return; e.stopImmediatePropagation(); ox = pan.ox + e.clientX - pan.x; oy = pan.oy + e.clientY - pan.y; vista(); });
+    box.addEventListener("pointerup", e => { if (!pan) return; e.stopImmediatePropagation(); pan = null; box.classList.remove("arr"); });
+    w.addEventListener("keydown", e => { if (e.key === " " && e.target !== tx && z > 1) { e.preventDefault(); espaco = true; } });
+    w.addEventListener("keyup", e => { if (e.key === " ") espaco = false; });
+    fit.addEventListener("click", ajusta);
+    full.addEventListener("click", () => document.fullscreenElement ? document.exitFullscreen() : w.requestFullscreen && w.requestFullscreen().catch(() => { }));
+    const fs = () => { if (!w.isConnected) return document.removeEventListener("fullscreenchange", fs); const on = document.fullscreenElement === w;
+      full.innerHTML = `${ico(on ? "minimize" : "maximize", "sm")}${on ? "Sair da tela cheia" : "Tela cheia"}`; ajusta(); };
+    document.addEventListener("fullscreenchange", fs);
     if (ro) return null;
     const $q = s => w.querySelector(s), bar = $q("[data-ed-bar]"), abre = $q("[data-ed-abre]");
     const botoes = () => { $q("[data-ed-z]").disabled = hi === 0; $q("[data-ed-y]").disabled = hi === hist.length - 1; $q("[data-ed-orig]").disabled = !agora().length; $q("[data-ed-n]").textContent = nEd(agora().length); };
@@ -68,7 +90,8 @@
       if (k === "t") { tool = b.dataset.edT; sel = null; mostraSel(false); pinta(); guarda({ t: tool }); }
       else if (k === "c") { cor = b.dataset.edC; guarda({ c: cor }); } else { esp = +b.dataset.edE; guarda({ e: esp }); } });
     box.addEventListener("pointerdown", e => { if (e.button !== 0 || !ligado() || e.target === tx) return; const q = fr(e); box.focus();
-      if (tool === "txt") { e.preventDefault(); Object.assign(tx.style, { left: q[0] * 100 + "%", top: q[1] * 100 + "%", color: cor }); tx.dataset.x = q[0]; tx.dataset.y = q[1]; tx.value = ""; tx.hidden = false; setTimeout(() => tx.focus()); return; }
+      if (tool === "txt") { e.preventDefault(); const b = cv.getBoundingClientRect(), bb = box.getBoundingClientRect();
+        Object.assign(tx.style, { left: b.left - bb.left + q[0] * b.width + "px", top: b.top - bb.top + q[1] * b.height + "px", color: cor }); tx.dataset.x = q[0]; tx.dataset.y = q[1]; tx.value = ""; tx.hidden = false; setTimeout(() => tx.focus()); return; }
       try { box.setPointerCapture(e.pointerId); } catch (er) { }
       if (tool === "sel") { ini = q; sel = [...q, 0, 0]; mostraSel(false); pinta(); return; }
       sel = null; mostraSel(false); cur = tool === "pin" || tool === "bor" ? { t: tool, c: cor, e: esp, p: [q] } : { t: tool, c: cor, e: esp, a: q, b: q }; pinta(); });
