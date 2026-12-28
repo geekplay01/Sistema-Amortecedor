@@ -11,9 +11,11 @@
   const brl = v => "R$ " + Number(v || 0).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const SYS = { gas: "FORCE GAS", oleo: "FORCE OIL" }, yr = a => a.year_from ? a.year_from + (a.year_to && a.year_to !== a.year_from ? "–" + a.year_to : "") : "–";
   /* update 29 · Q1: ano final que não veio do servidor (anos.py) leva a dica da origem; «em produção» ganha a etiqueta */
-  const ANO_NOTA = { fraga: "Ano final pela Fraga (fim de fabricação); o servidor não tem", producao: "Em produção pela Fraga: ano corrente", sem_fim: "Sem ano final no servidor nem na Fraga: ano corrente" };
-  const yrH = a => { const n = a.year_from && ANO_NOTA[a.year_note]; if (!n) return esc(yr(a));
-    return `${a.year_from}–<span class="psd-ano" title="${n}">${a.year_to}</span>${a.year_note === "producao" && window.PSDTW ? " " + PSDTW.badge("em produção", "slate") : ""}`; };
+  const ANO_NOTA = { fraga: "Ano final pela Fraga (fim de fabricação); o servidor não tem", producao: "Em produção pela Fraga: ano corrente", sem_fim: "Sem ano final no servidor nem na Fraga: ano corrente",
+    pesquisa: "Ano final pesquisado na internet; clique para abrir a fonte", pesquisa_producao: "Ainda em produção, conforme a pesquisa: ano corrente; clique para abrir a fonte" };
+  const yrH = a => { const [k, fonte] = String(a.year_note || "").split(" "), n = a.year_from && ANO_NOTA[k]; if (!n) return esc(yr(a));
+    const y = fonte ? `<a class="psd-ano" href="${esc(fonte)}" target="_blank" rel="noopener" title="${n}">${a.year_to}</a>` : `<span class="psd-ano" title="${n}">${a.year_to}</span>`;
+    return `${a.year_from}–${y}${/producao$/.test(k) && window.PSDTW ? " " + PSDTW.badge("em produção", "slate") : ""}`; };
   const T = (h, rows) => `<div class="tbl"><table><tr>${h.map(x => `<th>${x}</th>`).join("")}</tr>${rows.join("")}</table></div>`;
   const lnk = (id, t) => `<a href="#" data-ficha="${id}">${esc(t)}</a>`;
   const empty = m => `<div class="notice soon"><img src="/static/img/amortecedor-desenho.png" alt="" width="72"><div>${m}</div></div>`;

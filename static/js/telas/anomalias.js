@@ -3,6 +3,7 @@
    · ean      — conflitos abertos de EAN (catálogo × planilha): «Usar o da planilha» grava o importado; «Manter o do catálogo» resolve sem mudar.
    · pesoean  — peso líquido e código de barras: CatalogoAMD × BI03 (o BI03 prevalece; corrigir a planilha) · etapa 17.
    · protheus — DES/R-D em andamento fora do BI03: «Pendente cadastro Protheus», com atalhos de tipo e status (`tipo`, `status` na URL) · etapa 17.
+   · anos     — ano final pesquisado na internet, que vale no app enquanto o servidor não tem o certo (anomalias.ano_final) · update 44.
    · sugestoes — sugestões de equivalência (PSD.equivalencias, em telas/catalogo.js).
    Busca na URL (PSDTW.filtros); trocar de aba abre a aba nova sem filtros. O Excel traz Família e EAN. */
 (function () {
@@ -11,7 +12,7 @@
   const campo = "rounded-lg border border-line bg-card px-3 py-2 text-sm text-ink outline-none focus:border-blue-500";
   const primario = "rounded-lg bg-blue-600 px-3.5 py-2 text-sm font-semibold text-white no-underline hover:bg-blue-700";
   const mini = "rounded-lg border border-line bg-card px-2.5 py-1 text-xs font-semibold text-ink hover:bg-slate-500/10";
-  const ABAS = [["familia", "Família: catálogo × Inmetro"], ["ean", "EAN divergente"], ["pesoean", "Peso e EAN × BI03"], ["protheus", "Pendente cadastro Protheus"], ["cross", "Cross × servidor"], ["repetidos", "Concorrentes repetidos"], ["corrigido", "Cross corrigido no app"], ["sugestoes", "Sugestões de equivalência"]];
+  const ABAS = [["familia", "Família: catálogo × Inmetro"], ["ean", "EAN divergente"], ["pesoean", "Peso e EAN × BI03"], ["protheus", "Pendente cadastro Protheus"], ["cross", "Cross × servidor"], ["repetidos", "Concorrentes repetidos"], ["corrigido", "Cross corrigido no app"], ["anos", "Ano final pesquisado"], ["sugestoes", "Sugestões de equivalência"]];
   const aba = (t, label, on, n) => `<a href="/anomalias?tab=${t}" data-aba="${t}" class="-mb-px border-b-2 px-3 py-2 text-sm font-semibold no-underline ${on ? "border-blue-500 text-blue-600" : "border-transparent text-mute hover:text-ink"}">${label}${n != null ? ` ${nf(n)}` : ""}</a>`;
   const ficha = (id, code) => `${PSD.fcod(id, code)}`;
   function anomalias() {
@@ -29,7 +30,7 @@
     const F = TW.filtros("anomalias", ["tab", "q", "tipo", "status"]); F.set({ tab }); let timer;
     // etapa 21: a explicação de cada aba (o que entra, qual fonte prevalece) está em Configurações › Regras das telas › Anomalias
     const META = { familia: "produto(s) com família divergente", ean: "EAN divergente(s)", pesoean: "diferença(s) entre o CatalogoAMD e o BI03", protheus: "item(ns) pendente(s) de cadastro no Protheus",
-      cross: "divergência(s) entre o CrossCatalogo e o servidor", repetidos: "caso(s) de referência repetida", corrigido: "referência(s) corrigida(s) no app" };
+      cross: "divergência(s) entre o CrossCatalogo e o servidor", repetidos: "caso(s) de referência repetida", corrigido: "referência(s) corrigida(s) no app", anos: "veículo(s) com o ano final pesquisado" };
     const chip = (k, v, label, n) => { const on = F.get()[k] === v; return `<button type="button" data-tg="${k}" data-v="${esc(v)}" aria-pressed="${on}" class="psd-chip">${esc(label)}<span class="n">${nf(n)}</span></button>`; };      // etapa 19: mesmo visual da barra de filtros
     $("#ab").innerHTML = (tab === "protheus" ? '<div id="aq" class="flex flex-wrap items-center gap-2"></div>' : "")
       + `<form id="af" class="flex flex-wrap items-center gap-2" autocomplete="off"><input name="q" type="search" placeholder="Buscar código, descrição ou valor…" class="${campo} min-w-[16rem] flex-1">
@@ -64,6 +65,11 @@
       if (tab === "corrigido") { $("#at").innerHTML = TW.table([{ h: "Concorrente" }, { h: "Referência" }, { h: "Antes" }, { h: "Depois (vale no app)" }, { h: "Item (depois): descrição e aplicação", nw: false }, { h: "Quando" }],
         d.rows.map(r => [badge(r.concorrente, "slate"), `<b class="tabular-nums">${esc(r.referencia)}</b>`, `<span class="tabular-nums text-mute">${esc(r.antes)}</span>`, `<b class="tabular-nums text-blue-600">${esc(r.depois)}</b>`,
           r.itens && r.itens.length ? itens(r.itens) : "–", TW.dmy(r.em)]), { h: "max-h-[65vh]" }); return; }
+      if (tab === "anos") { $("#at").innerHTML = TW.table([{ h: "Veículo" }, { h: "Ano inicial", r: true }, { h: "Antes", r: true }, { h: "Ano final (vale no app)", r: true }, { h: "Código(s) PERFECT", nw: false }, { h: "Motivo e fonte", nw: false }],
+        d.rows.map(r => [`${esc(r.marca)} <b>${esc(r.veiculo)}</b>`, `<span class="tabular-nums">${esc(r.ini)}</span>`, `<span class="tabular-nums text-mute">${esc(r.antes ?? "–")}</span>`,
+          r.producao ? badge("em produção", "green") : `<b class="tabular-nums text-blue-600">${esc(r.fim)}</b>`,
+          `<div class="flex min-w-[16rem] max-w-[20rem] flex-wrap gap-1.5">${r.itens.map(i => `<span title="${esc(i.description || "")}">${codigo(i.code)}</span>`).join("")}</div>`,
+          `<span class="block min-w-[14rem] max-w-[26rem] text-xs">${esc(r.motivo || "")} ${/^https?:/.test(r.fonte) ? `<a class="font-semibold text-blue-600" href="${esc(r.fonte)}" target="_blank" rel="noopener noreferrer" title="${esc(r.fonte)}">${esc(new URL(r.fonte).hostname.replace(/^www\./, ""))}</a>` : ""}</span>`]), { h: "max-h-[65vh]" }); return; }
       if (tab === "protheus") { $("#at").innerHTML = TW.table([{ h: "Código" }, { h: "Descrição" }, { h: "Tipo" }, { h: "Status" }, { h: "Fornecedor" }, AP, { h: "Situação" }],
         d.rows.map(r => [codigo(r.code), desc(r), badge(r.tipo === "REDESENVOLVIMENTO" ? "R-D" : "DES", r.tipo === "REDESENVOLVIMENTO" ? "green" : "blue"), esc(r.status || "–"), esc(r.supplier || "–"),
           apl(r), badge("Pendente cadastro Protheus", "amber")]), { h: "max-h-[65vh]" }); return; }

@@ -14,6 +14,12 @@
   const VEL = ["0,079", "0,157", "0,314", "0,520", "0,750"];
   const url = id => `/desenhos?kind=projeto&p=${id}`, urlFicha = id => `/desenhos?kind=projeto&ficha=${id}`;
   const animar = !matchMedia("(prefers-reduced-motion: reduce)").matches;
+  /* update 44 · Q4: rascunho ou gerado, pela lista, pela bancada e pela ficha; devolve true quando saiu */
+  async function excluir(r) {
+    const g = r.status !== "rascunho";
+    if (!(await TW.confirmar({ titulo: g ? "Excluir este projeto?" : "Excluir este rascunho?", texto: r.nome, nota: `${g ? "O projeto, o desenho e as fotos saem do app. O documento em Desenhos e os arquivos na pasta do G: ficam." : "O rascunho, o desenho enviado e as fotos saem do app."} Não dá para desfazer.`, botao: "Excluir", perigo: true }))) return false;
+    try { await JS(`/${r.id}`, "DELETE"); return true; } catch (e) { TW.erro(e); return false; }
+  }
 
   /* ======================= lista (update 42 · Q1: no molde da Validação) =======================
      números que filtram, busca e filtros (Família, Origem, Situação), «Baixar Excel», etiqueta da ficha no código, arquivos na linha; a linha abre a ficha do projeto gerado (update 43) ou a bancada do rascunho.
@@ -21,7 +27,7 @@
   async function lista(el) {
     el.innerHTML = `<section class="psd-plista">${TW.esqueleto(4)}</section>`;
     let d; try { d = await J(API); } catch (e) { el.innerHTML = notice(esc(e.message), "red"); return; }
-    const s = {}, k = d.kpis;
+    const s = {};
     const NOMES = { status: "Situação", family: "Família", origem: "Origem", q: "Busca" }, val = (c, x) => c === "status" ? ST[x][0] : c === "family" ? FAM(x) : x;
     const conta = c => Object.entries(d.projetos.reduce((a, r) => { if (r[c]) a[r[c]] = (a[r[c]] || 0) + 1; return a; }, {})).sort().map(([v, n]) => ({ v, n }));
     const bate = (txt, t) => (t || "").toUpperCase().split(/\s+/).filter(Boolean).every(w => txt.toUpperCase().includes(w));
@@ -35,7 +41,7 @@
         <small>Código com rascunho abre o rascunho; com projeto gerado, abre a próxima revisão.</small></div>
       <section aria-label="Situação"><div class="psd-est" data-pest-box></div></section><div data-pbar></div><div class="text-sm text-mute" data-pmeta></div><div data-plista></div></section>`;
     const desenhar = () => {
-      const des = s.ver === "des";
+      const des = s.ver === "des", k = d.kpis;
       $("[data-pest-box]", el).innerHTML = est("gerado", "Gerados", k.gerados, "com xlsx e pdf", "fim") + est("rascunho", "Rascunhos", k.rascunhos, "continuam de onde pararam", k.rascunhos ? "amb" : "")
         + est("des", "DES sem projeto", k.sem_projeto, "clique num item para criar o rascunho", k.sem_projeto ? "red" : "");
       TW.pintarBarra($("[data-pbar]", el), { busca: { valor: s.q, ph: des ? "Código, descrição, veículo, fornecedor…" : "Código, nome ou referência…" },
@@ -54,10 +60,11 @@
       const r = d.projetos.filter(x => (!s.status || x.status === s.status) && (!s.family || x.family === s.family) && (!s.origem || x.origem === s.origem) && bate(`${x.code} ${x.nome} ${x.referencia || ""}`, s.q));
       const ativos = Object.keys(s).filter(c => s[c]).length;
       $("[data-pmeta]", el).innerHTML = `<b class="text-ink">${nf(r.length)}</b> projeto(s)${ativos ? `, ${ativos} filtro(s) ativo(s)` : ""}`;
-      $("[data-plista]", el).innerHTML = r.length || ativos ? TW.table([{ h: "Código" }, { h: "Nome do documento" }, { h: "Família" }, { h: "Origem" }, { h: "Medidas no desenho", r: true }, { h: "Fotos", r: true }, { h: "Situação" }, { h: "Atualizado" }, { h: "Arquivos" }],
+      $("[data-plista]", el).innerHTML = r.length || ativos ? TW.table([{ h: "Código" }, { h: "Nome do documento" }, { h: "Família" }, { h: "Origem" }, { h: "Medidas no desenho", r: true }, { h: "Fotos", r: true }, { h: "Situação" }, { h: "Atualizado" }, { h: "Arquivos" }, { h: "" }],
         r.map(x => [`${PSD.fcod(null, x.code)}<span data-prow="${x.status === "gerado" ? urlFicha(x.id) : url(x.id)}" hidden></span> <span class="psd-vrevn">Rev.${String(x.revisao).padStart(2, "0")}</span>`, `<span class="block max-w-[22rem] truncate" title="${esc(x.nome)}">${esc(x.nome)}</span>`,
           esc(FAM(x.family) || "–"), esc(x.origem), `${nf(x.no_desenho)} de ${nf(x.medidas)}`, nf(x.fotos), badge(ST[x.status][0], ST[x.status][1]), dmy(x.gerado_em || x.updated_at),
-          x.xlsx || x.pdf ? `<span class="inline-flex gap-1.5">${x.xlsx ? `<a class="psd-vfile" href="${API}/${x.id}/arquivo/xlsx">xlsx</a>` : ""}${x.pdf ? `<a class="psd-vfile" href="${API}/${x.id}/arquivo/pdf">pdf</a>` : ""}</span>` : '<span class="text-mute">–</span>']), { h: "max-h-[60vh]" })
+          x.xlsx || x.pdf ? `<span class="inline-flex gap-1.5">${x.xlsx ? `<a class="psd-vfile" href="${API}/${x.id}/arquivo/xlsx">xlsx</a>` : ""}${x.pdf ? `<a class="psd-vfile" href="${API}/${x.id}/arquivo/pdf">pdf</a>` : ""}</span>` : '<span class="text-mute">–</span>',
+          `<button type="button" class="psd-vx psd-vx32" data-px="${x.id}" title="Excluir" aria-label="Excluir ${esc(x.nome)}">${ico("trash-2", "sm")}</button>`]), { h: "max-h-[60vh]" })
         : empty("Nenhum projeto montado no app ainda. Clique em «DES sem projeto» ou em «Novo projeto» e escolha o item.");
     };
     const criar = async c => { try { const r = await JS("", "POST", { code: c }); location.href = url(r.id); } catch (e) { TW.erro(e); } };
@@ -66,7 +73,9 @@
       if (v === "des") { const on = s.ver === "des"; delete s.status; delete s.q; if (on) delete s.ver; else s.ver = "des"; }
       else { delete s.ver; if (s.status === v) delete s.status; else s.status = v; }
       desenhar(); });
-    $("[data-plista]", el).addEventListener("click", e => { if (e.target.closest("a,button")) return; const tr = e.target.closest("tr"); if (!tr) return;
+    $("[data-plista]", el).addEventListener("click", async e => { const x = e.target.closest("[data-px]");
+      if (x) { const r = d.projetos.find(y => y.id === +x.dataset.px); if (await excluir(r)) { try { d = await J(API); } catch (er) { return TW.erro(er); } desenhar(); TW.toast(`${r.nome} excluído.`); } return; }
+      if (e.target.closest("a,button")) return; const tr = e.target.closest("tr"); if (!tr) return;
       const m = tr.querySelector("[data-prow]"), c = tr.querySelector("[data-pcria]");
       if (m) location.href = m.dataset.prow; else if (c) criar(c.dataset.pcria); });
     const box = $("[data-pnovo-box]", el), bt = $("[data-pnovo]", el), cod = $("[data-pcod]", el);
@@ -89,7 +98,7 @@
     const comValor = () => L().filter(l => String(l.valor || "").trim()), noDes = () => L().filter(l => l.pos);
     const sub = i => [`${esc(p.origem)}${p.referencia ? ", " + esc(p.referencia) : ", sem referência"}`, p.imagens.desenho ? `${esc(FAM(p.family) || "escolha a família")}${p.family ? `, ${nf(L().length)} medidas` : ""}` : "falta o desenho",
       `${nf(noDes().length)} de ${nf(L().length)} no desenho`, ro() ? `gerado em ${dmy(p.gerado_em)}` : `${nf(p.dados.fotos.length)} foto${p.dados.fotos.length === 1 ? "" : "s"}`][i];
-    const feito = i => [!!p.origem, !!(p.imagens.desenho && p.family), L().length > 0 && comValor().length > 0 && comValor().every(l => l.pos), ro()][i];
+    const feito = i => [!!p.origem, !!(p.imagens.desenho && p.family), comValor().some(l => l.pos), ro()][i];
     const inicial = () => ro() ? 3 : !p.imagens.desenho || !p.family ? (C().vehicle ? 1 : 0) : 2;
 
     const topo = () => `<div class="psd-banc-top">
@@ -99,7 +108,7 @@
         <span class="desc">${esc([C().vehicle, C().model, C().description].filter(x => x && x !== "-").join(" "))}</span>
         <dl class="psd-par"><div><dt>Origem</dt><dd>${esc(p.origem)}</dd></div><div><dt>Referência</dt><dd>${esc(p.referencia || "–")}</dd></div><div><dt>Família</dt><dd>${esc(FAM(p.family) || "–")}</dd></div></dl>
         <span class="dir"><a class="psd-btn sm" href="${urlFicha(pid)}">${ico("eye", "sm")}Ver a ficha</a>${badge(ST[p.status][0], ST[p.status][1])}<span class="text-xs text-mute">${ro() ? "" : "rascunho salvo " + String(p.updated_at || "").slice(11, 16)}</span>
-          ${ro() ? "" : `<button type="button" class="psd-vx" data-excluir title="Excluir este rascunho" aria-label="Excluir este rascunho">${ico("trash-2", "sm")}</button>`}</span></div>
+          <button type="button" class="psd-vx psd-vx32" data-excluir title="Excluir" aria-label="Excluir ${ro() ? "este projeto" : "este rascunho"}">${ico("trash-2", "sm")}</button></span></div>
       <div class="psd-passos" role="tablist">${PASSOS.map((t, i) => `<button type="button" role="tab" data-passo="${i}" aria-selected="${i === passo}" class="${feito(i) ? "feito" : ""}">${i + 1} · ${t}<small>${sub(i)}</small></button>`).join("")}</div>`;
     const redesenharTopo = () => { const t = $("#ptopo", el); if (t) t.innerHTML = topo(); };
     const rolagem = () => { let n = el.parentElement; while (n && n !== document.body) { const o = getComputedStyle(n).overflowY; if ((o === "auto" || o === "scroll") && n.scrollHeight > n.clientHeight) return n; n = n.parentElement; } return document.scrollingElement; };
@@ -112,6 +121,13 @@
     const ir = i => { passo = i; redesenharTopo(); corpo(); };
     const salvar = async (b, redesenha = false) => { try { p = await JS(`/${pid}`, "PATCH", b); redesenharTopo(); if (redesenha) corpo(); } catch (e) { TW.erro(e); if (redesenha) corpo(); } };
     const salvarLinhas = () => { clearTimeout(timer); timer = setTimeout(() => salvar({ linhas: L() }), 600); };
+    /* update 44 · Q5: qualquer medida sai deste projeto (inclusive as da família) e a numeração se refaz; «Desfazer» devolve no mesmo lugar */
+    const excluirMedida = async i => { const l = L()[i]; if (!l) return; clearTimeout(timer);
+      if (cur > i || cur === L().length - 1) cur = Math.max(0, cur - 1);
+      await salvar({ linhas: L().filter((_, k) => k !== i) }); corpo(true);
+      const t = TW.toast(`<span>Medida <b>${esc(l.nome)}</b> excluída deste projeto.</span> <button type="button" class="psd-btn sm" data-desf>Desfazer</button>`, { html: true, titulo: "Medida excluída", ms: 8000 });
+      t.querySelector("[data-desf]").addEventListener("click", async () => { t.remove(); clearTimeout(timer); const ls = [...L()]; ls.splice(Math.min(i, ls.length), 0, l); await salvar({ linhas: ls }); corpo(true); }); };
+    const btExcluir = (i, l) => `<button type="button" class="psd-pxm" data-xmed="${i}" title="Excluir a medida" aria-label="Excluir a medida ${esc(l.nome)}">${ico("trash-2", "sm")}</button>`;
     const rodape = (prox, txt) => prox == null ? "" : `<div class="psd-vrodape"><button type="button" class="psd-btn" data-ir="${prox}">${esc(txt)}${ico("chevron-right", "sm")}</button></div>`;
     const seg = (k, opts, atual) => `<span class="psd-seg" role="group">${opts.map(v => `<button type="button" data-seg="${k}" data-v="${v}" aria-pressed="${v === atual}" ${ro() ? "disabled" : ""}>${v}</button>`).join("")}</span>`;
     const ligarIr = c => c.querySelectorAll("[data-ir]").forEach(b => b.addEventListener("click", () => ir(+b.dataset.ir)));
@@ -161,7 +177,7 @@
         <section class="psd-vfam"><h3>Família</h3><p class="psd-vsub">As medidas são as do F-008 da família, na mesma ordem</p>
           <div class="psd-est psd-linha" role="group" aria-label="Família">${p.familias.map(x => `<button type="button" data-fam="${esc(x.v)}" aria-pressed="${x.v === p.family}" ${ro() ? "disabled" : ""}><span class="t">${esc(x.l)}</span><span class="n" title="medidas no modelo">${nf(x.n)}</span></button>`).join("")}</div>
           ${p.family === p.fam_prato ? `<label class="psd-switch"><input type="checkbox" data-prato ${p.dados.prato ? "checked" : ""} ${ro() ? "disabled" : ""}><span class="tr" aria-hidden="true"></span><span class="tx"><b>Com prato</b><small>Acrescenta SPRING SEAT LENGTH e SPRING SEAT DIAMETER, logo depois do Body Length</small></span></label>` : ""}
-          ${f ? `<div class="psd-vlista"><ol>${L().map(l => `<li class="${l.prato ? "mola psd-pnova" : ""}${l.extra ? " extra" : ""}">${esc(l.nome)}${l.extra && !ro() ? ` <button type="button" class="psd-pxm" data-tira="${l.n}" aria-label="Tirar ${esc(l.nome)}" title="Tirar a medida">${ico("x", "sm")}</button>` : ""}</li>`).join("")}</ol></div>
+          ${f ? `<div class="psd-vlista"><ol>${L().map((l, i) => `<li class="${l.prato ? "mola psd-pnova" : ""}${l.extra ? " extra" : ""}">${esc(l.nome)}${ro() ? "" : " " + btExcluir(i, l)}</li>`).join("")}</ol></div>
             ${ro() ? "" : `<div class="psd-pextra"><input data-extra placeholder="Acrescentar medida (nome em inglês)" maxlength="60"><button type="button" class="psd-btn sm" data-extra-ok>${ico("plus", "sm")}Acrescentar</button></div>`}`
           : empty("Escolha a família para ver as medidas.")}</section></div>${rodape(p.family && p.imagens.desenho ? 2 : null, "Próximo: medidas")}`; };
     const enviarDesenho = async f => { if (!f) return; const fd = new FormData(); fd.append("file", f);
@@ -183,7 +199,7 @@
       const soma = () => { const n = ex.value.trim().toUpperCase(); if (!n) return ex.focus(); if (L().some(l => l.nome.toUpperCase() === n)) return TW.toast("Essa medida já está na lista.", { tom: "aviso" });
         salvar({ linhas: [...L(), { nome: n, valor: "", pos: null, extra: true }] }, true); };
       if (ok) { ok.addEventListener("click", soma); ex.addEventListener("keydown", e => { if (e.key === "Enter") soma(); }); }
-      c.querySelectorAll("[data-tira]").forEach(b => b.addEventListener("click", () => salvar({ linhas: L().filter(l => l.n !== +b.dataset.tira) }, true))); };
+      c.querySelectorAll("[data-xmed]").forEach(b => b.addEventListener("click", () => excluirMedida(+b.dataset.xmed))); };
 
     /* ---------- passo 3: medidas no desenho (Q3, Q11; update 42 · Q3: desenho manipulável à esquerda, a lista das medidas à direita) ----------
        roda = zoom no ponto do mouse; espaço ou botão do meio = mover; clique = põe o número da medida atual; o número arrasta; Enter no valor = próxima sem número.
@@ -206,7 +222,7 @@
         <aside class="psd-pml" aria-label="Medidas"><div class="h"><b>Medidas</b><span data-pres>${resumo()}</span><div class="pb"><i data-pbar style="width:${L().length ? noDes().length / L().length * 100 : 0}%"></i></div></div>
           ${reap}<ol data-pol>${L().map((x, i) => `<li class="${i === cur ? "at" : ""}" data-li="${i}"><span class="psd-pnum sm">${x.n}</span><span class="nm" title="${esc(x.nome)}">${esc(x.nome)}${x.prato ? " <small>prato</small>" : ""}</span>
             <label class="v"><input data-tval="${i}" value="${esc(x.valor || "")}" inputmode="decimal" aria-label="Valor de ${esc(x.nome)} (mm)" ${ro() ? "disabled" : ""}><small>mm</small></label>
-            <span class="dot${x.pos ? " on" : ""}" title="${x.pos ? "No desenho" : "Falta no desenho"}"></span>${ro() || !x.pos ? "" : `<button type="button" class="tira" data-tirapos="${i}" title="Tirar do desenho" aria-label="Tirar o número ${x.n} do desenho">${ico("x", "sm")}</button>`}</li>`).join("")}</ol>
+            <span class="dot${x.pos ? " on" : ""}" title="${x.pos ? "No desenho" : "Falta no desenho"}"></span>${ro() || !x.pos ? "" : `<button type="button" class="tira" data-tirapos="${i}" title="Tirar do desenho" aria-label="Tirar o número ${x.n} do desenho">${ico("x", "sm")}</button>`}${ro() ? "" : btExcluir(i, x)}</li>`).join("")}</ol>
           ${ro() ? "" : `<div class="pe psd-pextra"><input data-extra placeholder="Acrescentar medida (nome em inglês)" maxlength="60"><button type="button" class="psd-btn sm" data-extra-ok>${ico("plus", "sm")}Adicionar medida</button></div>`}</aside></div>`; };
     const ligar3 = c => {
       const area = $("[data-parea]", c); if (!area) return;
@@ -241,11 +257,12 @@
       const rp = $("[data-reap]", c); if (rp) rp.addEventListener("click", async () => { await salvar({ reaproveitar: true }); corpo(true); TW.toast("Posições reaproveitadas: arraste o que precisar de ajuste."); });
       const lr = $("[data-ler]", c); if (lr) lr.addEventListener("click", async () => { lr.disabled = true; lr.innerHTML = `${ico("loader-circle", "sm psd-gira")}Lendo o desenho…`;
         try { p = await JS(`/${pid}/ler`, "POST"); corpo(true); TW.toast(`${nf(p.lidas || 0)} valor(es) lido(s). Confira cada um.`); } catch (e) { TW.erro(e); corpo(true); } });
-      c.querySelectorAll("[data-li]").forEach(li => li.addEventListener("click", e => { if (e.target.closest("[data-tirapos]")) return; const i = +li.dataset.li; if (i !== cur) vai(i, !e.target.closest("input")); }));
+      c.querySelectorAll("[data-li]").forEach(li => li.addEventListener("click", e => { if (e.target.closest("[data-tirapos],[data-xmed]")) return; const i = +li.dataset.li; if (i !== cur) vai(i, !e.target.closest("input")); }));
       c.querySelectorAll("[data-tval]").forEach(i => { i.addEventListener("focus", () => { if (+i.dataset.tval !== cur) { cur = +i.dataset.tval; pinta(); } });
         i.addEventListener("change", () => { L()[+i.dataset.tval].valor = i.value.trim(); salvarLinhas(); $("[data-pres]", c).textContent = resumo(); redesenharTopo(); });
         i.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); L()[cur].valor = i.value.trim(); salvarLinhas(); proxima(); } }); });
       c.addEventListener("click", e => { const t = e.target.closest("[data-tirapos]"); if (!t) return; L()[+t.dataset.tirapos].pos = null; salvarLinhas(); pinta(); });
+      c.querySelectorAll("[data-xmed]").forEach(b => b.addEventListener("click", () => excluirMedida(+b.dataset.xmed)));
       const ex = $("[data-extra]", c), ok = $("[data-extra-ok]", c);
       const soma = () => { const n = ex.value.trim().toUpperCase(); if (!n) return ex.focus(); if (L().some(l => l.nome.toUpperCase() === n)) return TW.toast("Essa medida já está na lista.", { tom: "aviso" });
         cur = L().length; salvar({ linhas: [...L(), { nome: n, valor: "", pos: null, extra: true }] }, true); };
@@ -275,7 +292,7 @@
     const tabDmp = () => { const dm = p.dados.damping;
       return `<div class="t">Damping force in hydraulic</div><table><tr><td>V(m/s)</td>${VEL.map(v => `<td>${v.replace(",", ".")}</td>`).join("")}</tr>${["pf", "py"].map(g => `<tr><td>${g === "pf" ? "Pf" : "Py"}(N)</td>${dm[g].map(x => `<td>${esc(x || "")}</td>`).join("")}</tr>`).join("")}</table>`; };
     const filas = fs => fs.length > 16 ? [fs.slice(0, Math.ceil(fs.length / 2)), fs.slice(Math.ceil(fs.length / 2))] : [fs];          /* update 43 · Q3: até 16 numa fileira; acima disso, duas (projetos._fileiras) */
-    const folha = () => { const c = C(), ls = L();
+    const folha = () => { const c = C(), ls = ro() ? L() : noDes().map((l, i) => ({ ...l, n: i + 1 }));          /* update 44 · Q6: como vai sair, sem as medidas que ficaram fora do desenho */
       return `<div class="psd-pfolha" aria-label="Prévia da folha do projeto"><div class="cab"><img src="/static/img/logo-perfect.png" alt="PERFECT"><b>PERFECT PRODUCT (DRAWING)</b></div>
         <dl>${[["RESPONSIBLE", c.responsavel], ["DATE", "na geração"], ["PERFECT CODE", p.code], ["FAMILY", "Amortecedor"], ["VEHICLE", c.vehicle], ["MODEL", c.model], ["APPLICATION", c.application], ["DESCRIPTION", c.description], ["YEAR", [c.ano_de, c.ano_ate].filter(Boolean).join(" a ")]]
           .map(([k, v]) => `<div><dt>${k}</dt><dd>${esc(v || "–")}</dd></div>`).join("")}<div class="nt">GENERAL NOTES${c.notas ? `<p>${esc(c.notas)}</p>` : ""}${p.imagens.foto_damping ? `<img src="${src("foto_damping")}" alt="">` : ""}</div></dl>
@@ -349,13 +366,12 @@
         rv.replaceWith(i); i.focus(); i.select(); let feito = false;
         const fim = ok => { if (feito) return; feito = true; if (ok && i.value !== "" && +i.value !== p.revisao) salvar({ revisao: i.value }, true); else redesenharTopo(); };
         i.addEventListener("keydown", k => { if (k.key === "Enter") fim(true); if (k.key === "Escape") fim(false); }); i.addEventListener("blur", () => fim(true)); return; }
-      if (e.target.closest("[data-excluir]")) { if (!(await TW.confirmar({ titulo: "Excluir este rascunho?", texto: p.nome, nota: "O rascunho, o desenho enviado e as fotos saem do app. Não dá para desfazer.", botao: "Excluir", perigo: true }))) return;
-        try { await JS(`/${pid}`, "DELETE"); location.href = "/desenhos?kind=projeto"; } catch (er) { TW.erro(er); } }
+      if (e.target.closest("[data-excluir]") && await excluir(p)) location.href = "/desenhos?kind=projeto";
     });
     (async () => { el.innerHTML = empty("Abrindo o projeto…");
       try { p = await J(`${API}/${pid}`); } catch (e) { el.innerHTML = notice(esc(e.message), "red"); return; }
       passo = inicial(); el.innerHTML = `<div class="psd-banc psd-pbanc"><div id="ptopo">${topo()}</div><div id="pbc"></div></div>`; corpo(); })();
   }
 
-  PSD.projetos = { lista, bancada };
+  PSD.projetos = { lista, bancada, excluir };
 })();

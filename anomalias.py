@@ -4,7 +4,8 @@
   • EAN: conflitos abertos de EAN (o certificado não guarda o EAN; o conflito guarda os dois valores). Continuam em Pendências («Usar o da planilha»).
   • Peso e EAN × BI03 (etapa 17): o Protheus prevalece; lista onde a planilha do catálogo diverge.
   • Pendente cadastro Protheus (etapa 17): DES/R-D em andamento que não estão no BI03 como PA.
-  • Cross × servidor e Concorrentes repetidos (etapa 17): ver concorrentes.py."""
+  • Cross × servidor e Concorrentes repetidos (etapa 17): ver concorrentes.py.
+  • Ano final pesquisado (update 44): o servidor não tem o ano final (ou traz um antes do inicial) e no app vale o pesquisado; corrigir no servidor."""
 import io
 import queries as Q
 
@@ -87,7 +88,19 @@ def corrigido(q=""):
     """Etapa 19 · Q7: «Nosso código» corrigido na tela Cobertura — levar ao CrossCatalogo.xlsx."""
     import cobertura; return cobertura.correcoes(q)
 
-TABS = {"familia": familia, "ean": ean, "pesoean": pesoean, "cross": cross, "repetidos": repetidos, "corrigido": corrigido}
+def ano_final(q=""):
+    """Update 44: uma linha por marca + veículo + ano inicial em que o app usa o ano pesquisado (`year_note`). Corrigido no servidor, sai da lista."""
+    import anos
+    pesq, by = anos.pesquisados(), {}
+    for r in Q.q("""SELECT a.make, a.model, a.year_from, a.year_to, a.year_note, p.perfect_code code FROM applications a JOIN products p ON p.id=a.product_id WHERE a.year_note LIKE 'pesquisa%'
+                    UNION SELECT make, vehicle, year_from, year_to, year_note, code FROM rd_projects WHERE year_note LIKE 'pesquisa%' ORDER BY 1,2,3,6"""):
+        k = (anos._n(r["make"]), anos._n(r["model"]), r["year_from"]); x = pesq.get(k) or {}; nota, _, fonte = r["year_note"].partition(" ")
+        g = by.setdefault(k, {"marca": k[0], "veiculo": k[1], "ini": k[2], "antes": x.get("antes"), "fim": r["year_to"], "producao": nota == "pesquisa_producao", "motivo": x.get("motivo"), "fonte": fonte, "codigos": []})
+        c = str(r["code"] or "").upper()
+        if c and c not in g["codigos"]: g["codigos"].append(c)
+    return [g for g in by.values() if _match(q, g["marca"], g["veiculo"], g["ini"], g["antes"], g["fim"], g["motivo"], *g["codigos"])]
+
+TABS = {"anos": ano_final, "familia": familia, "ean": ean, "pesoean": pesoean, "cross": cross, "repetidos": repetidos, "corrigido": corrigido}
 
 # ---- dados do item em todas as abas (etapa 24 · update 4 · Q7): descrição e aplicação de cada código PERFECT ----
 _MAX_APP = 240
@@ -122,14 +135,14 @@ def _codigos(txt): return [c.strip() for c in str(txt or "").split(",") if c.str
 
 def com_itens(tab, rows):
     """Acrescenta descrição e aplicação às linhas da aba (na tela e no Excel). Abas de um código: `description`/`application`;
-    Concorrentes repetidos e Cross corrigido (vários códigos): `itens` = [{code, description, application}]."""
-    if tab == "repetidos": chaves = [c for r in rows for c in r["codigos"]]
+    Concorrentes repetidos, Ano final e Cross corrigido (vários códigos): `itens` = [{code, description, application}]."""
+    if tab in ("repetidos", "anos"): chaves = [c for r in rows for c in r["codigos"]]
     elif tab == "corrigido": chaves = [c for r in rows for c in _codigos(r["depois"])]
     else: chaves = [r.get("perfect_code") or r.get("code") for r in rows]
     I = itens(chaves); vazio = {"description": None, "application": ""}
     for r in rows:
-        if tab in ("repetidos", "corrigido"):
-            cs = r["codigos"] if tab == "repetidos" else _codigos(r["depois"])
+        if tab in ("repetidos", "anos", "corrigido"):
+            cs = r["codigos"] if tab != "corrigido" else _codigos(r["depois"])
             r["itens"] = [{"code": c, **I.get(c.upper(), vazio)} for c in cs]
         else:
             i = I.get(str(r.get("perfect_code") or r.get("code") or "").upper(), vazio)
@@ -140,7 +153,7 @@ def com_itens(tab, rows):
 def _itens_txt(r, k): return "\n".join(f"{i['code']}: {i[k] or '-'}" for i in r.get("itens") or [])
 
 def counts(q=""):
-    return {"familia": len(familia(q)), "ean": len(ean(q)), "pesoean": len(pesoean(q)), "protheus": len(protheus(q)), "cross": len(cross(q)), "repetidos": len(repetidos(q)), "corrigido": len(corrigido(q)),
+    return {"familia": len(familia(q)), "ean": len(ean(q)), "pesoean": len(pesoean(q)), "protheus": len(protheus(q)), "cross": len(cross(q)), "repetidos": len(repetidos(q)), "corrigido": len(corrigido(q)), "anos": len(ano_final(q)),
             "sugestoes": Q.q1("SELECT COUNT(*) n FROM equivalence_suggestions WHERE status='pendente'")["n"]}
 
 def export_xlsx(q=""):
@@ -162,4 +175,7 @@ def export_xlsx(q=""):
     co = com_itens("corrigido", corrigido(q))
     S("Cross corrigido no app", ["Concorrente", "Referência", "Antes", "Depois (vale no app)", "Descrição (depois)", "Aplicação (depois)", "Quando"],
                     [[r["concorrente"], r["referencia"], r["antes"], r["depois"], _itens_txt(r, "description"), _itens_txt(r, "application"), r["em"]] for r in co])
-    bio = io.BytesIO(); wb.save(bio); bio.seek(0); return bio, len(f) + len(e) + len(pe) + len(pr) + len(cx) + len(rp) + len(co)
+    an = com_itens("anos", ano_final(q))
+    S("Ano final pesquisado", ["Montadora", "Veículo", "Ano inicial", "Ano final antes", "Ano final (vale no app)", "Em produção", "Motivo", "Fonte", "Código(s) PERFECT", "Descrição"],
+                    [[r["marca"], r["veiculo"], r["ini"], r["antes"], r["fim"], "Sim" if r["producao"] else None, r["motivo"], r["fonte"], "\n".join(r["codigos"]), "\n".join(i["description"] or "-" for i in r["itens"])] for r in an])
+    bio = io.BytesIO(); wb.save(bio); bio.seek(0); return bio, len(an) + len(f) + len(e) + len(pe) + len(pr) + len(cx) + len(rp) + len(co)

@@ -57,6 +57,15 @@ class Projetos(unittest.TestCase):
         self.assertEqual({x["code"] for x in lst["candidatos"]}, {"AMD2600", "AMD2700"})
         P.excluir(pid); self.assertEqual(P.listagem()["kpis"]["rascunhos"], 1)
 
+    def test_excluir_medida_da_familia(self):
+        """Update 44 · Q5: qualquer medida sai do projeto, renumera e não volta ao ligar o prato; trocar de família traz a lista inteira da nova."""
+        import projetos as P, validacao as V
+        pid = P.criar("AMD2600"); p = P.salvar(pid, {"family": "SEMI-ESTRUTURAL"}); ls = p["dados"]["linhas"]; fora = ls[1]["nome"]
+        p = P.salvar(pid, {"linhas": ls[:1] + ls[2:]}); self.assertEqual([l["n"] for l in p["dados"]["linhas"]], list(range(1, len(ls))))
+        p = P.salvar(pid, {"prato": True}); nomes = [l["nome"] for l in p["dados"]["linhas"]]
+        self.assertNotIn(fora, nomes); self.assertEqual(len(nomes), len(ls) + 1); self.assertTrue(set(V.PRATO) <= set(nomes))
+        self.assertEqual(len(P.salvar(pid, {"family": "ESTRUTURAL"})["dados"]["linhas"]), len(V._medidas("ESTRUTURAL")))
+
     def test_desenho_fotos_gerar_desenhos_validacao_e_nova_revisao(self):
         import projetos as P, validacao as V, drawings, openpyxl
         vid = V.criar("des", "AMD2600"); V.salvar(vid, {"family": "ESTRUTURAL", "supplier": "EWIN"})
@@ -76,14 +85,17 @@ class Projetos(unittest.TestCase):
         p = P.salvar(pid, {"fotos": [{"n": 2}, {"n": 1}] + [{"n": n} for n in range(3, 12)]})          # ordem; as outras saem com o arquivo
         self.assertEqual([f["n"] for f in p["dados"]["fotos"]][:3], [2, 1, 3]); self.assertIsNone(P.imagem(pid, "foto_13"))
         ls = p["dados"]["linhas"]; ls[0]["valor"] = "553"; P.salvar(pid, {"linhas": ls})
-        with self.assertRaises(ValueError): P.gerar(pid, pdf=False)          # valor sem número no desenho
-        self._medir(pid); P.salvar(pid, {"damping": {"pf": ["1155±365", "1360"], "py": []}})
+        with self.assertRaises(ValueError): P.gerar(pid, pdf=False)          # nenhuma medida no desenho
+        self._medir(pid); ls = P.obter(pid)["dados"]["linhas"]; ls[1]["pos"] = None; ls[3].update(valor="77", pos=[0.6, 0.6]); P.salvar(pid, {"linhas": ls})          # a 2ª tem valor e ficou fora do desenho
+        P.salvar(pid, {"damping": {"pf": ["1155±365", "1360"], "py": []}})
         self.assertEqual(P.obter(pid)["dados"]["damping"]["pf"][:3], ["1155", "1360", ""])          # só o nominal, como na Validação
         vv = V._row(vid); vv["dados"]["damping"]["p"]["pf"][1] = "999"; V._gravar(vid, dados=vv["dados"])          # valor já na validação: fica
         p = P.gerar(pid, "italo", pdf=False)
         self.assertEqual((p["status"], p["xlsx"], p["pdf"]), ("gerado", "PROJ - AMD2600 - PERFECT - SA-1 - REV.00.xlsx", None))
         wb = openpyxl.load_workbook(os.path.join(P.DIR, str(pid), p["xlsx"])); ws = wb.worksheets[0]
         self.assertEqual((ws["I1"].value, ws["E9"].value, ws["E11"].value, ws["E13"].value, ws["E19"].value), ("PERFECT PRODUCT (DRAWING)", "AMD2600", "Amortecedor", "BYD", "REAR LH"))
+        self.assertEqual([(l["n"], l["valor"]) for l in p["dados"]["linhas"]], [(1, "400"), (2, "402"), (3, "77")])          # update 44 · Q6: a que ficou fora sai, e o total diminui
+        self.assertEqual([ws["AE6"].value, ws["AI6"].value, ws["AH7"].value], [3, 77, "-"])
         self.assertEqual((ws["AE4"].value, ws["AH4"].value, ws["AI4"].value, ws["AH38"].value), (1, "LMAX", 400, "-"))
         self.assertIn("Code: SA-1", ws["Z36"].value); self.assertEqual(len(ws._images), 1 + 1 + 1 + 1 + 11)          # logo, desenho, tabela do damping, foto do ensaio e as 11 fotos soltas
         cel = [(i.anchor._from.col, i.anchor._from.row) for i in ws._images[2:]]          # índices a partir de 0: V25 = (21, 24), A25 = (0, 24), A41 = (0, 40)
@@ -100,6 +112,8 @@ class Projetos(unittest.TestCase):
         self.assertEqual((n["revisao"], n["status"], n["referencia"], len(n["dados"]["fotos"])), (1, "rascunho", "SA-1", 11))
         self.assertTrue(n["imagens"]["desenho"] and n["imagens"]["desenho_editado"] and n["imagens"]["foto_damping"]); self.assertEqual(P.criar("AMD2600"), nid)
         self.assertEqual(n["nome"], "PROJ - AMD2600 - PERFECT - SA-1 - REV.01")
+        P.excluir(pid); self.assertFalse(os.path.isdir(os.path.join(P.DIR, str(pid)))); self.assertTrue(os.path.isfile(g))          # update 44 · Q4: gerado também sai; o arquivo no G: e o documento em Desenhos ficam
+        self.assertEqual(len(drawings._rows_for("AMD2600", "projeto")), 1); self.assertEqual([x["id"] for x in P.listagem()["projetos"]], [nid])
 
     def test_origem_do_cross_e_excel_da_lista(self):
         """Update 42 · Q1/Q2: origem = PERFECT, OEM ou marca do cross (as do item primeiro, com o código); a lista sai em Excel com os filtros."""

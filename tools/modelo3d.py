@@ -4,7 +4,8 @@
   .venv\\Scripts\\python.exe -I tools\\modelo3d.py reduzir tools\\modelo3d_lista.json <pasta_baixados>
 
 tools/modelo3d_lista.json (a lista aprovada; os .glb não vão para o Git, então é ela que refaz tudo em outro PC):
-[{arquivo, uid, nome, autor, autor_url, licenca, url, girar?, eixo?}]. «girar»: 180 vira a frente (o app espera a frente em +Z); «eixo»: "z" = exportado com Z para cima.
+[{arquivo, uid, nome, autor, autor_url, licenca, url, girar?, eixo?, agg?}]. «girar»: graus; 180 vira a frente (o app espera a frente em +Z); «eixo»: "z" = exportado com Z para cima; «agg»: 0 a 10, menor = redução mais
+cuidadosa e lenta (lataria que rasga com o 7).
 Reduzir: o Raio-X pinta tudo de vidro, então saem texturas, imagens e materiais; a malha vira uma só (transformações aplicadas, vértices soldados,
 triângulos repetidos fora), perde o que não é o carro (_limpar: piso, cenário, peças soltas, estepe abaixo do chão, chão escaneado),
 cai para até MAX_TRI triângulos, ganha normais, fica com Y para cima, o maior eixo do chão em Z, centrada e apoiada no piso (y = 0).
@@ -97,6 +98,9 @@ def _materiais(g):
         img = g.textures[tx[0]].source if tx and tx[0] < len(g.textures or []) else None
         out.append({"cor": [float(x) for x in cor], "img": img, "uv": tx[1] if tx else 0, "metal": float(metal), "rug": float(rug),
                     "emis": [float(x) for x in (m.emissiveFactor or [0, 0, 0])], "alpha": m.alphaMode or "OPAQUE", "corte": m.alphaCutoff, "duplo": bool(m.doubleSided)})
+    if out and all(m["alpha"] == "BLEND" for m in out):          # «carro fantasma»: o arquivo inteiro translúcido; a lataria (até 0,3) volta a ser opaca, o vidro fica
+        for m in out:
+            if m["cor"][3] <= .3: m["alpha"] = "OPAQUE"; m["cor"][3] = 1.0
     return out
 
 
@@ -191,13 +195,13 @@ def _gravar_cor(caminho, partes, mats, g, blob):
     gl.buffers = [Buffer(byteLength=len(b))]; gl.set_binary_blob(bytes(b)); gl.save_binary(caminho)
 
 
-def _simplificar(P, F, alvo):
+def _simplificar(P, F, alvo, agg=7):
     """Reduz a malha a ~alvo triângulos guardando quem virou quem (mapa vértice antigo → novo), para levar a coordenada de textura junto."""
     import fast_simplification as fsm
     mapa = np.arange(len(P)); P = P.astype(np.float32); F = F.astype(np.int32)
     for _ in range(3):          # peças soltas demais: não chega ao alvo de uma vez
         if len(F) <= alvo * 1.02 or len(F) < 60: break
-        _, _, col = fsm.simplify(P, F, target_reduction=1 - alvo / len(F), return_collapses=True)
+        _, _, col = fsm.simplify(P, F, target_reduction=1 - alvo / len(F), agg=agg, return_collapses=True)
         P, F, m = fsm.replay_simplification(P, F, col)
         mapa = np.asarray(m)[mapa]; P, F = np.asarray(P, np.float32), np.asarray(F, np.int32)
     return P.astype(np.float64), F.astype(np.int64), mapa
@@ -239,6 +243,8 @@ def _limpar(P, F):
     Q = P[np.unique(F[ok[inv[F[:, 0]]]])]; ax = 2 if (hi - lo)[2] >= (hi - lo)[0] else 0; a = Q[:, ax]; t = np.ptp(a) * .35
     chao = max(Q[a < a.min() + t, 1].min(), Q[a > a.max() - t, 1].min())
     ok &= (mn[:, 1] + mx[:, 1]) / 2 >= chao
+    meio = np.abs((mn + mx)[:, ax] / 2 - (a.min() + a.max()) / 2) < np.ptp(a) * .15          # roda largada embaixo, entre os eixos (Yaris)
+    ok &= ~(meio & (mn[:, 1] < chao - L * .03))
     fica = ok[inv[F[:, 0]]]
     # chão escaneado junto (fotogrametria): o que fica rente ao chão (15 % da altura) e fora da planta do carro sai
     Y = P[F, 1].max(1); topo = Y[fica].max(); baixo = fica & (Y < chao + (topo - chao) * .15)
@@ -252,7 +258,7 @@ def _limpar(P, F):
     return fica          # face a face: True = é do carro
 
 
-def reduzir_um(entrada, saida, girar=0, eixo="y"):
+def reduzir_um(entrada, saida, girar=0, eixo="y", agg=7):
     P, UV, F, M, mats, g, blob = _malha_cor(entrada)
     if eixo == "z": P = P[:, [0, 2, 1]] * [1, 1, -1]          # modelo exportado com Z para cima
     tam = np.ptp(P, axis=0).max()
@@ -262,17 +268,20 @@ def reduzir_um(entrada, saida, girar=0, eixo="y"):
     ok = (F[:, 0] != F[:, 1]) & (F[:, 1] != F[:, 2]) & (F[:, 0] != F[:, 2]); F, M = F[ok], M[ok]
     u = np.sort(np.unique(np.sort(F, 1), axis=0, return_index=True)[1]); F, M = F[u], M[u]          # face dupla somaria luz duas vezes no vidro
     ok = _limpar(P, F); F, M = F[ok], M[ok]
+    if girar: a = np.radians(girar); P = P @ np.array([[np.cos(a), 0, -np.sin(a)], [0, 1, 0], [np.sin(a), 0, np.cos(a)]])          # 180 = de costas; outro ângulo = torto no arquivo
     s = np.ptp(P[np.unique(F)], axis=0)
     if s[0] > s[2]: P = P[:, [2, 1, 0]] * [-1, 1, 1]          # maior eixo do chão vira Z
-    if girar == 180: P = P * [-1, 1, -1]
     total, alvo = len(F), MAX_TRI
+    # cota de triângulos por material: metade pela área, metade pela contagem. Só pela contagem, roda e grade muito detalhadas levavam tudo e a lataria rasgava
+    ar = np.linalg.norm(np.cross(P[F[:, 1]] - P[F[:, 0]], P[F[:, 2]] - P[F[:, 0]]), axis=1)
+    cota = {mi: .5 * ar[M == mi].sum() / ar.sum() + .5 * (M == mi).sum() / total for mi in np.unique(M)}
     for _ in range(4):          # cada material tem um mínimo e a simplificação nem sempre chega ao alvo: aperta e refaz até caber (80 mil triângulos, 5 MB)
         partes = []
         for mi in np.unique(M):
             Fg = F[M == mi]; vs = np.unique(Fg); novo = np.empty(len(P), np.int64); novo[vs] = np.arange(len(vs))
             Pg, UVg, Fg = P[vs], UV[vs], novo[Fg]
-            if total > alvo:
-                Pg, Fg, mapa = _simplificar(Pg, Fg, max(40, len(Fg) * alvo / total))
+            if total > alvo and len(Fg) > cota[mi] * alvo:
+                Pg, Fg, mapa = _simplificar(Pg, Fg, max(40, cota[mi] * alvo), agg)
                 u2 = np.zeros((len(Pg), 2)); u2[mapa] = UVg; UVg = u2
             if not len(Fg): continue
             N = _normais_vinco(Pg, Fg)          # (faces, 3 cantos, 3): vértice de saída = posição + normal (+ textura)
@@ -297,7 +306,7 @@ def reduzir(lista, pasta, dest=DEST):
     for m in lista:
         ent = os.path.join(pasta, m["arquivo"] + ".glb")
         if not os.path.isfile(ent): print("falta baixar", m["arquivo"]); continue
-        try: nt, by = reduzir_um(ent, os.path.join(dest, m["arquivo"] + ".glb"), m.get("girar", 0), m.get("eixo", "y"))
+        try: nt, by = reduzir_um(ent, os.path.join(dest, m["arquivo"] + ".glb"), m.get("girar", 0), m.get("eixo", "y"), m.get("agg", 7))
         except Exception as e: print("ERRO", m["arquivo"], repr(e)); continue
         cred[m["arquivo"]] = {k: m[k] for k in ("nome", "autor", "autor_url", "licenca", "url")}
         print(f'{m["arquivo"]}: {nt} triângulos, {by / 1e6:.1f} MB', flush=True)

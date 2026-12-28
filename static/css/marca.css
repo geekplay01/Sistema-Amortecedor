@@ -615,14 +615,14 @@ html.psd-pnt-on{overflow:hidden}
 .psd-pml .pb{height:6px;margin-top:6px;border-radius:999px;background:var(--hover);overflow:hidden}.psd-pml .pb i{display:block;height:100%;background:var(--t-emerald-600);transition:width .2s}
 .psd-pml .psd-vaviso{margin:8px 8px 0}
 .psd-pml ol{flex:1;min-height:0;margin:0;padding:4px;list-style:none;overflow:auto}
-.psd-pml li{display:grid;grid-template-columns:28px minmax(0,1fr) 88px 12px 22px;align-items:center;gap:6px;padding:4px 6px;border-radius:9px;cursor:pointer}
+.psd-pml li{display:grid;grid-template-columns:28px minmax(0,1fr) 84px 12px 24px 28px;align-items:center;gap:5px;padding:4px 4px 4px 6px;border-radius:9px;cursor:pointer}
 .psd-pml li:hover{background:var(--hover)}.psd-pml li.at{background:color-mix(in srgb,var(--b500) 12%,var(--card));box-shadow:inset 3px 0 0 var(--pf-sky)}
 .psd-pml .nm{font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.psd-pml .nm small{color:var(--mut)}
 .psd-pml .v{display:flex;align-items:center;height:30px;padding-right:6px;border:1px solid var(--line);border-radius:8px;background:var(--card)}
 .psd-pml .v input{width:100%;min-width:0;height:100%;padding:0 4px;border:0;background:none;color:var(--tx);text-align:right;font:600 13px var(--fontd)}.psd-pml .v input:focus{outline:none}
 .psd-pml .v:focus-within{border-color:var(--b500);box-shadow:0 0 0 2px color-mix(in srgb,var(--b500) 25%,transparent)}.psd-pml .v small{font-size:11px;color:var(--mut)}
 .psd-pml .dot{width:10px;height:10px;border:2px solid var(--line);border-radius:50%}.psd-pml .dot.on{border-color:var(--t-emerald-600);background:var(--t-emerald-600)}
-.psd-pml .tira{grid-column:5;display:grid;place-items:center;width:22px;height:22px;padding:0;border:0;border-radius:6px;background:none;color:var(--mut);cursor:pointer}.psd-pml .tira:hover{background:var(--hover);color:var(--tx)}
+.psd-pml .tira{grid-column:5;display:grid;place-items:center;width:24px;height:32px;padding:0;border:0;border-radius:6px;background:none;color:var(--mut);cursor:pointer}.psd-pml .tira:hover{background:var(--hover);color:var(--tx)}
 .psd-pml .pe{margin:0;padding:8px;border-top:1px solid var(--line)}.psd-pml .pe input{flex:1;width:auto;min-width:0;height:34px;font-size:13px}
 @media (max-width:1023px){.psd-pmed2{grid-template-columns:minmax(0,1fr)}.psd-pml{position:static;max-height:none}.psd-pml ol{max-height:none}}
 @media (prefers-reduced-motion:reduce){.psd-pml .pb i{transition:none}}
@@ -805,7 +805,11 @@ body.psd-vcheio{overflow:hidden}
 .psd-apmenu{min-width:11rem;padding:4px}.psd-apmenu .psd-opt{display:flex;align-items:center;gap:8px;width:100%;justify-content:flex-start;border:0;background:none;cursor:pointer;font:inherit;font-size:13px}
 .psd-apmenu .psd-opt:hover,.psd-apmenu .psd-opt.on{background:var(--hover)}.psd-apmenu .psd-opt .n{margin-left:auto}
 .psd-apmenu .psd-ap{width:20px;height:20px;font-size:11.5px}
-.psd-vx{display:inline-flex;padding:4px;border-radius:6px;color:var(--mut)}.psd-vx:hover{background:var(--hover);color:var(--t-red-600)}
+.psd-pml .psd-pxm{grid-column:6;width:28px;height:32px;margin:0}
+.psd-vx{display:inline-flex;padding:4px;border-radius:6px;color:var(--mut)}.psd-vx32{width:32px;height:32px;padding:0;align-items:center;justify-content:center}
+/* update 44: a coluna da lixeira fica presa à direita quando a tabela rola para o lado */
+.psd-tbl:has(td .psd-vx32) :is(th,td):last-child{position:sticky;right:0;width:44px;padding:0 6px;background:var(--card);box-shadow:inset 1px 0 0 var(--line)}
+  .psd-tbl:has(td .psd-vx32) th:last-child{background:var(--thead)}.psd-tbl tr:nth-child(even) td:last-child:has(.psd-vx32){background:var(--zebra)}.psd-tbl tbody tr:hover td:last-child:has(.psd-vx32){background:var(--hover)}.psd-vx:hover{background:var(--hover);color:var(--t-red-600)}
 .psd-vdica{margin:8px 2px 0;font-size:12.5px;color:var(--mut)}
 .psd-vpilha{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;align-items:start}.psd-vpilha.um{grid-template-columns:minmax(0,1fr)}          /* update 36: DES com fotos, só o desenho do fornecedor */
 .psd-vleg{display:flex;flex-wrap:wrap;gap:6px 18px;margin:10px 2px 0;font-size:12.5px;color:var(--mut)}.psd-vleg span{display:inline-flex;align-items:center;gap:7px}
@@ -1696,7 +1700,7 @@ a.psd-eco-arq:hover .nm{text-decoration:underline}a.psd-eco-arq > .psd-ico{margi
 @media (max-width:700px){.psd-eco-troca{grid-template-columns:1fr}.psd-eco-meio{flex-direction:row;padding:10px 0}.psd-eco-imp{grid-template-columns:1fr}.psd-eco-op{flex-wrap:wrap}.psd-eco-ia{grid-template-columns:1fr}.psd-eco-ia .rot{text-align:left}}
 
 /* update 29 · Q1: ano final que não veio do servidor (anos.py): sublinhado pontilhado com a dica da origem */
-.psd-ano{border-bottom:1px dotted var(--mut);cursor:help}
+.psd-ano{border-bottom:1px dotted var(--mut);cursor:help}a.psd-ano{color:inherit;text-decoration:none;cursor:pointer}a.psd-ano:hover{border-bottom-style:solid}
 
 /* update 30: posição no veículo em «Raio-X» (static/js/posicao3d.js + raiox.js; maquete update30 aprovada). Palco azul-marinho nos dois temas,
    carroceria de vidro gerada pelas medidas do modelo, amortecedor do item em --rx-amort (laranja PERFECT) com etiqueta presa a ele */

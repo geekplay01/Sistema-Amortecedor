@@ -1080,14 +1080,27 @@ class Fluxo(unittest.TestCase):
         idx = {("FORD", "KA"): [(2014, 2021, False)], ("FIAT", "UNO"): [(2010, None, True)]}
         self.assertEqual(anos.fim(idx, "Ford", " ka ", 2015), (2021, "fraga")); self.assertEqual(anos.fim(idx, "FIAT", "UNO", 2011), (ano, "producao"))
         self.assertEqual(anos.fim(idx, "FORD", "KA", 2019), (ano, "sem_fim")); self.assertEqual(anos.fim(idx, "VW", "GOL", ano + 1), (ano + 1, "sem_fim"))
+        pq = {("FORD", "KA", 2015): (2020, "http://f/ka"), ("FIAT", "UNO", 2011): (None, "http://f/uno")}          # update 44: o pesquisado vem antes da Fraga; só o mesmo ano inicial
+        self.assertEqual([anos.fim(idx, "Ford", "Ka", 2015, pesq=pq), anos.fim(idx, "FIAT", "UNO", 2011, pesq=pq), anos.fim(idx, "FORD", "KA", 2014, pesq=pq)],
+                         [(2020, "pesquisa http://f/ka"), (ano, "pesquisa_producao http://f/uno"), (2021, "fraga")])
+        self.assertEqual([anos.valido(2025, 2023), anos.valido(2020, 2020), anos.valido(None, 2020), anos.valido(2020, None)], [None, 2020, 2020, None])
+        self.assertTrue(all(x["fonte"].startswith("http") and (x["fim"] is None or x["fim"] >= x["ini"]) for x in (json.load(open(anos.PESQUISA, encoding="utf-8")) if os.path.isfile(anos.PESQUISA) else [])))
         con = sqlite3.connect(DB)
         try:
             pid = con.execute("SELECT product_id FROM applications LIMIT 1").fetchone()[0]
             con.execute("INSERT INTO applications(product_id,make,model,year_from,year_to,source_id) VALUES(?,'T39','T39',2012,NULL,1)", (pid,))
+            con.execute("INSERT INTO applications(product_id,make,model,year_from,year_to,source_id) VALUES(?,'T39','T39Z',2025,2023,1)", (pid,))
             con.execute("INSERT INTO applications(product_id,make,model,year_from,year_to,source_id) VALUES(?,'T39','T39S',2012,2016,1)", (pid,))
             anos.preencher(con); con.commit()
-            self.assertEqual(con.execute("SELECT year_to, year_note FROM applications WHERE make='T39' ORDER BY model").fetchall(), [(ano, "sem_fim"), (2016, None)])   # o do servidor fica
+            self.assertEqual(con.execute("SELECT year_to, year_note FROM applications WHERE make='T39' ORDER BY model").fetchall(), [(ano, "sem_fim"), (2016, None), (max(ano, 2025), "sem_fim")])   # o do servidor fica; antes do inicial, não
             self.assertEqual(con.execute("SELECT COUNT(*) FROM applications WHERE year_from IS NOT NULL AND year_to IS NULL").fetchone()[0], 0)
+            guarda = anos.pesquisados          # Anomalias › Ano final pesquisado: uma linha por veículo; corrigido no servidor, sai
+            anos.pesquisados = lambda: {("T39", "T39", 2012): {"fim": 2019, "antes": 2026, "motivo": "m", "fonte": "http://f/t39"}}
+            try:
+                anos.preencher(con); con.commit(); d = C.get("/api/anomalies?tab=anos&q=T39").json; x, = d["rows"]
+                self.assertEqual((x["antes"], x["fim"], x["producao"], x["fonte"], len(x["codigos"]), len(x["itens"]), d["counts"]["anos"]), (2026, 2019, False, "http://f/t39", 1, 1, 1))
+                con.execute("UPDATE applications SET year_to=2019, year_note=NULL WHERE model='T39'"); con.commit(); self.assertEqual(C.get("/api/anomalies?tab=anos&q=T39").json["rows"], [])
+            finally: anos.pesquisados = guarda
         finally: con.execute("DELETE FROM applications WHERE make='T39'"); con.commit(); con.close()
         rows = C.get("/api/brands/MOTORCRAFT/items?all=1").json["rows"]; sem = next((r for r in rows if not r["perfect_codes"] and not r["vinculo_manual"]), None)
         if sem:

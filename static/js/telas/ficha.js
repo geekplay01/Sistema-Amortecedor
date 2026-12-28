@@ -56,7 +56,7 @@
       <header class="fic-topo"><div class="fic-l1"><div><h3>${esc(p.code)}</h3><p class="car">${esc([c.vehicle, c.model].filter(ok).join(" ") || "Sem veículo")}${anos ? `, ${esc(anos)}` : ""}</p><p>${esc(lugar)}</p>
             <p>Amostra de referência: ${esc([p.origem, p.referencia].filter(Boolean).join(" "))}. ${rev(p.revisao)}${p.gerado_em ? `, gerado em ${dmy(p.gerado_em)}` : ", rascunho"}</p></div>
           <div class="fic-ac">${rasc ? `<a class="fic-b pri" href="${abre(rasc)}">${ico("pencil", "sm")}Continuar a ${rev(rasc.revisao)}</a>` : `<button type="button" class="fic-b pri" data-fnova>${ico("plus", "sm")}Nova revisão</button>`}${baixar("pdf")}${baixar("xlsx")}
-            ${(p.destino || {}).caminho && p.status !== "rascunho" ? `<button type="button" class="fic-b" data-fpasta>${ico("folder", "sm")}Abrir a pasta</button>` : ""}</div></div>
+            ${(p.destino || {}).caminho && p.status !== "rascunho" ? `<button type="button" class="fic-b" data-fpasta>${ico("folder", "sm")}Abrir a pasta</button>` : ""}<button type="button" class="fic-b" data-fexc>${ico("trash-2", "sm")}Excluir</button></div></div>
         ${esq ? `<div class="fic-curso"><svg viewBox="0 0 1100 206" data-esq role="img" aria-label="Amortecedor em escala: fechado ${esq.lmin} mm, aberto ${esq.lmax} mm"></svg>
           <div class="pe"><span>Fechado</span><input type="range" data-cur min="${esq.lmin}" max="${esq.lmax}" step="1" aria-label="Comprimento do amortecedor, de fechado a aberto, em milímetros"><span>Aberto</span><output data-cout></output></div></div>` : ""}</header>
       <section><h3>Medidas</h3>${L.length ? `<div class="fic-med${des ? "" : " so"}">${des ? `<div class="fic-des"><div class="palco" data-palco><div class="pl" data-pl><img src="${img(des)}" alt="Desenho de referência do ${esc(p.code)}">${L.map((l, i) => l.pos ? `<button type="button" data-i="${i}" style="left:${l.pos[0] * 100}%;top:${l.pos[1] * 100}%" aria-label="Medida ${l.n}, ${esc(l.nome)}: ${esc(l.valor || "sem valor")}">${l.n}</button>` : "").join("")}</div></div>
@@ -75,6 +75,7 @@
     /* botões do topo */
     const nv = $("[data-fnova]", el), ps = $("[data-fpasta]", el), post = u => J(`${API}/${p.id}${u}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
     if (nv) nv.addEventListener("click", async () => { nv.disabled = true; try { const r = await post("/nova"); location.href = `/desenhos?kind=projeto&p=${r.id}`; } catch (e) { erro(e); nv.disabled = false; } });
+    $("[data-fexc]", el).addEventListener("click", async () => { if (await PSD.projetos.excluir(p)) location.href = "/desenhos?kind=projeto"; });
     if (ps) ps.addEventListener("click", async () => { try { await post("/pasta/abrir"); } catch (e) { erro(e); } });
 
     /* 1 · curso: abre uma vez ao entrar; depois, é da barra */

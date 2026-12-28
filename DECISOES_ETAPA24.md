@@ -1115,3 +1115,25 @@ Pedido: verificar o projeto do AMD0219 (ajustado à mão no G:, «COFAP … REV.
 - [x] Q9 («sim», 17/12 16:05): AMD0219 REV.00 regravada no app, em Desenhos (arquivo 28) e no G:. Cada número foi para a cota da própria linha (os antigos pulavam SYSTEM e trocavam 7 e 8); SYSTEM ficou sem número, porque não tem cota; DUST COVER MATERIAL = 5, na peça Ø52,15; SPRING SEAT DIAMETER = 174,12.
   As fotos são as 15 do arquivo ajustado à mão (8 não estavam no app), na mesma ordem, com as duas viradas, pelas originais da pasta do item. Cópia em `backups\antes_q9_amd0219_20261217_160504` (.db e pasta, com os dois arquivos ajustados à mão).
   Feita por script, porque `gerar` exige número no desenho também para medida de texto (SYSTEM); essa regra não mudou.
+
+## Update 44 (pedido de 23/12/2026; Q1–Q10 aceitas, Q6 com outra resposta)
+Pedido: planilhas baixadas com o logo do Perfect Shock Data e as cores do app; excluir validações e projetos; excluir medidas do projeto sem ter que pôr no desenho; pesquisar na internet os anos finais em branco; procurar modelos 3D de todos os veículos.
+- Q1 faixa da planilha com o logo PERFECT + «SHOCK DATA», linha fina com as cores da marca e a tabela nas cores do app; maquete no Excel de verdade antes.
+- Q2 todas as planilhas mudam, menos o F-008, o documento de envio ao fornecedor (já tem logo) e as de IPI para a Prexx (cabeçalho na linha 1).
+- Q3 lixeira na lista da Validação, com confirmação; o desenho já enviado a Desenhos fica.
+- Q4 projeto gerado também pode ser excluído (lista e dentro dele); documento em Desenhos e arquivos no G: ficam.
+- Q5 excluir qualquer medida só daquele projeto, com «Desfazer» e renumeração; o modelo da família não muda.
+- Q6 (resposta do usuário): «Deixar retirar a medida, diminuindo o total, sem nenhuma mensagem extra, caso o usuário não inclua a medida.» Aplicado assim: ao gerar, a medida sem número no desenho sai, com ou sem valor (vale também para SYSTEM, que é texto: para ficar, precisa de um número no desenho).
+- Q7 pesquisar os «sem fim», os «em produção», Pajero sem anos e WR-V 2025–2023, e conferir os da Fraga; vale a geração vendida no Brasil.
+- Q8 guardar à parte com o link da fonte; ordem servidor, pesquisa, Fraga, ano corrente; o servidor só perde quando o fim vem antes do início. O usuário aprova a lista antes de entrar.
+- Q9 procurar 3D para os 363 veículos sem modelo, no Sketchfab e em outros sites: grátis, licença que permita uso e adaptação, nada extraído de jogo, geração certa; o resto fica com o carro desenhado.
+- Q10 folha com foto, autor, licença e tamanho para aprovar antes de baixar qualquer modelo, em lotes, dos mais usados para os menos.
+- [x] Medidas e exclusões (Q3–Q6): código, testes e conferência na cópia (lista, bancada, ficha, 1440 e 375 px).
+- [x] Anos (Q8): `anos.py` lê `anos_pesquisados.json` (arquivo no repositório em vez de tabela: é dado público, versionado e não se perde ao restaurar o banco); sem o arquivo, nada muda.
+- [x] Maquete da planilha (`maquetes/update44/exemplo_*.xlsx`) aprovada em 23/12 e aplicada: `xlsx_estilo.py`, `static/img/logo-planilha.png`, `damping.test_workbook`, DESIGN §6.7.
+- [x] Lista dos anos (`maquetes/update44/anos_para_aprovar.xlsx`) aprovada em 23/12, com o pedido «mostre-os em anomalias»: aba «Ano final pesquisado» com os 74. De 163 pesquisados: 53 a aplicar, 21 de facelift sem conflito (aplicar), 33 de facelift em que o catálogo já tem outra aplicação com outros códigos para a fase nova (sugestão: não mudar), 52 confirmados e 4 sem fonte. Os aprovados estão em `anos_pesquisados.json`.
+- [x] Folha dos modelos 3D (`maquetes/update44/modelos3d_para_aprovar.html`): 340 gerações com candidato (170 «certa», 170 «provável») e 109 sem. Aprovado em 23/12 («Baixar e retirar»): baixar as 170 «certa» (165 arquivos) e retirar do app 4 em uso com licença em dúvida.
+- [x] Retirados: `ford-focus-2013`, `ford-focus-2014`, `ford-fiesta-2011` (autor tangwang920) e `peugeot-208-2013` (FreshCanidae1571): publicados como CC BY, mas repetem nome e faces (iguais ou quase) de modelos anteriores de ddiaz-design e luizantonix em licença NonCommercial. Saíram da lista, dos créditos e da pasta; voltam ao carro desenhado.
+- [x] Modelos 3D (28/12): 165 baixados, reduzidos numa pasta de trabalho e conferidos pela imagem (lado e 3/4); entraram 135 arquivos em 140 gerações, 30 ficaram fora (REGRAS §16). Só foram para `static/modelos3d` depois de conferidos, porque o app em uso lê direto dela. O Sketchfab limita os downloads (erro 429): um por vez, com espera.
+- [x] `tools/testes.py` completo (28/12) e commit «update 44».
+- Ficou para outra vez: as 170 gerações com candidato «provável» e as 109 sem candidato (Toro e Mobi entre elas) seguem com o carro desenhado.

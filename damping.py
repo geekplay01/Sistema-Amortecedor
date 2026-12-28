@@ -88,15 +88,12 @@ def test_workbook(tid):
     import xlsx_estilo as X          # update 25: cores e fonte do padrão das planilhas (o layout do cálculo continua o mesmo)
     F = lambda **k: Font(name=X.FONTE, size=k.pop("size", 10), **k)
     t = get_test(tid); wb = Workbook(); ws = wb.active; ws.title = "Damping force"; ws.sheet_view.showGridLines = False
-    for col in "BCDEFGH":
-        for rr in (1, 2): ws[f"{col}{rr}"].fill = PatternFill("solid", fgColor=X.MARINHO)
-    ws["B1"] = "DAMPING FORCE CALCULATION"; ws["B1"].font = F(bold=True, size=14, color="FFFFFF"); ws.row_dimensions[1].height = 26
-    ws["B2"] = f"Produto: {t['perfect_code'] or '—'}   |   {t['label'] or ''}   |   Data: {t['test_date']}   |   Resultado geral: {t['overall']}"; ws["B2"].font = F(size=9, color=X.APOIO)
-    r = 4
+    for col, w in zip("ABCDEFGH", [4, 18, 10, 12, 14, 14, 12, 16]): ws.column_dimensions[col].width = w
+    X._faixa(ws, 8, "Damping force calculation", f"Produto: {t['perfect_code'] or '—'}.  {t['label'] or ''}  Data: {t['test_date']}.  Resultado geral: {t['overall']}")
+    r = 5
     for name in sorted({p["table_name"] for p in t["points"]}):
         for i, h in enumerate(["PERFECT STANDARD", "VM/S", "DRAWING", f"{name} (N) min", f"{name} (N) Max", "FOUND", "RESULT"]):
-            c = ws.cell(r, 2 + i, h); c.font = F(bold=True, color=X.MARINHO); c.fill = PatternFill("solid", fgColor=X.CAB); c.alignment = Alignment(horizontal="center", vertical="center", wrap_text=True)
-            c.border = Border(bottom=Side("medium", X.MARINHO))
+            c = ws.cell(r, 2 + i, h); c.font = F(bold=True, color="FFFFFF"); c.fill = PatternFill("solid", fgColor=X.COBALTO); c.alignment = Alignment(horizontal="center", vertical="center", wrap_text=True)
         for k, p in enumerate([x for x in t["points"] if x["table_name"] == name]):
             r += 1
             for i, v in enumerate([p["tolerance"], p["velocity"], p["drawing"], None if p["min"] is None else round(p["min"], 2), None if p["max"] is None else round(p["max"], 2), p["found"], p["result"]]):
@@ -108,6 +105,5 @@ def test_workbook(tid):
         r += 3
     ws.cell(r, 2, "Regra: se DRAWING < limite: mín = D×(1−tol)+ajuste e máx = D×(1+tol)−ajuste; senão sem ajuste. Aprovado se mín ≤ FOUND ≤ máx.").font = F(italic=True, color="5A6378")
     ws.cell(r + 1, 2, NOTE).font = F(italic=True, color="5A6378")
-    for col, w in zip("BCDEFGH", [18, 10, 12, 14, 14, 12, 16]): ws.column_dimensions[col].width = w
     ws.page_setup.orientation = "landscape"; ws.page_setup.fitToWidth = 1; ws.page_setup.fitToHeight = 0; ws.sheet_properties.pageSetUpPr.fitToPage = True
     bio = io.BytesIO(); wb.save(bio); bio.seek(0); return bio

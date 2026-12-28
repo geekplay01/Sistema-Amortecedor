@@ -115,7 +115,9 @@ def lista():
             "e os números em vermelho, sem forma, e as fotos centradas) e grava «PROJ - &lt;código&gt; - &lt;origem&gt; - &lt;referência&gt; - REV.nn» em xlsx e pdf (pelo Excel do PC; sem ele, só o xlsx, com os números pintados). "
             "Os dois vão para «1 - Projetos e validacoes\\&lt;nº&gt;- &lt;código&gt;\\PROJETO» (a pasta do item ou do par LD/LE; sem ela, uma nova com o próximo número). O projeto entra aqui como o Projeto PERFECT vigente, na revisão dele, "
             "e vira o anexo PERFECT da validação DES em andamento do código (as fotos dela saem; a coluna PERFECT é preenchida só nas linhas vazias, pelo nome da medida). Validação concluída não muda. "
-            "Projeto gerado não muda: «Nova revisão» abre a próxima REV com tudo do anterior. Rascunho pode ser excluído.",
+            "Projeto gerado não muda: «Nova revisão» abre a próxima REV com tudo do anterior.",
+            "<b>Excluir</b> (update 44): a lixeira da medida (passos 2 e 3) tira qualquer medida só deste projeto, com «Desfazer», e renumera. Ao gerar, a medida que ficou sem número no desenho sai do documento e o total diminui; "
+            "a prévia da folha já mostra como vai sair. A lixeira do projeto (lista, bancada e ficha) vale para rascunho e gerado: o projeto e as fotos saem do app; o documento em Desenhos e os arquivos no G: ficam.",
             "<b>Ficha do projeto</b> (update 43): a página de leitura, só no app. O amortecedor do topo está em escala com LMAX, LMIN, corpo e diâmetros do projeto (sem LMAX e LMIN, não aparece). "
             "Nas medidas, apontar um número ou uma linha lê a medida e clicar aproxima o desenho. No gráfico do damping, Pf (extensão) fica acima do zero e Py (compressão) abaixo. A faixa aceita é a regra de aprovação da "
             "família na Validação (30, 25, 15, 20 e 15% nas cinco velocidades; Cartucho tem a própria) em volta do encontrado. Com valores do fornecedor numa validação DES, os da mais nova aparecem em verde (dentro) ou vermelho (fora)."]),
@@ -247,7 +249,7 @@ def lista():
             "<b>Par LD/LE</b>: pela planilha Lados; sem par ali (por exemplo, item fora do catálogo), pelo item do servidor com a mesma montadora, veículo, aplicação, "
             "anos e eixo e o lado oposto (só quando há um único). Ao concluir um lado, o par que já tem validação concluída não é mexido; o que não tem fica pronto. "
             "Validação concluída antes disso mostra «Preparar o par».",
-            "<b>Excluir cota</b>: o ✕ da linha tira a medida desta validação (com «Desfazer»); no F-008 a linha fica vazia. No desenho, clique no número e aperte Delete "
+            "<b>Excluir cota</b>: o ✕ da linha tira a medida desta validação (com «Desfazer»); no F-008 a linha fica vazia. A lixeira na lista da tela Validação exclui a validação daquela linha, com confirmação. No desenho, clique no número e aperte Delete "
             "(ou botão direito › «Tirar o número») para tirar só a posição; Ctrl+Z devolve."]),
         ("monitoramento-ipi", "Monitoramento de IPI", [
             "Itens de DESENVOLVIMENTO em andamento das famílias Amortecedor e Linha pesada, de todas as marcas; um item = uma linha do servidor (ID). Tudo vem do servidor (DESENVOLVIMENTO_PRODUTOS).",
@@ -357,7 +359,7 @@ def lista():
             "<b>Descrição padronizada</b>: material, categoria, tratamento térmico e Ø da haste escritos de um jeito só para os dois fornecedores; o texto original aparece ao passar o mouse. "
             "O código de barras e a marca de cada certificado entram ao reimportar as planilhas Inmetro (Atualização de dados)."]),
         ("aplicacoes", "Aplicações veiculares", ["Veículos em que cada amortecedor do catálogo é aplicado (um produto pode ter várias aplicações). Clique no código para abrir a ficha.",
-            "<b>Ano final</b>: quando o servidor não traz, vem da Fraga pelo mesmo veículo (marca + veículo, início ±2 anos): fora de linha = fim da Fraga; ainda em linha = ano corrente («em produção»); "
+            "<b>Ano final</b>: quando o servidor não traz (ou traz um ano antes do inicial), vale o ano pesquisado na internet e aprovado por você (clique no ano para abrir a fonte); sem ele, vem da Fraga pelo mesmo veículo (marca + veículo, início ±2 anos): fora de linha = fim da Fraga; ainda em linha = ano corrente («em produção»); "
             "sem casamento = ano corrente. O ano derivado aparece sublinhado; passar o mouse diz a origem. O do servidor sempre prevalece.",
             "<b>Posição no veículo</b>: clique numa linha para ver, em 3D, onde fica o amortecedor (eixo × lado) no carro da aplicação, desenhado com as medidas reais "
             "do modelo e da geração que cobre os anos da linha (comprimento, largura, altura, entre-eixos; a fonte aparece no rodapé). Medida que a pesquisa não achou usa a típica "
@@ -378,7 +380,8 @@ def lista():
             "<b>Pendente cadastro Protheus</b>: DES e R-D em andamento (sem ITEM RECEBIDO, sem cancelado) que ainda não estão no BI03 como amortecedor acabado (PA).",
             "<b>Cross</b>: no catálogo vale o CrossCatalogo.xlsx; em desenvolvimento, o servidor (DESENVOLVIMENTO_CONCORRENTES). Aparecem os itens em que o mesmo concorrente tem referência diferente nas duas fontes.",
             "<b>Repetidos</b>: a mesma referência de um concorrente ligada a vários códigos PERFECT, ou o mesmo código com várias referências do mesmo concorrente.",
-            "<b>Corrigido</b>: «nosso código» corrigido na Cobertura de concorrentes; leve a correção para o CrossCatalogo.xlsx."]),
+            "<b>Corrigido</b>: «nosso código» corrigido na Cobertura de concorrentes; leve a correção para o CrossCatalogo.xlsx.",
+            "<b>Ano final pesquisado</b>: o servidor está sem o ano final (ou traz um ano antes do inicial) e no app vale o ano pesquisado na internet e aprovado por você. «Antes» é o ano que o app mostrava. Quando o ano for corrigido no servidor, o veículo sai da lista."]),
         ("pendencias", "Pendências de dados", [
             "<b>Conflito</b>: o banco e a planilha trazem valores diferentes; o valor do banco foi mantido. Resolva no ERP ou na planilha de origem e marque como resolvida, ou ignore o que não precisa de ação.",
             "<b>Duplicados</b>: mesmo código (OEM, concorrente, EAN…) ligado a mais de um produto PERFECT. Pode ser correto (aplicações em comum) ou erro de cadastro. Nada é unido ou excluído automaticamente."]),

@@ -739,13 +739,9 @@
       if (r === false || String(r).trim() === "" || +r === (v.revisao || 0)) return;
       await salvar({ revisao: +r }, true); TW.toast(`Agora é a Rev.${String(v.revisao || 0).padStart(2, "0")}.`); };
     /* excluir qualquer revisão (etapa 24): some o registro e os arquivos dela; o desenho já enviado para Desenhos fica */
-    const excluir = async () => {
-      const outras = v.revisoes.filter(r => r.id !== v.id);
-      if (!(await TW.confirmar({ titulo: `Excluir ${v.code} Rev.${String(v.revisao).padStart(2, "0")}?`, botao: "Excluir", perigo: true,
-        texto: `Somem as medidas, os desenhos desta validação${v.xlsx ? " e o F-008 (xlsx e pdf)" : ""}.${v.drawing_file_id ? " O desenho do fornecedor que ela enviou para Desenhos fica lá." : ""}${outras.length ? ` As outras ${outras.length} revisão(ões) continuam.` : ""}`,
-        nota: "Não dá para desfazer." }))) return;
-      try { await J(`/api/validacao/${vid}`, { method: "DELETE" }); TW.toast(`${v.code} Rev.${String(v.revisao).padStart(2, "0")} excluída.`);
-        if (outras.length) irPara(outras[0].id); else location.href = o.voltar || "/validacao"; } catch (e) { TW.erro(e); } };
+    const excluir = async () => { const outras = v.revisoes.filter(r => r.id !== v.id);
+      if (!(await excluirVal(v, outras.length))) return;
+      if (outras.length) irPara(outras[0].id); else location.href = o.voltar || "/validacao"; };
     document.addEventListener("keydown", e => { if (!el.isConnected) return;          // bancada que saiu da tela (troca de aba sem recarregar) não responde mais
       if (passo === 2 && tecla3 && tecla3(e)) return; if (e.key !== "Escape") return; if (esc3 && esc3()) return;          // Esc: fecha o campo, depois a tela cheia, depois para a digitação
       if (armado != null && passo === 2) { const b = el.querySelector("[data-parar]"); if (b) b.click(); } });
@@ -807,6 +803,15 @@
     barra(); carregar();
   }
 
+  /* confirma e exclui uma validação (bancada e lista, update 44 · Q3); devolve true quando saiu */
+  async function excluirVal(v, outras) {
+    const nome = `${v.code} Rev.${String(v.revisao || 0).padStart(2, "0")}`;
+    if (!(await TW.confirmar({ titulo: `Excluir ${nome}?`, botao: "Excluir", perigo: true,
+      texto: `Somem as medidas, os desenhos desta validação${v.xlsx ? " e o F-008 (xlsx e pdf)" : ""}.${v.drawing_file_id ? " O desenho do fornecedor que ela enviou para Desenhos fica lá." : ""}${outras ? ` As outras ${outras} revisão(ões) continuam.` : ""}`,
+      nota: "Não dá para desfazer." }))) return false;
+    try { await J(`/api/validacao/${v.id}`, { method: "DELETE" }); TW.toast(`${nome} excluída.`); return true; } catch (e) { TW.erro(e); return false; }
+  }
+
   /* ======================= tela «Validação» do menu ======================= */
   function tela() {
     const vid = new URLSearchParams(location.search).get("v");
@@ -826,17 +831,20 @@
         etiquetas: TW.etiquetas(s, NOMES, val), acoes: TW.botao("Baixar Excel", { href: `/api/export/validacao.xlsx?${new URLSearchParams(s)}`, icone: "download" }) });
       const ativos = Object.keys(s).length;
       $("#vmeta").innerHTML = `<b class="text-ink">${nf(d.total)}</b> validação(ões)${ativos ? `, ${ativos} filtro(s) ativo(s)` : ""}`;
-      $("#vlista").innerHTML = d.rows.length || ativos ? TW.table([{ h: "Código" }, { h: "Descrição" }, { h: "Fornecedor" }, { h: "Cód. fornecedor" }, { h: "Família" }, { h: "Medidas", r: true }, { h: "Situação" }, { h: "Atualizada" }, { h: "Arquivos" }],
+      $("#vlista").innerHTML = d.rows.length || ativos ? TW.table([{ h: "Código" }, { h: "Descrição" }, { h: "Fornecedor" }, { h: "Cód. fornecedor" }, { h: "Família" }, { h: "Medidas", r: true }, { h: "Situação" }, { h: "Atualizada" }, { h: "Arquivos" }, { h: "" }],
         d.rows.map(r => [`${PSD.fcod(null, r.code)}<span data-vrow="${r.id}" hidden></span>${r.revisao || r.n_revisoes > 1 ? ` <span class="psd-vrevn" title="${nf(r.n_revisoes)} revisão(ões)">Rev.${String(r.revisao).padStart(2, "0")}</span>` : ""}`, `<span class="block max-w-[18rem] truncate" title="${esc(r.description || "")}">${esc(r.description || "–")}</span>`,
           esc(r.supplier || "–"), esc(r.supplier_code || "–"), esc(FAM(r.family) || "–"), r.conta.linhas ? `${nf(r.conta.conferidas)} de ${nf(r.conta.linhas)}` : '<span class="text-mute">–</span>', badge(r.status_label, ST[r.status][1]), dmy(r.updated_at),
-          r.xlsx || r.pdf ? `<span class="inline-flex gap-1.5">${r.xlsx ? `<a class="psd-vfile" href="/api/validacao/${r.id}/arquivo/xlsx">xlsx</a>` : ""}${r.pdf ? `<a class="psd-vfile" href="/api/validacao/${r.id}/arquivo/pdf">pdf</a>` : ""}</span>` : '<span class="text-mute">–</span>']), { h: "max-h-[65vh]" })
+          r.xlsx || r.pdf ? `<span class="inline-flex gap-1.5">${r.xlsx ? `<a class="psd-vfile" href="/api/validacao/${r.id}/arquivo/xlsx">xlsx</a>` : ""}${r.pdf ? `<a class="psd-vfile" href="/api/validacao/${r.id}/arquivo/pdf">pdf</a>` : ""}</span>` : '<span class="text-mute">–</span>',
+          `<button type="button" class="psd-vx psd-vx32" data-vxl="${r.id}" title="Excluir" aria-label="Excluir a validação ${esc(r.code)} Rev.${String(r.revisao || 0).padStart(2, "0")}">${ico("trash-2", "sm")}</button>`]), { h: "max-h-[65vh]" })
         : empty(`Nenhuma validação ainda. Comece pelos itens pendentes na aba «Validar itens» do <a class="font-semibold text-blue-600" href="/redesenvolvimento?aba=validar">Redesenvolvimento</a> ou do <a class="font-semibold text-blue-600" href="/desenvolvimento?aba=validar">Desenvolvimento</a>.`);
     };
     const carregar = async () => { try { d = await _J("/api/validacao?" + new URLSearchParams(F.get())); desenhar(); } catch (e) { fail(e); } };
     const aplicar = (patch, logo) => { F.set(patch); clearTimeout(timer); timer = setTimeout(carregar, logo ? 0 : 250); };
     TW.ligarBarra($("#vbar"), { set: (k, x) => aplicar({ [k]: x }, true), busca: t => aplicar({ q: t }, true), limpar: () => { F.clear(); carregar(); } });
     /* update 23: o código é a etiqueta da ficha; a linha (fora da etiqueta e dos arquivos) abre a validação */
-    $("#vlista").addEventListener("click", e => { if (e.target.closest("a,button")) return; const m = e.target.closest("tr") && e.target.closest("tr").querySelector("[data-vrow]");
+    $("#vlista").addEventListener("click", async e => { const x = e.target.closest("[data-vxl]");
+      if (x) { const r = d.rows.find(y => y.id === +x.dataset.vxl); if (await excluirVal(r, r.n_revisoes - 1)) carregar(); return; }
+      if (e.target.closest("a,button")) return; const m = e.target.closest("tr") && e.target.closest("tr").querySelector("[data-vrow]");
       if (m) location.href = "/validacao?v=" + m.dataset.vrow; });
     $("#vest").addEventListener("click", e => { if (e.target.closest("[data-pend]")) { location.href = F.get().kind === "des" ? "/desenvolvimento?aba=validar" : "/redesenvolvimento?aba=validar"; return; }
       const b = e.target.closest("[data-est]"); if (b) aplicar({ status: F.get().status === b.dataset.est ? "" : b.dataset.est }, true); });

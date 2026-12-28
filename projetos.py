@@ -31,11 +31,13 @@ def modelo():
     return next(iter(sorted(glob.glob(os.path.join(MODELOS, "PROJECT*.xlsx")))), None)
 
 # ---------------- medidas da família ----------------
-def _linhas(fam, prato=False, antigas=None):
+def _linhas(fam, prato=False, antigas=None, so_as_que_tem=False):
     """Q2/Q9: as medidas do F-008 da família, na ordem; com prato (só Semi-estrutural), SPRING SEAT LENGTH e SPRING SEAT DIAMETER logo depois do Body Length.
-    Valor e posição de uma medida de mesmo nome ficam; as linhas acrescentadas à mão (extra) vão para o fim."""
+    Valor e posição de uma medida de mesmo nome ficam; as linhas acrescentadas à mão (extra) vão para o fim.
+    so_as_que_tem (ligar ou desligar o prato na mesma família): a medida que foi excluída do projeto não volta."""
     antigas = antigas or []; por = {(l.get("nome") or "").strip().upper(): l for l in antigas if l.get("nome")}
     nomes = list(val._medidas(fam))
+    if so_as_que_tem: nomes = [n for n in nomes if n.strip().upper() in por]
     if prato and (fam or "").upper() == val.FAM_PRATO:
         pos = next((i + 1 for i, n in enumerate(nomes) if n.upper() == "BODY LENGTH"), len(nomes))
         nomes = nomes[:pos] + list(val.PRATO) + nomes[pos:]
@@ -146,7 +148,8 @@ def nova(pid, by=None):
     return nid
 
 def excluir(pid):
-    p = _row(pid); _so_rascunho(p)
+    """Update 44 · Q4: rascunho ou gerado. Sai do app com o desenho e as fotos; o documento em Desenhos e os arquivos no G: ficam."""
+    p = _row(pid)
     with db.session() as c: c.execute("DELETE FROM projetos WHERE id=?", (pid,))
     shutil.rmtree(os.path.join(DIR, str(int(pid))), ignore_errors=True)
     return {"code": p["code"]}
@@ -259,7 +262,7 @@ def salvar(pid, patch, por=None):
         d["linhas"] = _linhas(fam, d["prato"], d["linhas"]) if fam else []
     if "prato" in patch:
         if patch["prato"] and fam != val.FAM_PRATO: raise ValueError("«Com prato» é só da família Semi-estrutural.")
-        d["prato"] = bool(patch["prato"]); d["linhas"] = _linhas(fam, d["prato"], d["linhas"]) if fam else []
+        d["prato"] = bool(patch["prato"]); d["linhas"] = _linhas(fam, d["prato"], d["linhas"], True) if fam else []
     if isinstance(patch.get("linhas"), list):          # valores, posições e linhas acrescentadas (Q2)
         novas = []
         for l in patch["linhas"][:NMED]:
@@ -580,9 +583,8 @@ def gerar(pid, by=None, pdf=True):
     p = _row(pid); _so_rascunho(p); d = p["dados"]
     if not p["family"]: raise ValueError("Escolha a família.")
     if not _arquivo(pid, "desenho.png"): raise ValueError("Envie o desenho.")
-    if not any(str(l.get("valor") or "").strip() for l in d["linhas"]): raise ValueError("Preencha ao menos uma medida.")
-    falta = [l["n"] for l in d["linhas"] if str(l.get("valor") or "").strip() and not l.get("pos")]
-    if falta: raise ValueError(f"Ponha no desenho o número das medidas com valor (faltam {', '.join(map(str, falta[:8]))}{'…' if len(falta) > 8 else ''}).")
+    d["linhas"] = [{**l, "n": i} for i, l in enumerate((l for l in d["linhas"] if l.get("pos")), 1)]          # update 44 · Q6: a medida que ficou fora do desenho sai, e o total diminui
+    if not any(str(l.get("valor") or "").strip() for l in d["linhas"]): raise ValueError("Ponha no desenho ao menos uma medida com valor.")
     pasta = _pasta(pid); base = nome(p); xlsx = os.path.join(pasta, base + ".xlsx"); pdf_nome = None; aviso = []
     for f in glob.glob(os.path.join(pasta, "PROJ - *")): os.remove(f)
     caixas = _montar(p, xlsx, pintar=not pdf)          # com o Excel do PC, os números entram como caixas de texto (dá para mexer no Excel)

@@ -1547,7 +1547,7 @@ def listagem(f):
     for r in q("SELECT upper(code) c, MAX(description) d FROM rd_projects GROUP BY upper(code)"): desc.setdefault(r["c"], r["d"])
     out = [{"id": v["id"], "kind": v["kind"], "kind_label": KINDS[v["kind"]], "code": v["code"], "description": desc.get(v["code"].upper()), "supplier": v["supplier"], "supplier_code": v["supplier_code"],
             "family": v["family"], "status": v["status"], "status_label": STATUS[v["status"]], "updated_at": v["updated_at"], "concluida_em": v["concluida_em"], "xlsx": bool(v["xlsx"]), "pdf": bool(v["pdf"]),
-            "revisao": int(v.get("revisao") or 0), "n_revisoes": v["n_revisoes"], **{"conta": _conta(v["dados"])}} for v in rows]
+            "revisao": int(v.get("revisao") or 0), "n_revisoes": v["n_revisoes"], "drawing_file_id": v["drawing_file_id"], **{"conta": _conta(v["dados"])}} for v in rows]
     pend = 0
     por_tipo = {}
     for kd in KINDS:

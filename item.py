@@ -51,6 +51,7 @@ def _anomalias(code, pid):
         if any(r["code"] == code for r in anomalias.protheus(code)): out.append(("protheus", "Pendente cadastro Protheus"))
         if any(r["perfect_code"] == code for r in concorrentes.cross_x_servidor(code)): out.append(("cross", "Concorrente com referência diferente no CrossCatalogo e no servidor"))
         if any(code in r["codigos"] for r in concorrentes.repetidos(code)): out.append(("repetidos", "Referência de concorrente repetida"))
+        if any(code in r["codigos"] for r in anomalias.ano_final(code)): out.append(("anos", "Ano final vazio ou errado no servidor (vale o pesquisado)"))
         if pid and any(r["product_id"] == pid for r in anomalias.familia(code)): out.append(("familia", "Família do catálogo diferente do Inmetro"))
     except Exception: pass
     return [{"tab": t, "texto": x} for t, x in out]

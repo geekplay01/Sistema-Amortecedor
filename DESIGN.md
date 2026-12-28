@@ -150,6 +150,7 @@ Menu lateral azul-marinho · barra do topo (título do app, sincronização, tem
 `PSDTW.table(colunas, linhas, {h})`: cabeçalho fixo em Barlow 13 px, caixa normal, zebra, hover, altura máxima com rolagem interna (`max-h-[65vh]`).
 Código do item é link (ficha ou detalhe). Texto longo: `truncate` com `title`. Paginação centralizada (‹ Página n de N ›). Linha de resumo acima da
 tabela: `<b>N</b> item(ns), k filtro(s) ativo(s)`.
+- **Ano final pesquisado (update 44, Anomalias):** a linha é o veículo, que já é a aplicação; os códigos ficam em etiquetas lado a lado, com a descrição na dica e no Excel. O ano que vale em azul, o de antes apagado, a fonte como link com o nome do site.
 - **Item identificado (etapa 24 · Q7, Anomalias):** onde a linha traz um código PERFECT, vêm junto a descrição e a aplicação (coluna «Aplicação» em
   texto pequeno, `min-w-[12rem] max-w-[24rem]`, quebra linha). Linha com vários códigos (Concorrentes repetidos, Cross corrigido) lista cada código com a
   sua descrição e aplicação embaixo; a coluna de referências quebra linha (`max-w-[16rem]`) para a tabela caber.
@@ -590,9 +591,9 @@ Um cartão (`.psd-banc`): cabeçalho com o código, a descrição e os dados do 
 - **Lista** (`.psd-plista`, aba Projeto PERFECT de Desenhos, acima da galeria): título «Projetos montados no app», botão primário «Novo projeto» que abre a caixa `.psd-pnovo`
   (campo com a lista dos DES, sem projeto primeiro, e «Abrir a bancada»), três números (gerados, rascunhos, DES sem projeto) e a tabela padrão. A bancada abre em
   `/desenhos?kind=projeto&p=<id>` (`telas/projetos.js`).
-- **Bancada**: o molde da Validação (§6.4c): topo `.psd-banc-top` (voltar, código, REV editável, origem/referência/família, situação, excluir rascunho) e os 4 passos `.psd-passos`.
+- **Bancada**: o molde da Validação (§6.4c): topo `.psd-banc-top` (voltar, código, REV editável, origem/referência/família, situação, excluir) e os 4 passos `.psd-passos`.
   1 · dados em duas colunas (`.psd-pdados`, itálico azul `pre` no que veio do Desenvolvimento; o nome do documento `.psd-pnome` atualiza ao vivo);
-  2 · desenho com o editor + família e lista de medidas (prato em destaque com brilho curto `.psd-pnova`; medidas acrescentadas em itálico, com «×»);
+  2 · desenho com o editor + família e lista de medidas (prato em destaque com brilho curto `.psd-pnova`; medidas acrescentadas em itálico; lixeira `.psd-pxm` em todas, update 44);
   3 · desenho grande com os números `.psd-pmk` (só o número vermelho com halo branco, como no documento; a medida atual tem contorno tracejado) e a faixa fixa embaixo `.psd-pfaixa`
   (número grande vermelho, nome, valor com «mm», «Tirar do desenho»); o redesenho não anima nem mexe na rolagem;
   4 · fotos `.psd-ptira` (84×150, quebra linha, número no canto, girar e tirar em 32 px, arrastar ou setas do teclado), «Aba Damping force (opcional)» recolhida, e a **prévia da folha** `.psd-pfolha`
@@ -618,8 +619,11 @@ Um cartão (`.psd-banc`): cabeçalho com o código, a descrição e os dados do 
 - **Origem** (passo 1): lista `.psd-psel` com grupos «Do cross deste item» (marca · código), «Base» e «Outras marcas do cross», e os códigos do cross do item em chips `.psd-pcross`.
 - **Medidas** (passo 3, `.psd-pmed2`): desenho à esquerda (`.psd-pdw`: barra `.zbar` com −, zoom, +, «Ajustar», «Tela cheia»; área com zoom na roda no ponto do mouse e mover
   com espaço ou botão do meio; o número `.psd-pmk` mantém o tamanho na tela em qualquer zoom; dica da medida atual embaixo) e a lista fixa de 360 px à direita (`.psd-pml`:
-  resumo e barra de progresso, «Reaproveitar», uma linha por medida com o número vermelho, o nome, o valor em mm, o ponto verde «no desenho» e «×» para tirar; a atual com
+  resumo e barra de progresso, «Reaproveitar», uma linha por medida com o número vermelho, o nome, o valor em mm, o ponto verde «no desenho», «×» para tirar o número e a lixeira para excluir a medida, com «Desfazer» de 8 s (update 44); a atual com
   fundo azul claro e filete). «Tela cheia» leva o desenho e a lista. Abaixo de 1024 px a lista desce. Sai a faixa presa embaixo e o «Ver todas as medidas».
+
+- **Lixeira na linha da lista (update 44):** Validação e Projeto PERFECT têm a lixeira `.psd-vx.psd-vx32` (32 px) na última coluna, sem título, presa à direita quando a tabela rola para o lado
+  (`.psd-tbl:has(td .psd-vx32)`). Sempre com confirmação `perigo`, que diz o que sai e o que fica. O clique nela não abre a linha.
 
 ### 6.4r Ficha do projeto (update 43, /frontend-design; maquete `maquetes/update43_maquete.html` aprovada em 17/12/2026; `telas/ficha.js`, `.psd-fic` e `.fic-*` em marca.css)
 A página de leitura de um projeto PERFECT, só no app. Tem composição própria, a pedido do usuário: **uma página contínua**, sem cartões, sem KPIs e sem repetir a folha do Excel. Guarda do app o menu, a
@@ -755,17 +759,19 @@ desenho e o cache de opções do Chart.js é limpo. Gráfico leva `aria-label` (
 
 ### 6.7 Planilhas Excel (update 25 · Q7/Q8, maquete aprovada em 04/12/2026; `xlsx_estilo.py`)
 Um padrão só para todo «Baixar Excel» (`exporter.build`, Anomalias, Equivalências, Dados avulsos), em `xlsx_estilo.folha(wb, nome, cab, linhas, faixa, grupos, congela)`:
-- **Faixa de título** nas linhas 1–2 (azul-marinho #202D56, texto branco, Segoe UI): «Tela › Aba» e a linha «Gerado em dd/mm/aaaa às HH:MM por fulano.
+- **Faixa de título** nas linhas 1–2 (azul-marinho #202D56, texto branco, Segoe UI), com o **logo PERFECT + «SHOCK DATA»** à esquerda (update 44, maquete aprovada em 23/12/2026;
+  `static/img/logo-planilha.png`, 190 × 38 px) e o título ao lado; linha 3 = linha fina de 4 pt com azul-claro, vermelho e laranja da marca. Texto: «Tela › Aba» e a linha «Gerado em dd/mm/aaaa às HH:MM por fulano.
   Filtros: ….  N linhas.» (`subtitulo`). Opcional: a **linha de grupos** de colunas em cores suaves (Identificação #E8EDF6, Fiscal #FCEBD9, Medidas
   #E2F2E7, Embalagem #EFE9FA, Aplicações #DDF0F8, Cross #FBE4E9, Comercial #FFF4CC).
-- **Cabeçalho** #E8EDF6 em negrito azul-marinho com borda de baixo; **zebra** #F6F8FC; linhas finas #DDE3EC; sem linhas de grade.
+- **Cabeçalho** azul do app #2F4A8C com texto branco em negrito, alinhado como a coluna; **situação** (Situação, Status, Resultado) em cor de selo: verde #DFF5EA, vermelho #FDE5E7,
+  laranja #FFF1D6, azul #E3EDFB (`TOM`). Sem faixa (IPI), o cabeçalho segue #E8EDF6 em azul-marinho com borda de baixo. **Zebra** #F6F8FC; linhas finas #DDE3EC; sem linhas de grade.
 - Formatos pelo nome da coluna: IPI `0.0` centralizado, R$ `#,##0.00`, kg `0.000`, % `0.0`, inteiros `#,##0`; datas ISO viram dd/mm/aaaa. Código PERFECT em
   negrito azul-marinho. Texto com várias linhas quebra na célula (altura até 12 linhas). Larguras automáticas até 52.
 - Congela até o cabeçalho (e as colunas pedidas: Código e Descrição no catálogo), **filtro** no cabeçalho, impressão paisagem ajustada à largura,
-  título repetido em cada página e «Página N de M» no rodapé; aba azul-marinho.
+  título repetido em cada página e «Página N de M» no rodapé; abas nas cores da marca, em rodízio.
 - Última aba **«Filtros aplicados»** (Campo / Valor, aba cinza).
 - **Planilhas de IPI** (`ipi._xlsx`: aprovação, Prexx, envio) só ganham o estilo: o cabeçalho continua na **linha 1** e as colunas não mudam (modelo IPI.xlsx).
-  O **F-008** da Validação não muda. O teste de ensaio do Damping (`damping.test_workbook`) mantém o layout e ganha faixa, cabeçalho e zebra.
+  O **F-008** da Validação não muda. O teste de ensaio do Damping (`damping.test_workbook`) mantém o layout e ganha faixa com logo, cabeçalho e zebra. O documento de envio ao fornecedor (`envios_xlsx.py`) tem o próprio modelo.
 - **Produtos e códigos / Pesquisa**: abas Produtos (46 colunas em 7 grupos; cross um código por linha na célula), Aplicações, Cross (e «DES e R-D» na Pesquisa).
 
 ## 7. Movimento
