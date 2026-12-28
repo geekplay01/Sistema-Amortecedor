@@ -357,15 +357,18 @@ Um cartão (`.psd-banc`): cabeçalho com o código, a descrição e os dados do 
     situação; veículo; motivo.
   - A faixa «Selecionar todos» fica dentro de `.ap-lista` (com os grupos), para não ficar presa sobre os próximos.
 ### 6.4h Seleção em lote no app todo (update 20, mesmo padrão da tela dos aprovadores, nas cores do app)
-`PSDTW.seltopo({n, total, rotulo, resumo})` + `PSDTW.meio(el)` e `PSDTW.doca({n, botoes, aoClicar, aoLimpar})` em `tw.js`; CSS `.psd-seltopo`,
-`.psd-doca` em `marca.css`. **Onde:** Monitoramento de IPI e Envio de amostra (as outras caixas do app — «Conferida», «Enviar»,
-«Pendente fornecedor», «Só diferenças» — são campos, não seleção em lote). Regras:
+`PSDTW.seltopo({n, total, rotulo, resumo})` + `PSDTW.meio(el)`, `PSDTW.doca({n, itens, val, nota, botoes, aoClicar, aoTirar, aoLimpar})` e `PSDTW.docaHTML(…)` em `tw.js`; CSS
+`.psd-seltopo`, `.psd-ck`, `.psd-doca` em `marca.css`. **Onde:** Monitoramento de IPI, Envio de amostra, Compra de amostras e ECO. Regras (caixa e barra refeitas no update 47,
+/frontend-design, maquete `maquetes/update47_maquete.html` aprovada em 28/12/2026; a tela dos aprovadores segue com a dela, `.ap-doca`):
+- **Caixa** `.psd-ck` (e as caixas de seleção das tabelas): 18 px, raio 5 px, borda cinza de 1,5 px, visto branco desenhado sobre `--b600`; traço quando a seleção é parcial; o alvo do
+  clique tem 36 px. Shift + clique marca o intervalo na Compra de amostras.
 - A faixa «Selecionar todos» fica **acima da tabela** (não no cabeçalho da coluna), presa ao rolar, borda `--b600` quando há seleção; a coluna de caixas
   fica sem título. Com paginação, o rótulo diz «Selecionar todos desta página». Linha marcada `tr.psd-marcada` (azul a 8 %).
-- A doca é **uma só** por tela (fica no `body`): número em Barlow 32 px `--b600` (claro) / `--blue` (escuro) que rola, «item(ns) selecionado(s)», os
-  botões **da própria tela** (`.psd-btn`; a principal `.prim.psd-dprim` com o brilho) e «Limpar». Esc limpa quando não há diálogo aberto. Os avisos
-  (`.psd-toasts`) sobem para não ficar atrás dela. Celular (≤ 767 px): largura toda, «✕» no canto, «Limpar» some, botões em duas colunas.
-- Nada muda nas ações: os botões levam os mesmos textos e chamam o mesmo código de antes.
+- **Barra** (a doca; uma só por tela, no `body`): azul-marinho `#202D56` nos dois temas (`#1E2B5E` com borda no escuro), 56 px, em segmentos separados por um fio: quantos, quais códigos
+  (três e «e mais n»), o total em R$ quando a tela tem valor, e as ações **da própria tela** (a principal, `.p`, em branco). O número abre a lista, com × para tirar um item e, em laranja,
+  por que um item não entra na ação. Sobe em 0,2 s, sem brilho, sem número rolando e sem quique. Esc ou × limpam quando não há diálogo aberto; os avisos (`.psd-toasts`) sobem.
+  Celular (≤ 767 px): largura toda, ações embaixo com 44 px.
+- **Passos depois de gerar** (ECO, lote de envio, cotação) usam a mesma barra: o que ficou pronto, o arquivo e a próxima ação; depois do Gmail, «Enviou…?».
 ### 6.4i Etiqueta do código e prévia da ficha (update 20, /frontend-design, maquete aprovada)
 - `PSD.fcod(id, código)` (`core.js`) → `a.psd-fcod`: pílula de 26 px (borda `--line`, raio 7 px, Barlow 600 13 px, números tabulares) com a
   **folhinha da ficha** (SVG 12 × 15: página, três linhas e a **dobra vermelha** `--pf-red`, o detalhe da marca). Hover/aberta: borda e texto `--blue`,
@@ -432,11 +435,20 @@ Um cartão (`.psd-banc`): cabeçalho com o código, a descrição e os dados do 
   código e «Pedido de amostra»/«Nova amostra»; grupos Item · Pedido · Cotações · Envio e peso · Observações (`fieldset` com divisória); campos em
   2 colunas (1 no celular); cotação `.am-cot` com «Escolhida» em pílula verde (uma só); rodapé fixo com «Arquivar» (à esquerda; até o update 45, Excluir),
   Cancelar e «Salvar pedido» (principal). Esc, Cancelar ou clique no fundo fecham e devolvem o foco. Substitui o diálogo antigo (`dlg`) só nesta tela.
-- **Update 46 (maquete `maquetes/update46_maquete.html` aprovada em 28/12/2026)**: três abas (Sugestões, Pedidos, Arquivados). Acima do quadro, quatro **próximas ações** `.am-acoes`
-  no lugar dos totais: número grande, o que é e um botão; só a que tem trabalho a fazer agora («Prontas para o Douglas» com itens) fica em `--b600`, as outras em cartão branco.
+- **Update 46 (maquete `maquetes/update46_maquete.html` aprovada em 28/12/2026)**: três abas (Sugestões, Pedidos, Arquivados). Acima do quadro, quatro **próximas ações**
+  no lugar dos totais: número, o que é e um botão (desde o update 47 numa faixa só, `.am-fx`, com fios entre elas; só «Enviar cotação» é botão principal).
 - **Quadro**: etapa vazia encolhe para uma faixa com o nome na vertical (`.vazia`); etapa cheia rola por dentro (72vh) e põe os cartões em grade. Caixa de seleção no cartão e na etapa
   (três estados); a seleção abre a doca do rodapé com «Arquivar», e a ação sai com toast e «Desfazer». Só «Excluir de vez» pede confirmação.
-- **Cotação e SCs** no mesmo painel lateral `.am-pl`; a doca depois de gerar é a da ECO (`.psd-eco-doca`: planilha pronta, Pasta, rascunho no Gmail, «Enviou ao Douglas?»).
+- **Cotação e SCs** no mesmo painel lateral `.am-pl`; a barra depois de gerar é a da ECO (§6.4h: planilha pronta, rascunho no Gmail, Pasta, «Enviou ao Douglas?»).
+- **Update 47 (maquete `maquetes/update47_maquete.html` aprovada em 28/12/2026)**, vale sobre o que está acima:
+  - **Quadro**: «Cotação» se divide em «Pronta para enviar» (azul), «Falta preço» (laranja) e «Aguardando SC» (cinza), cada grupo com caixa e contagem. O total em R$ aparece no cabeçalho
+    das etapas seguintes. **Cartão** enxuto: caixa, código e preço na 1ª linha (sem preço em laranja); veículo; posição e anos em cinza; fornecedor, SC, envio e etiquetas na última. O resto
+    fica no `title`. Selecionado = borda `--b500`, sem fundo.
+  - **Quadro / Lista** (`.psd-linha`) e a ordem (código, maior preço, montadora, fornecedor) à direita das abas. A **Lista** `.am-tb` ordena pelo cabeçalho; no celular ficam código, veículo
+    com a etapa embaixo e preço.
+  - **Resumo** (4ª aba): 4 `kpi`; «Onde compramos» (canais em `PSDTW.segmentos` + linhas `.am-rk` com barra de 5 px, valor e %) ao lado dos links; montadora, fornecedor (cor da identidade) e
+    mês; «Escolhida mais cara que outra cotação». Clicar numa linha filtra os outros blocos: a escolhida ganha fundo azul claro e as barras vizinhas clareiam, sem sumir. «Dar nome» edita no
+    lugar. «Sem link», «Sem fornecedor» e «Sem mês» em `--chart-7`.
 
 ### 6.4l ECO (update 26, /frontend-design, maquete `maquetes/eco_maquete.html` aprovada em 08/12/2026; `telas/eco.js`, `.psd-eco*` em marca.css)
 - **Menu**: «ECO» em Desenvolvimento, entre Validação e Desenhos, com o ícone próprio `eco` (dois documentos e setas de troca, traço 1,75 como os Lucide).
@@ -474,9 +486,8 @@ Um cartão (`.psd-banc`): cabeçalho com o código, a descrição e os dados do 
     etiqueta da região, `.psd-eco-reg .n`). Marcando, o desenho novo fica com o cursor de mira e o aviso azul `.psd-eco-armado`; Esc cancela.
   - **Overview**: acima do campo, `.psd-eco-trad` com a etiqueta da origem `.psd-eco-fonte` (quadradinho de 4 cores = Google; «Claude»; nada = digitado)
     e o link «Traduzir no Google». Sem IA, o botão é «Traduzir e resumir» (ícone `languages`).
-  - **Envio**: depois de gerar, a **doca** do app (`.psd-doca`, §6.4h; mesmo desenho da do IPI, nas cores do app) sobe do rodapé com a faixa céu inclinada
-    à esquerda (`.psd-eco-doca::before`, `--pf-sky` com `clip-path:var(--inc)`), o nº da ECO que rola, «Anexos» e «Abrir rascunho no Gmail» com o brilho
-    (`.psd-dprim`). Abrir o Gmail troca a doca pela pergunta «Enviou ao Douglas?» («Agora não» · «Marcar enviada»); marcada = aviso com «Desfazer» e a
+  - **Envio**: depois de gerar, a **barra** do app (`PSDTW.docaHTML`, §6.4h) sobe do rodapé com o nº da ECO, «Abrir rascunho no Gmail» (principal) e «Anexos».
+    Abrir o Gmail troca a barra pela pergunta «Enviou ao Douglas?» («Agora não» · «Marcar enviada»); marcada = aviso com «Desfazer» e a
     linha «Enviada ao Douglas em …» (`.psd-eco-st.env`). Selo de situação: Enviada verde.
   - **Itens alterados** (`telas/eco_itens.js`, menu Desenvolvimento abaixo de ECO, ícone `history`): no molde da Validação — contadores `.psd-est`
     (Rascunho âmbar, Aguardando o Doug azul `.blu`, Enviadas verde, Rejeitadas vermelho; clicar filtra), a barra padrão (busca, Fornecedor, Medida, Ano,
@@ -780,12 +791,14 @@ Um padrão só para todo «Baixar Excel» (`exporter.build`, Anomalias, Equival�
 - **Cabeçalho** azul do app #2F4A8C com texto branco em negrito, alinhado como a coluna; **situação** (Situação, Status, Resultado) em cor de selo: verde #DFF5EA, vermelho #FDE5E7,
   laranja #FFF1D6, azul #E3EDFB (`TOM`). Sem faixa (IPI), o cabeçalho segue #E8EDF6 em azul-marinho com borda de baixo. **Zebra** #F6F8FC; linhas finas #DDE3EC; sem linhas de grade.
 - Formatos pelo nome da coluna: IPI `0.0` centralizado, R$ `#,##0.00`, kg `0.000`, % `0.0`, inteiros `#,##0`; datas ISO viram dd/mm/aaaa. Código PERFECT em
-  negrito azul-marinho. Texto com várias linhas quebra na célula (altura até 12 linhas). Larguras automáticas até 52.
+  negrito azul-marinho. Texto com várias linhas quebra na célula (altura até 12 linhas); link comprido fica em uma
+  linha, cortado na borda (update 47). Larguras automáticas até 52.
 - Congela até o cabeçalho (e as colunas pedidas: Código e Descrição no catálogo), **filtro** no cabeçalho, impressão paisagem ajustada à largura,
   título repetido em cada página e «Página N de M» no rodapé; abas nas cores da marca, em rodízio.
 - Última aba **«Filtros aplicados»** (Campo / Valor, aba cinza).
 - **Planilhas de IPI** (`ipi._xlsx`: aprovação, Prexx, envio) só ganham o estilo: o cabeçalho continua na **linha 1** e as colunas não mudam (modelo IPI.xlsx).
   O **F-008** da Validação não muda. O teste de ensaio do Damping (`damping.test_workbook`) mantém o layout e ganha faixa com logo, cabeçalho e zebra. O documento de envio ao fornecedor (`envios_xlsx.py`) tem o próprio modelo.
+  A **cotação do Douglas** (`amostras._planilha`) segue este padrão desde o update 47, com o «Nº SC», que ele preenche, em amarelo #FFF9E3 e o total embaixo.
 - **Produtos e códigos / Pesquisa**: abas Produtos (46 colunas em 7 grupos; cross um código por linha na célula), Aplicações, Cross (e «DES e R-D» na Pesquisa).
 
 ## 7. Movimento

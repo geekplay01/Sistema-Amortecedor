@@ -100,6 +100,7 @@ def folha(wb, nome, cab, linhas, faixa=None, grupos=None, congela=0):
             v = lin[j] if j < len(lin) else None
             v = None if v == "" else _data(v)
             x = ws.cell(r, j + 1, v); x.font = fcod if j in cod else fonte; x.border = fina
+            if x.data_type == "f": x.data_type = "s"          # texto digitado que começa com «=» não vira fórmula
             if i % 2: x.fill = fz
             t = tipos[j]
             if isinstance(v, (datetime.date, datetime.datetime)):
@@ -110,6 +111,7 @@ def folha(wb, nome, cab, linhas, faixa=None, grupos=None, congela=0):
                 meio = t in ("ipi", "id") or cab[j].startswith("Ano"); num[j] = True; x.alignment = Alignment(horizontal=("center" if meio else "right") if faixa or t == "ipi" or cab[j].startswith("Ano") else None, vertical="top", indent=1 if faixa and not meio else 0)
             else:
                 s = "" if v is None else str(v); ls = s.split("\n")
+                if len(s) > 30 and s.startswith("http"): x.alignment = Alignment(horizontal="fill", vertical="top"); larg[j] = max(larg[j], 42); continue          # link: uma linha, cortado na borda da coluna
                 if len(ls) > 1: quebra[j] = True; altura = max(altura, min(len(ls), 12))
                 x.alignment = Alignment(vertical="top", wrap_text=len(ls) > 1 or len(s) > 60)
                 if len(s) > 60: altura = max(altura, min(-(-len(s) // 58), 4))
@@ -118,7 +120,7 @@ def folha(wb, nome, cab, linhas, faixa=None, grupos=None, congela=0):
             if i < 1500:
                 w = max((len(p) for p in str(v).split("\n")), default=0) if v is not None else 0
                 if data_col[j]: w = 16 if isinstance(v, datetime.datetime) else 11
-                elif isinstance(v, float): w = len(f"{v:,.2f}")
+                elif isinstance(v, float) or (t == "moeda" and num[j]): w = len(f"{v:,.2f}" if isinstance(v, (int, float)) else str(v)) + (2 if faixa else 0)          # o recuo da célula: sem a folga, 1.049,37 saía «####»
                 larg[j] = max(larg[j], min(w + 2, 52))
         if altura > 1: ws.row_dimensions[r].height = (16 if faixa else 14) * altura + 2
     for j in range(n): ws.column_dimensions[get_column_letter(j + 1)].width = max(12 if j in cod else 8, min(larg[j] + (2 if j in cod else 0), 52))

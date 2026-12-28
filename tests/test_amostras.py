@@ -79,24 +79,71 @@ class Amostras(unittest.TestCase):
         self.assertEqual((r["n"], r["total"], r["arquivo"]), (2, 300.5, "Cotacao - AMD - 28.12 - REV.00.xlsx"))
         u = urllib.parse.parse_qs(urllib.parse.urlparse(r["gmail"]).query); self.assertEqual((u["view"], u["to"], u["body"]), (["cm"], [c["para"]], ["Oi, Douglas"])); self.assertEqual(u["cc"], [",".join(c["cc"])])
         cam = os.path.join(self.tmp, "cotacoes", "2026", r["arquivo"]); ws = load_workbook(cam)["Amostras"]
-        self.assertEqual([x.value for x in ws[1]], [n for n, _ in self.a.COLUNAS])
-        self.assertEqual([x.value for x in ws[2]], ["AMD0901", "Diant. LD", "M1", None, "D-AMD0901", "FIAT - STRADA - DIANT. LD - 2020/2026", "OUTUBRO", 100.5, 100.5, "https://loja/x", 150.5, "-", "-", "-", "=1+1"])
-        self.assertEqual(ws["O2"].data_type, "s")          # observação não vira fórmula
-        self.assertEqual((ws["B3"].value, ws["A4"].value, ws["H4"].value, ws.auto_filter.ref, ws.freeze_panes), ("Tras. LD/LE", "Total:", "=SUM(H2:H3)", "A1:O3", "A2"))
-        self.assertEqual(load_workbook(cam, data_only=True)["Amostras"]["H4"].value, 300.5)          # o total aparece no Modo Protegido
+        self.assertEqual((ws["A1"].value, [x.value for x in ws[5]][:15]), ("Cotação de amostras", self.a.COLUNAS))          # update 47: o padrão do «Baixar Excel», mesmas colunas e ordem
+        self.assertEqual([x.value for x in ws[6]][:15], ["AMD0901", "Diant. LD", "M1", None, "D-AMD0901", "FIAT - STRADA - DIANT. LD - 2020/2026", "OUTUBRO", 100.5, 100.5, "https://loja/x", 150.5, None, None, None, "=1+1"])
+        self.assertEqual(ws["O6"].data_type, "s")          # observação não vira fórmula
+        self.assertEqual((ws["B7"].value, ws["G8"].value, ws["H8"].value, ws.auto_filter.ref, ws.freeze_panes, ws["D6"].fill.fgColor.rgb[-6:]), ("Tras. LD/LE", "Total", "=SUM(H6:H7)", "A5:O7", "B6", "FFF9E3"))
+        self.assertEqual(load_workbook(cam, data_only=True)["Amostras"]["H8"].value, 300.5)          # o total aparece no Modo Protegido
         self.assertEqual(self.a.gerar([1])["arquivo"], "Cotacao - AMD - 28.12 - REV.01.xlsx")
 
     def test_marcar_enviada_e_registrar_scs(self):
         import queries
         self.assertEqual(self.a.resumo(), {"prontas": 2, "prontas_valor": 300.5, "sem_preco": ["AMD0903"], "aguardando": 0, "finalizado": 1, "pedidos": 5, "arquivados": 0})
-        self.assertEqual(self.a.marcar_enviada([1, 2, 4]), 2)          # só quem está em «Cotação»
+        self.assertEqual(len(self.a.marcar_enviada([1, 2, 4])), 2)          # só quem está em «Cotação»
         self.assertEqual((self.a.resumo()["prontas"], self.a.resumo()["aguardando"], [i["code"] for i in self.a.cotacao()["itens"]]), (0, 2, ["AMD0903"]))
-        self.assertEqual(self.a.marcar_enviada([2], desfazer=True), 1); self.a.marcar_enviada([2])
+        # reenvio (update 47): o já enviado entra quando escolhido, e o «Desfazer» devolve a data do 1º envio
+        self.assertEqual([(i["code"], i["quoted_at"], i["preco"]) for i in self.a.cotacao([2])["itens"]], [("AMD0902", "2026-12-28", 200)]); self.assertEqual(self.a.gerar([2])["n"], 1)
+        self.hoje = datetime.date(2026, 12, 30); r = self.a.lote({"acao": "enviada", "ids": [2]}); ped = lambda i: next(x for x in queries.samples({})["rows"] if x["id"] == i)
+        self.assertEqual((r["n"], ped(2)["quoted_at"]), (1, "2026-12-30")); self.a.lote({"acao": "desfazer_enviada", "itens": r["antes"]}); self.assertEqual(ped(2)["quoted_at"], "2026-12-28")
         r = self.a.lote({"acao": "sc", "itens": [{"id": 1, "sc": " 8801 "}, {"id": 2, "sc": ""}]})
-        ped = lambda i: next(x for x in queries.samples({})["rows"] if x["id"] == i)
-        self.assertEqual((r["n"], ped(1)["stage"], ped(1)["sc_number"], ped(2)["stage"]), (1, "sc_aberta", "8801", "cotacao"))
-        self.a.lote({"acao": "desfazer_sc", "itens": r["antes"]}); self.assertEqual((ped(1)["stage"], ped(1)["sc_number"]), ("cotacao", None))
+        self.assertEqual((r["n"], ped(1)["stage"], ped(1)["sc_number"], ped(2)["stage"]), (1, "sc_aberta", "8801", "cotacao")); self.assertEqual((ped(1)["month"], ped(1)["bought_at"]), ("DEZEMBRO", "2026-12-30"))          # mês e ano da compra
+        self.a.lote({"acao": "desfazer_sc", "itens": r["antes"]}); self.assertEqual((ped(1)["stage"], ped(1)["sc_number"], ped(1)["month"], ped(1)["bought_at"]), ("cotacao", None, "outubro", None))
         with self.assertRaises(ValueError): self.a.registrar_scs([{"id": 4, "sc": "1"}])          # já saiu de «Cotação»
         with self.assertRaises(ValueError): self.a.registrar_scs([{"id": 1, "sc": " "}])
+
+    def test_mes_da_compra_ao_salvar(self):
+        import queries
+        ped = lambda i: next(x for x in queries.samples({})["rows"] if x["id"] == i); salva = lambda i, **k: (queries.sample_save({**ped(i), **k}), (ped(i)["month"], ped(i)["bought_at"]))[1]
+        self.assertEqual(salva(1, stage="chegou"), ("DEZEMBRO", "2026-12-28"))          # arrastar o cartão para fora de «Cotação»
+        self.assertEqual(salva(1, stage="finalizado", notes="x"), ("DEZEMBRO", "2026-12-28"))
+        self.assertEqual(salva(1, month="Novembro"), ("NOVEMBRO", "2026-11-01"))          # corrigido à mão
+        self.assertEqual(salva(1, stage="cotacao"), ("NOVEMBRO", None))
+        self.assertEqual(salva(4, month="Maio"), ("Maio", None))          # compra antiga: o ano continua desconhecido
+        self.hoje = datetime.date(2027, 1, 5); self.assertEqual(salva(2, stage="sc_aberta", month="Dezembro"), ("DEZEMBRO", "2026-12-01"))
+
+    def test_codigo_em_minusculas(self):
+        import queries, amostras
+        i = queries.sample_save({"perfect_code": " amd0999 ", "stage": "cotacao"}); r = next(x for x in queries.samples({})["rows"] if x["id"] == i)
+        self.assertEqual((r["perfect_code"], r["ship_code"]), ("AMD0999", "D-AMD0999"))
+        velho = [{"perfect_code": "amd0276", "application": "FORD - FOCUS", "side": None}]; amostras.partes(velho); self.assertEqual(velho[0]["perfect_code"], "AMD0276")
+
+    def test_resumo_das_compras(self):
+        import queries, exporter
+        from openpyxl import load_workbook
+        with self.db.session() as c:
+            c.execute("UPDATE sample_quotes SET link='+55 11 99743-5789' WHERE order_id=4 AND chosen=1"); c.execute("UPDATE sample_quotes SET link='https://produto.mercadolivre.com.br/MLB-1' WHERE order_id=5 AND chosen=1")
+            c.execute("UPDATE sample_orders SET application='VW - GOL - DIANT. - 1996/2000',supplier='EWIN',archived_at='2026-12-28' WHERE id=4"); c.execute("UPDATE sample_orders SET month=NULL,sc_number='-' WHERE id=5")
+            c.execute("INSERT INTO sample_quotes(order_id,price,link,chosen) VALUES(5,150,'11 99743 5789',0)")
+        d = {r["id"]: r for r in self.a.compras()["rows"]}
+        self.assertEqual({i for i, r in d.items() if r["comprada"]}, {4, 5}); self.assertEqual(set(d), {1, 2, 4, 5})          # com as arquivadas; sem preço não entra
+        self.assertEqual((d[4]["mk"], d[4]["ve"], d[4]["po"], d[4]["forn"], d[4]["mes"], d[4]["arquivada"]), ("VOLKSWAGEN", "VW GOL", "DIANT., 1996/2000, LD", "E-WIN", "OUTUBRO", True))
+        self.assertEqual((d[4]["loja"]["k"], d[4]["loja"]["n"], d[4]["loja"]["u"], d[5]["loja"]["k"]), ("5511997435789", "(11) 99743-5789", "https://wa.me/5511997435789", "ml"))
+        self.assertEqual((d[5]["mes"], d[5]["sc"], d[5]["preco"], d[5]["menor"], d[5]["maior"], d[5]["menor_loja"]), ("", "", 400, 150, 450, "(11) 99743-5789"))
+        self.assertEqual(self.a.nomear_loja("5511997435789", "  Auto  Peças X ", "ana"), "Auto Peças X")
+        self.assertEqual({(r["id"], r["loja"]["n"]) for r in self.a.compras_filtradas({"loja": "5511997435789"})}, {(4, "Auto Peças X")})          # o mesmo nome em todo pedido do contato
+        self.assertEqual([r["id"] for r in self.a.compras_filtradas({"mes": "-"})], [5]); self.assertEqual([r["id"] for r in self.a.compras_filtradas({"q": "gol peças"})], [4])
+        self.a.nomear_loja("5511997435789", ""); self.assertEqual(self.a.loja("55 (11) 99743-5789")["n"], "(11) 99743-5789")
+        with self.assertRaises(ValueError): self.a.nomear_loja("ml", "x")
+        for link, k in (("https://wa.me/5511997435789?text=oi", "5511997435789"), ("https://www.fegus.com.br/p", "fegus.com.br"), (None, "sem"), ("ramal 12", "sem")): self.assertEqual(self.a.loja(link, {})["k"], k)
+        self.a.registrar_scs([{"id": 1, "sc": "9"}]); self.assertEqual([m["l"] for m in self.a.compras()["meses"]], ["Outubro", "Dezembro de 2026", "Sem mês"])
+        bio, nome = exporter.build("compras_amostras", {"loja": "ml"}); wb = load_workbook(bio)
+        self.assertEqual((wb.sheetnames, wb["Compras"]["A5"].value, wb["Totais"]["D5"].value), (["Compras", "Totais", "Em cotação", "Filtros aplicados"], "AMD0905", 400)); self.assertIn("Loja: Mercado Livre", wb["Compras"]["A2"].value)
+
+    def test_excel_preco_e_link_legiveis(self):
+        import xlsx_estilo as X
+        from openpyxl import Workbook
+        wb = Workbook(); ws = X.folha(wb, "A", ["Preço 1", "Link 1"], [[1049.37, "https://loja/" + "x" * 90], [1190, "=1+1"]], faixa=("T", "s"))
+        self.assertGreaterEqual(ws.column_dimensions["A"].width, 12); self.assertIsNone(ws.row_dimensions[5].height)          # sem «####» e sem linha alta por causa do link
+        self.assertEqual((ws["B5"].alignment.horizontal, ws["B6"].data_type), ("fill", "s"))
 
 if __name__ == "__main__": unittest.main()

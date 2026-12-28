@@ -174,6 +174,21 @@ def _samples(a):
     return [("Amostras", ["Código PERFECT", "Código amostra", "Nº SC", "Cód. envio", "Aplicação", "Lado", "Fornecedor", "Mês", "Etapa", "Enviar", "Pendente fornecedor", "Rastreio", "Peso líq.", "Peso bruto", "Credit note", "Preço escolhido",
              "Preço 1", "Link 1", "Preço 2", "Link 2", "Preço 3", "Link 3", "Observações"], rows, [16, 18, 10, 12, 40, 14, 16, 12, 18, 8, 12, 18, 9, 9, 12, 12, 10, 30, 10, 30, 10, 30, 30])], len(rows)
 
+def _compras_amostras(a):
+    """Resumo da Compra de amostras (update 47): as compras, os totais por loja, montadora, fornecedor e mês e o que ainda está em cotação."""
+    import amostras as M
+    et = dict(Q.STAGES); rs = M.compras_filtradas(a); comp = sorted((r for r in rs if r["comprada"]), key=lambda r: -r["preco"]); cot = [r for r in rs if not r["comprada"]]; tot = sum(r["preco"] for r in comp) or 1
+    if a.get("loja") and rs: a["loja"] = rs[0]["loja"]["n"]          # na faixa do título: o nome, não o número nem a chave
+    if a.get("mes"): a["mes"] = M.mes_txt("" if a["mes"] == "-" else a["mes"])
+    cab = ["Código PERFECT", "Montadora", "Aplicação", "Fornecedor", "Loja", "Link", "Preço escolhido", "Menor preço", "Cotações", "Nº SC", "Mês", "Etapa", "Arquivada"]
+    linha = lambda r: [r["code"], r["mk"], r["application"], r["forn"], r["loja"]["n"], r["loja"]["u"], r["preco"], r["menor"], r["cotacoes"], r["sc"], M.mes_txt(r["mes"]) if r["mes"] else "", et.get(r["stage"]), "SIM" if r["arquivada"] else ""]
+    grupos = []
+    for rot, f in (("Loja", lambda r: r["loja"]["n"]), ("Montadora", lambda r: r["mk"] or "Sem aplicação"), ("Fornecedor", lambda r: r["forn"] or "Sem fornecedor"), ("Mês", lambda r: M.mes_txt(r["mes"]))):
+        g = {}
+        for r in comp: x = g.setdefault(f(r), [0, 0]); x[0] += 1; x[1] += r["preco"]
+        grupos += [[rot, k, n, round(v, 2), round(100 * v / tot, 1)] for k, (n, v) in sorted(g.items(), key=lambda i: -i[1][1])]
+    return [("Compras", cab, [linha(r) for r in comp], None, {"congela": 1}), ("Totais", ["Por", "Nome", "Amostras", "Valor (R$)", "% do valor"], grupos), ("Em cotação", cab, [linha(r) for r in cot], None, {"congela": 1})], len(comp)
+
 def _damping(a):
     ts = damping.tests(a.get("q"), a.get("res")); pts = []
     for t in ts:
@@ -205,12 +220,12 @@ def _rd(kind):
                  [16, 8, 34, 16, 18, 40, 10, 10, 24, *[24] * len(S.SUBS), 12, 14, 14])], len(its)
     return f
 
-BUILD = {"desenvolvimento": _rd("DESENVOLVIMENTO"), "redesenvolvimento": _rd("REDESENVOLVIMENTO"), "produtos": _products, "pesquisa": _pesquisa, "aplicacoes": _apps, "comparacao": _compare, "pendencias": _pend, "fontes": _fontes, "amostras": _samples, "damping": _damping, "configuracoes": _backups}
+BUILD = {"desenvolvimento": _rd("DESENVOLVIMENTO"), "redesenvolvimento": _rd("REDESENVOLVIMENTO"), "produtos": _products, "pesquisa": _pesquisa, "aplicacoes": _apps, "comparacao": _compare, "pendencias": _pend, "fontes": _fontes, "amostras": _samples, "compras_amostras": _compras_amostras, "damping": _damping, "configuracoes": _backups}
 
 LABELS = {"desenvolvimento": "Desenvolvimento", "redesenvolvimento": "Redesenvolvimento", "produtos": "Produtos e códigos", "pesquisa": "Pesquisa de amortecedores", "aplicacoes": "Aplicações veiculares",
-          "comparacao": "Comparação técnica", "pendencias": "Pendências de dados", "fontes": "Fontes e histórico", "amostras": "Compra de amostras", "damping": "Damping force",
+          "comparacao": "Comparação técnica", "pendencias": "Pendências de dados", "fontes": "Fontes e histórico", "amostras": "Compra de amostras", "compras_amostras": "Resumo das compras de amostras", "damping": "Damping force",
           "configuracoes": "Backups", "desenhos": "Desenhos", "equivalencias": "Equivalências", "anomalias": "Anomalias", "parados": "Saldos parados", "garantia": "Garantia", "vendas_uf": "Vendas por estado", "inmetro": "Inmetro", "ipi": "Monitoramento de IPI", "estoque": "Estoque", "previsao": "Previsão de chegadas","brands": "Brands", "pendente_compras": "Pendente de compra", "lados": "Lados", "envio": "Envio de amostra", "cobertura": "Cobertura de concorrentes", "validacao": "Validação"}      # nome da tela como no menu (nome do arquivo baixado)
-FLABEL = {"sit": "Situação", "familia": "Família", "forn": "Fornecedor do certificado", "q": "Busca", "make": "Montadora", "model": "Modelo", "year": "Ano", "axle": "Eixo", "side": "Lado", "system": "Sistema", "status": "Status", "supplier": "Fornecedor", "month": "Mês", "stage": "Etapa",
+FLABEL = {"loja": "Loja", "mk": "Montadora", "mes": "Mês", "sit": "Situação", "familia": "Família", "forn": "Fornecedor do certificado", "q": "Busca", "make": "Montadora", "model": "Modelo", "year": "Ano", "axle": "Eixo", "side": "Lado", "system": "Sistema", "status": "Status", "supplier": "Fornecedor", "month": "Mês", "stage": "Etapa",
           "code": "Código", "code_type": "Tipo de código", "origem": "Origem", "ids": "Produtos", "kind": "Tipo", "where": "Cadastro", "ext": "Formato", "confidence": "Confiança", "family": "Família", "brand": "Marca",
           "curtiu": "Curtiu", "flag": "Controle", "rod": "Ø haste", "launch": "Lançamento", "linha": "Linha", "hibrido": "Híbrido ou elétrico","origin": "Origem", "res": "Resultado", "scope": "Onde está", "field": "Campo", "ano": "Ano", "tipo": "Tipo", "fornecedor": "Fornecedor", "procedencia": "Procedência", "unidade": "Unidade", "defeito": "Defeito", "concorrente": "Concorrente", "curva": "Curva ABC", "lancamento": "Lançamento", "tab": "Aba", "uf": "UF", "linhas": "Linhas", "validade": "Lote válido/vencido", "situacao": "Situação", "classif": "Classificação"}
 FVALUE = {"sit": {"dois": "Nos dois fornecedores", "zs": "Só ZS", "ewin": "Só E-WIN", "sem": "Sem certificado", "so_cert": "Só no certificado", "rd_aprovacao": "DES/R-D em aprovação", "rd_com_num": "DES/R-D com nº Inmetro", "rd_fora": "DES/R-D fora do certificado", "div_familia": "Divergência de família", "div_haste": "Divergência de Ø da haste", "div_ean": "Divergência de código de barras"}, "forn": {"dois": "Os dois", "zs": "Só ZS", "ewin": "Só E-WIN", "nenhum": "Nenhum"}, "system": SYS, "launch": {"S": "Sim", "N": "Não"}, "hibrido": {"S": "Sim", "N": "Não", "nd": "Não informado"}, "linha": {"sem": "Sem linha"},"kind": {"desenho": "Desenho técnico", "projeto": "Projeto PERFECT", "rd": "Redesenvolvimento", "des": "Desenvolvimento", "conflito": "Conflito entre fontes", "campo_ausente": "Campo ausente", "campo_invalido": "Campo inválido"},

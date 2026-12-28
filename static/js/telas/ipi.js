@@ -53,7 +53,8 @@
     const topoSel = () => { const t = $("#isetopo"); if (!t || !d) return; t.innerHTML = TW.seltopo({ n: sel.size, total: d.itens.length, resumo: `${nf(d.itens.length)} ${d.itens.length === 1 ? "item" : "itens"} nesta lista` }); TW.meio(t);
       root.querySelectorAll("[data-item]").forEach(x => { x.checked = sel.has(x.dataset.item); const tr = x.closest("tr"); if (tr) tr.classList.toggle("psd-marcada", x.checked); }); };
     const barraSel = () => { const n = sel.size, A = ACOES[lista()] || [];
-      TW.doca({ n, botoes: A.map(([k, t, c, ic]) => `<button type="button" class="psd-btn ${c}${c ? " psd-dprim" : ""}" data-sel="${k}">${TW.ico(ic, "sm")}<span>${t}</span></button>`).join(""),
+      TW.doca({ n, itens: n ? d.itens.filter(l => sel.has(l.id)).map(l => ({ id: l.id, cod: l.code, txt: [l.make, l.vehicle].filter(Boolean).join(" ") })) : [], aoTirar: id => { [...sel].forEach(x => String(x) === id && sel.delete(x)); barraSel(); },
+        botoes: A.map(([k, t, c, ic]) => `<button type="button" class="${c ? "p" : ""}" data-sel="${k}">${TW.ico(ic, "sm")}<span>${t}</span></button>`).join(""),
         aoClicar: e => { const b = e.target.closest("[data-sel]"); if (b) agirSel(b.dataset.sel); }, aoLimpar: () => { sel.clear(); barraSel(); } });
       topoSel(); };
     const desenhar = () => {

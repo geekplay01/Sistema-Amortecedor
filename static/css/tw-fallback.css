@@ -135,6 +135,7 @@
 .mb-1{margin-bottom:.25rem}
 .mb-2{margin-bottom:.5rem}
 .mb-3{margin-bottom:.75rem}
+.mb-3\.5{margin-bottom:.875rem}
 .mb-4{margin-bottom:1rem}
 .min-w-0{min-width:0}
 .min-w-\[10rem\]{min-width:10rem}
@@ -153,6 +154,7 @@
 .mt-1{margin-top:.25rem}
 .mt-1\.5{margin-top:.375rem}
 .mt-2{margin-top:.5rem}
+.mt-2\.5{margin-top:.625rem}
 .mt-3{margin-top:.75rem}
 .mt-4{margin-top:1rem}
 .mt-5{margin-top:1.25rem}

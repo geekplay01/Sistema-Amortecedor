@@ -1,16 +1,16 @@
-/* Tela · Compra de amostras (update 23 · Q11; update 46: arquivo, cotação e SCs). Três abas (na URL: tab=pendentes|pedidos|arquivados), com a contagem:
+/* Tela · Compra de amostras (update 23 · Q11; update 46: arquivo, cotação e SCs; update 47: seleção, Lista e Resumo). Quatro abas (na URL: tab=pendentes|pedidos|arquivados|resumo):
    · Sugestões: DES/R-D com «Pendente compras», sem amostra comprada e fora do catálogo (purchases.pending), uma linha-cartão por item
      com a referência cruzada, o menor preço na web e «Criar pedido» à direita.
-   · Pedidos: quatro cartões de próxima ação (enviar a cotação ao Douglas, registrar as SCs, sem preço, finalizados) e o kanban por etapa
-     (queries.samples); etapa vazia fica estreita. Caixa por cartão e por etapa → barra embaixo com «Arquivar».
+   · Pedidos: a faixa das próximas ações e o quadro por etapa (queries.samples), ou a Lista (vista=lista), na mesma ordem (ord). «Cotação» se divide em
+     Pronta para enviar, Falta preço e Aguardando SC. Caixa no cartão, no grupo e na etapa (Shift marca o intervalo) → barra com «Enviar cotação» e «Arquivar».
      Arrastar o cartão muda a etapa; no teclado, Enter abre e ←/→ muda a etapa. Atalhos «Para enviar» / «Pendente fornecedor», fornecedor, mês e lado.
    · Arquivados: fora do quadro, dos totais e do Excel; «Restaurar» volta na mesma etapa e «Excluir de vez» pede confirmação.
+   · Resumo: o que foi comprado (amostras.compras, com os arquivados) por loja, montadora, fornecedor e mês; clicar numa linha filtra o resto.
    As ações em massa vão para /api/samples/lote (amostras.py). O pedido abre num painel lateral (Item, Pedido, Cotações, Envio e peso, Observações). Filtros na URL e lembrados (PSDTW.filtros). */
 (function () {
   const { $, $$, esc, J, post, qs, root, fail, dwBlocks, dwFill, NEW } = PSD;
   const TW = window.PSDTW, { nf, brl, badge, kpi, notice, empty, ico } = TW;
-  const ABA = { pendentes: ["q"], pedidos: ["q", "supplier", "month", "side", "flag"], arquivados: ["q"] };
-  const SDL = { direito: "LD", esquerdo: "LE", ambos: "LD/LE" };
+  const ABA = { pendentes: ["q"], pedidos: ["q", "supplier", "month", "side", "flag"], arquivados: ["q"], resumo: ["q", "loja", "mk", "forn", "mes"] };
   const plural = (n, um, varios) => `${nf(n)} ${n === 1 ? um : varios}`, soma = rs => rs.reduce((a, r) => a + ((escolhida(r) || {}).price || 0), 0), diaMes = d => String(d || "").slice(5, 10).split("-").reverse().join("/");
   const usd = v => "US$ " + Number(v || 0).toLocaleString("pt-BR", { maximumFractionDigits: 2 });
   const pager = (pg, pages) => pages > 1 ? `<button type="button" data-p="${pg - 1}" class="psd-btn" ${pg < 2 ? "disabled" : ""} aria-label="Página anterior">‹</button> Página ${pg} de ${pages} <button type="button" data-p="${pg + 1}" class="psd-btn" ${pg >= pages ? "disabled" : ""} aria-label="Próxima página">›</button>` : "";
@@ -19,14 +19,19 @@
   const link = (href, t) => `<a class="am-lk" href="${esc(href)}" target="_blank" rel="noopener">${t}</a>`;
   /* fornecedor em cor: ZS, E-WIN e XGM (hífen e espaço não contam); os demais em cinza com o nome */
   const FORN = { ZS: "zs", EWIN: "ew", XGM: "xg" }, fornCls = f => FORN[String(f || "").toUpperCase().replace(/[\s-]/g, "")] || "no";
-  const escolhida = r => r.quotes.find(q => q.chosen && q.price != null);
+  const escolhida = r => r.quotes.find(q => q.chosen && q.price != null), preco = r => { const q = escolhida(r); return q ? q.price : null; };
+  const tagForn = f => f ? `<span class="am-for ${fornCls(f)}">${fornCls(f) === "ew" ? "E-WIN" : esc(f)}</span>` : "", sc = r => r.sc_number && r.sc_number !== "-" ? r.sc_number : "", codTxt = r => r.perfect_code || r.sample_code || "sem código";
+  /* dentro de «Cotação»: pronta (tem preço), falta preço ou aguardando a SC (já foi ao Douglas) */
+  const GRUPO = { ok: ["Pronta para enviar", "az"], sp: ["Falta preço", "la"], ag: ["Aguardando SC", ""] }, grupo = r => r.stage !== "cotacao" ? "" : r.quoted_at ? "ag" : preco(r) == null ? "sp" : "ok";
+  const motivo = r => r.stage !== "cotacao" ? "já passou da cotação" : preco(r) == null ? "sem preço" : "";      /* por que não entra na planilha do Douglas */
+  const MESES = ["JANEIRO", "FEVEREIRO", "MARÇO", "ABRIL", "MAIO", "JUNHO", "JULHO", "AGOSTO", "SETEMBRO", "OUTUBRO", "NOVEMBRO", "DEZEMBRO"], nomeMes = m => m && m !== "-" ? m.charAt(0).toUpperCase() + m.slice(1).toLowerCase() : "";
 
   async function amostras() {
-    const F = TW.filtros("amostras", ["tab", ...new Set([...ABA.pendentes, ...ABA.pedidos])]);
-    let data = null, rows = [], pg = 1, timer, nPend = null, arrasto = null, AC = null, docaCot = null; const sel = new Set(), chegou = new Set();     /* selecionados e recém-chegados (entram com a animação) */
+    const F = TW.filtros("amostras", ["tab", ...new Set([...ABA.pedidos, ...ABA.resumo]), "vista", "ord"]);
+    let data = null, rows = [], pg = 1, timer, nPend = null, arrasto = null, AC = null, docaCot = null, R = null, ult = null, editando = null, todasMk = false; const sel = new Set(), chegou = new Set();     /* selecionados e recém-chegados (entram com a animação) */
     const aba = () => ABA[F.get().tab] ? F.get().tab : "pendentes", filtrosDa = () => { const s = F.get(); return Object.fromEntries(ABA[aba()].filter(k => s[k]).map(k => [k, s[k]])); };
     root.innerHTML = `<div class="flex flex-col gap-5">
-      <div id="atab" class="am-cab"></div>
+      <div class="am-cab"><div id="atab"></div><div id="avis" class="am-fim"></div></div>
       <div id="ak"></div>
       <div id="af"></div>
       <div id="ameta" class="text-sm text-mute"></div>
@@ -35,7 +40,12 @@
     const meta = async () => data || (data = await J("/api/samples?" + qs(filtrosDa())));     /* etapas e fornecedores (formulário) mesmo vindo da aba de sugestões */
 
     const desenharAbas = () => { const a = aba(), b = (k, l, n) => `<button type="button" role="tab" data-tab="${k}" aria-selected="${a === k}" aria-pressed="${a === k}">${l}${n != null ? `<span class="n">${nf(n)}</span>` : ""}</button>`;
-      $("#atab").innerHTML = `<div class="am-seg" role="tablist" aria-label="Compra de amostras">${b("pendentes", "Sugestões", nPend) + b("pedidos", "Pedidos", AC && AC.pedidos) + b("arquivados", "Arquivados", AC && AC.arquivados)}</div>`; };
+      $("#atab").innerHTML = `<div class="am-seg" role="tablist" aria-label="Compra de amostras">${b("pendentes", "Sugestões", nPend) + b("pedidos", "Pedidos", AC && AC.pedidos) + b("arquivados", "Arquivados", AC && AC.arquivados) + b("resumo", "Resumo")}</div>`;
+      const v = vista(), o = ordem().k; $("#avis").hidden = a !== "pedidos";
+      $("#avis").innerHTML = a !== "pedidos" ? "" : `<select id="aord" aria-label="Ordenar os pedidos">${[["c", "Ordenar por código"], ["-pr", "Maior preço"], ["ve", "Montadora"], ["f", "Fornecedor"]].map(([k, l]) => `<option value="${k}" ${k.replace("-", "") === o ? "selected" : ""}>${l}</option>`).join("")}</select><div class="psd-linha" role="group" aria-label="Vista">${[["", "Quadro"], ["lista", "Lista"]].map(([k, l]) => `<button type="button" data-vis="${k}" aria-pressed="${v === k}">${l}</button>`).join("")}</div>`; };
+    const vista = () => F.get().vista === "lista" ? "lista" : "", ordem = () => { const o = F.get().ord || "c"; return { k: o.replace("-", ""), d: o[0] === "-" ? -1 : 1 }; };
+    const VAL = { c: codTxt, ve: r => (r.mk || "~") + r.ve, pr: r => preco(r) ?? -1, f: r => (r.supplier || "~").toUpperCase(), et: r => data.stages.findIndex(e => e[0] === r.stage) + grupo(r), sc: r => sc(r) || "~", m: r => r.bought_at || String(MESES.indexOf((r.month || "").trim().toUpperCase()) + 1).padStart(2, "0") };
+    const ordenados = () => { const { k, d } = ordem(), v = VAL[k] || VAL.c; return [...data.rows].sort((a, b) => { const x = v(a), y = v(b); return x === y ? (codTxt(a) < codTxt(b) ? -1 : 1) : (x < y ? -1 : 1) * d; }); };
     /* barra (etapa 19 · Q6): Sugestões = busca; Pedidos = Fornecedor, Mês e Lado à vista + atalhos «Para enviar» e «Pendente fornecedor» */
     const SIDEL = { direito: "Direito (LD)", esquerdo: "Esquerdo (LE)", ambos: "Ambos (LD/LE)" }, FLAGL = { enviar: "Para enviar", pendente_fornecedor: "Pendente fornecedor" };
     const desenharFiltros = () => {
@@ -44,6 +54,8 @@
         TW.pintarBarra($("#af"), { busca: { valor: s.q, ph: "Código, descrição, veículo…" }, etiquetas: TW.etiquetas(s, { q: "Busca" }), acoes: excel("pendente_compras") });
       } else if (aba() === "arquivados") {
         TW.pintarBarra($("#af"), { busca: { valor: s.q, ph: "Buscar nos arquivados…" }, etiquetas: TW.etiquetas(s, { q: "Busca" }) });
+      } else if (aba() === "resumo") {
+        TW.pintarBarra($("#af"), { busca: { valor: s.q, ph: "Código, veículo, loja, SC…" }, etiquetas: TW.etiquetas(s, { loja: "Loja", mk: "Montadora", forn: "Fornecedor", mes: "Mês", q: "Busca" }, (k, v) => k === "q" ? v : rotulo(k, v)), acoes: excel("compras_amostras") });
       } else {
         const d = data || { suppliers: [], months: [], totals: {} }, t = d.totals || {}, todos = [{ v: "", l: "Todos" }];
         TW.pintarBarra($("#af"), {
@@ -95,49 +107,57 @@
     /* ---------- Pedidos de amostra: kanban arrastável ---------- */
     const codigo = r => r.product_id ? PSD.fcod(r.product_id, r.perfect_code) : `<b>${esc(r.perfect_code || r.sample_code || "(sem código)")}</b>`;
     const cartao = (r, etapa) => {
-      const ch = escolhida(r);
-      const det = [r.sample_code ? "Amostra " + esc(r.sample_code) : "", r.ship_code ? esc(r.ship_code) : "", r.credit_note && r.credit_note !== "-" ? "Credit note " + esc(r.credit_note) : "", r.net_weight != null ? "Líq. " + nf(r.net_weight, 2) + " kg" : "", r.gross_weight != null ? "Bruto " + nf(r.gross_weight, 2) + " kg" : "",
+      const p = preco(r);
+      const det = [r.application ? esc(r.application) : "", r.sample_code ? "Amostra " + esc(r.sample_code) : "", r.ship_code ? esc(r.ship_code) : "", nomeMes(r.month) ? "Mês " + esc(nomeMes(r.month)) : "", r.credit_note && r.credit_note !== "-" ? "Credit note " + esc(r.credit_note) : "", r.net_weight != null ? "Líq. " + nf(r.net_weight, 2) + " kg" : "", r.gross_weight != null ? "Bruto " + nf(r.gross_weight, 2) + " kg" : "",
         r.best_price != null ? "Melhor preço " + brl(r.best_price) : "", r.price_usd != null ? usd(r.price_usd) : ""].filter(Boolean).join(", ");
       const envio = r.ship_status ? `<a class="am-tag ${r.ship_status === "enviada" ? "ok" : r.ship_status === "pendente_projeto" ? "env" : ""}" href="/envio?q=${encodeURIComponent(r.perfect_code || "")}&status=todos" title="Envio de amostra">${esc({ pendente_projeto: "Pendente projeto", enviada: "Enviada" + (r.ship_ex ? ` (${r.ship_ex})` : ""), finalizada: "Envio finalizado" }[r.ship_status] || r.ship_status)}</a>` : "";
-      const sub = [r.sc_number && r.sc_number !== "-" ? "SC " + esc(r.sc_number) : "", r.month && r.month !== "-" ? esc(r.month) : ""].filter(Boolean).join(", ");
-      return `<article class="am-card${sel.has(r.id) ? " sel" : ""}${chegou.has(r.id) ? " chega" : ""}" draggable="true" tabindex="0" data-id="${r.id}" aria-label="${esc(r.perfect_code || r.sample_code || "sem código")}, ${esc(etapa)}. Enter abre, setas mudam a etapa" ${det ? `title="${det.replace(/"/g, "&quot;")}"` : ""}>
-        <div class="l1"><span class="cx"><input type="checkbox" class="am-ckb" data-ck="${r.id}" ${sel.has(r.id) ? "checked" : ""} aria-label="Selecionar ${esc(r.perfect_code || r.sample_code || "sem código")}">${codigo(r)}</span><span class="am-for ${fornCls(r.supplier)}">${esc(r.supplier || "sem fornecedor")}</span></div>
-        ${r.application ? `<div class="ap">${esc(r.application)}</div>` : ""}${sub ? `<div class="am-sub">${sub}</div>` : ""}
-        <div class="l3"><span class="pr">${ch ? brl(ch.price) : '<span class="sem">sem preço</span>'}${r.quotes.length > 1 ? `<small>${r.quotes.length} cotações</small>` : ""}</span></div>
-        <div class="fl">${r.stage === "cotacao" && r.quoted_at ? `<span class="am-tag env">Enviada em ${diaMes(r.quoted_at)}</span>` : ""}${r.side ? `<span class="am-tag">${SDL[r.side]}</span>` : ""}${r.to_send ? '<span class="am-tag env">Enviar</span>' : ""}${r.pending_supplier ? '<span class="am-tag pf">Pend. fornecedor</span>' : ""}${r.tracking && r.tracking !== "-" ? `<span class="am-tag" title="Código de rastreio">${esc(r.tracking)}</span>` : ""}${envio}${r.perfect_code ? `<span data-dw="${esc(r.perfect_code)}" data-dwk="projeto" data-chip="1"></span>` : ""}</div></article>`;
+      return `<article class="am-card${chegou.has(r.id) ? " chega" : ""}" draggable="true" tabindex="0" data-id="${r.id}" aria-label="${esc(codTxt(r))}, ${esc(etapa)}. Enter abre, setas mudam a etapa" ${det ? `title="${det.replace(/"/g, "&quot;")}"` : ""}>
+        ${ckb(`data-ck="${r.id}"`, `Selecionar ${codTxt(r)}`)}<span class="co">${codigo(r)}</span><span class="pr${p == null ? " sem" : ""}">${p == null ? "sem preço" : brl(p)}</span>
+        <span class="ve">${esc(r.ve || "sem aplicação")}</span><span class="po">${esc(r.po)}</span>
+        <div class="rd">${tagForn(r.supplier)}${sc(r) ? `<span>SC ${esc(sc(r))}</span>` : ""}${r.stage === "cotacao" && r.quoted_at ? `<span>enviada em ${diaMes(r.quoted_at)}</span>` : ""}${r.quotes.length > 1 ? `<span>${r.quotes.length} cotações</span>` : ""}${r.to_send ? '<span class="am-tag env">Enviar</span>' : ""}${r.pending_supplier ? '<span class="am-tag pf">Pend. fornecedor</span>' : ""}${r.tracking && r.tracking !== "-" ? `<span class="am-tag" title="Código de rastreio">${esc(r.tracking)}</span>` : ""}${envio}${r.perfect_code ? `<span data-dw="${esc(r.perfect_code)}" data-dwk="projeto" data-chip="1"></span>` : ""}</div></article>`;
     };
-    /* próximas ações (update 46): os números valem para todos os pedidos, sem os filtros da tela */
-    const proximas = () => { const c = (n, t, d, bt = "", cls = "") => `<div class="am-ac ${cls}"><span class="q">${nf(n)}</span><span class="t"><b>${t}</b>${d}</span>${bt}</div>`, bt = (ac, l, icone, cls = "") => `<button type="button" class="psd-btn ${cls}" data-ac="${ac}">${icone ? ico(icone, "sm") : ""}${l}</button>`, sp = AC.sem_preco;
-      $("#ak").className = "am-acoes"; $("#ak").hidden = false;
-      $("#ak").innerHTML = c(AC.prontas, "Prontas para o Douglas", AC.prontas ? brl(AC.prontas_valor) : "nada novo para enviar", AC.prontas ? bt("cotar", "Enviar cotação", "mail") : "", AC.prontas ? "vai" : "")
-        + c(AC.aguardando, "Aguardando a SC", AC.aguardando ? "enviadas ao Douglas" : "nenhuma enviada ainda", AC.aguardando ? bt("scs", "Registrar SCs", "", "prim") : "")
-        + c(sp.length, "Sem preço", sp.length ? esc(sp.slice(0, 4).join(", ")) + (sp.length > 4 ? "…" : "") : "todas cotadas")
+    /* próximas ações (update 46; numa faixa só desde o 47): os números valem para todos os pedidos, sem os filtros da tela */
+    const proximas = () => { const c = (n, t, d, bt = "") => `<div><span class="n">${nf(n)}</span><span class="t"><b>${t}</b><span>${d}</span></span>${bt}</div>`, bt = (ac, l, icone, cls = "") => `<button type="button" class="psd-btn ${cls}" data-ac="${ac}">${icone ? ico(icone, "sm") : ""}${l}</button>`, sp = AC.sem_preco;
+      $("#ak").className = "am-fx"; $("#ak").hidden = false;
+      $("#ak").innerHTML = c(AC.prontas, "Prontas para o Douglas", AC.prontas ? brl(AC.prontas_valor) : "nada novo para enviar", AC.prontas ? bt("cotar", "Enviar cotação", "mail", "prim") : "")
+        + c(AC.aguardando, "Aguardando a SC", AC.aguardando ? "enviadas ao Douglas" : "nenhuma enviada ainda", AC.aguardando ? bt("scs", "Registrar SCs") : "")
+        + c(sp.length, "Falta preço", sp.length ? esc(sp.join(", ")) : "todas cotadas")
         + c(AC.finalizado, "Projeto finalizado", AC.finalizado ? "podem sair do quadro" : "quadro limpo", data.rows.some(r => r.stage === "finalizado") ? bt("fim", "Selecionar") : ""); };
     const topoDados = async f => { const s = filtrosDa(); data = await J("/api/samples?" + qs({ ...s, ...f })); AC = data.acoes; desenharAbas(); desenharFiltros(); $("#ap").innerHTML = "";
       if (Object.keys(s).length) metaLinha(data.totals.n, "pedido(s) de amostra"); else $("#ameta").innerHTML = ""; };
-    const ckb = (attr, rotulo) => `<input type="checkbox" class="am-ckb" ${attr} aria-label="${esc(rotulo)}">`;
-    const carregarPedidos = async () => {
-      await topoDados(); proximas(); const rol = Object.fromEntries($$(".am-col", $("#abody")).map(c => [c.dataset.st, c.scrollTop]));
-      $("#abody").innerHTML = data.totals.n ? `<div class="am-kb">${data.stages.map(([k, l]) => { const rs = data.rows.filter(r => r.stage === k);
-        return `<section class="am-col${rs.length ? "" : " vazia"}" data-st="${k}" aria-label="${esc(l)}"><h4>${ckb(`data-ckcol="${k}"`, `Selecionar toda a etapa ${l}`)}<span class="g">${esc(l)}<small class="tot">${brl(soma(rs))}</small></span><span class="n">${nf(rs.length)}</span></h4><div class="cs">${rs.map(r => cartao(r, l)).join("")}</div></section>`; }).join("")}</div>`
-        : empty("Nenhum pedido de amostra com esses filtros.");
-      $$(".am-col", $("#abody")).forEach(c => { c.scrollTop = rol[c.dataset.st] || 0; }); chegou.clear(); marcarSel(); dwFill($("#abody"));
-    };
+    const ckb = (attr, rotulo) => `<input type="checkbox" class="psd-ck" ${attr} aria-label="${esc(rotulo)}">`;
+    const quadro = rs => `<div class="am-kb">${data.stages.map(([k, l]) => { const x = rs.filter(r => r.stage === k), cs = y => `<div class="cs">${y.map(r => cartao(r, l)).join("")}</div>`;
+      if (!x.length) return `<section class="am-col vazia" data-st="${k}" aria-label="${esc(l)}, vazia"><h4>${esc(l)}</h4></section>`;
+      return `<section class="am-col${k === "cotacao" ? "" : " larga"}" data-st="${k}" aria-label="${esc(l)}"><div class="am-ca">${ckb(`data-ckg="${k}"`, `Selecionar toda a etapa ${l}`)}<h4>${esc(l)}</h4><span class="r">${nf(x.length)}${k === "cotacao" ? "" : ", " + brl(soma(x))}</span></div>${k !== "cotacao" ? cs(x)
+        : Object.entries(GRUPO).map(([g, [n, cor]]) => { const y = x.filter(r => grupo(r) === g); return y.length ? `<div class="am-gp"><div class="gh">${ckb(`data-ckg="cotacao:${g}"`, `Selecionar ${n}`)}<i class="${cor}"></i>${n}<span class="r">${nf(y.length)}</span></div>${cs(y)}</div>` : ""; }).join("")}</section>`; }).join("")}</div>`;
+    const lista = rs => { const o = ordem(), EL = Object.fromEntries(data.stages), th = (k, l, c = "") => `<th class="${c}" ${o.k === k ? `aria-sort="${o.d > 0 ? "ascending" : "descending"}"` : ""}><button type="button" data-ord="${k}">${l}${ico("chevron-down")}</button></th>`;
+      return `<div class="am-tbx"><table class="am-tb"><thead><tr><th class="cx"><span>${ckb('data-ckg="*"', "Selecionar todos")}</span></th>${th("c", "Código")}${th("ve", "Veículo")}<th class="es"><span>Posição</span></th>${th("et", "Etapa", "es")}${th("f", "Fornecedor", "es")}${th("sc", "Nº SC", "es")}${th("m", "Mês", "es")}<th class="r es"><span>Cotações</span></th>${th("pr", "Preço", "r")}</tr></thead>
+        <tbody>${rs.map(r => `<tr data-id="${r.id}" tabindex="0" aria-label="${esc(codTxt(r))}. Enter abre"><td>${ckb(`data-ck="${r.id}"`, `Selecionar ${codTxt(r)}`)}</td><td>${codigo(r)}</td><td class="ve" title="${esc(r.application || "")}">${esc(r.ve)}<small>${esc(EL[r.stage] || r.stage)}</small></td><td class="es mu ve" title="${esc(r.po)}">${esc(r.po)}</td><td class="es">${esc(EL[r.stage] || r.stage)}${grupo(r) ? `<span class="mu">, ${GRUPO[grupo(r)][0].replace(/^./, x => x.toLowerCase())}</span>` : ""}</td><td class="es">${tagForn(r.supplier)}</td><td class="es">${esc(sc(r))}</td><td class="es mu">${esc(nomeMes(r.month))}</td><td class="r es mu">${r.quotes.length || ""}</td><td class="r">${preco(r) == null ? '<span class="sem">sem preço</span>' : brl(preco(r))}</td></tr>`).join("")}</tbody></table></div>`; };
+    /* só troca o corpo: a vista e a ordem não buscam de novo no servidor */
+    const desenharPedidos = () => { const rol = Object.fromEntries($$(".am-col", $("#abody")).map(c => [c.dataset.st, c.scrollTop]));
+      $("#abody").innerHTML = data.totals.n ? (vista() ? lista : quadro)(ordenados()) : empty("Nenhum pedido de amostra com esses filtros.");
+      $$(".am-col", $("#abody")).forEach(c => { c.scrollTop = rol[c.dataset.st] || 0; }); chegou.clear(); marcarSel(); dwFill($("#abody")); };
+    const carregarPedidos = async () => { await topoDados(); proximas(); desenharPedidos(); };
     const carregarArquivados = async () => {
       await topoDados({ arquivados: 1 }); $("#ak").hidden = true; const EL = Object.fromEntries(data.stages);
-      $("#abody").innerHTML = data.rows.length ? `<div class="am-arq"><div class="ln cb">${ckb("data-cktudo", "Selecionar todos")}<span>Código</span><span class="ap">Aplicação</span><span class="esc2 soc">Etapa ao arquivar</span><span class="r soc">Preço</span><span class="esc2 soc">Arquivado em</span><span></span></div>
+      $("#abody").innerHTML = data.rows.length ? `<div class="am-arq"><div class="ln cb">${ckb('data-ckg="*"', "Selecionar todos")}<span>Código</span><span class="ap">Aplicação</span><span class="esc2 soc">Etapa ao arquivar</span><span class="r soc">Preço</span><span class="esc2 soc">Arquivado em</span><span></span></div>
         ${data.rows.map(r => { const p = escolhida(r), n = esc(r.perfect_code || r.sample_code || "sem código"); return `<div class="ln" data-id="${r.id}">${ckb(`data-ck="${r.id}"`, `Selecionar ${r.perfect_code || r.sample_code || "sem código"}`)}<span>${codigo(r)}</span><span class="ap" title="${esc(r.application || "")}">${esc(r.application || "")}</span><span class="esc2 soc">${esc(EL[r.stage] || r.stage)}</span><span class="r soc">${p ? brl(p.price) : "–"}</span><span class="esc2 soc">${TW.dmy(r.archived_at)}</span><span class="bt"><button type="button" class="psd-btn" data-volta="${r.id}">${ico("rotate-ccw", "sm")}Restaurar</button><button type="button" class="psd-btn" data-apaga="${r.id}" aria-label="Excluir ${n} de vez" title="Excluir de vez">${ico("trash-2", "sm")}</button></span></div>`; }).join("")}</div>`
         : empty(filtrosDa().q ? "Nenhum pedido arquivado com essa busca." : "Nada arquivado. No quadro, marque os pedidos e escolha «Arquivar».");
       marcarSel();
     };
     /* seleção: marca no lugar (sem redesenhar o quadro) e mostra a barra embaixo */
-    const marcarSel = () => { const b = $("#abody"), estado = (c, ids) => { const n = ids.filter(i => sel.has(i)).length; c.checked = !!n && n === ids.length; c.indeterminate = n > 0 && n < ids.length; };
-      $$("[data-ck]", b).forEach(c => { const on = sel.has(+c.dataset.ck); c.checked = on; c.closest(".am-card, .ln").classList.toggle("sel", on); });
-      if (data) { $$("[data-ckcol]", b).forEach(c => estado(c, data.rows.filter(r => r.stage === c.dataset.ckcol).map(r => r.id))); $$("[data-cktudo]", b).forEach(c => estado(c, data.rows.map(r => r.id))); }
-      TW.doca({ n: sel.size, aoLimpar: () => { sel.clear(); marcarSel(); },
-        botoes: aba() === "arquivados" ? `<button type="button" class="psd-btn prim psd-dprim" data-dvolta>${ico("rotate-ccw", "sm")}Restaurar</button><button type="button" class="psd-btn" data-dapaga>${ico("trash-2", "sm")}Excluir de vez</button>` : `<button type="button" class="psd-btn prim psd-dprim" data-darq>${ico("archive", "sm")}Arquivar</button>`,
-        aoClicar: e => { const x = e.target.closest("button"), ids = [...sel]; if (!x) return; if (x.hasAttribute("data-darq")) arquivar(ids); if (x.hasAttribute("data-dvolta")) restaurar(ids); if (x.hasAttribute("data-dapaga")) excluir(ids); } }); };
-    const recarregar = () => aba() === "arquivados" ? carregarArquivados() : aba() === "pedidos" ? carregarPedidos() : carregar();
+    const doGrupo = g => { const [e, s] = g.split(":"); return data.rows.filter(r => g === "*" || (r.stage === e && (!s || grupo(r) === s))).map(r => r.id); };
+    const marcarSel = () => { const b = $("#abody"), arq = aba() === "arquivados";
+      $$("[data-ck]", b).forEach(c => { const on = sel.has(+c.dataset.ck); c.checked = on; c.closest("[data-id]").classList.toggle("sel", on); });
+      if (data) $$("[data-ckg]", b).forEach(c => { const ids = doGrupo(c.dataset.ckg), n = ids.filter(i => sel.has(i)).length; c.checked = !!n && n === ids.length; c.indeterminate = n > 0 && n < ids.length; });
+      if (!sel.size) { ult = null; return TW.doca({ n: 0 }); }
+      const rs = data.rows.filter(r => sel.has(r.id)).sort((x, y) => codTxt(x) < codTxt(y) ? -1 : 1), vai = rs.filter(r => !motivo(r)), fora = rs.length - vai.length;
+      TW.doca({ n: rs.length, val: brl(soma(rs)), itens: rs.map(r => ({ id: r.id, cod: codTxt(r), txt: r.ve, val: preco(r) == null ? "sem preço" : brl(preco(r)), fora: arq ? "" : motivo(r) })), aoTirar: id => { sel.delete(+id); marcarSel(); }, aoLimpar: () => { sel.clear(); marcarSel(); },
+        nota: arq ? "" : !vai.length ? "<span>nenhum para cotar</span>" : fora ? `<span class="f">${fora === 1 ? "1 fica fora da cotação" : `${nf(fora)} ficam fora da cotação`}</span>` : "",
+        botoes: arq ? `<button type="button" class="p" data-dvolta>${ico("rotate-ccw", "sm")}Restaurar</button><button type="button" data-dapaga>${ico("trash-2", "sm")}Excluir de vez</button>`
+          : `<button type="button" class="p" data-dcota ${vai.length ? "" : 'disabled title="Só vão itens em «Cotação» com preço"'}>${ico("mail", "sm")}Enviar cotação${fora && vai.length ? ` (${nf(vai.length)})` : ""}</button><button type="button" data-darq>${ico("archive", "sm")}Arquivar</button>`,
+        aoClicar: e => { const x = e.target.closest("button"), ids = [...sel]; if (!x) return; if (x.hasAttribute("data-dcota")) cotacao(vai.map(r => r.id), rs.filter(motivo)); if (x.hasAttribute("data-darq")) arquivar(ids); if (x.hasAttribute("data-dvolta")) restaurar(ids); if (x.hasAttribute("data-dapaga")) excluir(ids); } }); };
+    const recarregar = () => aba() === "resumo" ? carregarResumo() : aba() === "arquivados" ? carregarArquivados() : aba() === "pedidos" ? carregarPedidos() : carregar();
     /* ação em massa: o que sai da tela some animado enquanto grava; «desfaz» recebe a resposta e desfaz pelo aviso do canto */
     const lote = async (corpo, texto, desfaz, some) => {
       try { sel.clear(); TW.doca({ n: 0 });
@@ -156,13 +176,15 @@
 
     /* ---------- cotação para o Douglas: painel → planilha → rascunho no Gmail → «Enviou ao Douglas?» ---------- */
     const pessoa = m => `<span title="${esc(m)}">${esc(m.split("@")[0].split(".").map(p => p.charAt(0).toUpperCase() + p.slice(1)).join(" "))}</span>`;
-    async function cotacao() {
-      let c; try { c = await J("/api/samples/cotacao"); } catch (e) { return TW.erro(e); }
-      fecharDocaCot(); sel.clear(); marcarSel(); volta = document.activeElement; limparPainel(true);
+    /* ids = só os selecionados (fora = os que ficaram de fora, com o motivo); sem ids = todos os que ainda não foram */
+    async function cotacao(ids, fora = []) {
+      let c; try { c = await J("/api/samples/cotacao" + (ids ? "?ids=" + ids.join(",") : "")); } catch (e) { return TW.erro(e); }
+      fecharDocaCot(); volta = document.activeElement; limparPainel(true);
       const ap = r => `<span class="ap" title="${esc(r.application || "")}">${esc(r.application || "")}</span>`;
+      const fica = (cod, r, por) => `<div class="am-it fora"><span></span><b>${esc(cod || "sem código")}</b>${ap(r)}<span class="r">${por}</span></div>`;
       pl.innerHTML = `<header><h3 id="am-plt">Cotação para o Douglas</h3><button type="button" class="psd-btn x" data-fx aria-label="Fechar">${ico("x", "sm")}</button></header><div class="corpo">
-        <fieldset><legend>Itens da planilha</legend><div>${c.itens.map(r => r.preco != null ? `<label class="am-it"><input type="checkbox" class="am-ckb" value="${r.id}" checked><b>${esc(r.code || "sem código")}</b>${ap(r)}<span class="r">${brl(r.preco)}</span></label>`
-          : `<div class="am-it fora"><span></span><b>${esc(r.code || "sem código")}</b>${ap(r)}<span class="r">sem preço</span></div>`).join("")}</div></fieldset>
+        <fieldset><legend>Itens da planilha</legend><div>${c.itens.map(r => r.preco != null ? `<label class="am-it"><input type="checkbox" class="psd-ck" value="${r.id}" checked><b>${esc(r.code || "sem código")}</b>${ap(r)}<span class="r">${r.quoted_at ? `<small title="Enviada em ${diaMes(r.quoted_at)}">reenvio</small>` : ""}${brl(r.preco)}</span></label>`
+          : fica(r.code, r, "sem preço")).join("")}${fora.map(r => fica(codTxt(r), r, motivo(r))).join("")}</div></fieldset>
         <fieldset><legend>E-mail</legend><p class="am-ass">${esc(c.assunto)}</p><div class="am-pq"><span title="${esc(c.para)}"><b>Para</b> ${esc(c.para_nome)}</span></div><div class="am-pq"><span><b>Cc</b></span>${c.cc.map(pessoa).join("")}</div>
           <textarea rows="12" aria-label="Texto do e-mail">${esc(c.corpo)}</textarea></fieldset>
         <fieldset class="fim"><legend>Planilha</legend><div class="am-pq"><span>${ico("file-spreadsheet", "sm")} ${esc(c.arquivo)}</span></div></fieldset></div>
@@ -171,7 +193,7 @@
       conta(); pl.onchange = conta; pl.onclick = e => { if (e.target.closest("[data-fx]")) fechar(); };
       pl.onsubmit = async e => { e.preventDefault(); const ids = conta(), corpo = $(".corpo", pl), rod = $("footer", pl); corpo.hidden = rod.hidden = true; if (!ids.length) return;
         corpo.insertAdjacentHTML("beforebegin", `<div class="am-gera" role="status"><b>Montando a planilha…</b><i></i><span>${$(".am-ptot", pl).textContent}</span></div>`);
-        try { const [r] = await Promise.all([post("/api/samples/cotacao", { ids, corpo: $("textarea", pl).value }), new Promise(ok => setTimeout(ok, 1150))]); volta = null; fechar(); docaCotacao(r, ids); }
+        try { const [r] = await Promise.all([post("/api/samples/cotacao", { ids, corpo: $("textarea", pl).value }), new Promise(ok => setTimeout(ok, 1150))]); volta = null; fechar(); sel.clear(); marcarSel(); docaCotacao(r, ids); }
         catch (er) { $(".am-gera", pl).remove(); corpo.hidden = rod.hidden = false; TW.erro(er); } };
       mostrar($(".corpo input", pl));
     }
@@ -179,15 +201,15 @@
     const pastaCot = async quieto => { try { await post("/api/samples/cotacao/pasta", {}); } catch (e) { if (!quieto) TW.erro(e); } };
     /* a mesma barra da ECO: rascunho e pasta abrem juntos (o anexo é arrastado) e depois a pergunta se já enviou */
     function docaCotacao(r, ids) {
-      fecharDocaCot(); const el = docaCot = Object.assign(document.createElement("div"), { className: "psd-doca psd-eco-doca" }); el.setAttribute("role", "region");
+      fecharDocaCot(); const el = docaCot = Object.assign(document.createElement("div"), { className: "psd-doca" }); el.setAttribute("role", "region");
       const vai = p => { el.setAttribute("aria-label", p === 1 ? "Planilha pronta" : "Enviou ao Douglas?");
-        el.innerHTML = p === 1 ? `<div class="psd-dn"><span class="psd-dnum"><span class="v sobe">${nf(r.n)}</span></span><span class="psd-drot"><b>Planilha pronta</b>${esc(r.arquivo)}</span></div><div class="psd-dbt"><button type="button" class="psd-btn" data-dpasta>${ico("folder-open", "sm")}Pasta</button><button type="button" class="psd-btn prim psd-dprim" data-dgmail>${ico("mail", "sm")}Abrir rascunho no Gmail</button><button type="button" class="psd-btn psd-dlimpa" data-dfecha aria-label="Fechar">${ico("x", "sm")}</button></div>`
-          : `<div class="psd-dn"><span class="psd-drot"><b>Enviou ao Douglas?</b>${plural(r.n, "item ganha", "itens ganham")} a data do envio</span></div><div class="psd-dbt"><button type="button" class="psd-btn psd-dlimpa" data-dfecha>Agora não</button><button type="button" class="psd-btn prim psd-dprim" data-denviada>${ico("check", "sm")}Marcar enviada</button></div>`;
-        $(".prim", el).focus(); };
+        el.innerHTML = p === 1 ? TW.docaHTML({ q: "Planilha pronta", inf: `<b title="${esc(r.arquivo)}">${esc(r.arquivo)}</b><span>${plural(r.n, "item", "itens")}</span>`, fecha: "data-dfecha", x: "Fechar", botoes: `<button type="button" class="p" data-dgmail>${ico("mail", "sm")}Abrir rascunho no Gmail</button><button type="button" data-dpasta>${ico("folder-open", "sm")}Pasta</button>` })
+          : TW.docaHTML({ q: "Enviou ao Douglas?", inf: `<b>${plural(r.n, "item vai", "itens vão")} para «Aguardando SC»</b>`, fecha: "data-dfecha", x: "Agora não", botoes: `<button type="button" class="p" data-denviada>${ico("check", "sm")}Marcar enviada</button>` });
+        $(".p", el).focus(); };
       el.addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return;
         if (b.hasAttribute("data-dfecha")) return fecharDocaCot(); if (b.hasAttribute("data-dpasta")) return pastaCot();
         if (b.hasAttribute("data-dgmail")) { window.open(r.gmail, "_blank", "noopener"); pastaCot(true); return vai(2); }
-        if (b.hasAttribute("data-denviada")) { fecharDocaCot(); lote({ acao: "enviada", ids }, `${plural(ids.length, "item marcado como enviado", "itens marcados como enviados")} ao Douglas.`, () => lote({ acao: "desfazer_enviada", ids })); } });
+        if (b.hasAttribute("data-denviada")) { fecharDocaCot(); lote({ acao: "enviada", ids }, `${plural(ids.length, "item marcado como enviado", "itens marcados como enviados")} ao Douglas.`, r => lote({ acao: "desfazer_enviada", itens: r.antes })); } });
       el.addEventListener("keydown", e => { if (e.key === "Escape") fecharDocaCot(); });
       document.body.appendChild(el); document.body.classList.add("psd-com-doca"); vai(1);
     }
@@ -196,7 +218,7 @@
     async function scs() {
       let w; try { w = (await J("/api/samples?stage=cotacao")).rows.filter(r => r.quoted_at); } catch (e) { return TW.erro(e); }
       const cod = r => String(r.perfect_code || "").trim().toUpperCase(), ordem = r => r.quoted_at + cod(r); w.sort((a, b) => ordem(a) < ordem(b) ? -1 : 1);
-      fecharDocaCot(); sel.clear(); marcarSel(); volta = document.activeElement; limparPainel(true);
+      fecharDocaCot(); volta = document.activeElement; limparPainel(true);
       pl.innerHTML = `<header><h3 id="am-plt">Registrar as SCs</h3><button type="button" class="psd-btn x" data-fx aria-label="Fechar">${ico("x", "sm")}</button></header><div class="corpo"><fieldset class="fim"><legend>Digite o Nº ou cole a coluna da planilha do Douglas no primeiro campo</legend><div>${w.map((r, i) => `<div class="am-it sc"><b>${esc(cod(r))}</b><span class="ap" title="${esc(r.application || "")}">${esc(r.application || "")}</span><input data-sc="${i}" placeholder="Nº SC" autocomplete="off" aria-label="Nº SC de ${esc(cod(r))}"></div>`).join("")}</div></fieldset></div>
         <footer><span class="text-sm text-mute" data-scn></span><span class="sp"></span><button type="button" class="psd-btn" data-fx>Cancelar</button><button type="submit" class="psd-btn prim">Mover para SC aberta</button></footer>`;
       const cs = $$("[data-sc]", pl), conta = () => { const n = cs.filter(c => c.value.trim()).length; $("[data-scn]", pl).textContent = `${n} de ${w.length} preenchidas`; $("[type=submit]", pl).disabled = !n; };
@@ -209,39 +231,79 @@
       mostrar(cs[0]);
     }
 
+    /* ---------- Resumo: o que foi comprado (com os arquivados); clicar numa linha filtra todos os blocos ---------- */
+    const DIM = { loja: r => r.loja.k, mk: r => r.mk, forn: r => r.forn, mes: r => r.mes }, dim = (k, r) => DIM[k](r) || "-", ILO = { ml: "shopping-cart", wa: "message-circle", site: "external-link", sem: "minus" }, CORF = { ZS: "--chart-1", "E-WIN": "--chart-6", XGM: "--chart-5" };
+    const rotulo = (k, v) => { if (k === "loja") { const r = R && R.rows.find(x => x.loja.k === v); return r ? r.loja.n : v; } if (k === "mes") { const m = R && R.meses.find(x => (x.k || "-") === v); return m ? m.l : v; } return v !== "-" ? v : k === "mk" ? "Sem aplicação" : "Sem fornecedor"; };
+    const passa = (r, menos) => { const s = filtrosDa(), t = (s.q || "").toUpperCase().split(/\s+/).filter(Boolean), tx = [r.code, r.application, r.loja.n, r.loja.num, r.sc].join(" ").toUpperCase(); return t.every(x => tx.includes(x)) && Object.keys(DIM).every(k => k === menos || !s[k] || dim(k, r) === s[k]); };
+    const somaR = rs => rs.reduce((a, r) => a + r.preco, 0), agrupa = (rs, k) => { const o = new Map(); rs.forEach(r => { const c = dim(k, r), g = o.get(c) || { k: c, n: 0, v: 0, loja: r.loja }; g.n++; g.v += r.preco; o.set(c, g); }); return [...o.values()].sort((a, b) => b.v - a.v); };
+    const carregarResumo = async () => { R = await J("/api/samples/compras"); AC = R.acoes; desenharAbas(); resumo(); };
+    const resumo = () => { const s = filtrosDa(), comp = R.rows.filter(r => r.comprada), C = comp.filter(r => passa(r)), cot = R.rows.filter(r => !r.comprada && passa(r)), tot = somaR(C), eco = C.filter(r => r.cotacoes > 1), cod = r => r.product_id ? PSD.fcod(r.product_id, r.code) : `<b>${esc(r.code || "sem código")}</b>`;
+      desenharFiltros(); $("#ameta").innerHTML = "";
+      $("#ak").className = "grid grid-cols-2 gap-4 lg:grid-cols-4"; $("#ak").hidden = false;
+      $("#ak").innerHTML = kpi("Comprado", brl(tot), plural(C.length, "amostra", "amostras")) + kpi("Preço médio", C.length ? brl(tot / C.length) : "–", "por amostra") + kpi("Economia ao comparar", brl(eco.reduce((a, r) => a + r.maior - r.preco, 0)), `frente ao maior preço, em ${plural(eco.length, "item", "itens")}`) + kpi("Ainda em cotação", brl(somaR(cot)), plural(cot.length, "item com preço", "itens com preço"));
+      if (!C.length && !cot.length) { $("#abody").innerHTML = empty("Nenhuma compra com esses filtros."); return; }
+      const linhas = (k, max) => { const g = agrupa(comp.filter(r => passa(r, k)), k), t = g.reduce((a, x) => a + x.v, 0) || 1, mx = g.length ? g[0].v : 1; if (k === "mes") g.sort((a, b) => R.meses.findIndex(m => (m.k || "-") === a.k) - R.meses.findIndex(m => (m.k || "-") === b.k));
+        return g.length ? g.slice(0, max || g.length).map(x => { const n = rotulo(k, x.k), wa = k === "loja" && x.loja.t === "wa", ed = wa && editando === x.k, cor = k === "forn" && CORF[x.k];
+          return `<div class="l${s[k] === x.k ? " on" : s[k] ? " ap" : ""}${x.k === "-" || x.k === "sem" ? " cz" : ""}">${ed ? "" : `<button type="button" class="fi" data-fr="${k}" data-v="${esc(x.k)}" aria-pressed="${s[k] === x.k}" aria-label="Filtrar por ${esc(n)}, ${brl(x.v)}"></button>`}<span class="no">${k === "loja" ? ico(ILO[x.loja.t], "sm") : ""}${ed ? `<span class="am-ed"><input value="${esc(n === x.loja.num ? "" : n)}" placeholder="Nome da loja de ${esc(x.loja.num)}" aria-label="Nome da loja de ${esc(x.loja.num)}" maxlength="60"><button type="button" class="psd-btn sm prim" data-salva>Salvar</button></span>` : `<b title="${esc(wa ? `${n}, ${x.loja.num}` : n)}">${esc(n)}</b><small>${plural(x.n, "item", "itens")}</small>${wa ? `<button type="button" class="dn" data-dn="${esc(x.k)}">${n === x.loja.num ? "Dar nome" : "Mudar nome"}</button>` : ""}`}</span><span class="vl">${brl(x.v)}</span><span class="pc">${nf(100 * x.v / t)}%</span><span class="ba"><i style="width:${100 * x.v / mx}%${cor ? `;background:var(${cor})` : ""}"></i></span></div>`; }).join("") : '<p class="text-sm text-mute px-2.5">Nenhuma compra com esses filtros.</p>'; };
+      const canal = { wa: 0, ml: 0, site: 0, sem: 0 }; comp.filter(r => passa(r, "loja")).forEach(r => { canal[r.loja.t] += r.preco; });
+      const L = [...C].sort((a, b) => b.preco - a.preco), caros = [...C, ...cot].filter(r => r.menor < r.preco).sort((a, b) => (b.preco - b.menor) - (a.preco - a.menor)), nMk = agrupa(comp.filter(r => passa(r, "mk")), "mk").length;
+      const pn = (t, r, corpo) => `<section class="am-pn"><div class="ti"><h3>${t}</h3>${r ? `<span class="r">${r}</span>` : ""}</div>${corpo}</section>`, rol = ($(".am-lks") || {}).scrollTop || 0;
+      $("#abody").innerHTML = `<div class="flex flex-col gap-5"><div class="am-re2">${pn("Onde compramos", "", `<div id="aseg" class="mb-3.5"></div><div class="am-rk">${linhas("loja")}</div>`)}
+        ${pn(s.loja ? "Compras em " + esc(rotulo("loja", s.loja)) : "Links das compras", `${plural(L.length, "item", "itens")}, do maior preço`, `<div class="am-lks">${L.map(r => { const t = r.loja.t === "wa" ? "Abrir a conversa" : "Abrir o anúncio"; return `<div class="l"><span>${cod(r)}</span><div class="d"><span title="${esc(r.application || "")}">${esc(r.ve || "sem aplicação")}</span><small>${esc(r.loja.n)}${r.sc ? ", SC " + esc(r.sc) : ""}${r.arquivada ? ", arquivada" : ""}</small></div><span class="v">${brl(r.preco)}</span>${r.loja.u ? `<a class="ir" href="${esc(r.loja.u)}" target="_blank" rel="noopener" aria-label="${t} de ${esc(r.code || "")}" title="${t}">${ico(ILO[r.loja.t === "wa" ? "wa" : "site"], "sm")}</a>` : "<span></span>"}</div>`; }).join("")}</div>`)}</div>
+        <div class="am-re3">${pn("Por montadora", "", `<div class="am-rk">${linhas("mk", todasMk ? 0 : 8)}</div>${nMk > 8 ? `<button type="button" class="psd-btn sm mt-2.5" data-tmk>${todasMk ? "Mostrar menos" : `Ver as ${nf(nMk)}`}</button>` : ""}`)}${pn("Por fornecedor da amostra", "", `<div class="am-rk">${linhas("forn")}</div>`)}${pn("Por mês da compra", "", `<div class="am-rk">${linhas("mes")}</div>`)}</div>
+        ${caros.length ? pn("Escolhida mais cara que outra cotação", plural(caros.length, "item para conferir", "itens para conferir"), `<div class="am-cf">${caros.map(r => `<div class="l"><span>${cod(r)}</span><span>${esc(r.ve)}<small>${esc(r.po)}</small></span><span><b>${brl(r.preco)}</b><small>escolhida, ${esc(r.loja.n)}</small></span><span><b>${brl(r.menor)}</b><small>a menor, ${esc(r.menor_loja)}</small></span><span class="df"><b>+ ${brl(r.preco - r.menor)}</b></span></div>`).join("")}</div>`) : ""}</div>`;
+      TW.segmentos($("#aseg"), [["WhatsApp", "wa", 1], ["Mercado Livre", "ml", 2], ["Outros sites", "site", 3], ["Sem link", "sem", 7]].map(([l, k, c]) => ({ l, v: canal[k], cor: `--chart-${c}`, txt: brl(canal[k]) })));
+      if ($(".am-lks")) $(".am-lks").scrollTop = rol; const i = $(".am-ed input"); if (i) i.focus(); };
+    const salvarNome = async () => { const i = $(".am-ed input"), numero = editando; if (!i) return; editando = null;
+      try { const r = await post("/api/samples/loja", { numero, nome: i.value }); await carregarResumo(); TW.toast(r.nome ? `«${r.nome}» vale para todos os pedidos desse contato.` : "O contato voltou a aparecer pelo número."); } catch (e) { editando = numero; TW.erro(e); } };
+    const cliqueResumo = e => { const f = e.target.closest("[data-fr]"), d = e.target.closest("[data-dn]");
+      if (e.target.closest("[data-salva]")) return salvarNome();
+      if (e.target.closest("[data-tmk]")) { todasMk = !todasMk; resumo(); return $("[data-tmk]").focus(); }
+      if (d) { editando = d.dataset.dn; return resumo(); }
+      if (f) { const { fr, v } = f.dataset; F.set({ [fr]: filtrosDa()[fr] === v ? "" : v }); resumo(); const n = $$(`[data-fr="${fr}"]`, $("#abody")).find(x => x.dataset.v === v); if (n) n.focus(); } };
+
     const carregar = async () => {
       $("#abody").innerHTML = PSDTW.carregando("Carregando amostras…"); $("#ap").innerHTML = "";
-      sel.clear(); marcarSel(); try { await (aba() === "pendentes" ? carregarPendentes() : aba() === "arquivados" ? carregarArquivados() : carregarPedidos()); } catch (e) { $("#abody").innerHTML = notice(esc(e.message), "red"); }
+      sel.clear(); marcarSel(); try { await (aba() === "resumo" ? carregarResumo() : aba() === "pendentes" ? carregarPendentes() : aba() === "arquivados" ? carregarArquivados() : carregarPedidos()); } catch (e) { $("#abody").innerHTML = notice(esc(e.message), "red"); }
     };
-    const aplicar = (logo = false) => { pg = 1; clearTimeout(timer); timer = setTimeout(carregar, logo ? 0 : 300); };
-    const trocarAba = t => { F.set({ tab: t === "pendentes" ? "" : t }); pg = 1; data = null; fecharDocaCot(); $("#ak").innerHTML = ""; desenharAbas(); desenharFiltros(); carregar(); };
+    const aplicar = (logo = false) => { pg = 1; clearTimeout(timer); if (aba() === "resumo" && R) return resumo(); timer = setTimeout(carregar, logo ? 0 : 300); };
+    const trocarAba = t => { F.set({ tab: t === "pendentes" ? "" : t }); pg = 1; data = R = editando = null; fecharDocaCot(); $("#ak").innerHTML = $("#ameta").innerHTML = ""; desenharAbas(); desenharFiltros(); carregar(); };
 
     $("#atab").addEventListener("click", e => { const b = e.target.closest("[data-tab]"); if (b && b.dataset.tab !== aba()) trocarAba(b.dataset.tab); });
+    const reordenar = o => { F.set({ ord: o === "c" ? "" : o }); desenharAbas(); desenharPedidos(); };
+    $("#avis").addEventListener("click", e => { const b = e.target.closest("[data-vis]"); if (!b || !data) return; F.set({ vista: b.dataset.vis }); desenharAbas(); desenharPedidos(); $(`#avis [data-vis="${b.dataset.vis}"]`).focus(); });
+    $("#avis").addEventListener("change", e => { if (data) { reordenar(e.target.value); $("#aord").focus(); } });
     TW.ligarBarra($("#af"), { set: (k, v) => { F.set({ [k]: v }); desenharFiltros(); aplicar(true); }, busca: t => { F.set({ q: t }); aplicar(true); },
       limpar: () => { F.set(Object.fromEntries(ABA[aba()].map(k => [k, ""]))); desenharFiltros(); aplicar(true); } });
     $("#af").addEventListener("click", e => { if (e.target.closest("#anew")) form({ stage: "cotacao", quotes: [{ price: "", link: "", chosen: 1 }] }); });
     $("#ap").addEventListener("click", e => { const b = e.target.closest("[data-p]"); if (b && !b.disabled) { pg = +b.dataset.p; carregar(); scrollTo(0, 0); } });
     const body = $("#abody");
     body.addEventListener("click", e => {
-      const bp = e.target.closest("[data-bp]"), np = e.target.closest("[data-np]"), card = e.target.closest(".am-card");
+      const bp = e.target.closest("[data-bp]"), np = e.target.closest("[data-np]"), card = e.target.closest(".am-card, .am-tb tr[data-id]"), cx = e.target.closest(".psd-ck"), od = e.target.closest("[data-ord]");
+      if (aba() === "resumo") return cliqueResumo(e);
+      if (cx) return marcarCaixa(cx, e.shiftKey);
+      if (od) { const k = od.dataset.ord, o = ordem(); reordenar(o.k === k ? (o.d > 0 ? "-" : "") + k : k === "pr" ? "-pr" : k); return $(`[data-ord="${k}"]`, body).focus(); }
       if (bp) menorPreco(+bp.dataset.bp, bp);
       if (np) { const r = rows[+np.dataset.np], q = r._best ? [{ price: r._best.price, link: r._best.url, chosen: 1 }] : [{ price: "", link: "", chosen: 1 }];
         form({ autoSearch: false, stage: "cotacao", perfect_code: r.code, quotes: q, notes: r.cross.length ? "Referência cruzada: " + r.cross.slice(0, 8).map(c => (c.brand || "") + " " + c.code).join(", ") : "" }); }
       const v = e.target.closest("[data-volta]"), x = e.target.closest("[data-apaga]");
       if (v) return restaurar([+v.dataset.volta]); if (x) return excluir([+x.dataset.apaga]);
-      if (card && !e.target.closest("a, .am-ckb")) form(data.rows.find(x => x.id == card.dataset.id));      /* o código abre a ficha; o resto do cartão, o pedido */
+      if (card && !e.target.closest("a")) form(data.rows.find(x => x.id == card.dataset.id));      /* o código abre a ficha; o resto do cartão, o pedido */
     });
-    body.addEventListener("change", e => { const c = e.target; if (!c.classList.contains("am-ckb")) return; fecharDocaCot();
-      const ids = c.dataset.ck ? [+c.dataset.ck] : data.rows.filter(r => c.dataset.ckcol == null || r.stage === c.dataset.ckcol).map(r => r.id);     /* cartão, etapa inteira ou todos os arquivados */
-      ids.forEach(i => c.checked ? sel.add(i) : sel.delete(i)); marcarSel(); });
+    /* cartão, grupo, etapa inteira ou todos; Shift marca o intervalo desde a última caixa, na ordem da tela */
+    const marcarCaixa = (c, shift) => { fecharDocaCot(); const por = ids => ids.forEach(i => c.checked ? sel.add(i) : sel.delete(i));
+      if (c.dataset.ckg) { ult = null; por(doGrupo(c.dataset.ckg)); return marcarSel(); }
+      const id = +c.dataset.ck, seq = $$("[data-ck]", body).map(x => +x.dataset.ck), i = seq.indexOf(ult), j = seq.indexOf(id);
+      por(shift && i >= 0 ? seq.slice(Math.min(i, j), Math.max(i, j) + 1) : [id]); marcarSel(); ult = id; };
     $("#ak").addEventListener("click", e => { const b = e.target.closest("[data-ac]"); if (!b) return;
       if (b.dataset.ac === "cotar") cotacao(); if (b.dataset.ac === "scs") scs();
       if (b.dataset.ac === "fim") { fecharDocaCot(); data.rows.filter(r => r.stage === "finalizado").forEach(r => sel.add(r.id)); marcarSel(); } });
     body.addEventListener("keydown", async e => {
-      const card = e.target.closest(".am-card"); if (!card || e.target !== card) return;
+      if (e.target.closest(".am-ed")) { if (e.key === "Enter") { e.preventDefault(); salvarNome(); } if (e.key === "Escape") { e.preventDefault(); editando = null; resumo(); } return; }
+      const card = e.target.closest(".am-card, .am-tb tr[data-id]"); if (!card || e.target !== card) return;
       const r = data.rows.find(x => x.id == card.dataset.id), ks = data.stages.map(s => s[0]), i = ks.indexOf(r.stage);
       if (e.key === "Enter") { e.preventDefault(); form(r); return; }
-      const d = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0; if (!d || !ks[i + d]) return;
+      const d = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0; if (!d || !ks[i + d] || !card.matches(".am-card")) return;
       e.preventDefault(); if (await mudarEtapa(r.id, ks[i + d])) { const c = $(`.am-card[data-id="${r.id}"]`); if (c) c.focus(); }
     });
     body.addEventListener("dragstart", e => { const c = e.target.closest(".am-card"); if (!c) return; arrasto = c.dataset.id; c.classList.add("arrasta"); e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", arrasto); });

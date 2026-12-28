@@ -542,16 +542,15 @@
     E = r; nLista = nLista == null ? null : nLista + 1; pintarAbas();
     bancada(); doca(r, false);
   }
-  /* update 27 · Q7: no fim, a doca sobe de baixo (roteiro do IPI, cores do app): nº da ECO rolando e «Abrir rascunho no Gmail» com brilho;
+  /* update 27 · Q7: no fim, a barra do app (TW.docaHTML) sobe de baixo com o nº da ECO e «Abrir rascunho no Gmail»;
      depois de abrir o Gmail, pergunta se já enviou ao Douglas. Marcar = «Enviada» (o app só registra; nada é enviado por ele). */
   function doca(r, pergunta) {
     fecharDoca(); const g = r.gerou || {}, foi = (g.copiados || []).length, na = (g.anexos || []).filter(n => !n.startsWith("F-101")).length, rej = r.status === "rejeitada";
-    const el = docaEl = Object.assign(document.createElement("div"), { className: "psd-doca psd-eco-doca" }); el.setAttribute("role", "region");
-    const passo1 = () => `<div class="psd-dn"><span class="psd-dnum"><span class="v sobe">${esc(r.dados.numero)}</span></span><span class="psd-drot"><b>ECO ${rej ? "rejeitada" : "gerada"}</b>${foi ? "xlsx e pdf no G:" : "arquivos só no app"}${g.anexos ? `, ${na} anexo${na === 1 ? "" : "s"}` : ""}</span></div>
-      <div class="psd-dbt"><button type="button" class="psd-btn" data-danexos>${ico("folder-open", "sm")}Anexos</button><button type="button" class="psd-btn prim psd-dprim" data-dgmail>${ico("mail", "sm")}Abrir rascunho no Gmail</button><button type="button" class="psd-btn psd-dlimpa" data-dfecha aria-label="Fechar">${ico("x", "sm")}</button></div>`;
-    const passo2 = () => `<div class="psd-dn"><span class="psd-drot"><b>Enviou ao Douglas?</b>marque depois de enviar o e-mail</span></div>
-      <div class="psd-dbt"><button type="button" class="psd-btn psd-dlimpa" data-dfecha>Agora não</button><button type="button" class="psd-btn prim psd-dprim" data-denviada>${ico("check", "sm")}Marcar enviada</button></div>`;
-    const vai = p => { el.innerHTML = p === 2 ? passo2() : passo1(); el.setAttribute("aria-label", p === 2 ? "Enviou ao Douglas?" : `ECO ${r.dados.numero} ${rej ? "rejeitada" : "gerada"}`); const f = el.querySelector(".prim"); if (f) f.focus(); };
+    const el = docaEl = Object.assign(document.createElement("div"), { className: "psd-doca" }); el.setAttribute("role", "region");
+    const passo1 = () => TW.docaHTML({ q: `ECO ${esc(r.dados.numero)} ${rej ? "rejeitada" : "gerada"}`, inf: `<b>${foi ? "xlsx e pdf no G:" : "arquivos só no app"}</b>${g.anexos ? `<span>${na} anexo${na === 1 ? "" : "s"}</span>` : ""}`, fecha: "data-dfecha", x: "Fechar",
+      botoes: `<button type="button" class="p" data-dgmail>${ico("mail", "sm")}Abrir rascunho no Gmail</button><button type="button" data-danexos>${ico("folder-open", "sm")}Anexos</button>` });
+    const passo2 = () => TW.docaHTML({ q: "Enviou ao Douglas?", inf: "<span>marque depois de enviar o e-mail</span>", fecha: "data-dfecha", x: "Agora não", botoes: `<button type="button" class="p" data-denviada>${ico("check", "sm")}Marcar enviada</button>` });
+    const vai = p => { el.innerHTML = p === 2 ? passo2() : passo1(); el.setAttribute("aria-label", p === 2 ? "Enviou ao Douglas?" : `ECO ${r.dados.numero} ${rej ? "rejeitada" : "gerada"}`); const f = el.querySelector(".p"); if (f) f.focus(); };
     el.addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return;
       if (b.hasAttribute("data-dfecha")) return fecharDoca();
       if (b.hasAttribute("data-danexos")) return abrirPasta({ id: E.id, anexos: true });

@@ -341,13 +341,18 @@ def lista():
             "<b>Sugestões</b> em linhas: código e DES/R-D, descrição e veículos com o status, a referência cruzada (cada uma abre a consulta do menor preço no Mercado Livre), «Buscar menor preço» e «Criar pedido», que já leva o preço achado e a referência cruzada para o pedido.",
             "<b>Pedidos de amostra</b> em quadro por etapa, com o total em R$ (cotação escolhida) de cada etapa. Arraste o cartão para outra etapa, ou com o cartão em foco use ← →; Enter abre o pedido. "
             "Ao chegar em «Chegou», o item entra no Envio de amostra como «Pendente projeto». Cor do fornecedor: ZS azul, E-WIN verde, XGM violeta; os outros em cinza.",
+            "Dentro de «Cotação»: <b>Pronta para enviar</b> (tem preço escolhido), <b>Falta preço</b> e <b>Aguardando SC</b> (já foi ao Douglas). «Lista» mostra os mesmos pedidos em tabela; clique no cabeçalho para ordenar.",
+            "<b>Seleção</b>: marque o cartão, o grupo ou a etapa; Shift + clique marca o intervalo. Na barra, o número abre a lista dos selecionados e × tira um item. Esc desmarca.",
             "<b>Pedido</b> (painel ao lado): Item, Pedido, Cotações, Envio e peso, Observações. O código PERFECT preenche «D-código» no código de envio e traz aplicação e lado de Desenvolvimento (ou do catálogo); "
             "«Escolhida» marca a cotação que vale no total. Esc ou Cancelar fecham sem gravar.",
             "<b>Arquivar</b> (no pedido, ou em massa pelas caixas do cartão e da etapa) tira o pedido do quadro, dos totais e do Excel. O item continua como amostra comprada: não volta às sugestões, aparece na ficha com «arquivado» "
             "e mantém o envio; a planilha Compra_de_amostra não o recria. Em «Arquivados» dá para restaurar (volta para a mesma etapa) ou excluir de vez, que não tem volta.",
-            "<b>Enviar cotação</b>: entram os itens em «Cotação» com preço escolhido e ainda não enviados. O app gera a planilha «Cotacao - AMD - dd.mm - REV.nn» em data\\cotacoes, abre a pasta e um rascunho no Gmail para o Douglas "
+            "<b>Enviar cotação</b>: no alto, entram os itens em «Cotação» com preço escolhido e ainda não enviados; na barra da seleção, só os marcados (os sem preço ou fora de «Cotação» ficam de fora, e o já enviado vai como reenvio). O app gera a planilha «Cotacao - AMD - dd.mm - REV.nn» em data\\cotacoes, abre a pasta e um rascunho no Gmail para o Douglas "
             "com cópia ao time da ECO; o app não envia nada: anexe e envie. «Marcar enviada» põe «Enviada em dd/mm» no cartão.",
-            "<b>Registrar SCs</b>: digite ou cole a coluna de SCs da planilha do Douglas (linha vazia ou «-» fica sem SC). Os preenchidos vão para «SC aberta»."]),
+            "<b>Registrar SCs</b>: digite ou cole a coluna de SCs da planilha do Douglas (linha vazia ou «-» fica sem SC). Os preenchidos vão para «SC aberta», com o mês e o ano da compra.",
+            "<b>Resumo</b>: <b>Comprado</b> soma o preço escolhido dos pedidos que já saíram de «Cotação», arquivados incluídos. <b>Economia ao comparar</b> é a diferença para o maior preço cotado, nos itens com mais de uma cotação. "
+            "Clique numa loja, montadora, fornecedor ou mês para filtrar todos os blocos e o Excel; clique de novo para tirar. «Dar nome» troca o número do WhatsApp pelo nome da loja em todos os pedidos do contato. "
+            "Compras antigas não têm o ano, e as sem mês aparecem em «Sem mês»."]),
         ("pesquisa", "Pesquisa de amortecedores", [
             "Aceita código PERFECT, OEM ou de concorrente (com ou sem ponto/hífen: 16.470 = 16470) ou uma aplicação (ex.: strada 2012 dianteiro). Procura no catálogo e nos itens em DESENVOLVIMENTO e REDESENVOLVIMENTO."]),
         ("produtos", "Produtos e códigos", [

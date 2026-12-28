@@ -1171,3 +1171,25 @@ Pedido: ver pela descrição se os itens sem eixo são dianteiros ou traseiros; 
 - Diferenças da maquete: «Cód. envio» da planilha sai como valor (fórmula aparece 0 no Modo Protegido do Excel); na curva ABC o código continua a etiqueta da ficha e a lupa ao lado filtra a tela; buscar por veículo não esvazia a tela.
 - [x] Recuperar os 59 pedidos no banco real junto com a reabertura do app (o código antigo mostraria os arquivados no quadro).
 - [x] Commit, recuperação e reabertura autorizados em 28/12/2026 («Pode fazer tudo»).
+
+## Update 47 (28/12/2026) — cotação dos selecionados, marcador novo, quadro organizado e Resumo das compras
+
+Pedido: enviar o e-mail só dos selecionados direto pela barra; marcador com cara de sistema bem feito (/frontend-design); quadro mais organizado; módulo com o resumo dos valores,
+links e onde se compra mais. Fatos (28/12): 93 amostras compradas (fora de «Cotação», com as arquivadas) = R$ 68.678,57; WhatsApp 49 itens / R$ 48.691,92 (13 números), Mercado Livre
+38 / R$ 18.103,15, Mercadocar 4 / R$ 1.181,01, sem link 2 / R$ 702,50; em cotação com preço 15 = R$ 10.972,96; 37 compras sem mês e nenhuma com ano.
+
+| # | Tema | Decisão («Deixe como está mas acrescente a opção e a planilha estilizada como a do exportar excel. O restante sim») |
+|---|---|---|
+| Q1 | E-mail dos selecionados | O fluxo da cotação fica como está (painel, planilha, rascunho no Gmail; o app não envia). A barra ganha «Enviar cotação», que abre o painel só com os selecionados. A planilha passa ao padrão do «Baixar Excel» (`xlsx_estilo`) |
+| Q2 | Seleção misturada | Vão só os que estão em «Cotação» com preço; a barra diz quais ficam de fora. Já enviado pode ir de novo, marcado como reenvio |
+| Q3 | Marcador | Caixa própria (cartão, etapa) e barra do rodapé mais baixa e sóbria, com os códigos e o total; Shift + clique marca um intervalo |
+| Q4 | Alcance | O app todo (IPI, Envio de amostra, Compra de amostras); a tela dos aprovadores não muda |
+| Q5 | Quadro | «Cotação» em «Falta preço», «Pronta para enviar» e «Aguardando SC»; cartões enxutos; Quadro / Lista com ordem por preço, código, montadora ou fornecedor |
+| Q6 | Resumo | 4ª aba; «Comprado» = passou de «Cotação», com as arquivadas; em cotação à parte; por loja, montadora, fornecedor e mês; lista de links; Excel |
+| Q7 | WhatsApp | Nome da loja por número, digitado uma vez, vale para todos os pedidos daquele contato |
+| Q8 | Mês em branco | Aparece como «sem mês»; daqui em diante registrar a SC grava o mês e o ano da compra |
+
+- [x] Maquete `maquetes/update47_maquete.html` aprovada («Aprovar e construir», 28/12/2026)
+- [x] Construção, testes, documentação: `amostras.py` (seleção, mês da compra, lojas, `compras`), `exporter._compras_amostras`, `tw.js` (`doca`, `docaHTML`), `telas/amostras.js`, `ipi.js`, `envio.js`,
+  `eco.js`, `marca.css`; no «Baixar Excel» de todas as telas, preço acima de mil não sai mais «####» e link comprido não aumenta a linha. Conferido na cópia: claro, escuro, 1600 px e 375 px
+- [x] Commit e reinício do app (OK do usuário em 28/12/2026)

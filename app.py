@@ -451,7 +451,7 @@ def api_eq_set(i):
     if s not in ("pendente", "aprovada", "rejeitada"): abort(400)
     queries.run("UPDATE equivalence_suggestions SET status=?,updated_at=CURRENT_TIMESTAMP WHERE id=?", (s, i)); return jsonify(ok=True)
 @app.get("/api/samples")
-def api_samples(): return jsonify({**queries.samples(A()), "acoes": amostras.resumo()})
+def api_samples(): d = queries.samples(A()); amostras.partes(d["rows"]); return jsonify({**d, "acoes": amostras.resumo()})
 @app.get("/api/samples/prefill")
 def api_sample_prefill():
     code = request.args.get("code", ""); d = queries.sample_prefill(code); d.update(purchases.for_code(d.get("code") or code)); return jsonify(d)
@@ -758,8 +758,14 @@ def api_eco_arquivo_app(eid, nome):
 @app.post("/api/samples/lote")          # update 46: arquivar, restaurar, excluir de vez, marcar enviada, registrar SCs (e os desfazer)
 @_val
 def api_samples_lote(): return jsonify(amostras.lote(request.get_json(force=True) or {}))
+@app.get("/api/samples/compras")          # update 47: aba Resumo
+def api_samples_compras(): return jsonify({**amostras.compras(), "acoes": amostras.resumo()})
+@app.post("/api/samples/loja")
+@_val
+def api_samples_loja(): b = request.get_json(force=True) or {}; return jsonify(nome=amostras.nomear_loja(b.get("numero"), b.get("nome"), (auth.current_user() or {}).get("username")))
 @app.get("/api/samples/cotacao")
-def api_samples_cotacao(): return jsonify(amostras.cotacao())
+@_val
+def api_samples_cotacao(): return jsonify(amostras.cotacao(request.args["ids"].split(",") if request.args.get("ids") else None))
 @app.post("/api/samples/cotacao")
 @_val
 def api_samples_cotacao_gerar(): b = request.get_json(force=True) or {}; return jsonify(amostras.gerar(b.get("ids"), b.get("corpo")))

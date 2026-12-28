@@ -273,20 +273,23 @@ def samples(f):
             "totals": {"n": len(rows), "chosen": round(chosen, 2), "best": round(best, 2), "best_sheet": round(sum(r.get("best_price") or 0 for r in rows), 2), "usd": round(sum(r.get("price_usd") or 0 for r in rows), 2), "pending_supplier": sum(r["pending_supplier"] for r in rows), "to_send": sum(r["to_send"] for r in rows)}}
 
 def sample_save(d):
+    import amostras
     if d.get("stage") not in [s for s, _ in STAGES]: d["stage"] = "cotacao"
     num = lambda v: None if v in (None, "") else float(str(v).replace(",", "."))
-    pc = (d.get("perfect_code") or "").strip() or None; pr = q1("SELECT id FROM products WHERE perfect_code=?", (pc,)) if pc else None
+    pc = (d.get("perfect_code") or "").strip().upper() or None; pr = q1("SELECT id FROM products WHERE perfect_code=?", (pc,)) if pc else None
     side = d.get("side") if d.get("side") in ("direito", "esquerdo", "ambos") else None
     ship = (d.get("ship_code") or "").strip() or (("D-" + pc) if pc else None)   # D- + código, quando não informado
     vals = (pr["id"] if pr else None, pc, ship, d.get("sc_number"), d.get("application"), d.get("sample_code"), d.get("supplier"), d.get("month"), d.get("tracking"),
             num(d.get("net_weight")), num(d.get("gross_weight")), d.get("credit_note"), d["stage"], int(bool(d.get("to_send"))), int(bool(d.get("pending_supplier"))), d.get("notes"), side)
+    old = q1("SELECT stage,month,bought_at FROM sample_orders WHERE id=?", (d["id"],)) if d.get("id") else None
+    mes, comprada = amostras.mes_da_compra(old, d["stage"], d.get("month")); vals = vals[:7] + (mes,) + vals[8:] + (comprada,)          # update 47: sair de «Cotação» grava o mês e o ano
     c = db.conn()
     try:
         if d.get("id"):
-            c.execute("UPDATE sample_orders SET product_id=?,perfect_code=?,ship_code=?,sc_number=?,application=?,sample_code=?,supplier=?,month=?,tracking=?,net_weight=?,gross_weight=?,credit_note=?,stage=?,to_send=?,pending_supplier=?,notes=?,side=?,updated_at=CURRENT_TIMESTAMP WHERE id=?", vals + (d["id"],)); oid = d["id"]
+            c.execute("UPDATE sample_orders SET product_id=?,perfect_code=?,ship_code=?,sc_number=?,application=?,sample_code=?,supplier=?,month=?,tracking=?,net_weight=?,gross_weight=?,credit_note=?,stage=?,to_send=?,pending_supplier=?,notes=?,side=?,bought_at=?,updated_at=CURRENT_TIMESTAMP WHERE id=?", vals + (d["id"],)); oid = d["id"]
             c.execute("DELETE FROM sample_quotes WHERE order_id=?", (oid,))
         else:
-            oid = c.execute("INSERT INTO sample_orders(product_id,perfect_code,ship_code,sc_number,application,sample_code,supplier,month,tracking,net_weight,gross_weight,credit_note,stage,to_send,pending_supplier,notes,side) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)", vals).lastrowid
+            oid = c.execute("INSERT INTO sample_orders(product_id,perfect_code,ship_code,sc_number,application,sample_code,supplier,month,tracking,net_weight,gross_weight,credit_note,stage,to_send,pending_supplier,notes,side,bought_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)", vals).lastrowid
         for qt in d.get("quotes") or []:
             if num(qt.get("price")) is not None or (qt.get("link") or "").strip():
                 c.execute("INSERT INTO sample_quotes(order_id,price,link,chosen) VALUES(?,?,?,?)", (oid, num(qt.get("price")), (qt.get("link") or "").strip() or None, int(bool(qt.get("chosen")))))
