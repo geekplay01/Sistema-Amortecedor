@@ -4,7 +4,8 @@ e o pdf pelo Excel do PC, na pasta PROJETO do item no G:, entra em Desenhos como
 Medidas = a lista do F-008 da família (validacao.familias), na mesma ordem; Semi-estrutural pode ter prato. Update 41: o editor de tela cheia salva o desenho
 editado como PNG (o enviado fica guardado) e o damping force (foto do ensaio e valores encontrados) vai para a validação DES em andamento. Update 43: a folha
 como a do AMD0219 ajustado à mão (tabela do damping no canto do desenho, foto do ensaio em GENERAL NOTES, fotos soltas, uma página só), até 30 fotos, e a
-ficha do projeto (ficha(), só leitura). Regras: REGRAS_DE_NEGOCIO.md §19."""
+ficha do projeto (ficha(), só leitura). Update 48: o projeto nasce do pedido de amostra que chegou (projetar) e, ao ser gerado, leva o pedido para «Projeto
+finalizado». Regras: REGRAS_DE_NEGOCIO.md §19."""
 import datetime, glob, io, json, os, re, shutil, subprocess, uuid
 import database as db
 import validacao as val
@@ -51,9 +52,9 @@ def _linhas(fam, prato=False, antigas=None, so_as_que_tem=False):
     return out
 
 def _desc_en(t):
-    """«AMORTECEDOR DIANT. LE» → «FRONT LH» (o modelo é em inglês)."""
-    d = (t or "").upper(); eixo = "FRONT" if "DIANT" in d else "REAR" if "TRAS" in d else ""
-    lado = "RH/LH" if re.search(r"LD\s*/\s*LE|LE\s*/\s*LD", d) else "RH" if re.search(r"\bLD\b", d) else "LH" if re.search(r"\bLE\b", d) else ""
+    """«AMORTECEDOR DIANT. LE» → «FRONT LH» (o modelo é em inglês; pedido antigo de amostra já vem como «Front Left»)."""
+    d = (t or "").upper(); eixo = "FRONT" if re.search(r"DIANT|\bFRONT\b", d) else "REAR" if re.search(r"TRAS|\bREAR\b", d) else ""
+    lado = "RH/LH" if re.search(r"LD\s*/\s*LE|LE\s*/\s*LD|RH\s*/\s*LH", d) else "RH" if re.search(r"\b(LD|RIGHT|RH)\b", d) else "LH" if re.search(r"\b(LE|LEFT|LH)\b", d) else ""
     return " ".join(x for x in (eixo, lado) if x)
 
 def _cab(code):
@@ -64,6 +65,71 @@ def _cab(code):
     return {"responsavel": RESPONSAVEL, "vehicle": junta("make"), "model": junta("vehicle"), "application": junta("application_text") or "-",
             "description": _desc_en(next((r["description"] for r in rows if r["description"]), "")), "ano_de": str(anos[0]) if anos else "", "ano_ate": str(anos[-1]) if anos else "",
             "notas": "", "peso": "", "sistema": "GAS"}
+
+# ---------------- da amostra comprada (update 48) ----------------
+_POSICAO, _ANOS = re.compile(r"\bDIANT|\bTRAS|\bFRONT\b|\bREAR\b|\bL[DE]\b", re.I), re.compile(r"((?:19|20)\d\d)\s*(?:/|-|\.{2,})\s*((?:19|20)\d\d)")
+def _cab_do_pedido(o):
+    """O cabeçalho tirado do pedido de amostra: «MONTADORA - VEÍCULO - VERSÃO - EIXO LADO - ANOS» e o peso líquido."""
+    segs = [" ".join(x.split()) for x in re.split(r"\s*-\s+", o["application"] or "") if x.strip()]; anos = next((sorted(m.groups()) for m in map(_ANOS.fullmatch, segs) if m), ["", ""])
+    nomes = [x.upper() for x in segs if not _ANOS.fullmatch(x) and not _POSICAO.search(x)]; desc = _desc_en(" ".join(x for x in segs if _POSICAO.search(x)))
+    lado = {"direito": "RH", "esquerdo": "LH", "ambos": "RH/LH"}.get(o["side"])
+    if desc in ("FRONT", "REAR") and lado: desc += " " + lado
+    kg = o["net_weight"]
+    return {"vehicle": (nomes + [""])[0], "model": (nomes + ["", ""])[1], "application": ", ".join(nomes[2:]), "description": desc, "ano_de": anos[0], "ano_ate": anos[1], "peso": f"{kg:g}".replace(".", ",") if kg else ""}
+
+def _referencia_da_amostra(code, amostra):
+    """(origem, código de referência) pelo código da amostra: o cross do item diz a marca («GP33475» = COFAP); senão a que vem entre parênteses («GB48337 (COFAP)»);
+    sem nenhuma das duas, a origem continua PERFECT e a pessoa escolhe. «-» não é código, e o lado no fim («GP33384 (DIR)») sai."""
+    import concorrentes as K
+    t, marca = re.sub(r"\s*(\((DIR|ESQ)\.?\)|\b(DIR|ESQ)\.?)$", "", (amostra or "").strip().upper()), None
+    if not K.ref_key(t): return "PERFECT", None
+    item = origens(code)["item"]; m = re.fullmatch(r"(.+?)\s*\(([^)]+)\)", t); b = K.nome(m[2]) if m else None
+    if b and (b in ORIGENS or b in marcas() or b in {i["marca"] for i in item}): t, marca = m[1], b
+    k = K.ref_key(t); item = [i for i in item if marca in (None, i["marca"])]
+    x = next((i for i in item if K.ref_key(i["codigo"]) == k), None)
+    if x: return x["marca"], x["codigo"]
+    x = next((i for i in item if k in map(K.ref_key, re.split(r"[/;,]", i["codigo"]))), None)          # um OEM com vários códigos no mesmo campo
+    return (x["marca"] if x else marca or "PERFECT"), t[:60]
+
+def _pedido(code):
+    """O pedido de amostra do código que já foi comprado; o que está em «Chegou» vem primeiro."""
+    return q1("SELECT * FROM sample_orders WHERE upper(trim(perfect_code))=? AND archived_at IS NULL AND stage<>'cotacao' ORDER BY stage='chegou' DESC, id DESC", (code,))
+
+def _completar(cab, dig, o):
+    """Põe no cabeçalho o que o pedido tem, só nos campos vazios e que ninguém digitou."""
+    novo = {k: v for k, v in _cab_do_pedido(o).items() if v and not dig.get(k) and cab.get(k) in (None, "", "-")}
+    cab.update(novo); return bool(novo)
+
+def _por_codigo():
+    """{CÓDIGO: o projeto de maior revisão do app}."""
+    return {r["code"].strip().upper(): r for r in q("SELECT id, code, status, revisao FROM projetos ORDER BY revisao, id")}
+
+def nos_pedidos(rows):
+    """Põe em cada pedido de amostra o projeto do código (id, status, revisao), para a etiqueta do cartão."""
+    ps = _por_codigo()
+    for r in rows: r["projeto"] = ps.get((r["perfect_code"] or "").strip().upper())
+
+def projetar(ids, by=None):
+    """«Projetar agora» dos pedidos em «Chegou»: o código com projeto usa o que tem (no rascunho, completa os campos vazios); sem projeto, cria o rascunho com os dados do pedido.
+    A revisão nova de um projeto já gerado continua sendo decisão de quem usa."""
+    try: ids = list(dict.fromkeys(int(x) for x in ids or []))
+    except (TypeError, ValueError): raise ValueError("Pedido inválido.")
+    ped = q(f"SELECT * FROM sample_orders WHERE stage='chegou' AND archived_at IS NULL AND id IN ({','.join('?' * len(ids))})", ids) if ids else []
+    if not ped or len(ped) != len(ids): raise ValueError("Escolha pedidos que estão em «Chegou». Atualize a tela.")
+    if any(not (o["perfect_code"] or "").strip() for o in ped): raise ValueError("Ponha o código PERFECT no pedido antes de projetar.")
+    ps, out = _por_codigo(), {}
+    for o in ped:
+        code = o["perfect_code"].strip().upper(); p = ps.get(code)
+        if code in out: continue
+        if not p: out[code] = {"id": criar(code, by), "code": code, "status": "rascunho", "novo": True}; continue
+        out[code] = {"id": p["id"], "code": code, "status": p["status"], "novo": False}
+        if p["status"] == "rascunho":
+            r = _row(p["id"]); d = r["dados"]; mudou = {"dados": d} if _completar(d["cab"], d.get("cab_dig") or {}, o) else {}
+            if not r["referencia"] and r["origem"] == "PERFECT":
+                org, ref = _referencia_da_amostra(code, o["sample_code"])
+                if ref: mudou.update(origem=org, referencia=ref)
+            if mudou: _gravar(p["id"], **mudou)
+    return list(out.values())
 
 def _familia_sugerida(code):
     fams = {x["v"] for x in val.familias()}
@@ -117,18 +183,20 @@ def nome(p):
     return f"PROJ - {val._seguro(p['code'])} - {val._seguro(p.get('origem')) or 'PERFECT'}{' - ' + ref if ref else ''} - REV.{int(p.get('revisao') or 0):02d}"
 
 def criar(code, by=None):
-    """Q12/Q13: abre o rascunho do código (se houver); com um projeto já gerado, a próxima revisão; senão, um projeto novo com o cabeçalho do Desenvolvimento."""
+    """Q12/Q13: abre o rascunho do código (se houver); com um projeto já gerado, a próxima revisão; senão, um projeto novo com o cabeçalho do Desenvolvimento e,
+    onde falta, do pedido de amostra (update 48: referência, origem e peso também vêm dele)."""
     code = (code or "").strip().upper()
     if not code: raise ValueError("Informe o código.")
     r = q1("SELECT id FROM projetos WHERE upper(code)=? AND status='rascunho' ORDER BY id DESC", (code,))
     if r: return r["id"]
     ult = q1("SELECT id FROM projetos WHERE upper(code)=? ORDER BY revisao DESC, id DESC", (code,))
     if ult: return nova(ult["id"], by)
-    fam = _familia_sugerida(code)
-    d = {"cab": _cab(code), "linhas": _linhas(fam) if fam else [], "edicoes": [], "fotos": [], "prato": False, "damping": {"pf": [""] * 5, "py": [""] * 5}}
+    fam = _familia_sugerida(code); cab = _cab(code); o = _pedido(code); origem, ref = _referencia_da_amostra(code, o["sample_code"]) if o else ("PERFECT", None)
+    if o: _completar(cab, {}, o)
+    d = {"cab": cab, "linhas": _linhas(fam) if fam else [], "edicoes": [], "fotos": [], "prato": False, "damping": {"pf": [""] * 5, "py": [""] * 5}}
     with db.session() as c:
-        pid = c.execute("INSERT INTO projetos(code, revisao, origem, family, dados, by_user) VALUES(?,?,?,?,?,?)",
-                        (code, proxima_rev(code), "PERFECT", fam, json.dumps(d, ensure_ascii=False), by)).lastrowid
+        pid = c.execute("INSERT INTO projetos(code, revisao, origem, referencia, family, dados, by_user) VALUES(?,?,?,?,?,?,?)",
+                        (code, proxima_rev(code), origem, ref, fam, json.dumps(d, ensure_ascii=False), by)).lastrowid
     shutil.rmtree(os.path.join(DIR, str(pid)), ignore_errors=True)          # o SQLite reaproveita o número de um projeto apagado
     return pid
 
@@ -215,7 +283,7 @@ def _validacao_des(code):
 
 def listagem():
     """A aba Projeto PERFECT: os projetos (rascunhos e gerados), os números do topo e os itens DES em andamento para o «Novo projeto» (sem projeto primeiro)."""
-    import drawings, rules, kinds
+    import amostras, drawings, rules, kinds
     rows = q("SELECT id, code, revisao, origem, referencia, family, status, updated_at, gerado_em, xlsx, pdf, dados FROM projetos ORDER BY updated_at DESC, id DESC")
     out = []
     for r in rows:
@@ -229,8 +297,10 @@ def listagem():
     com |= {drawings._key(r["code"]) for r in out}
     cand = [{**r, "tem_projeto": drawings._key(r["code"]) in com} for r in des]
     cand.sort(key=lambda x: (x["tem_projeto"], x["code"]))
+    am = [r for r in q("SELECT id,product_id,perfect_code,sample_code,application,side,supplier,sc_number FROM sample_orders WHERE stage='chegou' AND archived_at IS NULL AND trim(coalesce(perfect_code,''))<>'' ORDER BY upper(perfect_code)")
+          if drawings._key(r["perfect_code"]) not in com]; amostras.partes(am)          # update 48: chegaram e ainda não têm projeto
     return {"projetos": out, "kpis": {"gerados": sum(1 for r in out if r["status"] == "gerado"), "rascunhos": sum(1 for r in out if r["status"] == "rascunho"),
-                                      "sem_projeto": sum(1 for c in cand if not c["tem_projeto"])}, "candidatos": cand}
+                                      "sem_projeto": sum(1 for c in cand if not c["tem_projeto"]), "amostras": len(am)}, "candidatos": cand, "amostras": am}
 
 # ---------------- gravação ----------------
 def _txt(x, n=120): return str(x if x is not None else "").strip()[:n]
@@ -601,7 +671,8 @@ def gerar(pid, by=None, pdf=True):
     try: d["validacao"] = _ligar_validacao(p, os.path.join(pasta, pdf_nome) if pdf_nome else None)
     except Exception as e: aviso.append(f"A validação DES não recebeu o projeto ({e}).")
     _gravar(pid, status="gerado", gerado_em=_agora(), xlsx=base + ".xlsx", pdf=pdf_nome, aviso=" ".join(aviso) or None, drawing_file_id=fid, dados=d, by_user=by or p.get("by_user"))
-    return obter(pid)
+    import amostras
+    return {**obter(pid), "pedidos": amostras.projeto_gerado(p["code"])}          # update 48: a amostra que chegou vai para «Projeto finalizado»
 
 def _subir(p, arq):
     """Q6: o projeto gerado (pdf; sem ele, o xlsx) entra em Desenhos › Projeto PERFECT, na revisão do projeto, como o vigente do código."""

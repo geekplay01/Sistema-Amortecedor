@@ -15,6 +15,7 @@
     const abrir = new URLSearchParams(location.search).get("open");          // lido antes de filtros() reescrever a URL
     const pid = +new URLSearchParams(location.search).get("p");          /* update 40: ?kind=projeto&p=<id> abre a bancada do Projeto PERFECT (projetos.js) */
     const fid = +new URLSearchParams(location.search).get("ficha");          /* update 43: ?kind=projeto&ficha=<id> abre a ficha do projeto (ficha.js) */
+    const so = new URLSearchParams(location.search).get("so");          /* update 48: ?kind=projeto&so=<ids>, os projetos abertos de uma vez na Compra de amostras */
     if (fid && PSD.ficha) { root.innerHTML = `<div id="pj-b"></div>`; PSD.ficha($("#pj-b"), fid); return; }
     if (pid && PSD.projetos) { root.innerHTML = `<div id="pj-b"></div>`; PSD.projetos.bancada($("#pj-b"), pid); return; }
     const F = TW.filtros("desenhos", CHAVES); let pg = 1, t, st = null;
@@ -46,7 +47,7 @@
       $("#dw-kind").innerHTML = [["desenho", "Desenhos técnicos"], ["projeto", "Projeto PERFECT"]].map(([v, l]) => `<button type="button" role="tab" data-k="${v}" aria-selected="${v === k}" class="rounded-lg px-4 py-2 text-sm font-semibold ${v === k ? "bg-blue-600 text-white" : "border border-line bg-card text-ink hover:bg-slate-500/10"}">${l}</button>`).join("");
       $("#dw-h2").textContent = k === "projeto" ? "Projeto PERFECT" : "Desenhos técnicos"; $("#dw-p").innerHTML = TXT[k];
       const pj = $("#dw-proj");          /* update 40: na aba Projeto PERFECT, os projetos montados no app ficam acima da galeria */
-      if (k === "projeto" && !pj.dataset.on && PSD.projetos) { pj.dataset.on = "1"; PSD.projetos.lista(pj); } else if (k !== "projeto" && pj.dataset.on) { pj.innerHTML = ""; delete pj.dataset.on; }
+      if (k === "projeto" && !pj.dataset.on && PSD.projetos) { pj.dataset.on = "1"; PSD.projetos.lista(pj, so); } else if (k !== "projeto" && pj.dataset.on) { pj.innerHTML = ""; delete pj.dataset.on; }
       if (!st) return;
       $("#dw-k").innerHTML = kpi(k === "projeto" ? "Códigos com projeto" : "Códigos com desenho", nf(s.codes), `${nf(s.files)} arquivo(s) guardado(s)`, "blue") +
         kpi("Revisões anteriores", nf(s.old), "guardadas no histórico", "slate") +

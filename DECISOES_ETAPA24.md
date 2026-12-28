@@ -1193,3 +1193,24 @@ links e onde se compra mais. Fatos (28/12): 93 amostras compradas (fora de «Cot
 - [x] Construção, testes, documentação: `amostras.py` (seleção, mês da compra, lojas, `compras`), `exporter._compras_amostras`, `tw.js` (`doca`, `docaHTML`), `telas/amostras.js`, `ipi.js`, `envio.js`,
   `eco.js`, `marca.css`; no «Baixar Excel» de todas as telas, preço acima de mil não sai mais «####» e link comprido não aumenta a linha. Conferido na cópia: claro, escuro, 1600 px e 375 px
 - [x] Commit e reinício do app (OK do usuário em 28/12/2026)
+
+## Update 48 (28/12/2026) — da amostra comprada ao projeto, e a barra de seleção anterior de volta
+
+Pedido: integrar Compra de amostras com Projetos (quando a amostra chega, a barra oferece projetar) e voltar a barra de seleção ao desenho anterior, para manter o padrão.
+Fatos (28/12, banco real): 18 pedidos em «Cotação», 24 em «Projeto finalizado» (8 com projeto no app, 16 sem), nenhum em «SC aberta» ou «Chegou»; 13 projetos. O código da amostra
+existe em 101 dos 111 pedidos e bate com um cross do item em 66; há peso líquido em 58.
+
+| # | Tema | Decisão («quando o usuario arrastar para chegou, e ao clicar no botão de selecionar somente ali ele mostra projetar agora, na mesma barra de enviar para cotação. Restante sim») |
+|---|---|---|
+| Q1 | Quando aparece | Arrastar para «Chegou» não abre barra. «Projetar agora» aparece ao selecionar itens em «Chegou», e só ali, na mesma barra do «Enviar cotação». Seleção misturada: cada ação leva só os seus |
+| Q2 | O que abre | A bancada do código: rascunho existente continua, projeto gerado abre a ficha (revisão nova é decisão do usuário). Vários: um rascunho para cada e a lista de Projetos só com eles |
+| Q3 | O que o projeto recebe | Código da amostra → referência; marca do cross → origem; peso líquido → peso. Veículo, lado e anos do Desenvolvimento e, quando faltam lá, da aplicação do pedido. Só preenche campo vazio |
+| Q4 | Gerar o projeto | O pedido em «Chegou» vai para «Projeto finalizado» sozinho, com aviso e «Desfazer». O envio segue «Pendente projeto» até entrar no lote |
+| Q5 | Onde se vê | Cartão com «Projeto em rascunho» ou «Projeto REV.00». Em Projetos, o número «Amostras para projetar». Os 16 «Projeto finalizado» sem projeto ficam como estão |
+| Q6 | «SC aberta» | Selecionar ali dá «Marcar chegada»; a seleção continua e a barra passa a oferecer «Projetar agora» |
+| Q7 | Barra | Volta o desenho anterior ao update 47 no app todo (IPI, Envio, Compra de amostras, ECO). Ficam «Enviar cotação», o aviso dos que ficam fora e o marcador novo com Shift. Saem a gaveta com os códigos e o total |
+
+- [x] Maquete `maquetes/update48_maquete.html` aprovada
+- [x] Construção, testes, documentação. Conferido na cópia do banco (claro, escuro, 375 px): marcar chegada com «Desfazer», projetar um e vários, lista «Da compra», barras de IPI, Envio, cotação e ECO.
+  Na cópia, a geração do projeto foi simulada para não gravar no G:; o caminho inteiro está em `test_da_amostra_ao_projeto`
+- [x] Commit e reinício do app (28/12/2026)

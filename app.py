@@ -451,7 +451,7 @@ def api_eq_set(i):
     if s not in ("pendente", "aprovada", "rejeitada"): abort(400)
     queries.run("UPDATE equivalence_suggestions SET status=?,updated_at=CURRENT_TIMESTAMP WHERE id=?", (s, i)); return jsonify(ok=True)
 @app.get("/api/samples")
-def api_samples(): d = queries.samples(A()); amostras.partes(d["rows"]); return jsonify({**d, "acoes": amostras.resumo()})
+def api_samples(): d = queries.samples(A()); amostras.partes(d["rows"]); projetos.nos_pedidos(d["rows"]); return jsonify({**d, "acoes": amostras.resumo()})
 @app.get("/api/samples/prefill")
 def api_sample_prefill():
     code = request.args.get("code", ""); d = queries.sample_prefill(code); d.update(purchases.for_code(d.get("code") or code)); return jsonify(d)
@@ -625,6 +625,9 @@ def api_proj_lista(): return jsonify(projetos.listagem())
 @app.post("/api/projetos")
 @_val
 def api_proj_criar(): return jsonify(id=projetos.criar((request.get_json(force=True) or {}).get("code"), _quem()))
+@app.post("/api/projetos/amostras")          # update 48: «Projetar agora» dos pedidos em «Chegou»
+@_val
+def api_proj_amostras(): return jsonify(projetos=projetos.projetar((request.get_json(force=True) or {}).get("ids"), _quem()))
 @app.get("/api/projetos/<int:pid>")
 @_val
 def api_proj_obter(pid): return jsonify((projetos.ficha if request.args.get("ficha") else projetos.obter)(pid))          # update 43: ?ficha=1 = a página de leitura

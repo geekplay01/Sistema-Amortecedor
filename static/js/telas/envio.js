@@ -186,14 +186,14 @@
     function fecharDoca() { if (docaEl) { docaEl.remove(); docaEl = null; document.body.classList.remove("psd-com-doca"); } }
     function doca(L, passo = 1) {
       fecharDoca(); const abertos = new Set();
-      const el = docaEl = Object.assign(document.createElement("div"), { className: "psd-doca" }); el.setAttribute("role", "region");
+      const el = docaEl = Object.assign(document.createElement("div"), { className: "psd-doca psd-eco-doca" }); el.setAttribute("role", "region");
       const nomeM = { frete: "Frete para o " + PRIMEIRO(M.frete.para[0].nome), pedido: "Pedido para a " + PRIMEIRO(M.pedido.para[0].nome), fornecedor: "Fornecedor" };
       const p1 = () => { const prox = L.emails.find(m => !abertos.has(m.chave));
-        return TW.docaHTML({ q: `Lote ${esc(L.rotulo)} ${L.status === "enviado" ? "enviado" : "gerado"}`, inf: `<b>3 planilhas na pasta</b><span>REV.${String(L.rev).padStart(2, "0")}</span>`, fecha: "data-dfecha", x: "Fechar",
-          botoes: `<button type="button" data-dpasta>${ico("folder-open", "sm")}Abrir pasta</button>${L.emails.map((m, k) => `<button type="button" class="${prox && prox.chave === m.chave ? "p" : ""}" data-dmail="${m.chave}">${abertos.has(m.chave) ? ico("check", "sm") : ico("mail", "sm")}${k + 1}. ${esc(nomeM[m.chave])}</button>`).join("")}${L.status === "enviado" ? "" : `<button type="button" data-dpasso2>Já enviei</button>`}` }); };
-      const p2 = () => TW.docaHTML({ q: "Amostras enviadas?", inf: `<b>${nf(L.resumo.itens)} ${L.resumo.itens === 1 ? "amostra" : "amostras"}</b><span>com o EX da ${esc(L.fornecedor)}</span>`, fecha: "data-dfecha", x: "Agora não",
-        botoes: `<label class="psd-env-data">Data do envio<input type="date" data-ddata value="${new Date().toISOString().slice(0, 10)}"></label><button type="button" class="p" data-denviada>${ico("check", "sm")}Marcar enviadas</button>` });
-      const vai = p => { el.innerHTML = p === 2 ? p2() : p1(); el.setAttribute("aria-label", p === 2 ? "Amostras enviadas?" : `Lote ${L.rotulo}`); const f = el.querySelector(".p"); if (f) f.focus(); };
+        return TW.docaHTML({ q: `Lote ${esc(L.rotulo)} ${L.status === "enviado" ? "enviado" : "gerado"}`, inf: `3 planilhas na pasta, REV.${String(L.rev).padStart(2, "0")}`, fecha: "data-dfecha", x: "Fechar",
+          botoes: `<button type="button" class="psd-btn" data-dpasta>${ico("folder-open", "sm")}Abrir pasta</button>${L.emails.map((m, k) => `<button type="button" class="psd-btn${prox && prox.chave === m.chave ? " prim psd-dprim" : ""}" data-dmail="${m.chave}">${abertos.has(m.chave) ? ico("check", "sm") : ico("mail", "sm")}${k + 1}. ${esc(nomeM[m.chave])}</button>`).join("")}${L.status === "enviado" ? "" : `<button type="button" class="psd-btn" data-dpasso2>Já enviei</button>`}` }); };
+      const p2 = () => TW.docaHTML({ q: "Amostras enviadas?", inf: `${L.resumo.itens === 1 ? "a amostra vira" : `as ${nf(L.resumo.itens)} amostras viram`} «Amostra enviada» com o EX da ${esc(L.fornecedor)}`, fecha: "data-dfecha", x: "Agora não",
+        botoes: `<label class="psd-env-data">Data do envio<input type="date" data-ddata value="${new Date().toISOString().slice(0, 10)}"></label><button type="button" class="psd-btn prim psd-dprim" data-denviada>${ico("check", "sm")}Marcar enviadas</button>` });
+      const vai = p => { el.innerHTML = p === 2 ? p2() : p1(); el.setAttribute("aria-label", p === 2 ? "Amostras enviadas?" : `Lote ${L.rotulo}`); const f = el.querySelector(".prim"); if (f) f.focus(); };
       el.addEventListener("click", async e => { const b = e.target.closest("button"); if (!b) return;
         if (b.hasAttribute("data-dfecha")) return fecharDoca();
         if (b.hasAttribute("data-dpasta")) return abrirPasta(L.id);
@@ -274,8 +274,8 @@
       const barra = () => { const n = selecionados().length, tot = $$(".esel", box).length, t = $("#esetopo");
         $$(".esel", box).forEach(c => { const tr = c.closest("tr"); if (tr) tr.classList.toggle("psd-marcada", c.checked); });
         if (t) { t.innerHTML = tot ? TW.seltopo({ n, total: tot, rotulo: paginas > 1 ? "Selecionar todos desta página" : "Selecionar todos", resumo: `${nf(tot)} ${tot === 1 ? "envio" : "envios"}${paginas > 1 ? " nesta página" : ""}` }) : ""; TW.meio(t); }
-        const ids = selecionados(); TW.doca({ n, itens: n ? rows.filter(r => ids.includes(r.id)).map(r => ({ id: r.id, cod: r.perfect_code, txt: r.application || r.description })) : [], aoTirar: id => { const c = $$(".esel", box).find(x => x.value === id); if (c) c.checked = false; barra(); },
-          botoes: `<button type="button" class="p" data-ea="send">${TW.ico("send", "sm")}<span>Marcar como enviada…</span></button><button type="button" data-ea="finalizada">Finalizar</button><button type="button" data-ea="pendente_projeto">Voltar p/ pendente projeto</button>`,
+        TW.doca({ n,
+          botoes: `<button type="button" class="psd-btn prim psd-dprim" data-ea="send">${TW.ico("send", "sm")}<span>Marcar como enviada…</span></button><button type="button" class="psd-btn" data-ea="finalizada">Finalizar</button><button type="button" class="psd-btn" data-ea="pendente_projeto">Voltar p/ pendente projeto</button>`,
           aoClicar: e => { const b = e.target.closest("[data-ea]"); if (b) acaoLote(b.dataset.ea); }, aoLimpar: limpar }); };
       const carregar = async () => {
         const f = F.get();

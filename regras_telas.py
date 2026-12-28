@@ -102,10 +102,10 @@ def lista():
             "Código e revisão pelo nome do arquivo (RED = redesenvolvimento, DES = desenvolvimento); os cadastros mostram a maior revisão; arquivo idêntico é ignorado.",
             "«Sem desenho» = produto do catálogo sem desenho técnico. «Sem projeto» = DESENVOLVIMENTO em andamento fora do catálogo (não bloqueado, sem ITEM RECEBIDO, sem cancelado) sem Projeto PERFECT.",
             "<b>Projetos montados no app</b> (update 40, aba Projeto PERFECT; lista no molde da Validação no update 42): os números Gerados e Rascunhos filtram a tabela; «DES sem projeto» mostra os itens em "
-            "desenvolvimento sem projeto e clicar num cria o rascunho. Busca por código, nome ou referência, filtros Família, Origem e Situação e «Baixar Excel»; clicar na linha abre a ficha do projeto gerado ou a bancada do rascunho. "
+            "desenvolvimento sem projeto e clicar num cria o rascunho; «Amostras para projetar» (update 48) mostra os pedidos em «Chegou» na Compra de amostras que ainda não têm projeto. Busca por código, nome ou referência, filtros Família, Origem e Situação e «Baixar Excel»; clicar na linha abre a ficha do projeto gerado ou a bancada do rascunho. "
             "«Novo projeto» lista os itens DES em andamento (os sem projeto primeiro) e aceita outro código. Código com rascunho abre o rascunho; "
-            "com projeto gerado, abre a próxima revisão. A bancada tem 4 passos e salva sozinha: <b>1 · Item e dados</b> (veículo, modelo, aplicação, descrição em inglês e anos vêm do Desenvolvimento em itálico azul; "
-            "peso, notas e System são digitados; a Origem (PERFECT, OEM ou uma marca do cross de amortecedor; as marcas do cross do item vêm primeiro e trazem o código) e o código de referência entram no nome); "
+            "com projeto gerado, abre a próxima revisão. A bancada tem 4 passos e salva sozinha: <b>1 · Item e dados</b> (veículo, modelo, aplicação, descrição em inglês e anos vêm do Desenvolvimento em itálico azul e, onde falta, do pedido de amostra, que traz também o peso, a referência e a origem; "
+            "notas e System são digitados; a Origem (PERFECT, OEM ou uma marca do cross de amortecedor; as marcas do cross do item vêm primeiro e trazem o código) e o código de referência entram no nome); "
             "<b>2 · Desenho e família</b> (o desenho de referência; «Abrir no editor» abre o editor de tela cheia, com seleção, pincel, balde, texto, formas, girar e virar; «Salvar e fechar» guarda o editado e o arquivo enviado fica; "
             "«Voltar ao original» descarta a edição; as medidas são as do F-008 "
             "da família, na mesma ordem, e dá para acrescentar outras; «Com prato» só no Semi-estrutural); <b>3 · Medidas</b> (o desenho à esquerda: roda do mouse = zoom, espaço ou botão do meio = mover, «Ajustar» e «Tela cheia»; "
@@ -342,7 +342,9 @@ def lista():
             "<b>Pedidos de amostra</b> em quadro por etapa, com o total em R$ (cotação escolhida) de cada etapa. Arraste o cartão para outra etapa, ou com o cartão em foco use ← →; Enter abre o pedido. "
             "Ao chegar em «Chegou», o item entra no Envio de amostra como «Pendente projeto». Cor do fornecedor: ZS azul, E-WIN verde, XGM violeta; os outros em cinza.",
             "Dentro de «Cotação»: <b>Pronta para enviar</b> (tem preço escolhido), <b>Falta preço</b> e <b>Aguardando SC</b> (já foi ao Douglas). «Lista» mostra os mesmos pedidos em tabela; clique no cabeçalho para ordenar.",
-            "<b>Seleção</b>: marque o cartão, o grupo ou a etapa; Shift + clique marca o intervalo. Na barra, o número abre a lista dos selecionados e × tira um item. Esc desmarca.",
+            "<b>Seleção</b>: marque o cartão, o grupo ou a etapa; Shift + clique marca o intervalo. A barra que sobe traz a ação da etapa e leva só os itens dela: «Enviar cotação» (Cotação), «Marcar chegada» (SC aberta), «Projetar agora» (Chegou). Esc ou «Limpar» desmarcam.",
+            "<b>Projetar agora</b> (update 48): abre a bancada do Projeto PERFECT do código, já com a referência, a origem, o peso e o veículo do pedido onde estavam vazios. Projeto já gerado abre a ficha; com vários itens, cada um ganha o rascunho e a tela Projetos abre só com eles. "
+            "Quando o projeto é gerado, o pedido em «Chegou» vai sozinho para «Projeto finalizado» (o aviso tem «Desfazer»). O cartão mostra «Projeto em rascunho» ou «Projeto REV.nn».",
             "<b>Pedido</b> (painel ao lado): Item, Pedido, Cotações, Envio e peso, Observações. O código PERFECT preenche «D-código» no código de envio e traz aplicação e lado de Desenvolvimento (ou do catálogo); "
             "«Escolhida» marca a cotação que vale no total. Esc ou Cancelar fecham sem gravar.",
             "<b>Arquivar</b> (no pedido, ou em massa pelas caixas do cartão e da etapa) tira o pedido do quadro, dos totais e do Excel. O item continua como amostra comprada: não volta às sugestões, aparece na ficha com «arquivado» "

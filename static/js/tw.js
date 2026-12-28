@@ -612,31 +612,27 @@ window.PSDTW = (() => {
   /* ---- update 20 (/ui-ux-pro-max + /frontend-design, o mesmo padrão aprovado na tela da Mariana): seleção em lote ----
      seltopo: faixa «Selecionar todos» (presa no alto ao rolar) com a caixa de três estados e o resumo. Depois de pôr no DOM, chame meio(el).
        seltopo({ n, total, rotulo, resumo })  — a caixa leva data-seltudo; a tela trata o clique/mudança como antes.
-     doca (update 47, maquete update47_maquete.html): barra azul-marinho que sobe de baixo quando há seleção, com quantos, quais códigos, o total e as ações da tela.
-       doca({ n, itens: [{ id, cod, txt, val, fora }], val, nota, botoes: html, aoClicar(e), aoTirar(id), aoLimpar() }) — n = 0 esconde. Com `itens`, o número abre a
-       lista, onde × tira um item; `fora` = por que ele não entra na ação. Esc ou × limpam. O botão principal leva a classe «p».
-     docaHTML: o miolo da mesma barra para os passos depois de gerar (ECO, lote de envio, cotação): { q, inf, val, botoes, fecha: "data-…", x: rótulo do × }. */
+     doca (o desenho do update 20, de volta no 48): barra que sobe de baixo quando há seleção; o número rola quando muda; some descendo ao limpar.
+       doca({ n, nota, botoes: html, aoClicar(e), aoLimpar() }) — n = 0 esconde. Os botões são da própria tela (o principal com «prim psd-dprim»); `nota` = a linha
+       de quantos ficam fora da ação. Esc ou «Limpar» chamam aoLimpar.
+     docaHTML: o miolo da mesma barra para os passos depois de gerar (ECO, lote de envio, cotação): { n, q, inf, botoes, fecha: "data-…", x: rótulo do botão que fecha }. */
   const seltopo = ({ n = 0, total = 0, rotulo = "Selecionar todos", resumo = "" } = {}) =>
     `<div class="psd-seltopo${n ? " ativa" : ""}"><label class="psd-tudo"><input type="checkbox" data-seltudo ${total && n === total ? "checked" : ""} ${n && n < total ? "data-meio" : ""} ${total ? "" : "disabled"}><span>${rotulo}</span></label>${resumo ? `<span class="psd-selres">${resumo}</span>` : ""}</div>`;
   const meio = el => (el || document).querySelectorAll("input[data-meio]").forEach(i => { i.indeterminate = true; });
-  const docaHTML = (o = {}) => `${o.lista ? `<div class="psd-dgav"><div><ul>${o.lista}</ul></div></div>` : ""}<div class="psd-dli">${o.lista ? `<button type="button" class="psd-dq" data-docagav aria-expanded="${!!o.aberta}">${o.q}${ico("chevron-down", "sm")}</button>` : `<span class="psd-dq">${o.q}</span>`}${o.inf ? `<div class="psd-dinf">${o.inf}</div>` : ""}${o.val ? `<div class="psd-dval">${o.val}</div>` : ""}<div class="psd-dac">${o.botoes || ""}<button type="button" class="x" ${o.fecha || "data-docalimpa"} aria-label="${o.x || "Limpar a seleção"}" title="${o.x || "Limpar a seleção"}">${ico("x", "sm")}</button></div></div>`;
-  let _doca = null, _docaO = {}, _gav = false;
-  const doca = (o = {}) => { const n = o.n || 0, its = o.itens || []; _docaO = o;
-    if (!n) { _gav = false; if (_doca && !_doca.classList.contains("sai")) { const x = _doca; x.classList.add("sai"); setTimeout(() => { x.remove(); if (_doca === x) _doca = null; }, 160); } document.body.classList.remove("psd-com-doca"); return; }
+  const docaHTML = o => { const fecha = `<button type="button" class="psd-btn psd-dlimpa" ${o.fecha} ${o.x === "Fechar" ? 'aria-label="Fechar"' : ""}>${o.x === "Fechar" ? ico("x", "sm") : o.x}</button>`;
+    return `<div class="psd-dn">${o.n ? `<span class="psd-dnum"><span class="v sobe">${o.n}</span></span>` : ""}<span class="psd-drot"><b>${o.q}</b>${o.inf}</span></div><div class="psd-dbt">${o.x === "Fechar" ? "" : fecha}${o.botoes}${o.x === "Fechar" ? fecha : ""}</div>`; };
+  let _doca = null, _docaN = 0, _docaB = "", _docaO = {};
+  const doca = (o = {}) => { const n = o.n || 0; _docaO = o;
+    if (!n) { if (_doca && !_doca.classList.contains("sai")) { const x = _doca; x.classList.add("sai"); setTimeout(() => { x.remove(); if (_doca === x) _doca = null; }, 200); } _docaN = 0; document.body.classList.remove("psd-com-doca"); return; }
     if (!_doca || _doca.classList.contains("sai")) {
       _doca = Object.assign(document.createElement("div"), { className: "psd-doca" }); _doca.setAttribute("role", "region"); _doca.setAttribute("aria-label", "Itens selecionados");
-      _doca.innerHTML = '<span class="psd-dvoz" aria-live="polite"></span><div></div>';
-      _doca.addEventListener("click", e => { const g = e.target.closest("[data-docagav]"), t = e.target.closest("[data-docatira]");
-        if (e.target.closest("[data-docalimpa]")) return _docaO.aoLimpar && _docaO.aoLimpar();
-        if (g) { _gav = !_gav; _doca.classList.toggle("aberta", _gav); g.setAttribute("aria-expanded", _gav); return; }
-        if (t) return _docaO.aoTirar && _docaO.aoTirar(t.dataset.docatira);
-        if (_docaO.aoClicar) _docaO.aoClicar(e); });
-      document.body.appendChild(_doca); }
-    const q = `${nf(n)} ${n === 1 ? "selecionado" : "selecionados"}`, ul = _doca.querySelector("ul"), rol = ul ? ul.scrollTop : 0, foco = _doca.contains(document.activeElement), cods = its.slice(0, 3).map(i => esc(i.cod)).join(", ") + (its.length > 3 ? ` e mais ${nf(its.length - 3)}` : "");
-    _doca.classList.toggle("aberta", _gav); _doca.firstChild.textContent = q;
-    _doca.lastChild.innerHTML = docaHTML({ q, aberta: _gav, val: o.val, botoes: o.botoes, inf: cods ? `<b>${cods}</b>${o.nota || ""}` : "",
-      lista: its.map(i => `<li><b>${esc(i.cod)}</b><span title="${esc(i.txt || "")}">${esc(i.txt || "")}</span>${i.fora ? `<em class="f">${esc(i.fora)}</em>` : `<em>${i.val || ""}</em>`}<button type="button" data-docatira="${esc(i.id)}" aria-label="Tirar ${esc(i.cod)} da seleção">${ico("x", "sm")}</button></li>`).join("") });
-    if (rol) _doca.querySelector("ul").scrollTop = rol; if (foco) { const b = _doca.querySelector("[data-docagav], .p"); if (b) b.focus(); }
+      _doca.innerHTML = `<div class="psd-dn"><span class="psd-dnum" aria-live="polite"></span><span class="psd-drot"></span><button type="button" class="psd-dx" data-docalimpa aria-label="Limpar a seleção">${ico("x", "sm")}</button></div><div class="psd-dbt"></div>`;
+      _doca.addEventListener("click", e => { if (e.target.closest("[data-docalimpa]")) return _docaO.aoLimpar && _docaO.aoLimpar(); if (_docaO.aoClicar) _docaO.aoClicar(e); });
+      document.body.appendChild(_doca); _docaN = 0; _docaB = ""; }
+    if (n !== _docaN) { _doca.querySelector(".psd-dnum").innerHTML = `<span class="v ${n > _docaN ? "sobe" : "desce"}">${nf(n)}</span>`; _docaN = n; }
+    _doca.querySelector(".psd-drot").innerHTML = (n === 1 ? "item selecionado" : "itens selecionados") + (o.nota ? `<span class="psd-dfora">${o.nota}</span>` : "");
+    /* os mesmos botões ficam no lugar: não perdem o foco nem repetem o brilho a cada item marcado */
+    if (o.botoes !== _docaB) { const b = _doca.querySelector(".psd-dbt"), foco = b.contains(document.activeElement); _docaB = o.botoes; b.innerHTML = (o.botoes || "") + `<button type="button" class="psd-btn psd-dlimpa" data-docalimpa>${ico("x", "sm")}<span>Limpar</span></button>`; if (foco) b.firstElementChild.focus(); }
     document.body.classList.add("psd-com-doca"); };
   document.addEventListener("keydown", e => { if (e.key === "Escape" && !e.defaultPrevented && _doca && !_doca.classList.contains("sai") && !document.querySelector("dialog[open]") && _docaO.aoLimpar) _docaO.aoLimpar(); });
   /* Update 38 (maquete maquetes/update38b_maquete.html): retorno das amostras por fornecedor, média de dias até o FOB e até o desenho. Barra azul até a meta,

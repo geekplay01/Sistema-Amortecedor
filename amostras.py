@@ -6,7 +6,8 @@ mantém o vínculo com o Envio de amostra e não volta ao reimportar a Compra_de
 Cotação: os pedidos em «Cotação» com preço escolhido e ainda não enviados (quoted_at) viram a planilha «Cotacao - AMD - dd.mm - REV.nn.xlsx» (o modelo de
 23/10/2026) numa pasta do app e um rascunho no Gmail para o Douglas, com o «Time da ECO» em cópia. Nada é enviado pelo app.
 Update 47: a cotação pode levar só os selecionados (também os já enviados, como reenvio) e a aba Resumo mostra o que foi comprado, por loja, montadora,
-fornecedor e mês (`compras`)."""
+fornecedor e mês (`compras`).
+Update 48: «Marcar chegada» em lote e, quando o projeto do código é gerado (projetos.gerar), o pedido em «Chegou» passa para «Projeto finalizado»."""
 import os, re, json, datetime, zipfile
 import database as db
 from queries import q, STAGES
@@ -161,11 +162,39 @@ def desfazer_scs(antes):
     with db.session() as c: c.executemany("UPDATE sample_orders SET sc_number=?,stage=?,month=?,bought_at=?,updated_at=CURRENT_TIMESTAMP WHERE id=?", linhas)
     return len(linhas)
 
+# ---------------- chegada e projeto (update 48) ----------------
+def _envios(c, ids): return {r["order_id"]: r["id"] for r in c.execute(f"SELECT id,order_id FROM sample_shipments WHERE order_id IN ({','.join('?' * len(ids))})", ids)}
+def marcar_chegada(ids):
+    """«SC aberta» → «Chegou», com o envio «Pendente projeto» que a etapa cria. Devolve [{id, envio}] (envio = o criado agora), para o «Desfazer»."""
+    import shipments
+    ids = _ids(ids); marca = ",".join("?" * len(ids))
+    with db.session() as c:
+        if c.execute(f"SELECT COUNT(*) n FROM sample_orders WHERE stage='sc_aberta' AND archived_at IS NULL AND id IN ({marca})", ids).fetchone()["n"] != len(ids): raise ValueError("Algum pedido já saiu de «SC aberta». Atualize a tela.")
+        tinha = _envios(c, ids); c.execute(f"UPDATE sample_orders SET stage='chegou',updated_at=CURRENT_TIMESTAMP WHERE id IN ({marca})", ids)
+    shipments.sync()
+    with db.session() as c: tem = _envios(c, ids)
+    return [{"id": i, "envio": tem.get(i) if i not in tinha else None} for i in ids]
+
+def desfazer_chegada(antes):
+    with db.session() as c:
+        n = sum(c.execute("UPDATE sample_orders SET stage='sc_aberta',updated_at=CURRENT_TIMESTAMP WHERE stage='chegou' AND id=?", (int(a["id"]),)).rowcount for a in antes or [])
+        c.executemany("DELETE FROM sample_shipments WHERE id=? AND order_id=? AND origin='compra' AND status='pendente_projeto'", [(a["envio"], int(a["id"])) for a in antes or [] if a.get("envio")])
+    return n
+
+def projeto_gerado(code):
+    """Os pedidos do código em «Chegou» vão para «Projeto finalizado»; devolve os ids, para o «Desfazer»."""
+    with db.session() as c:
+        ids = [r["id"] for r in c.execute("SELECT id FROM sample_orders WHERE stage='chegou' AND archived_at IS NULL AND upper(trim(perfect_code))=?", (code.strip().upper(),))]
+        c.executemany("UPDATE sample_orders SET stage='finalizado',updated_at=CURRENT_TIMESTAMP WHERE id=?", [(i,) for i in ids])
+    return ids
+def desfazer_projeto(ids): return _marcar(ids, "UPDATE sample_orders SET stage='chegou',updated_at=CURRENT_TIMESTAMP WHERE stage='finalizado' AND archived_at IS NULL AND id IN (ids)")
+
+COM_ANTES = {"sc": lambda d: registrar_scs(d.get("itens")), "enviada": lambda d: marcar_enviada(d.get("ids")), "chegada": lambda d: marcar_chegada(d.get("ids"))}          # devolvem como estava, para o «Desfazer»
 ACOES = {"arquivar": lambda d: arquivar(d.get("ids")), "restaurar": lambda d: restaurar(d.get("ids")), "excluir": lambda d: excluir(d.get("ids")),
-         "desfazer_enviada": lambda d: desfazer_enviada(d.get("itens")), "desfazer_sc": lambda d: desfazer_scs(d.get("itens"))}
+         "desfazer_enviada": lambda d: desfazer_enviada(d.get("itens")), "desfazer_sc": lambda d: desfazer_scs(d.get("itens")), "desfazer_chegada": lambda d: desfazer_chegada(d.get("itens")), "desfazer_projeto": lambda d: desfazer_projeto(d.get("ids"))}
 def lote(d):
     """Porta única das ações em massa da tela (POST /api/samples/lote)."""
-    if d.get("acao") in ("sc", "enviada"): antes = registrar_scs(d.get("itens")) if d["acao"] == "sc" else marcar_enviada(d.get("ids")); return {"n": len(antes), "antes": antes}
+    if d.get("acao") in COM_ANTES: antes = COM_ANTES[d["acao"]](d); return {"n": len(antes), "antes": antes}
     if d.get("acao") not in ACOES: raise ValueError("Ação desconhecida.")
     return {"n": ACOES[d["acao"]](d)}
 

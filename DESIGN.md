@@ -357,18 +357,18 @@ Um cartão (`.psd-banc`): cabeçalho com o código, a descrição e os dados do 
     situação; veículo; motivo.
   - A faixa «Selecionar todos» fica dentro de `.ap-lista` (com os grupos), para não ficar presa sobre os próximos.
 ### 6.4h Seleção em lote no app todo (update 20, mesmo padrão da tela dos aprovadores, nas cores do app)
-`PSDTW.seltopo({n, total, rotulo, resumo})` + `PSDTW.meio(el)`, `PSDTW.doca({n, itens, val, nota, botoes, aoClicar, aoTirar, aoLimpar})` e `PSDTW.docaHTML(…)` em `tw.js`; CSS
-`.psd-seltopo`, `.psd-ck`, `.psd-doca` em `marca.css`. **Onde:** Monitoramento de IPI, Envio de amostra, Compra de amostras e ECO. Regras (caixa e barra refeitas no update 47,
-/frontend-design, maquete `maquetes/update47_maquete.html` aprovada em 28/12/2026; a tela dos aprovadores segue com a dela, `.ap-doca`):
+`PSDTW.seltopo({n, total, rotulo, resumo})` + `PSDTW.meio(el)`, `PSDTW.doca({n, nota, botoes, aoClicar, aoLimpar})` e `PSDTW.docaHTML(…)` em `tw.js`; CSS
+`.psd-seltopo`, `.psd-ck`, `.psd-doca` em `marca.css`. **Onde:** Monitoramento de IPI, Envio de amostra, Compra de amostras e ECO. A caixa é a do update 47; a **barra voltou no
+update 48 ao desenho do update 20**, a pedido do usuário, para manter o padrão (maquete `maquetes/update48_maquete.html` aprovada em 28/12/2026). Regras:
 - **Caixa** `.psd-ck` (e as caixas de seleção das tabelas): 18 px, raio 5 px, borda cinza de 1,5 px, visto branco desenhado sobre `--b600`; traço quando a seleção é parcial; o alvo do
   clique tem 36 px. Shift + clique marca o intervalo na Compra de amostras.
 - A faixa «Selecionar todos» fica **acima da tabela** (não no cabeçalho da coluna), presa ao rolar, borda `--b600` quando há seleção; a coluna de caixas
   fica sem título. Com paginação, o rótulo diz «Selecionar todos desta página». Linha marcada `tr.psd-marcada` (azul a 8 %).
-- **Barra** (a doca; uma só por tela, no `body`): azul-marinho `#202D56` nos dois temas (`#1E2B5E` com borda no escuro), 56 px, em segmentos separados por um fio: quantos, quais códigos
-  (três e «e mais n»), o total em R$ quando a tela tem valor, e as ações **da própria tela** (a principal, `.p`, em branco). O número abre a lista, com × para tirar um item e, em laranja,
-  por que um item não entra na ação. Sobe em 0,2 s, sem brilho, sem número rolando e sem quique. Esc ou × limpam quando não há diálogo aberto; os avisos (`.psd-toasts`) sobem.
-  Celular (≤ 767 px): largura toda, ações embaixo com 44 px.
-- **Passos depois de gerar** (ECO, lote de envio, cotação) usam a mesma barra: o que ficou pronto, o arquivo e a próxima ação; depois do Gmail, «Enviou…?».
+- **Barra** (a doca; uma só por tela, no `body`): fundo do cartão, borda `--line`, raio 18 px, centrada embaixo; o **número** em Barlow que rola para cima ou para baixo, «itens selecionados»,
+  as ações com os botões do app (a principal `prim psd-dprim`, com um brilho ao aparecer) e «Limpar». Marcar mais itens não redesenha botões iguais. Quantos ficam fora da ação aparece embaixo,
+  em `--t-amber-700` (`.psd-dfora`). Um só botão principal: a ação da etapa. Esc ou «Limpar» desmarcam quando não há diálogo aberto; os avisos (`.psd-toasts`) sobem.
+  Celular (≤ 767 px): largura toda, botões embaixo com 44 px.
+- **Passos depois de gerar** (ECO, lote de envio, cotação) usam a mesma barra com a faixa azul-claro inclinada à esquerda (`.psd-eco-doca`): o número, o que ficou pronto e a próxima ação; depois do Gmail, «Enviou…?».
 ### 6.4i Etiqueta do código e prévia da ficha (update 20, /frontend-design, maquete aprovada)
 - `PSD.fcod(id, código)` (`core.js`) → `a.psd-fcod`: pílula de 26 px (borda `--line`, raio 7 px, Barlow 600 13 px, números tabulares) com a
   **folhinha da ficha** (SVG 12 × 15: página, três linhas e a **dobra vermelha** `--pf-red`, o detalhe da marca). Hover/aberta: borda e texto `--blue`,
@@ -449,6 +449,9 @@ Um cartão (`.psd-banc`): cabeçalho com o código, a descrição e os dados do 
   - **Resumo** (4ª aba): 4 `kpi`; «Onde compramos» (canais em `PSDTW.segmentos` + linhas `.am-rk` com barra de 5 px, valor e %) ao lado dos links; montadora, fornecedor (cor da identidade) e
     mês; «Escolhida mais cara que outra cotação». Clicar numa linha filtra os outros blocos: a escolhida ganha fundo azul claro e as barras vizinhas clareiam, sem sumir. «Dar nome» edita no
     lugar. «Sem link», «Sem fornecedor» e «Sem mês» em `--chart-7`.
+- **Update 48 (maquete `maquetes/update48_maquete.html` aprovada em 28/12/2026)**: a barra mostra a ação da etapa («Enviar cotação», «Marcar chegada», «Projetar agora»), com «(n)» quando ela leva só parte
+  da seleção; a primeira é a principal. O cartão ganha a etiqueta-link do projeto: `.am-tag.env` «Projeto em rascunho» e `.am-tag.pj` (azul) «Projeto REV.nn». Em **Projetos**, o número «Amostras para projetar»
+  vem primeiro (laranja quando há alguma) e abre a lista com «Projetar agora» em cada linha; vindo da compra com vários itens, a lista abre com o filtro «Da compra».
 
 ### 6.4l ECO (update 26, /frontend-design, maquete `maquetes/eco_maquete.html` aprovada em 08/12/2026; `telas/eco.js`, `.psd-eco*` em marca.css)
 - **Menu**: «ECO» em Desenvolvimento, entre Validação e Desenhos, com o ícone próprio `eco` (dois documentos e setas de troca, traço 1,75 como os Lucide).

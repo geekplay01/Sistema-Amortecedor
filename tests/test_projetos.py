@@ -115,6 +115,38 @@ class Projetos(unittest.TestCase):
         P.excluir(pid); self.assertFalse(os.path.isdir(os.path.join(P.DIR, str(pid)))); self.assertTrue(os.path.isfile(g))          # update 44 · Q4: gerado também sai; o arquivo no G: e o documento em Desenhos ficam
         self.assertEqual(len(drawings._rows_for("AMD2600", "projeto")), 1); self.assertEqual([x["id"] for x in P.listagem()["projetos"]], [nid])
 
+    def _pedidos(self, *ps):
+        with self.db.session() as c:
+            c.executemany("INSERT INTO sample_orders(id,perfect_code,stage,sample_code,application,side,net_weight) VALUES(?,?,?,?,?,?,?)", ps)
+
+    def test_da_amostra_ao_projeto(self):
+        """Update 48: «Projetar agora» cria o rascunho com os dados do pedido, completa só o que está vazio e, ao gerar, leva o pedido para «Projeto finalizado»."""
+        import projetos as P, concorrentes as K, amostras, queries
+        K.ensure()
+        with self.db.session() as c:
+            c.executemany("INSERT INTO concorrentes(code,kind,status,dev_id,competitor,reference,ref_key,is_oem) VALUES(?,?,?,?,?,?,?,?)",
+                          [("AMD2600", "DESENVOLVIMENTO", "", "1", "COFAP", "GP33.475", "GP33475", 0), ("AMD2700", "DESENVOLVIMENTO", "", "2", "OEM", "31429956 / 31476452", "3142995631476452", 1)])
+        self._pedidos((1, "amd2600", "chegou", "GP33475 (DIR)", "BYD - DOLPHIN GS - TRAS. LE - 2021/2022", "esquerdo", 4.36), (2, "AMD2700", "chegou", "31476452", "VW - T-CROSS - DIANT. LD - 2019/2025", "direito", None),
+                      (3, "AMD9001", "chegou", "GB48337 (COFAP)", "FORD - EDGE - SEL - TRAS. LD/LE- 2015...2025", "ambos", 2), (4, "AMD9002", "cotacao", "X1", None, None, None), (5, "AMD9003", "chegou", "-", "FORD - KA - 2014/2018 - Front", "direito", None))
+        self.assertEqual([a["perfect_code"] for a in P.listagem()["amostras"]], ["AMD2600", "AMD2700", "AMD9001", "AMD9003"])
+        with self.assertRaises(ValueError): P.projetar([1, 4])          # o 4 ainda está em «Cotação»
+        with self.assertRaises(ValueError): P.projetar([])
+        ps = {p["code"]: p for p in P.projetar([1, 2, 3, 5])}; o = {c: P.obter(p["id"]) for c, p in ps.items()}; cab = lambda c: o[c]["dados"]["cab"]
+        self.assertEqual({c: (p["origem"], p["referencia"]) for c, p in o.items()}, {"AMD2600": ("COFAP", "GP33.475"), "AMD2700": ("OEM", "31476452"), "AMD9001": ("COFAP", "GB48337"), "AMD9003": ("PERFECT", None)})
+        self.assertEqual([cab("AMD2600")[k] for k in ("model", "ano_de", "peso")], ["DOLPHIN", "2023", "4,36"])          # o Desenvolvimento vale; do pedido, só o que falta
+        self.assertEqual([cab("AMD9001")[k] for k in ("vehicle", "model", "application", "description", "ano_de", "ano_ate", "peso")], ["FORD", "EDGE", "SEL", "REAR RH/LH", "2015", "2025", "2"])
+        self.assertEqual(cab("AMD9003")["description"], "FRONT RH")          # o lado vem do campo do pedido
+        self.assertEqual((P.listagem()["amostras"], P.listagem()["kpis"]["amostras"]), ([], 0))
+        import exporter; self.assertEqual(exporter._projetos({"so": f"{ps['AMD2600']['id']},{ps['AMD9001']['id']}"})[1], 2)          # a lista aberta só com a seleção, também no Excel
+        P.salvar(ps["AMD2600"]["id"], {"cab": {"peso": "5"}, "origem": "OEM", "referencia": "SA-1"})          # o digitado fica
+        r = P.projetar([1])[0]; p = P.obter(r["id"]); self.assertEqual((r["id"], r["novo"], p["dados"]["cab"]["peso"], p["origem"], p["referencia"]), (ps["AMD2600"]["id"], False, "5", "OEM", "SA-1"))
+        etapa = lambda i: [x for x in queries.samples({})["rows"] if x["id"] == i][0]["stage"]
+        pid = r["id"]; P.salvar(pid, {"family": "ESTRUTURAL"}); P.desenho(pid, _Arq("REF.png", _png((0, 0, 0), (600, 400)))); P.foto(pid, _Arq("f.jpg", _png((9, 0, 0), (300, 600)))); self._medir(pid)
+        g = P.gerar(pid, pdf=False); self.assertEqual((g["pedidos"], etapa(1), etapa(2)), ([1], "finalizado", "chegou"))
+        rows = queries.samples({})["rows"]; P.nos_pedidos(rows); self.assertEqual({x["id"]: x["projeto"] and x["projeto"]["status"] for x in rows}, {1: "gerado", 2: "rascunho", 3: "rascunho", 4: None, 5: "rascunho"})
+        self.assertEqual(amostras.lote({"acao": "desfazer_projeto", "ids": g["pedidos"]})["n"], 1); self.assertEqual(etapa(1), "chegou")
+        r = P.projetar([1])[0]; self.assertEqual((r["id"], r["status"]), (pid, "gerado"))          # já gerado: abre o que existe, sem criar revisão
+
     def test_origem_do_cross_e_excel_da_lista(self):
         """Update 42 · Q1/Q2: origem = PERFECT, OEM ou marca do cross (as do item primeiro, com o código); a lista sai em Excel com os filtros."""
         import projetos as P, concorrentes as K, exporter, openpyxl

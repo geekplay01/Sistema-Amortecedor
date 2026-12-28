@@ -458,8 +458,8 @@ FVALUE.setdefault("atrasado", {})["1"] = "Sim"
 def _projetos(a):
     """Desenhos › Projeto PERFECT (update 42 · Q1): os projetos com os filtros da lista (busca, família, origem, situação)."""
     import projetos
-    t = (a.get("q") or "").upper().split()
-    ls = [r for r in projetos.listagem()["projetos"] if (not a.get("family") or r["family"] == a["family"]) and (not a.get("origem") or r["origem"] == a["origem"])
+    t, so = (a.get("q") or "").upper().split(), {x for x in (a.get("so") or "").split(",") if x}          # so = ids da seleção em Compra de amostras (update 48)
+    ls = [r for r in projetos.listagem()["projetos"] if (not so or str(r["id"]) in so) and (not a.get("family") or r["family"] == a["family"]) and (not a.get("origem") or r["origem"] == a["origem"])
           and (not a.get("status") or r["status"] == a["status"]) and all(w in f"{r['code']} {r['nome']} {r['referencia'] or ''}".upper() for w in t)]
     return [("Projetos", ["Código", "Revisão", "Nome do documento", "Família", "Origem", "Referência", "Medidas", "No desenho", "Com valor", "Fotos", "Situação", "Atualizado", "Gerado em"],
              [[r["code"], f"{int(r['revisao'] or 0):02d}", r["nome"], (r["family"] or "").capitalize(), r["origem"], r["referencia"] or "", r["medidas"], r["no_desenho"], r["com_valor"], r["fotos"],

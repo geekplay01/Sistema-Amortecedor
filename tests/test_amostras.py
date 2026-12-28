@@ -56,6 +56,23 @@ class Amostras(unittest.TestCase):
         self.a.restaurar([5]); shipments.sync(); self.a.arquivar([5]); shipments.sync()
         self.assertEqual([r["order_id"] for r in q("SELECT order_id FROM sample_shipments")], [5])          # o vínculo que já existe fica
 
+    def test_marcar_chegada_e_desfazer(self):
+        """Update 48: «SC aberta» → «Chegou» em lote, com o envio «Pendente projeto»; «Desfazer» apaga só o envio que a ação criou."""
+        import shipments
+        from queries import q
+        with self.db.session() as c:
+            c.execute("UPDATE sample_orders SET stage='sc_aberta' WHERE id IN (1,2)")
+            c.execute("INSERT INTO sample_shipments(id,order_id,perfect_code,status,origin) VALUES(90,2,'AMD0902','pendente_projeto','compra')")
+        with self.assertRaises(ValueError): self.a.lote({"acao": "chegada", "ids": [1, 3]})          # o 3 está em «Cotação»: ninguém muda
+        etapa = lambda: {r["id"]: r["stage"] for r in q("SELECT id,stage FROM sample_orders")}
+        self.assertEqual(etapa()[1], "sc_aberta")
+        r = self.a.lote({"acao": "chegada", "ids": [1, 2]}); antes = {a["id"]: a["envio"] for a in r["antes"]}
+        self.assertEqual((etapa()[1], etapa()[2], r["n"]), ("chegou", "chegou", 2)); self.assertTrue(antes[1]); self.assertIsNone(antes[2])
+        self.assertEqual([s["status"] for s in q("SELECT status FROM sample_shipments WHERE order_id=1")], ["pendente_projeto"])
+        self.assertEqual(self.a.lote({"acao": "desfazer_chegada", "itens": r["antes"]})["n"], 2)
+        self.assertEqual((etapa()[1], etapa()[2], etapa()[5]), ("sc_aberta", "sc_aberta", "chegou"))
+        self.assertNotIn(1, {s["order_id"] for s in q("SELECT order_id FROM sample_shipments")}); self.assertEqual(q("SELECT id FROM sample_shipments WHERE order_id=2")[0]["id"], 90)
+
     def test_reimportar_nao_recria_o_arquivado(self):
         import loaders
         from queries import q

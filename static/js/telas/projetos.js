@@ -24,14 +24,15 @@
   /* ======================= lista (update 42 · Q1: no molde da Validação) =======================
      números que filtram, busca e filtros (Família, Origem, Situação), «Baixar Excel», etiqueta da ficha no código, arquivos na linha; a linha abre a ficha do projeto gerado (update 43) ou a bancada do rascunho.
      «DES sem projeto» troca a tabela pelos itens em desenvolvimento sem projeto: clicar num cria o rascunho. Filtros só na memória (a URL é de desenhos.js). */
-  async function lista(el) {
+  async function lista(el, soIds) {
     el.innerHTML = `<section class="psd-plista">${TW.esqueleto(4)}</section>`;
     let d; try { d = await J(API); } catch (e) { el.innerHTML = notice(esc(e.message), "red"); return; }
-    const s = {};
-    const NOMES = { status: "Situação", family: "Família", origem: "Origem", q: "Busca" }, val = (c, x) => c === "status" ? ST[x][0] : c === "family" ? FAM(x) : x;
+    /* update 48: vindo de «Projetar agora» com vários pedidos (so = ids separados por vírgula), a lista abre só com os projetos deles */
+    const so = (soIds || "").split(",").map(Number), s = d.projetos.some(r => so.includes(r.id)) ? { so: soIds } : {};
+    const NOMES = { status: "Situação", family: "Família", origem: "Origem", q: "Busca", so: "Da compra" }, val = (c, x) => c === "so" ? d.projetos.filter(r => so.includes(r.id)).map(r => r.code).sort().join(", ") : c === "status" ? ST[x][0] : c === "family" ? FAM(x) : x;
     const conta = c => Object.entries(d.projetos.reduce((a, r) => { if (r[c]) a[r[c]] = (a[r[c]] || 0) + 1; return a; }, {})).sort().map(([v, n]) => ({ v, n }));
     const bate = (txt, t) => (t || "").toUpperCase().split(/\s+/).filter(Boolean).every(w => txt.toUpperCase().includes(w));
-    const est = (v, t, n, l, cls) => `<button type="button" data-pest="${v}" class="${cls || ""}" aria-pressed="${(s.ver === "des" ? "des" : s.status || "") === v}"><span class="t">${t}</span><span class="n">${nf(n)}</span><span class="l">${l}</span></button>`;
+    const est = (v, t, n, l, cls) => `<button type="button" data-pest="${v}" class="${cls || ""}" aria-pressed="${(s.ver || s.status || "") === v}"><span class="t">${t}</span><span class="n">${nf(n)}</span><span class="l">${l}</span></button>`;
     el.innerHTML = `<section class="psd-plista">
       <div class="psd-pcab"><div><h3>Projetos montados no app</h3><p>O desenho de referência com as medidas da família, as fotos da amostra e o documento gerado com o nome certo.</p></div>
         <button type="button" class="psd-btn prim" data-pnovo aria-expanded="false">${ico("plus", "sm")}Novo projeto</button></div>
@@ -41,14 +42,22 @@
         <small>Código com rascunho abre o rascunho; com projeto gerado, abre a próxima revisão.</small></div>
       <section aria-label="Situação"><div class="psd-est" data-pest-box></div></section><div data-pbar></div><div class="text-sm text-mute" data-pmeta></div><div data-plista></div></section>`;
     const desenhar = () => {
-      const des = s.ver === "des", k = d.kpis;
-      $("[data-pest-box]", el).innerHTML = est("gerado", "Gerados", k.gerados, "com xlsx e pdf", "fim") + est("rascunho", "Rascunhos", k.rascunhos, "continuam de onde pararam", k.rascunhos ? "amb" : "")
+      const des = s.ver === "des", am = s.ver === "amostras", k = d.kpis;
+      $("[data-pest-box]", el).innerHTML = est("amostras", "Amostras para projetar", k.amostras, "chegaram e estão sem projeto", k.amostras ? "amb" : "") + est("gerado", "Gerados", k.gerados, "com xlsx e pdf", "fim") + est("rascunho", "Rascunhos", k.rascunhos, "continuam de onde pararam", k.rascunhos ? "amb" : "")
         + est("des", "DES sem projeto", k.sem_projeto, "clique num item para criar o rascunho", k.sem_projeto ? "red" : "");
-      TW.pintarBarra($("[data-pbar]", el), { busca: { valor: s.q, ph: des ? "Código, descrição, veículo, fornecedor…" : "Código, nome ou referência…" },
-        principais: des ? [] : [{ k: "family", rotulo: "Família", tipo: "lista", atual: s.family || "", opcoes: [{ v: "", l: "Todas" }, ...conta("family").map(x => ({ ...x, l: FAM(x.v) }))] },
+      TW.pintarBarra($("[data-pbar]", el), { busca: { valor: s.q, ph: am ? "Código, amostra, veículo, fornecedor…" : des ? "Código, descrição, veículo, fornecedor…" : "Código, nome ou referência…" },
+        principais: s.ver ? [] : [{ k: "family", rotulo: "Família", tipo: "lista", atual: s.family || "", opcoes: [{ v: "", l: "Todas" }, ...conta("family").map(x => ({ ...x, l: FAM(x.v) }))] },
           { k: "origem", rotulo: "Origem", tipo: "lista", atual: s.origem || "", opcoes: [{ v: "", l: "Todas" }, ...conta("origem").map(x => ({ ...x, l: x.v }))] },
           { k: "status", rotulo: "Situação", tipo: "lista", atual: s.status || "", opcoes: [{ v: "", l: "Todas" }, ...conta("status").map(x => ({ ...x, l: ST[x.v][0] }))] }],
-        etiquetas: TW.etiquetas(s, NOMES, val), acoes: des ? "" : TW.botao("Baixar Excel", { href: `/api/export/projetos.xlsx?${new URLSearchParams(Object.fromEntries(Object.entries(s).filter(([c]) => c !== "ver")))}`, icone: "download" }) });
+        etiquetas: TW.etiquetas(s, NOMES, val), acoes: s.ver ? "" : TW.botao("Baixar Excel", { href: `/api/export/projetos.xlsx?${new URLSearchParams(Object.fromEntries(Object.entries(s).filter(([c]) => c !== "ver")))}`, icone: "download" }) });
+      if (am) {
+        const r = d.amostras.filter(c => bate([c.perfect_code, c.sample_code, c.application, c.supplier, c.sc_number].join(" "), s.q)), t = x => esc(x && x !== "-" ? x : "–");
+        $("[data-pmeta]", el).innerHTML = `<b class="text-ink">${nf(r.length)}</b> amostra(s) que chegaram e ainda não têm projeto. Clique numa delas para abrir a bancada.`;
+        $("[data-plista]", el).innerHTML = r.length ? TW.table([{ h: "Código" }, { h: "Amostra" }, { h: "Veículo" }, { h: "Posição" }, { h: "Fornecedor" }, { h: "SC" }, { h: "" }],
+          r.map(c => [`${PSD.fcod(c.product_id, c.perfect_code)}<span data-pam="${c.id}" hidden></span>`, t(c.sample_code), t(c.ve), t(c.po), t(c.supplier), t(c.sc_number), `<span class="psd-btn sm prim" aria-hidden="true">${ico("drafting-compass", "sm")}Projetar agora</span>`]), { h: "max-h-[60vh]" })
+          : empty(s.q ? "Nenhuma amostra com essa busca." : "Toda amostra que chegou já tem projeto.");
+        return;
+      }
       if (des) {
         const r = d.candidatos.filter(c => !c.tem_projeto && bate([c.code, c.description, c.make, c.vehicle, c.supplier].join(" "), s.q));
         $("[data-pmeta]", el).innerHTML = `<b class="text-ink">${nf(r.length)}</b> item(ns) em desenvolvimento sem projeto. Clique num deles para criar o rascunho.`;
@@ -57,9 +66,9 @@
             esc([c.make, c.vehicle].filter(Boolean).join(" ") || "–"), esc(c.supplier || "–"), `<span class="psd-btn sm prim" aria-hidden="true">${ico("plus", "sm")}Criar rascunho</span>`]), { h: "max-h-[60vh]" }) : empty("Nenhum item em desenvolvimento sem projeto com essa busca.");
         return;
       }
-      const r = d.projetos.filter(x => (!s.status || x.status === s.status) && (!s.family || x.family === s.family) && (!s.origem || x.origem === s.origem) && bate(`${x.code} ${x.nome} ${x.referencia || ""}`, s.q));
+      const r = d.projetos.filter(x => (!s.so || so.includes(x.id)) && (!s.status || x.status === s.status) && (!s.family || x.family === s.family) && (!s.origem || x.origem === s.origem) && bate(`${x.code} ${x.nome} ${x.referencia || ""}`, s.q));
       const ativos = Object.keys(s).filter(c => s[c]).length;
-      $("[data-pmeta]", el).innerHTML = `<b class="text-ink">${nf(r.length)}</b> projeto(s)${ativos ? `, ${ativos} filtro(s) ativo(s)` : ""}`;
+      $("[data-pmeta]", el).innerHTML = `<b class="text-ink">${nf(r.length)}</b> projeto(s)${s.so ? " da seleção em Compra de amostras" : ""}${ativos ? `, ${ativos} filtro(s) ativo(s)` : ""}`;
       $("[data-plista]", el).innerHTML = r.length || ativos ? TW.table([{ h: "Código" }, { h: "Nome do documento" }, { h: "Família" }, { h: "Origem" }, { h: "Medidas no desenho", r: true }, { h: "Fotos", r: true }, { h: "Situação" }, { h: "Atualizado" }, { h: "Arquivos" }, { h: "" }],
         r.map(x => [`${PSD.fcod(null, x.code)}<span data-prow="${x.status === "gerado" ? urlFicha(x.id) : url(x.id)}" hidden></span> <span class="psd-vrevn">Rev.${String(x.revisao).padStart(2, "0")}</span>`, `<span class="block max-w-[22rem] truncate" title="${esc(x.nome)}">${esc(x.nome)}</span>`,
           esc(FAM(x.family) || "–"), esc(x.origem), `${nf(x.no_desenho)} de ${nf(x.medidas)}`, nf(x.fotos), badge(ST[x.status][0], ST[x.status][1]), dmy(x.gerado_em || x.updated_at),
@@ -70,14 +79,14 @@
     const criar = async c => { try { const r = await JS("", "POST", { code: c }); location.href = url(r.id); } catch (e) { TW.erro(e); } };
     TW.ligarBarra($("[data-pbar]", el), { set: (c, x) => { s[c] = x; if (!x) delete s[c]; desenhar(); }, busca: t => { if (t) s.q = t; else delete s.q; desenhar(); }, limpar: () => { Object.keys(s).forEach(c => c !== "ver" && delete s[c]); desenhar(); } });
     $("[data-pest-box]", el).addEventListener("click", e => { const b = e.target.closest("[data-pest]"); if (!b) return; const v = b.dataset.pest;
-      if (v === "des") { const on = s.ver === "des"; delete s.status; delete s.q; if (on) delete s.ver; else s.ver = "des"; }
+      delete s.so; if (v === "des" || v === "amostras") { const on = s.ver === v; delete s.status; delete s.q; if (on) delete s.ver; else s.ver = v; }
       else { delete s.ver; if (s.status === v) delete s.status; else s.status = v; }
       desenhar(); });
     $("[data-plista]", el).addEventListener("click", async e => { const x = e.target.closest("[data-px]");
       if (x) { const r = d.projetos.find(y => y.id === +x.dataset.px); if (await excluir(r)) { try { d = await J(API); } catch (er) { return TW.erro(er); } desenhar(); TW.toast(`${r.nome} excluído.`); } return; }
       if (e.target.closest("a,button")) return; const tr = e.target.closest("tr"); if (!tr) return;
-      const m = tr.querySelector("[data-prow]"), c = tr.querySelector("[data-pcria]");
-      if (m) location.href = m.dataset.prow; else if (c) criar(c.dataset.pcria); });
+      const m = tr.querySelector("[data-prow]"), c = tr.querySelector("[data-pcria]"), am = tr.querySelector("[data-pam]");
+      if (m) location.href = m.dataset.prow; else if (c) criar(c.dataset.pcria); else if (am) try { location.href = url((await JS("/amostras", "POST", { ids: [+am.dataset.pam] })).projetos[0].id); } catch (er) { TW.erro(er); } });
     const box = $("[data-pnovo-box]", el), bt = $("[data-pnovo]", el), cod = $("[data-pcod]", el);
     bt.addEventListener("click", () => { box.hidden = !box.hidden; bt.setAttribute("aria-expanded", !box.hidden); if (!box.hidden) cod.focus(); });
     const abrir = () => { const c = cod.value.trim(); if (!c) return cod.focus(); $("[data-pabrir]", el).disabled = true; criar(c).finally(() => { const b = $("[data-pabrir]", el); if (b) b.disabled = false; }); };
@@ -143,7 +152,7 @@
         <optgroup label="Base">${o.base.map(v => op(v, v, !it && v === p.origem)).join("")}</optgroup>
         <optgroup label="Outras marcas do cross">${o.marcas.map(v => op(v, v, !it && v === p.origem)).join("")}${todas.includes(p.origem) || it ? "" : op(p.origem, p.origem, true)}</optgroup></select>`; };
     const passo1 = () => `<div class="psd-pdados">
-      <section><h3>Cabeçalho do documento</h3><p class="psd-vsub">Vem do Desenvolvimento em itálico azul; o que você digitar vale. A data é a do dia em que o projeto for gerado.</p>
+      <section><h3>Cabeçalho do documento</h3><p class="psd-vsub">O que está em itálico azul veio do Desenvolvimento e do pedido da amostra; o que você digitar vale. A data é a do dia em que o projeto for gerado.</p>
         <div class="psd-vcampos">${campo("responsavel", "Responsável")}${campo("vehicle", "Veículo (montadora)")}${campo("model", "Modelo")}${campo("application", "Aplicação")}${campo("description", "Descrição", { dica: "em inglês, como no modelo: FRONT LH, REAR RH/LH" })}
           <div class="psd-pano">${campo("ano_de", "Ano de", { num: true })}${campo("ano_ate", "Ano até", { num: true })}</div>
           ${campo("peso", "Peso (kg)", { num: true, ph: "ex.: 4,57" })}<label><span>System</span>${seg("sistema", ["GAS", "OIL"], C().sistema || "GAS")}</label>${campo("notas", "General notes", { area: true, larga: true })}</div></section>
@@ -340,7 +349,9 @@
       const pa = $("[data-pasta]", c); if (pa) pa.addEventListener("click", async () => { try { await JS(`/${pid}/pasta/abrir`, "POST"); } catch (e) { TW.erro(e); } });
       const nv = $("[data-nova]", c); if (nv) nv.addEventListener("click", async () => { try { const r = await JS(`/${pid}/nova`, "POST"); location.href = url(r.id); } catch (e) { TW.erro(e); } });
       const gr = $("[data-gerar]", c); if (gr) gr.addEventListener("click", async () => { gr.disabled = true; gr.innerHTML = `${ico("loader-circle", "sm psd-gira")}Gerando o projeto… o Excel monta o PDF`;
-        try { p = await JS(`/${pid}/gerar`, "POST"); redesenharTopo(); corpo(); TW.toast(p.aviso ? "Projeto gerado, com aviso." : `Projeto gerado: ${p.nome}.`, { tom: p.aviso ? "aviso" : "ok", titulo: "Projeto gerado" }); }
+        try { p = await JS(`/${pid}/gerar`, "POST"); redesenharTopo(); corpo(); const am = p.pedidos || [];
+          const t = TW.toast((p.aviso ? "Projeto gerado, com aviso." : `Projeto gerado: ${esc(p.nome)}.`) + (am.length ? ' O pedido da amostra foi para «Projeto finalizado». <button type="button" class="psd-link" data-undo>Desfazer</button>' : ""), { html: true, tom: p.aviso ? "aviso" : "ok", titulo: "Projeto gerado", ms: am.length ? 9000 : undefined });
+          if (am.length) $("[data-undo]", t).addEventListener("click", async () => { t.remove(); try { await PSD.post("/api/samples/lote", { acao: "desfazer_projeto", ids: am }); TW.toast("O pedido voltou para «Chegou»."); } catch (e) { TW.erro(e); } }); }
         catch (e) { TW.erro(e); gr.disabled = false; gr.innerHTML = `${ico("download", "sm")}Gerar projeto (xlsx e pdf)`; } });
       if (ro()) return;
       c.querySelectorAll("[data-fup]").forEach(i => i.addEventListener("change", () => enviarFotos(i.files)));

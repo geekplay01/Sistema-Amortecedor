@@ -2,7 +2,8 @@
    · Sugestões: DES/R-D com «Pendente compras», sem amostra comprada e fora do catálogo (purchases.pending), uma linha-cartão por item
      com a referência cruzada, o menor preço na web e «Criar pedido» à direita.
    · Pedidos: a faixa das próximas ações e o quadro por etapa (queries.samples), ou a Lista (vista=lista), na mesma ordem (ord). «Cotação» se divide em
-     Pronta para enviar, Falta preço e Aguardando SC. Caixa no cartão, no grupo e na etapa (Shift marca o intervalo) → barra com «Enviar cotação» e «Arquivar».
+     Pronta para enviar, Falta preço e Aguardando SC. Caixa no cartão, no grupo e na etapa (Shift marca o intervalo) → barra com a ação da etapa (update 48):
+     «Enviar cotação», «Marcar chegada» ou «Projetar agora», e «Arquivar».
      Arrastar o cartão muda a etapa; no teclado, Enter abre e ←/→ muda a etapa. Atalhos «Para enviar» / «Pendente fornecedor», fornecedor, mês e lado.
    · Arquivados: fora do quadro, dos totais e do Excel; «Restaurar» volta na mesma etapa e «Excluir de vez» pede confirmação.
    · Resumo: o que foi comprado (amostras.compras, com os arquivados) por loja, montadora, fornecedor e mês; clicar numa linha filtra o resto.
@@ -12,6 +13,7 @@
   const TW = window.PSDTW, { nf, brl, badge, kpi, notice, empty, ico } = TW;
   const ABA = { pendentes: ["q"], pedidos: ["q", "supplier", "month", "side", "flag"], arquivados: ["q"], resumo: ["q", "loja", "mk", "forn", "mes"] };
   const plural = (n, um, varios) => `${nf(n)} ${n === 1 ? um : varios}`, soma = rs => rs.reduce((a, r) => a + ((escolhida(r) || {}).price || 0), 0), diaMes = d => String(d || "").slice(5, 10).split("-").reverse().join("/");
+  const urlProj = p => `/desenhos?kind=projeto&${p.status === "rascunho" ? "p" : "ficha"}=${p.id}`;
   const usd = v => "US$ " + Number(v || 0).toLocaleString("pt-BR", { maximumFractionDigits: 2 });
   const pager = (pg, pages) => pages > 1 ? `<button type="button" data-p="${pg - 1}" class="psd-btn" ${pg < 2 ? "disabled" : ""} aria-label="Página anterior">‹</button> Página ${pg} de ${pages} <button type="button" data-p="${pg + 1}" class="psd-btn" ${pg >= pages ? "disabled" : ""} aria-label="Próxima página">›</button>` : "";
   const mlUrl = (brand, code) => "https://lista.mercadolivre.com.br/" + encodeURIComponent(`${brand && brand !== "OEM" ? brand + " " : ""}${code} amortecedor`.trim().toLowerCase().replace(/\s+/g, "-")) + "_OrderId_PRICE*ASC_ITEM*CONDITION_2230284";
@@ -114,7 +116,7 @@
       return `<article class="am-card${chegou.has(r.id) ? " chega" : ""}" draggable="true" tabindex="0" data-id="${r.id}" aria-label="${esc(codTxt(r))}, ${esc(etapa)}. Enter abre, setas mudam a etapa" ${det ? `title="${det.replace(/"/g, "&quot;")}"` : ""}>
         ${ckb(`data-ck="${r.id}"`, `Selecionar ${codTxt(r)}`)}<span class="co">${codigo(r)}</span><span class="pr${p == null ? " sem" : ""}">${p == null ? "sem preço" : brl(p)}</span>
         <span class="ve">${esc(r.ve || "sem aplicação")}</span><span class="po">${esc(r.po)}</span>
-        <div class="rd">${tagForn(r.supplier)}${sc(r) ? `<span>SC ${esc(sc(r))}</span>` : ""}${r.stage === "cotacao" && r.quoted_at ? `<span>enviada em ${diaMes(r.quoted_at)}</span>` : ""}${r.quotes.length > 1 ? `<span>${r.quotes.length} cotações</span>` : ""}${r.to_send ? '<span class="am-tag env">Enviar</span>' : ""}${r.pending_supplier ? '<span class="am-tag pf">Pend. fornecedor</span>' : ""}${r.tracking && r.tracking !== "-" ? `<span class="am-tag" title="Código de rastreio">${esc(r.tracking)}</span>` : ""}${envio}${r.perfect_code ? `<span data-dw="${esc(r.perfect_code)}" data-dwk="projeto" data-chip="1"></span>` : ""}</div></article>`;
+        <div class="rd">${tagForn(r.supplier)}${sc(r) ? `<span>SC ${esc(sc(r))}</span>` : ""}${r.stage === "cotacao" && r.quoted_at ? `<span>enviada em ${diaMes(r.quoted_at)}</span>` : ""}${r.quotes.length > 1 ? `<span>${r.quotes.length} cotações</span>` : ""}${r.to_send ? '<span class="am-tag env">Enviar</span>' : ""}${r.pending_supplier ? '<span class="am-tag pf">Pend. fornecedor</span>' : ""}${r.tracking && r.tracking !== "-" ? `<span class="am-tag" title="Código de rastreio">${esc(r.tracking)}</span>` : ""}${envio}${r.projeto ? `<a class="am-tag ${r.projeto.status === "rascunho" ? "env" : "pj"}" href="${urlProj(r.projeto)}" title="Abrir o projeto">Projeto ${r.projeto.status === "rascunho" ? "em rascunho" : `REV.${String(r.projeto.revisao || 0).padStart(2, "0")}`}</a>` : r.perfect_code ? `<span data-dw="${esc(r.perfect_code)}" data-dwk="projeto" data-chip="1"></span>` : ""}</div></article>`;
     };
     /* próximas ações (update 46; numa faixa só desde o 47): os números valem para todos os pedidos, sem os filtros da tela */
     const proximas = () => { const c = (n, t, d, bt = "") => `<div><span class="n">${nf(n)}</span><span class="t"><b>${t}</b><span>${d}</span></span>${bt}</div>`, bt = (ac, l, icone, cls = "") => `<button type="button" class="psd-btn ${cls}" data-ac="${ac}">${icone ? ico(icone, "sm") : ""}${l}</button>`, sp = AC.sem_preco;
@@ -151,12 +153,19 @@
       $$("[data-ck]", b).forEach(c => { const on = sel.has(+c.dataset.ck); c.checked = on; c.closest("[data-id]").classList.toggle("sel", on); });
       if (data) $$("[data-ckg]", b).forEach(c => { const ids = doGrupo(c.dataset.ckg), n = ids.filter(i => sel.has(i)).length; c.checked = !!n && n === ids.length; c.indeterminate = n > 0 && n < ids.length; });
       if (!sel.size) { ult = null; return TW.doca({ n: 0 }); }
-      const rs = data.rows.filter(r => sel.has(r.id)).sort((x, y) => codTxt(x) < codTxt(y) ? -1 : 1), vai = rs.filter(r => !motivo(r)), fora = rs.length - vai.length;
-      TW.doca({ n: rs.length, val: brl(soma(rs)), itens: rs.map(r => ({ id: r.id, cod: codTxt(r), txt: r.ve, val: preco(r) == null ? "sem preço" : brl(preco(r)), fora: arq ? "" : motivo(r) })), aoTirar: id => { sel.delete(+id); marcarSel(); }, aoLimpar: () => { sel.clear(); marcarSel(); },
-        nota: arq ? "" : !vai.length ? "<span>nenhum para cotar</span>" : fora ? `<span class="f">${fora === 1 ? "1 fica fora da cotação" : `${nf(fora)} ficam fora da cotação`}</span>` : "",
-        botoes: arq ? `<button type="button" class="p" data-dvolta>${ico("rotate-ccw", "sm")}Restaurar</button><button type="button" data-dapaga>${ico("trash-2", "sm")}Excluir de vez</button>`
-          : `<button type="button" class="p" data-dcota ${vai.length ? "" : 'disabled title="Só vão itens em «Cotação» com preço"'}>${ico("mail", "sm")}Enviar cotação${fora && vai.length ? ` (${nf(vai.length)})` : ""}</button><button type="button" data-darq>${ico("archive", "sm")}Arquivar</button>`,
-        aoClicar: e => { const x = e.target.closest("button"), ids = [...sel]; if (!x) return; if (x.hasAttribute("data-dcota")) cotacao(vai.map(r => r.id), rs.filter(motivo)); if (x.hasAttribute("data-darq")) arquivar(ids); if (x.hasAttribute("data-dvolta")) restaurar(ids); if (x.hasAttribute("data-dapaga")) excluir(ids); } }); };
+      const rs = data.rows.filter(r => sel.has(r.id)).sort((x, y) => codTxt(x) < codTxt(y) ? -1 : 1), da = e => rs.filter(r => r.stage === e), limpar = () => { sel.clear(); marcarSel(); }, bt = (ac, icone, t, prim) => `<button type="button" class="psd-btn${prim ? " prim psd-dprim" : ""}" data-d="${ac}">${ico(icone, "sm")}${t}</button>`;
+      if (arq) return TW.doca({ n: rs.length, aoLimpar: limpar, botoes: bt("volta", "rotate-ccw", "Restaurar", true) + bt("apaga", "trash-2", "Excluir de vez"), aoClicar: e => { const x = e.target.closest("[data-d]"); if (x) (x.dataset.d === "volta" ? restaurar : excluir)([...sel]); } });
+      /* update 48: cada etapa tem a sua ação e cada ação leva só os seus; a 1ª é a principal */
+      const cot = rs.filter(r => !motivo(r)), A = [[cot, "cota", "mail", "Enviar cotação", "da cotação"], [da("sc_aberta"), "chega", "package", "Marcar chegada", "da chegada"], [da("chegou"), "projeta", "drafting-compass", "Projetar agora", "do projeto"]].filter(a => a[0].length), fora = rs.length - A.reduce((n, a) => n + a[0].length, 0);
+      TW.doca({ n: rs.length, aoLimpar: limpar, nota: !A.length ? (da("cotacao").length ? "sem preço para cotar" : "") : fora ? `${fora === 1 ? "1 fica" : `${nf(fora)} ficam`} ${A.length > 1 ? "de fora" : "fora " + A[0][4]}` : "",
+        botoes: A.map(([x, ac, icone, t], i) => bt(ac, icone, t + (x.length < rs.length ? ` (${nf(x.length)})` : ""), !i)).join("") + bt("arquiva", "archive", "Arquivar", !A.length),
+        aoClicar: e => { const x = e.target.closest("[data-d]"), ids = r => r.map(y => y.id); if (!x) return; ({ cota: () => cotacao(ids(cot), rs.filter(motivo)), arquiva: () => arquivar([...sel]), chega: () => chegada(ids(da("sc_aberta"))), projeta: () => projetar(ids(da("chegou")), x) })[x.dataset.d](); } }); };
+    /* a seleção continua depois da chegada: a mesma barra passa a oferecer «Projetar agora» */
+    const chegada = async ids => { try { const n = nome(ids), r = await post("/api/samples/lote", { acao: "chegada", ids }); ids.forEach(i => chegou.add(i)); await carregarPedidos();
+      const t = TW.toast(`${esc(n)} ${ids.length === 1 ? "foi" : "foram"} para «Chegou». <button type="button" data-undo class="psd-link">Desfazer</button>`, { html: true, ms: 9000 }); $("[data-undo]", t).onclick = () => { t.remove(); lote({ acao: "desfazer_chegada", itens: r.antes }); };
+    } catch (e) { TW.erro(e); await recarregar(); } };
+    /* um item abre o projeto dele (a bancada, ou a ficha do que já foi gerado); vários abrem a lista de Projetos só com eles */
+    const projetar = async (ids, b) => { b.disabled = true; try { const { projetos: ps } = await post("/api/projetos/amostras", { ids }); location.href = ps.length === 1 ? urlProj(ps[0]) : `/desenhos?kind=projeto&so=${ps.map(p => p.id).join(",")}`; } catch (e) { b.disabled = false; TW.erro(e); } };
     const recarregar = () => aba() === "resumo" ? carregarResumo() : aba() === "arquivados" ? carregarArquivados() : aba() === "pedidos" ? carregarPedidos() : carregar();
     /* ação em massa: o que sai da tela some animado enquanto grava; «desfaz» recebe a resposta e desfaz pelo aviso do canto */
     const lote = async (corpo, texto, desfaz, some) => {
@@ -201,11 +210,11 @@
     const pastaCot = async quieto => { try { await post("/api/samples/cotacao/pasta", {}); } catch (e) { if (!quieto) TW.erro(e); } };
     /* a mesma barra da ECO: rascunho e pasta abrem juntos (o anexo é arrastado) e depois a pergunta se já enviou */
     function docaCotacao(r, ids) {
-      fecharDocaCot(); const el = docaCot = Object.assign(document.createElement("div"), { className: "psd-doca" }); el.setAttribute("role", "region");
+      fecharDocaCot(); const el = docaCot = Object.assign(document.createElement("div"), { className: "psd-doca psd-eco-doca" }); el.setAttribute("role", "region");
       const vai = p => { el.setAttribute("aria-label", p === 1 ? "Planilha pronta" : "Enviou ao Douglas?");
-        el.innerHTML = p === 1 ? TW.docaHTML({ q: "Planilha pronta", inf: `<b title="${esc(r.arquivo)}">${esc(r.arquivo)}</b><span>${plural(r.n, "item", "itens")}</span>`, fecha: "data-dfecha", x: "Fechar", botoes: `<button type="button" class="p" data-dgmail>${ico("mail", "sm")}Abrir rascunho no Gmail</button><button type="button" data-dpasta>${ico("folder-open", "sm")}Pasta</button>` })
-          : TW.docaHTML({ q: "Enviou ao Douglas?", inf: `<b>${plural(r.n, "item vai", "itens vão")} para «Aguardando SC»</b>`, fecha: "data-dfecha", x: "Agora não", botoes: `<button type="button" class="p" data-denviada>${ico("check", "sm")}Marcar enviada</button>` });
-        $(".p", el).focus(); };
+        el.innerHTML = p === 1 ? TW.docaHTML({ n: nf(r.n), q: "Planilha pronta", inf: esc(r.arquivo), fecha: "data-dfecha", x: "Fechar", botoes: `<button type="button" class="psd-btn" data-dpasta>${ico("folder-open", "sm")}Pasta</button><button type="button" class="psd-btn prim psd-dprim" data-dgmail>${ico("mail", "sm")}Abrir rascunho no Gmail</button>` })
+          : TW.docaHTML({ q: "Enviou ao Douglas?", inf: `${plural(r.n, "item vai", "itens vão")} para «Aguardando SC»`, fecha: "data-dfecha", x: "Agora não", botoes: `<button type="button" class="psd-btn prim psd-dprim" data-denviada>${ico("check", "sm")}Marcar enviada</button>` });
+        $(".prim", el).focus(); };
       el.addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return;
         if (b.hasAttribute("data-dfecha")) return fecharDocaCot(); if (b.hasAttribute("data-dpasta")) return pastaCot();
         if (b.hasAttribute("data-dgmail")) { window.open(r.gmail, "_blank", "noopener"); pastaCot(true); return vai(2); }
