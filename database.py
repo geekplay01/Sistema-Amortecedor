@@ -155,7 +155,7 @@ NEW_COLUMNS["validacoes"] = [("revisao", "INTEGER DEFAULT 0"), ("serie", "INTEGE
 NEW_COLUMNS["products"] += [("catalog_position","INTEGER"),("catalog_group","TEXT"),("fob","REAL"),("fob_supplier","TEXT"),("catalog_subgroup","TEXT"),("catalog_highlight","TEXT"),("catalog_photo","TEXT")]   # FOB em USD (menor preço) e fornecedor do melhor preço
 # etapa 17: Linha e Híbrido/elétrico (CatalogoAMD; híbrido 'S'/'N', NULL = não informado) e o peso/EAN como estão na planilha (cat_*) — o efetivo (weight_kg/ean) vem do BI03 quando ele tem o item
 NEW_COLUMNS["products"] += [("catalog_line","TEXT"),("hybrid","TEXT"),("cat_ean","TEXT"),("cat_weight_kg","REAL")]
-NEW_COLUMNS["sample_orders"] = [("side","TEXT"), ("best_price","REAL"), ("price_usd","REAL")]
+NEW_COLUMNS["sample_orders"] = [("side","TEXT"), ("best_price","REAL"), ("price_usd","REAL"), ("archived_at","TEXT"), ("quoted_at","TEXT")]      # update 46: arquivado em / cotação enviada ao Douglas em (amostras.py)
 NEW_COLUMNS["rd_projects"] = [("make","TEXT"),("vehicle","TEXT"),("application_text","TEXT"),("year_from","INTEGER"),("year_to","INTEGER"),("description","TEXT")]
 
 NEW_COLUMNS.setdefault("rd_projects", []).extend([("brand", "TEXT"), ("project_substatus", "TEXT"), ("inmetro_substatus", "TEXT"), ("curtiu", "INTEGER"), ("nao_curtiu", "INTEGER"), ("extra", "TEXT"), ("line", "TEXT")])

@@ -187,20 +187,17 @@ window.PSD_EXEC = ctx => {
   // universo de vendas (etapa 16 · C1/Q10): padrão = BI (LINHA = AMORTECEDOR exata); linha pesada e kit entram só pelo seletor
   const LIN = [["amortecedor", "Amortecedor"], ["pesada", "Linha pesada"], ["kit", "Kit de amortecedor"]];
   const mesAno = m => m ? `${MONTHS[+m.slice(5, 7)].slice(0, 3)}/${m.slice(0, 4)}` : "–";
-  let resumoSeq = 0;
-  async function vendasResumo(el, linhas) {
-    const meu = ++resumoSeq;                // trocar de linha rápido: a resposta antiga que chegar depois é descartada
-    let o; try { o = await J("/api/vendas/resumo?months=24&linhas=" + encodeURIComponent(linhas)); } catch (e) { el.innerHTML = ""; return; }
-    if (meu !== resumoSeq) return;
-    if (!o.available) { el.innerHTML = ""; return; }
+  /* o = /api/vendas/resumo; busca = a tela está filtrada por item (update 46): o 4º cartão vira a parte dele no faturamento e saem os totais por linha */
+  function vendasResumo(el, o, busca) {
+    if (!o || !o.available) { el.innerHTML = ""; return; }
     if (o.sem_data) { el.innerHTML = TW.notice("As vendas do servidor chegaram <b>sem data de faturamento</b>. Clique em <b>Sincronizar</b> no topo: a nova carga lê <code>DATA_FATUR</code> e os valores (<code>VALOR_TOTAL_CIPI</code>) já somados por mês no servidor.", "amber"); return; }
     const R = o.resumo, Y = R.ytd, pct = v => v == null ? "" : `<span class="${v >= 0 ? "text-emerald-600" : "text-red-600"} font-semibold">${v >= 0 ? "▲" : "▼"} ${nf(Math.abs(v), 1)}%</span>`;
     el.innerHTML = `<div class="flex flex-col gap-6">
-      <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">${TW.kpi(`Último mês fechado: ${mesAno(R.fechado.mes)}`, brl0(R.fechado.valor), `${nf(R.fechado.qtd)} peças · ${nf(R.fechado.skus)} SKUs`, "blue")}
+      <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">${TW.kpi(`Último mês fechado: ${mesAno(R.fechado.mes)}`, brl0(R.fechado.valor), `${nf(R.fechado.qtd)} peças${busca ? "" : ` · ${nf(R.fechado.skus)} SKUs`}`, "blue")}
         ${TW.kpi(`Mês atual (parcial): ${mesAno(R.parcial.mes)}`, R.parcial.tem_dados ? brl0(R.parcial.valor) : "–", R.parcial.tem_dados ? `${nf(R.parcial.qtd)} peças até a última sincronização` : "ainda sem faturamento sincronizado", "slate")}
-        ${TW.kpi(`Acumulado ${Y.ano} (até ${MONTHS[Y.ate_mes]})`, brl0(Y.valor), `${pct(Y.var_valor_pct)} vs. ${brl0(Y.valor_ant)} no mesmo período de ${Y.ano - 1}`, "green")}
-        ${TW.kpi("Faturamento de SKUs do catálogo", o.catalogo.pct_valor_catalogo == null ? "–" : nf(o.catalogo.pct_valor_catalogo, 1) + "%", `${nf(o.catalogo.skus_fora)} SKU(s) vendidos fora do CatalogoAMD em ${o.catalogo.ano}`, o.catalogo.pct_valor_catalogo >= 90 ? "green" : "amber")}</div>
-      ${TW.card("Faturamento mensal (últimos 24 meses, com IPI)", '<div id="vmes" class="chart"></div>', `<span class="text-sm text-mute">servidor: ${mesAno(o.primeiro_mes)} → ${mesAno(o.ultimo_mes)}, atualizado ${dmy(o.atualizado_em)}, ano ${o.catalogo.ano} por linha: ${o.por_linha.map(l => `${esc(l.linha)} ${brl0(l.v)}`).join(", ")}</span>`)}</div>`;
+        ${TW.kpi(`Acumulado ${Y.ano} (até ${MONTHS[Y.ate_mes]})`, brl0(Y.valor), Y.var_valor_pct == null ? `sem venda no mesmo período de ${Y.ano - 1}` : `${pct(Y.var_valor_pct)} vs. ${brl0(Y.valor_ant)} no mesmo período de ${Y.ano - 1}`, "green")}
+        ${busca && o.parte ? TW.kpi(`Parte do faturamento de ${Y.ano}`, o.parte.pct == null ? "–" : nf(o.parte.pct, 2) + "%", `de ${brl0(o.parte.total)} nas linhas da tela`, "amber") : TW.kpi("Faturamento de SKUs do catálogo", o.catalogo.pct_valor_catalogo == null ? "–" : nf(o.catalogo.pct_valor_catalogo, 1) + "%", `${nf(o.catalogo.skus_fora)} SKU(s) vendidos fora do CatalogoAMD em ${o.catalogo.ano}`, o.catalogo.pct_valor_catalogo >= 90 ? "green" : "amber")}</div>
+      ${TW.card("Faturamento mensal (últimos 24 meses, com IPI)", '<div id="vmes" class="chart"></div>', `<span class="text-sm text-mute">servidor: ${mesAno(o.primeiro_mes)} → ${mesAno(o.ultimo_mes)}, atualizado ${dmy(o.atualizado_em)}${busca ? "" : `, ano ${o.catalogo.ano} por linha: ${o.por_linha.map(l => `${esc(l.linha)} ${brl0(l.v)}`).join(", ")}`}</span>`)}</div>`;
     // visor (update 6): variação sobre o mesmo mês do ano anterior; o mês em andamento (parcial) não é comparado e o visor abre no último mês fechado
     const n = o.meses.length, parc = n && R.parcial.tem_dados && o.meses[n - 1].mes === R.parcial.mes ? n - 1 : null;
     PSDCharts.bars($("#vmes"), { x: o.meses.map(m => m.mes), series: [{ name: "faturado, com IPI", y: o.meses.map(m => Math.round(m.valor)) }], fmt: v => "R$ " + TW.curto(v),
@@ -212,14 +209,15 @@ window.PSD_EXEC = ctx => {
   const corV = i => i == null ? "var(--thead)" : `color-mix(in srgb, var(--chart-1) ${RAMPA_V[i]}%, var(--card))`;
   const quebrasV = vals => { const v = vals.filter(x => x != null).sort((a, b) => a - b); return v.length ? [0.2, 0.4, 0.6, 0.8].map(p => v[Math.min(v.length - 1, Math.floor(p * v.length))]) : []; };
   let vufSeq = 0;
-  async function vendasMapa(el, filtro) {
+  const VUF = { med: "pecas", uf: null };          /* medida e estado escolhidos: continuam ao trocar de item */
+  async function vendasMapa(el, filtro, item) {
     const B = window.PSD_BRASIL; if (!el) return; if (!B) { el.innerHTML = TW.card("Vendas por estado", TW.notice("Mapa indisponível: static/js/brasil_uf.js não foi carregado.", "amber")); return; }
     const meu = ++vufSeq; let d;
     try { d = await J("/api/vendas/uf?" + new URLSearchParams(filtro).toString()); } catch (e) { el.innerHTML = ""; return; }
     if (meu !== vufSeq) return;
     if (!d.available || d.sem_dados) { el.innerHTML = TW.card("Vendas por estado", nodata("VENDAS_FATURAMENTO_DETALHADO", ": as vendas por estado chegam na próxima sincronização")); return; }
     if (!d.por_uf.length) { el.innerHTML = TW.card("Vendas por estado", TW.empty("Sem vendas por estado neste período.")); return; }
-    let med = el.dataset.med || "pecas", sel = el.dataset.uf && d.por_uf.some(r => r.uf === el.dataset.uf) ? el.dataset.uf : null;
+    let med = VUF.med, sel = d.por_uf.some(r => r.uf === VUF.uf) ? VUF.uf : null; const titulo = item ? `Onde o ${esc(item)} vende` : "Vendas por estado";
     const por = Object.fromEntries(d.por_uf.map(r => [r.uf, r])), noMapa = d.por_uf.filter(r => B.uf[r.uf]);
     const fmt = v => med === "pecas" ? nf(v) : "R$ " + TW.curto(v), uni = med === "pecas" ? "peças" : "";
     const periodo = filtro.month ? `${MONTHS[+filtro.month].slice(0, 3)}/${filtro.year || "todos"}` : filtro.year || "todo o período";
@@ -233,7 +231,8 @@ window.PSD_EXEC = ctx => {
       const vis = R ? `<span class="m">${sel}</span><span class="n">${fmt(R[med])}</span><span class="u">${uni ? uni + ", " : ""}${nf(tot ? 100 * R[med] / tot : 0, 1)}% do total no mapa</span>`
         : `<span class="m">${esc(periodo)}</span><span class="n">${fmt(tot)}</span><span class="u">${med === "pecas" ? "peças vendidas" : "faturados, com IPI"} em ${nf(noMapa.length)} estados${fora.length ? `; sem estado ou exterior: ${fmt(fora.reduce((a, r) => a + r[med], 0))}` : ""}</span>`;
       let lado;
-      if (R) { const mx = Math.max(1, ...R.top.map(x => x[med]));
+      if (R && item) lado = `<div class="psd-uftop"><h4>${esc(item)} em ${esc(TW.UFN[sel] || sel)}</h4><table class="vd-viz"><tbody><tr><td>Peças</td><td>${nf(R.pecas)}</td></tr><tr><td>Faturado, com IPI</td><td>${brl0(R.valor)}</td></tr><tr><td>Preço médio por peça</td><td>${R.pecas > 0 ? brl(R.valor / R.pecas) : "–"}</td></tr><tr><td>Parte das peças do item</td><td>${nf(100 * R.pecas / Math.max(1, d.por_uf.reduce((a, r) => a + r.pecas, 0)), 1)}%</td></tr></tbody></table><div class="ac"><button type="button" class="psd-btn" data-vuf-limpa>Ver regiões</button></div></div>`;
+      else if (R) { const mx = Math.max(1, ...R.top.map(x => x[med]));
         lado = `<div class="psd-uftop"><h4>Mais vendidos em ${esc(TW.UFN[sel] || sel)}</h4><div class="qt">${nf(R.n_codigos)} códigos vendidos no estado</div>
           <table><tbody>${R.top.map((x, i) => `<tr><td class="r mu">${i + 1}</td><td>${pc(x.code)}${x.desc ? `<span class="d" title="${esc(x.desc)}">${esc(x.desc)}</span>` : ""}<div class="bar" style="width:${Math.max(4, 100 * x[med] / mx)}%"></div></td><td class="r">${nf(x.pecas)} pç</td><td class="r">R$ ${TW.curto(x.valor)}</td><td class="r mu">${nf(x.pct, 1)}%</td></tr>`).join("")}</tbody></table>
           <div class="ac">${TW.botao(`Baixar Excel de ${sel}`, { href: "/api/export/vendas_uf.xlsx?" + new URLSearchParams({ ...filtro, uf: sel }).toString(), icone: "download" })}<button type="button" class="psd-btn" data-vuf-limpa>Ver regiões</button></div></div>`; }
@@ -241,64 +240,103 @@ window.PSD_EXEC = ctx => {
         const rows = Object.entries(ac).sort((a, b) => b[1].v - a[1].v), mx = Math.max(1, ...rows.map(r => r[1].v));
         lado = `<div class="psd-vreg">${rows.map(([g, a]) => { const t = a.ufs.slice().sort((x, y) => y[med] - x[med])[0];
           return `<div><div class="l"><span>${esc(B.regioes[g])}</span><b>${fmt(a.v)}</b></div><div class="tr"><div style="width:${100 * a.v / mx}%"></div></div><div class="s">maior estado: <button type="button" data-uf="${t.uf}">${t.uf}</button>, ${fmt(t[med])}</div></div>`; }).join("")}</div>`; }
-      el.innerHTML = TW.card("Vendas por estado", `<div class="psd-vmapa"><div><div class="psd-vis">${vis}</div><svg viewBox="0 0 ${B.w} ${B.h}" class="psd-mapa mx-auto block h-auto max-h-[30rem] w-full" role="img" aria-label="Mapa do Brasil: vendas por estado">${paths}${rot}</svg><div class="psd-mleg">${leg}</div></div><div>${lado}</div></div>`,
-        `<span class="text-sm text-mute">clique num estado para ver os códigos mais vendidos</span><span class="psd-seg sm" role="group" aria-label="Medida do mapa"><button type="button" data-vmed="pecas" aria-pressed="${med === "pecas"}">Peças</button><button type="button" data-vmed="valor" aria-pressed="${med === "valor"}">R$</button></span>`);
+      el.innerHTML = TW.card(titulo, `<div class="psd-vmapa"><div><div class="psd-vis">${vis}</div><svg viewBox="0 0 ${B.w} ${B.h}" class="psd-mapa mx-auto block h-auto max-h-[30rem] w-full" role="img" aria-label="Mapa do Brasil: vendas por estado">${paths}${rot}</svg><div class="psd-mleg">${leg}</div></div><div>${lado}</div></div>`,
+        `<span class="text-sm text-mute">clique num estado para ver ${item ? "as vendas do item ali" : "os códigos mais vendidos"}</span><span class="psd-seg sm" role="group" aria-label="Medida do mapa"><button type="button" data-vmed="pecas" aria-pressed="${med === "pecas"}">Peças</button><button type="button" data-vmed="valor" aria-pressed="${med === "valor"}">R$</button></span>`);
     };
-    const escolhe = u => { sel = sel === u ? null : u; el.dataset.uf = sel || ""; desenha(); };
-    el.onclick = e => { const m = e.target.closest("[data-vmed]"); if (m) { med = el.dataset.med = m.dataset.vmed; desenha(); return; }
+    const escolhe = u => { sel = VUF.uf = sel === u ? null : u; desenha(); };
+    el.onclick = e => { const m = e.target.closest("[data-vmed]"); if (m) { med = VUF.med = m.dataset.vmed; desenha(); return; }
       if (e.target.closest("[data-vuf-limpa]")) { escolhe(sel); return; }
       const p = e.target.closest("[data-uf]"); if (p) escolhe(p.dataset.uf); };
     el.onkeydown = e => { const p = e.target.closest("path[data-uf]"); if (p && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); escolhe(p.dataset.uf); } };
-    desenha();
+    desenha(); return d;
   }
   async function vendas() {
-    const P = new URLSearchParams(location.search);
-    let year = P.get("year") || "", month = "", cls = "", q = (P.get("q") || "").trim().toUpperCase(), d;
+    const P = new URLSearchParams(location.search), hoje = new Date();
+    let year = P.has("year") ? P.get("year") : String(hoje.getFullYear()), month = "", cls = "", q = (P.get("q") || "").trim(), d, seq = 0, sseq = 0, anoAuto = !P.has("year");
     let linhas = (P.get("linhas") || "").split(",").filter(x => LIN.some(l => l[0] === x)); if (!linhas.length) linhas = ["amortecedor"];
-    root.innerHTML = `<div class="flex flex-col gap-6"><div id="vlin" class="flex flex-wrap items-center gap-2"></div><div id="vres"></div><div id="vtop" class="flex flex-wrap items-center gap-3"></div><div id="vbody">${waiting("Calculando a Curva A…")}</div><div id="vcon"></div></div>`;
-    const seletor = () => { const padrao = linhas.length === 1 && linhas[0] === "amortecedor";
-      $("#vlin").innerHTML = `<span class="mr-1 psd-rot">Linha</span>${LIN.map(([k, l]) => `<button type="button" data-lin="${k}" aria-pressed="${linhas.includes(k)}" class="rounded-full border px-3 py-1.5 text-xs font-semibold ${linhas.includes(k) ? "border-blue-500 bg-blue-500 text-white" : "border-line bg-card text-ink hover:bg-slate-500/10"}">${l}</button>`).join("")}
-        <span class="text-xs text-mute">${padrao ? "padrão do BI: LINHA = AMORTECEDOR (valor com IPI)" : "linha pesada / kit incluídos: o total não bate com o BI"}</span>`; };
-    $("#vlin").onclick = e => { const b = e.target.closest("[data-lin]"); if (!b) return; const k = b.dataset.lin;
-      linhas = linhas.includes(k) ? linhas.filter(x => x !== k) : [...linhas, k]; if (!linhas.length) linhas = ["amortecedor"];
-      const u = new URLSearchParams(location.search); linhas.length === 1 && linhas[0] === "amortecedor" ? u.delete("linhas") : u.set("linhas", linhas.join(",")); history.replaceState(null, "", location.pathname + (u.toString() ? "?" + u : ""));
-      seletor(); vendasResumo($("#vres"), linhas.join(",")); load(); };
-    seletor(); vendasResumo($("#vres"), linhas.join(",")); conciliar($("#vcon"));
-    let seq = 0;
+    const VS = "text-sm text-mute", soBI = () => linhas.length === 1 && linhas[0] === "amortecedor";
+    root.innerHTML = `<div class="flex flex-col gap-6"><div class="flex flex-col gap-3"><div class="vd-bar"><div class="vd-bus">${TW.ico("search")}<input id="vq" type="search" autocomplete="off" spellcheck="false" role="combobox" aria-expanded="false" aria-controls="vsug" aria-autocomplete="list" aria-label="Buscar item" placeholder="Buscar item: a tela inteira passa a mostrar só ele" value="${esc(q)}"><button type="button" class="lp" data-vlimpa aria-label="Limpar a busca" ${q ? "" : "hidden"}>${TW.ico("x", "sm")}</button><div class="vd-sug" id="vsug" role="listbox" aria-label="Itens encontrados" hidden></div></div>
+        <span id="vper" class="flex flex-wrap items-center gap-3"></span><div class="am-seg" id="vlin" role="group" aria-label="Linha"></div></div><div id="vaviso" class="${VS}" hidden></div></div>
+      <div id="vitem" hidden></div><div id="vres"></div><div id="vbody">${waiting("Calculando a Curva A…")}</div><div id="vcon"></div></div>`;
+    const seletor = () => { $("#vlin").innerHTML = LIN.map(([k, l]) => `<button type="button" data-lin="${k}" aria-pressed="${linhas.includes(k)}">${l}</button>`).join("");
+      $("#vaviso").hidden = soBI(); $("#vaviso").textContent = "Com linha pesada ou kit, o total não bate com o BI."; };
+    const url = () => { const u = new URLSearchParams(location.search); soBI() ? u.delete("linhas") : u.set("linhas", linhas.join(",")); q ? u.set("q", q) : u.delete("q"); history.replaceState(null, "", location.pathname + (u.toString() ? "?" + u : "")); };
+    const liga = k => { linhas = linhas.includes(k) ? linhas.filter(x => x !== k) : [...linhas, k]; if (!linhas.length) linhas = ["amortecedor"]; seletor(); load(); };
+    $("#vlin").onclick = e => { const b = e.target.closest("[data-lin]"); if (b) liga(b.dataset.lin); };
+
+    /* a busca: a lista abre ao digitar; a tela muda depois de uma pausa, com Enter ou com o clique. Texto que só acha veículo não esvazia a tela: fica a lista para escolher */
+    const inp = $("#vq"), sug = $("#vsug");
+    const fecha = () => { sug.hidden = true; inp.setAttribute("aria-expanded", "false"); inp.removeAttribute("aria-activedescendant"); };
+    const aplica = t => { t = t.trim(); if (inp.value.trim() !== t) inp.value = t; $(".vd-bus .lp").hidden = !t; if (t === q) return; q = t; load(); };
+    const escolhe = c => { sseq++; fecha(); aplica(c); scrollTo({ top: 0, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); };
+    const sugere = async t => { const meu = ++sseq; let r; try { r = await J("/api/vendas/busca?" + new URLSearchParams({ q: t, linhas: linhas.join(",") })); } catch (e) { return null; }
+      if (meu !== sseq) return null;
+      sug.innerHTML = r.itens.map((x, i) => `<button type="button" role="option" id="vs${i}" tabindex="-1" data-vc="${esc(x.code)}"><b>${esc(x.code)}</b><span class="d">${esc([x.desc, x.veiculos].filter(Boolean).join(", "))}</span><span class="v">${brl0(x.valor)}</span></button>`).join("")
+        + (r.n > 1 ? `<button type="button" role="option" id="vsn" tabindex="-1" class="so" data-vsoma>Somar os ${nf(r.n)} códigos com «${esc(t.toUpperCase())}»</button>` : "") + (r.itens.length ? "" : `<div class="nada">Nenhum item vendido com «${esc(t)}».</div>`);
+      sug.hidden = false; inp.setAttribute("aria-expanded", "true"); return r; };
+    const digitou = debounce(async () => { const t = inp.value.trim(); if (t.length < 3) return; const r = await sugere(t); if (!r) return;
+      if (r.n === 1 && (!r.itens.length || r.itens[0].code === t.replace(/\s/g, "").toUpperCase())) {          /* sem sugestão = código exato de uma linha desligada: a faixa avisa */
+        fecha(); aplica(t); return; }
+      if (r.n && t.length >= 5) setTimeout(() => { if (inp.value.trim() === t) aplica(t); }, 200); }, 250);
+    inp.oninput = () => { const t = inp.value.trim(); $(".vd-bus .lp").hidden = !t; if (t.length < 3) { sseq++; fecha(); } if (!t) aplica(""); digitou(); };
+    inp.onkeydown = async e => { const l = [...sug.querySelectorAll("button")], i = l.findIndex(b => b.classList.contains("on"));
+      if (e.key === "Escape" && !sug.hidden) { e.preventDefault(); fecha(); return; }
+      if ((e.key === "ArrowDown" || e.key === "ArrowUp") && !sug.hidden && l.length) { e.preventDefault(); const n = e.key === "ArrowDown" ? (i + 1) % l.length : (i <= 0 ? l.length : i) - 1; l.forEach((b, k) => b.classList.toggle("on", k === n)); inp.setAttribute("aria-activedescendant", l[n].id); return; }
+      if (e.key !== "Enter") return; e.preventDefault(); if (!sug.hidden && i >= 0) { l[i].click(); return; }
+      const t = inp.value.trim(); if (!t) return aplica(""); const r = await sugere(t); if (r && r.n) { fecha(); aplica(t); } };
+    root.addEventListener("click", e => { const c = e.target.closest("[data-vc]"); if (c) return escolhe(c.dataset.vc); if (e.target.closest("[data-vsoma]")) return escolhe(inp.value);
+      if (e.target.closest("[data-vlimpa]")) { sseq++; fecha(); aplica(""); inp.focus(); return; } const g = e.target.closest("[data-vliga]"); if (g) return liga(g.dataset.vliga); if (!e.target.closest(".vd-bus")) fecha(); });
+
     const load = async () => {
-      const meu = ++seq; $("#vbody").innerHTML = waiting("Calculando a Curva A…");
-      let r; try { r = await J("/api/vendas/curva-a?" + new URLSearchParams({ year, month, linhas: linhas.join(",") }).toString()); } catch (e) { $("#vbody").innerHTML = ""; return fail(e); }
-      if (meu !== seq) return; d = r;
-      if (!d.available) { $("#vtop").innerHTML = ""; $("#vbody").innerHTML = nodata("VENDAS_FATURAMENTO_DETALHADO"); return; }
-      $("#vtop").innerHTML = `<label class="flex items-center gap-2 text-sm text-mute">Ano ${TW.select("vy", [["", "Todos"], ...d.years.map(y => [y, y])], year)}</label>
-        <label class="flex items-center gap-2 text-sm text-mute">Mês ${TW.select("vm", [["", "Todos"], ...MONTHS.slice(1).map((m, i) => [i + 1, m])], month)}</label>
-        <div class="min-w-[200px] flex-1">${TW.input("vq", "Buscar produto (SKU)…")}</div>
-        <div id="vc" class="flex gap-2"></div>${TW.btn("vcsv", "Exportar CSV")}`;
-      $("#vy").onchange = e => { year = e.target.value; load(); }; $("#vm").onchange = e => { month = e.target.value; load(); };
-      $("#vq").oninput = debounce(e => { q = e.target.value.trim().toUpperCase(); table(); }); $("#vq").value = q;
-      $("#vc").onclick = e => { const b = e.target.closest("[data-c]"); if (b) { cls = b.dataset.c; table(); } };
-      $("#vcsv").onclick = () => TW.csv(TW.nome("Vendas (Curva A)"), ["PRODUTO", "QTD", "VALOR", "pct", "acum_pct", "classe"], d.rows.map(r => [r.PRODUTO, r.QTD, r.VALOR, r.pct, r.acum_pct, r.classe]));
-      const C = d.classes; const sk = ["A", "B", "C"].map(c => [c, C.n[c], C.valor_pct[c]]);
-      $("#vbody").innerHTML = `<div class="flex flex-col gap-6"><div class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">${TW.kpi("Faturado", brl0(d.total_valor), month || year ? `${month ? MONTHS[+month] + " de " : ""}${year || "todos os anos"}` : "todo o período", "blue")}
-        ${TW.kpi("Quantidade", nf(d.total_qtd), "peças faturadas", "green")}${TW.kpi("SKUs", nf(d.skus), "códigos com faturamento", "slate")}${TW.kpi("Curva A", `${nf(C.n.A)} SKUs`, `${nf(C.valor_pct.A, 1)}% do faturamento`, "amber")}</div>
-        <div class="grid grid-cols-1 gap-6 xl:grid-cols-3"><div class="xl:col-span-2">${TW.card("Top 15 SKUs por valor faturado", '<div id="vh" class="chart"></div>')}</div>${TW.card("Participação por classe", '<div id="vd"></div><div class="mt-4">' + TW.table([{ h: "Classe" }, { h: "SKUs", r: true }, { h: "Faturado", r: true }, { h: "% do valor", r: true }],
+      const meu = ++seq, f = { year, month, linhas: linhas.join(","), q }; url(); $("#vbody").setAttribute("aria-busy", "true");
+      let r, o; try { [r, o] = await Promise.all([J("/api/vendas/curva-a?" + new URLSearchParams(f)), J("/api/vendas/resumo?" + new URLSearchParams({ months: 24, linhas: f.linhas, q })).catch(() => null)]); } catch (e) { if (meu === seq) { $("#vbody").innerHTML = ""; fail(e); } return; }
+      if (meu !== seq) return; d = r; $("#vbody").removeAttribute("aria-busy");
+      if (!d.available) { $("#vbody").innerHTML = nodata("VENDAS_FATURAMENTO_DETALHADO"); return; }
+      if (anoAuto && d.years.length && !d.years.includes(year)) { anoAuto = false; year = d.years[0]; return load(); }          /* virada do ano: sem venda ainda, abre no último ano com venda */
+      anoAuto = false;
+      if (!$("#vy")) { $("#vper").innerHTML = `<label class="flex items-center gap-2 ${VS}">Ano ${TW.select("vy", [["", "Todos"], ...d.years.map(y => [y, y])], year)}</label><label class="flex items-center gap-2 ${VS}">Mês ${TW.select("vm", [["", "Todos"], ...MONTHS.slice(1).map((m, i) => [i + 1, m])], month)}</label>`;
+        $("#vy").onchange = e => { year = e.target.value; load(); }; $("#vm").onchange = e => { month = e.target.value; load(); }; }
+      desenha(o, f);
+    };
+    const desenha = (o, f) => {
+      const B = d.busca, um = B && B.item, per = month ? `${MONTHS[+month]} de ${year || "todos os anos"}` : year || "todo o período", grade = 'class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4"', E = $("#vitem"), corpo = $("#vbody");
+      if (B && !B.codigos.length) { E.hidden = true; $("#vres").innerHTML = ""; corpo.innerHTML = TW.empty(`Nenhum código vendido com «${esc(q)}».<div class="mt-3"><button type="button" class="psd-btn" data-vlimpa>Ver todas as vendas</button></div>`); return; }
+      const volta = `<button type="button" class="psd-btn" data-vlimpa>${TW.ico("x", "sm")}Ver todas as vendas</button>`, foraLinha = um && !linhas.includes(um.linha) && LIN.find(l => l[0] === um.linha)[1];
+      E.hidden = !B; E.innerHTML = !B ? "" : um ? `<div class="vd-item"><span class="c">${esc(um.code)}</span><span class="d"><b>${esc(um.desc || "Sem descrição no catálogo")}</b>${um.veiculos ? esc(um.veiculos) + "<br>" : ""}${foraLinha ? `É da linha «${esc(foraLinha)}», desligada no filtro` : um.n ? `Classe ${um.classe}, ${nf(um.n)}º de ${nf(B.de)} em ${per}` : `Sem venda em ${per}`}</span>${foraLinha ? `<button type="button" class="psd-btn" data-vliga="${um.linha}">Ligar ${esc(foraLinha)}</button>` : ""}<a class="psd-btn" href="/item/${encodeURIComponent(um.code.replace(/^MP-/, ""))}">Abrir a ficha</a>${volta}</div>`
+        : `<div class="vd-item"><span class="c">${nf(B.codigos.length)} códigos</span><span class="d"><b>com «${esc(B.texto)}», somados</b>${esc(B.codigos.slice(0, 9).join(", "))}${B.codigos.length > 9 ? "…" : ""}</span>${volta}</div>`;
+      vendasResumo($("#vres"), o, !!B);
+      const C = d.classes, sk = ["A", "B", "C"].map(c => [c, C.n[c], C.valor_pct[c]]);
+      corpo.innerHTML = `<div class="flex flex-col gap-6"><div ${grade}>${TW.kpi("Faturado", brl0(d.total_valor), per, "blue")}${TW.kpi("Quantidade", nf(d.total_qtd), "peças faturadas", "green")}
+        ${um ? TW.kpi("Preço médio por peça", d.total_qtd > 0 ? brl(d.total_valor / d.total_qtd) : "–", "faturado ÷ peças, com IPI", "slate") + TW.kpi("Estados com venda", '<span id="vnuf">–</span>', `de 27 em ${per}`, "amber") : TW.kpi("SKUs", nf(d.skus), "códigos com faturamento", "slate") + TW.kpi("Curva A", `${nf(C.n.A)} SKUs`, `${nf(C.valor_pct.A, 1)}% do faturamento`, "amber")}</div>
+        <div class="grid grid-cols-1 gap-6 xl:grid-cols-3"><div class="xl:col-span-2">${TW.card(um ? "Preço médio por peça, mês a mês" : B ? "Maiores entre os encontrados" : "Top 15 SKUs por valor faturado", '<div id="vh" class="chart"></div>')}</div>${um ? TW.card("Quem está em volta na curva", '<div id="vd"></div>') : TW.card("Participação por classe", '<div id="vd"></div><div class="mt-4">' + TW.table([{ h: "Classe" }, { h: "SKUs", r: true }, { h: "Faturado", r: true }, { h: "% do valor", r: true }],
           sk.map(([c, n, p]) => [`Classe ${c}`, nf(n), brl0((p || 0) * d.total_valor / 100), nf(p || 0, 1) + "%"]), { h: "" }) + "</div>")}</div>
         <div id="vuf"></div>
-        ${TW.card("Curva ABC por produto", '<div id="vt"></div>', `<span id="vcount" class="text-sm text-mute"></span>`)}</div>`;
-      vendasMapa($("#vuf"), { year, month, linhas: linhas.join(",") });
-      const top = d.rows.slice(0, 15);
-      top.length ? PSDCharts.hbars($("#vh"), { labels: top.map(r => r.PRODUTO), values: top.map(r => r.VALOR), name: "faturado no período", fmt: v => "R$ " + TW.curto(v) }) : $("#vh").innerHTML = '<div class="ch-empty">Sem vendas no período.</div>';
-      PSDCharts.donut($("#vd"), { labels: sk.map(([c, n]) => `Classe ${c}, ${nf(n)} SKUs`), values: sk.map(s => s[2] || 0), colors: ["--chart-1", "--chart-2", "--chart-3"], fmtParte: p => `${p.l.slice(7, 8)} ${nf(p.v, 1)}%` });
+        ${TW.card("Curva ABC por produto", '<div id="vt"></div>', `<span class="flex flex-wrap items-center gap-3"><span id="vcount" class="${VS}"></span><span id="vc" class="flex gap-2"></span>${TW.btn("vcsv", "Exportar CSV")}</span>`)}</div>`;
+      if (B) for (const x of [$("#vres"), corpo]) { x.classList.remove("vd-troca"); void x.offsetWidth; x.classList.add("vd-troca"); }
+      $("#vc").onclick = e => { const b = e.target.closest("[data-c]"); if (b) { cls = b.dataset.c; table(); } };
+      $("#vcsv").onclick = () => TW.csv(TW.nome("Vendas (Curva A)" + (B ? " " + B.texto.replace(/[^\w-]/g, "") : "")), ["PRODUTO", "QTD", "VALOR", "pct", "acum_pct", "classe"], d.rows.map(r => [r.PRODUTO, r.QTD, r.VALOR, r.pct, r.acum_pct, r.classe]));
+      vendasMapa($("#vuf"), f, um && um.code).then(m => { const n = $("#vnuf"); if (n && m && m.por_uf) n.textContent = nf(m.por_uf.filter(r => r.pecas > 0 && window.PSD_BRASIL.uf[r.uf]).length); });
+      const vazio = t => `<div class="ch-empty">${t}</div>`;
+      if (um) {
+        const pm = ((o && o.meses) || []).filter(m => m.qtd > 0 && m.valor > 0);
+        pm.length ? PSDCharts.line($("#vh"), { x: pm.map(m => m.mes), series: [{ name: "preço médio, com IPI", y: pm.map(m => Math.round(100 * m.valor / m.qtd) / 100) }], fmt: v => "R$ " + nf(v, 2), height: 290 }) : $("#vh").innerHTML = vazio("Sem vendas nos últimos 24 meses.");
+        $("#vd").innerHTML = um.n ? `<table class="vd-viz"><tbody>${um.vizinhos.map(v => `<tr class="${v.PRODUTO === um.code ? "eu" : ""}"><td>${nf(v.n)}º</td><td>${v.PRODUTO === um.code ? esc(v.PRODUTO) : `<button type="button" class="psd-link" data-vc="${esc(v.PRODUTO)}">${esc(v.PRODUTO)}</button>`}</td><td>${v.classe}</td><td>${brl0(v.VALOR)}</td></tr>`).join("")}</tbody></table>` : vazio(`Sem venda em ${per}.`);
+      } else {
+        const top = d.rows.slice(0, 15);
+        top.length ? PSDCharts.hbars($("#vh"), { labels: top.map(r => r.PRODUTO), values: top.map(r => r.VALOR), name: "faturado no período", fmt: v => "R$ " + TW.curto(v) }) : $("#vh").innerHTML = vazio("Sem vendas no período.");
+        PSDCharts.donut($("#vd"), { labels: sk.map(([c, n]) => `Classe ${c}, ${nf(n)} SKUs`), values: sk.map(s => s[2] || 0), colors: ["--chart-1", "--chart-2", "--chart-3"], fmtParte: p => `${p.l.slice(7, 8)} ${nf(p.v, 1)}%` });
+      }
       table();
     };
     const table = () => {
-      const v = d.rows.map((r, i) => ({ ...r, n: i + 1 })).filter(r => (!cls || r.classe === cls) && (!q || r.PRODUTO.includes(q))), TONE = { A: "blue", B: "green", C: "slate" };
-      $("#vc").innerHTML = [["", "Todas"], ["A", "A"], ["B", "B"], ["C", "C"]].map(([k, l]) => `<button type="button" data-c="${k}" class="rounded-full border px-3 py-1.5 text-xs font-semibold ${cls === k ? "border-blue-500 bg-blue-500 text-white" : "border-line bg-card text-ink hover:bg-slate-500/10"}">${l}</button>`).join("");
-      $("#vcount").textContent = `${nf(v.length)} de ${nf(d.rows.length)} SKUs`;
+      const v = d.rows.filter(r => !cls || r.classe === cls), TONE = { A: "blue", B: "green", C: "slate" };
+      $("#vc").innerHTML = [["", "Todas"], ["A", "A"], ["B", "B"], ["C", "C"]].map(([k, l]) => `<button type="button" data-c="${k}" aria-pressed="${cls === k}" class="rounded-full border px-3 py-1.5 text-xs font-semibold ${cls === k ? "border-blue-500 bg-blue-500 text-white" : "border-line bg-card text-ink hover:bg-slate-500/10"}">${l}</button>`).join("");
+      $("#vcount").textContent = `${nf(v.length)} de ${nf(d.busca ? d.busca.de : d.rows.length)} SKUs`;
+      const filtra = c => d.busca && d.busca.item ? "" : `<button type="button" class="vd-so" data-vc="${esc(c)}" title="Ver só o ${esc(c)} na tela inteira" aria-label="Ver só o ${esc(c)} na tela inteira">${TW.ico("search", "sm")}</button>`;
       $("#vt").innerHTML = TW.table([{ h: "#", r: 1 }, { h: "Produto" }, { h: "Qtd", r: 1 }, { h: "Valor faturado", r: 1 }, { h: "%", r: 1 }, { h: "% acumulado" }, { h: "Classe" }],
-        v.map(r => [nf(r.n), pc(r.PRODUTO), nf(r.QTD), brl(r.VALOR), nf(r.pct, 2) + "%", `<div class="flex items-center gap-2"><div class="h-1.5 w-24 overflow-hidden rounded-full bg-slate-500/20"><div class="h-full rounded-full bg-blue-500" style="width:${Math.min(100, r.acum_pct)}%"></div></div><span class="tabular-nums text-mute">${nf(r.acum_pct, 1)}%</span></div>`, TW.badge(r.classe, TONE[r.classe])]));
+        v.map(r => [nf(r.n), pc(r.PRODUTO) + filtra(r.PRODUTO), nf(r.QTD), brl(r.VALOR), nf(r.pct, 2) + "%", `<div class="flex items-center gap-2"><div class="h-1.5 w-24 overflow-hidden rounded-full bg-slate-500/20"><div class="h-full rounded-full bg-blue-500" style="width:${Math.min(100, r.acum_pct)}%"></div></div><span class="tabular-nums text-mute">${nf(r.acum_pct, 1)}%</span></div>`, TW.badge(r.classe, TONE[r.classe])]));
     };
-    load();
+    seletor(); conciliar($("#vcon")); load();
   }
 
   // (Garantia: telas/garantia.js — servidor, view ANALITICO_GARANTIA_DEVOLUCAO, etapa 18)

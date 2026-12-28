@@ -68,6 +68,9 @@ def lista():
         ("vendas", "Vendas (Curva A)", [
             "Faturamento do servidor com IPI (VALOR_TOTAL_CIPI, data de faturamento). Universo padrão = o do BI: LINHA exatamente «AMORTECEDOR»; linha pesada e kit só pelo seletor da tela.",
             "Curva ABC: A até 80% do valor acumulado, B até 95%, o resto C. O resumo mostra o último mês fechado, o mês atual (parcial) e o acumulado do ano com o mesmo período do ano anterior.",
+            "<b>Busca</b>: filtra a tela inteira (cartões, gráficos, mapa, curva, CSV e Excel do estado). O código exato mostra só ele; parte do código soma todos os que a contêm. A lista que abre ao digitar também "
+            "acha por descrição e veículo, em ordem do faturado no ano. A posição, o % e a classe do item são os da curva inteira do período, e «Parte do faturamento» é sobre as linhas escolhidas na tela.",
+            "Com um item só: <b>preço médio por peça</b> = faturado com IPI ÷ peças do mês (mês sem venda não entra); «Quem está em volta na curva» mostra os 7 mais próximos em faturado; no mapa, o estado mostra as vendas do item ali.",
             "Conferência com o BI: o export do BI traz os filtros (ano, mês, LINHA) na linha «Filtros aplicados», e eles são aplicados também aos dados do servidor.",
             "<b>Vendas por estado</b>: o mesmo faturamento, somado no servidor por mês, estado (UF do faturamento), código e linha; segue o ano, o mês e as linhas escolhidos na tela. "
             "Os tons do mapa dividem os estados em cinco faixas iguais. Clicar num estado mostra os 10 códigos mais vendidos ali (em peças) e o Excel traz todos os códigos do estado. "
@@ -339,7 +342,12 @@ def lista():
             "<b>Pedidos de amostra</b> em quadro por etapa, com o total em R$ (cotação escolhida) de cada etapa. Arraste o cartão para outra etapa, ou com o cartão em foco use ← →; Enter abre o pedido. "
             "Ao chegar em «Chegou», o item entra no Envio de amostra como «Pendente projeto». Cor do fornecedor: ZS azul, E-WIN verde, XGM violeta; os outros em cinza.",
             "<b>Pedido</b> (painel ao lado): Item, Pedido, Cotações, Envio e peso, Observações. O código PERFECT preenche «D-código» no código de envio e traz aplicação e lado de Desenvolvimento (ou do catálogo); "
-            "«Escolhida» marca a cotação que vale no total. Esc ou Cancelar fecham sem gravar; Excluir pede confirmação."]),
+            "«Escolhida» marca a cotação que vale no total. Esc ou Cancelar fecham sem gravar.",
+            "<b>Arquivar</b> (no pedido, ou em massa pelas caixas do cartão e da etapa) tira o pedido do quadro, dos totais e do Excel. O item continua como amostra comprada: não volta às sugestões, aparece na ficha com «arquivado» "
+            "e mantém o envio; a planilha Compra_de_amostra não o recria. Em «Arquivados» dá para restaurar (volta para a mesma etapa) ou excluir de vez, que não tem volta.",
+            "<b>Enviar cotação</b>: entram os itens em «Cotação» com preço escolhido e ainda não enviados. O app gera a planilha «Cotacao - AMD - dd.mm - REV.nn» em data\\cotacoes, abre a pasta e um rascunho no Gmail para o Douglas "
+            "com cópia ao time da ECO; o app não envia nada: anexe e envie. «Marcar enviada» põe «Enviada em dd/mm» no cartão.",
+            "<b>Registrar SCs</b>: digite ou cole a coluna de SCs da planilha do Douglas (linha vazia ou «-» fica sem SC). Os preenchidos vão para «SC aberta»."]),
         ("pesquisa", "Pesquisa de amortecedores", [
             "Aceita código PERFECT, OEM ou de concorrente (com ou sem ponto/hífen: 16.470 = 16470) ou uma aplicação (ex.: strada 2012 dianteiro). Procura no catálogo e nos itens em DESENVOLVIMENTO e REDESENVOLVIMENTO."]),
         ("produtos", "Produtos e códigos", [

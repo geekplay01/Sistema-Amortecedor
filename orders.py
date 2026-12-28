@@ -82,10 +82,10 @@ def amostras_df():
     Servem só para consulta: NUNCA entram em resumo, KPIs, lead time ou alertas (que são dos pedidos de compra do servidor)."""
     from queries import q, STAGES
     lab = dict(STAGES)
-    rows = q("SELECT perfect_code, sample_code, sc_number, supplier, stage FROM sample_orders WHERE coalesce(perfect_code, sample_code) IS NOT NULL ORDER BY id")
+    rows = q("SELECT perfect_code, sample_code, sc_number, supplier, stage, archived_at FROM sample_orders WHERE coalesce(perfect_code, sample_code) IS NOT NULL ORDER BY id")
     df = pd.DataFrame({"codigo": [(r["perfect_code"] or r["sample_code"] or "").upper() for r in rows], "numero_pedido": [r["sc_number"] or "" for r in rows], "DATA_EMISSAO_PC": None, "quantidade": None,
                        "DATA_PREV_ENT": None, "fornecedor": [{"EWIN": "E-WIN"}.get((r["supplier"] or "").strip().upper(), (r["supplier"] or "").strip().upper()) or UNKNOWN for r in rows], "STATUS_PC": [lab.get(r["stage"], r["stage"] or "").upper() for r in rows],
-                       "em_aberto": [r["stage"] in AMOSTRA_ABERTA for r in rows], "TIPO_PEDIDO": "Amostra"}, columns=COLS + ["em_aberto", "TIPO_PEDIDO"])
+                       "em_aberto": [r["stage"] in AMOSTRA_ABERTA and not r["archived_at"] for r in rows], "TIPO_PEDIDO": "Amostra"}, columns=COLS + ["em_aberto", "TIPO_PEDIDO"])
     return df
 
 def payload(q=None, fornecedor=None, status=None, incluir_recebidos=False, page=1, size=200, tipo="compra"):

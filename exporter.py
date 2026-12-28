@@ -291,10 +291,10 @@ def _parados(a):
              [12, 14, 16, 38, 10, 12, 14, 16, 14, 12, 12])], len(rows)
 BUILD["parados"] = _parados
 def _vendas_uf(a):
-    """Update 8: todos os códigos vendidos num estado (mapa da tela Vendas), no período e nas linhas da tela."""
+    """Update 8: todos os códigos vendidos num estado (mapa da tela Vendas), no período, nas linhas e na busca da tela."""
     import curva_abc
     if not a.get("uf"): raise ValueError("Escolha um estado no mapa.")
-    rows = curva_abc.uf_codigos(a["uf"], a.get("year"), a.get("month"), a.get("linhas"))
+    rows = curva_abc.uf_codigos(a["uf"], a.get("year"), a.get("month"), a.get("linhas"), a.get("q"))
     return [(f"Vendas em {a['uf'].upper()}"[:31], ["Código", "Descrição", "Peças", "Valor c/ IPI", "% das peças do estado"],
              [[r["code"], r["desc"], r["pecas"], r["valor"], r["pct"]] for r in rows], [16, 44, 12, 16, 14])], len(rows)
 BUILD["vendas_uf"] = _vendas_uf

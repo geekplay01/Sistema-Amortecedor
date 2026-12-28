@@ -245,7 +245,7 @@ def detail(kind, code):
     return {"code": code, "kind": kind, "description": next((r["description"] for r in rows if r["description"]), None), "rows": rows,
             "other": q("SELECT suggestion,COUNT(*) n FROM rd_projects WHERE code=? AND suggestion<>? GROUP BY suggestion", (code, kind)),
             "product": q1("SELECT id,perfect_code,description FROM products WHERE id=?", (pid,)) if pid else None,
-            "samples": q("SELECT id,sc_number,sample_code,supplier,stage FROM sample_orders WHERE perfect_code=? OR sample_code=?", (code, code)),
+            "samples": q("SELECT id,sc_number,sample_code,supplier,stage,archived_at FROM sample_orders WHERE perfect_code=? OR sample_code=?", (code, code)),
             "damping": q("SELECT id,test_date FROM damping_tests WHERE perfect_code=?", (code,)),
             "cross": _cross(pid, code), "info": _info(kind, code), "validations": __import__("goals").validations_of(code, kind),
             "curtiu": max([r["curtiu"] or 0 for r in rows] or [0]), "nao_curtiu": max([r["nao_curtiu"] or 0 for r in rows] or [0]),

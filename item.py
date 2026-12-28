@@ -103,7 +103,7 @@ def ficha(code):
     gar = _garantia(code) if garantias.available() else {"available": False}
     des = {k: drawings.detail(code, k) for k in ("desenho", "projeto")}
     brands = q("SELECT brand, code, description FROM brand_items WHERE upper(perfect_code)=? ORDER BY brand, code", (code,))
-    amostras = q("SELECT sc_number, sample_code, supplier, stage FROM sample_orders WHERE upper(perfect_code)=? OR upper(sample_code)=?" + (" OR product_id=?" if pid else ""), (code, code, pid) if pid else (code, code))
+    amostras = q("SELECT sc_number, sample_code, supplier, stage, archived_at FROM sample_orders WHERE upper(perfect_code)=? OR upper(sample_code)=?" + (" OR product_id=?" if pid else ""), (code, code, pid) if pid else (code, code))
     topo = {"code": code, "description": desc, "product_id": pid, "no_catalogo": no_catalogo, "tipos": tipos,
             "sistema": f.get("system_type"), "familia": f.get("family"), "linha": f.get("catalog_line"), "hibrido": f.get("hybrid"), "lancamento": f.get("is_launch"),
             "grupo": f.get("catalog_group"), "ean": f.get("ean"), "peso": f.get("weight_kg"), "ncm": f.get("ncm"), "ipi": bi03.ipi(code),

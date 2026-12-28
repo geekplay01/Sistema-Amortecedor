@@ -25,14 +25,14 @@ def code_problem(code):
 
 def _orders():
     out = {}
-    for o in q("SELECT id,perfect_code,sample_code,sc_number,supplier,stage FROM sample_orders"):
+    for o in q("SELECT id,perfect_code,sample_code,sc_number,supplier,stage,archived_at FROM sample_orders"):
         for c in (o["perfect_code"], o["sample_code"]):
             if c: out.setdefault(_k(c), []).append(o)
     return out
 
 def state_of(orders):
     if not orders: return "sem"
-    if any(o["stage"] in DONE for o in orders): return "comprada"
+    if any(o["stage"] in DONE or o["archived_at"] for o in orders): return "comprada"      # arquivado conta como comprada (update 46)
     return "andamento" if any(o["stage"] not in ("cotacao", None, "") for o in orders) else "cotacao"
 
 RD_BRANDS = ("COFAP", "MONROE", "NAKATA", "CORVEN", "KAYABA", "OEM")

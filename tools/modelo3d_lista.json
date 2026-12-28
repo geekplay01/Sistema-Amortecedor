@@ -2401,5 +2401,31 @@
   "url": "https://sketchfab.com/3d-models/none-4fe53c88cd9442b4ac0496b6926b0fe2",
   "glb_mb": 125.5,
   "agg": 5
+ },
+ {
+  "arquivo": "fiat-strada-2004",
+  "chave": "FIAT|STRADA",
+  "geracao": "2004-2020",
+  "uid": "b314340548b14980bf7dfe17ed7353ec",
+  "nome": "Fiat strada picape pickup carro miniatura",
+  "autor": "grupogreen",
+  "autor_url": "https://sketchfab.com/grupogreen",
+  "licenca": "CC Attribution",
+  "url": "https://sketchfab.com/3d-models/fiatstradapicapepickupcarrominiatura-b314340548b14980bf7dfe17ed7353ec",
+  "glb_mb": 39.5,
+  "girar": 180
+ },
+ {
+  "arquivo": "fiat-strada-2020",
+  "chave": "FIAT|STRADA",
+  "geracao": "2020-2026",
+  "uid": "7b3fe57b295f4a579f46dc4303b98305",
+  "nome": "Fiat Strada Silver Pickup",
+  "autor": "Hortamat",
+  "autor_url": "https://sketchfab.com/Hortamat",
+  "licenca": "CC Attribution",
+  "url": "https://sketchfab.com/3d-models/fiat-strada-silver-pickup-7b3fe57b295f4a579f46dc4303b98305",
+  "glb_mb": 49.6,
+  "girar": 180
  }
 ]

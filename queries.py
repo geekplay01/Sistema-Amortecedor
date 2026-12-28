@@ -160,7 +160,7 @@ def ficha(pid):
     p["pendencies"] = P("SELECT id,kind,field,description,status FROM pendencies WHERE product_id=? ORDER BY status,kind")
     p["equivalences"] = P("""SELECT e.id,e.score,e.confidence,e.status,pa.perfect_code a_code,pb.perfect_code b_code FROM equivalence_suggestions e
         JOIN products pa ON pa.id=e.product_a JOIN products pb ON pb.id=e.product_b WHERE e.product_a=? OR e.product_b=? ORDER BY e.score DESC""", 2)
-    p["samples"] = q("SELECT id,sc_number,sample_code,supplier,stage FROM sample_orders WHERE product_id=? OR perfect_code=?", (pid, p["perfect_code"]))
+    p["samples"] = q("SELECT id,sc_number,sample_code,supplier,stage,archived_at FROM sample_orders WHERE product_id=? OR perfect_code=?", (pid, p["perfect_code"]))
     return p
 
 def compare(ids): return [x for x in (ficha(i) for i in ids[:4]) if x]
@@ -250,14 +250,15 @@ def backup_restore(name):
 # ---- compra de amostras ----
 STAGES = [("cotacao", "Cotação"), ("sc_aberta", "SC aberta"), ("chegou", "Chegou"), ("finalizado", "Projeto finalizado"), ("aprovado", "Aprovado")]
 def samples(f):
-    w, p = [], {}
+    """Pedidos de amostra do quadro; com `arquivados`, só os arquivados (update 46: eles não entram no quadro, nos totais nem no Excel)."""
+    w, p = ["o.archived_at IS NOT NULL" if f.get("arquivados") else "o.archived_at IS NULL"], {}
     for k in ("stage", "supplier", "month", "side"):
         if f.get(k): w.append(f"o.{k}=:{k}"); p[k] = f[k]
     fl = {"enviar": "o.to_send=1", "pendente_fornecedor": "o.pending_supplier=1"}.get(f.get("flag") or "")      # atalhos da tela (batem com totals.to_send / pending_supplier)
     if fl: w.append(fl)
     for i, t in enumerate((f.get("q") or "").split()):
         w.append(f"(o.perfect_code LIKE :t{i} OR o.sample_code LIKE :t{i} OR o.application LIKE :t{i} OR o.sc_number LIKE :t{i} OR o.supplier LIKE :t{i} OR o.ship_code LIKE :t{i})"); p[f"t{i}"] = f"%{t}%"
-    rows = q(f"SELECT o.*,(SELECT p.description FROM products p WHERE p.id=o.product_id) description FROM sample_orders o WHERE {' AND '.join(w) or '1=1'} ORDER BY o.id DESC", p)
+    rows = q(f"SELECT o.*,(SELECT p.description FROM products p WHERE p.id=o.product_id) description FROM sample_orders o WHERE {' AND '.join(w)} ORDER BY {'o.archived_at DESC,' if f.get('arquivados') else ''}o.id DESC", p)
     quotes = {}
     for r in q("SELECT * FROM sample_quotes ORDER BY id"): quotes.setdefault(r["order_id"], []).append(r)
     ship = {s["order_id"]: s for s in q("SELECT order_id,status,ex_code,shipped_at FROM sample_shipments WHERE order_id IS NOT NULL")}   # vínculo com Envio de amostra

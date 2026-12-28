@@ -430,8 +430,13 @@ Um cartão (`.psd-banc`): cabeçalho com o código, a descrição e os dados do 
   3 px), Enter abre, ← → muda a etapa e o foco volta ao cartão. Toast «AMD… foi para «etapa»». Clique na etiqueta abre a ficha; no resto do cartão, o pedido.
 - **Painel lateral** `.am-pl` (560 px, desliza da direita 0,28 s, fundo `.am-plfundo` escurecido; no celular ocupa a tela): cabeçalho com a etiqueta do
   código e «Pedido de amostra»/«Nova amostra»; grupos Item · Pedido · Cotações · Envio e peso · Observações (`fieldset` com divisória); campos em
-  2 colunas (1 no celular); cotação `.am-cot` com «Escolhida» em pílula verde (uma só); rodapé fixo com Excluir (contorno vermelho, à esquerda),
+  2 colunas (1 no celular); cotação `.am-cot` com «Escolhida» em pílula verde (uma só); rodapé fixo com «Arquivar» (à esquerda; até o update 45, Excluir),
   Cancelar e «Salvar pedido» (principal). Esc, Cancelar ou clique no fundo fecham e devolvem o foco. Substitui o diálogo antigo (`dlg`) só nesta tela.
+- **Update 46 (maquete `maquetes/update46_maquete.html` aprovada em 28/12/2026)**: três abas (Sugestões, Pedidos, Arquivados). Acima do quadro, quatro **próximas ações** `.am-acoes`
+  no lugar dos totais: número grande, o que é e um botão; só a que tem trabalho a fazer agora («Prontas para o Douglas» com itens) fica em `--b600`, as outras em cartão branco.
+- **Quadro**: etapa vazia encolhe para uma faixa com o nome na vertical (`.vazia`); etapa cheia rola por dentro (72vh) e põe os cartões em grade. Caixa de seleção no cartão e na etapa
+  (três estados); a seleção abre a doca do rodapé com «Arquivar», e a ação sai com toast e «Desfazer». Só «Excluir de vez» pede confirmação.
+- **Cotação e SCs** no mesmo painel lateral `.am-pl`; a doca depois de gerar é a da ECO (`.psd-eco-doca`: planilha pronta, Pasta, rascunho no Gmail, «Enviou ao Douglas?»).
 
 ### 6.4l ECO (update 26, /frontend-design, maquete `maquetes/eco_maquete.html` aprovada em 08/12/2026; `telas/eco.js`, `.psd-eco*` em marca.css)
 - **Menu**: «ECO» em Desenvolvimento, entre Validação e Desenhos, com o ícone próprio `eco` (dois documentos e setas de troca, traço 1,75 como os Lucide).
@@ -638,6 +643,15 @@ barra de cima, as cores da marca, a Barlow e os dois temas. Abre em `/desenhos?k
 - **Fotos** `.fic-gal`: 212 px de altura, na proporção de cada uma; clicar amplia em tela cheia (`.fic-amp`), setas trocam, Esc fecha.
 - Sem dado, a parte some ou diz em uma frase o que falta. Abaixo de 1150 px o desenho fica em cima da lista (em duas colunas) e o gráfico em cima da tabela; até 767 px, uma coluna.
 
+### 6.4s Vendas por item (update 46, maquete aprovada em 28/12/2026; `pages_exec.js` · `vendas`, `.vd-*` em marca.css)
+- **Barra** `.vd-bar` no alto: busca de 46 px `.vd-bus` (a maior peça, porque governa a tela toda), Ano, Mês e as linhas em `.am-seg`. As classes A/B/C e o CSV ficam no cartão da curva.
+- **Sugestões** `.vd-sug`: código, descrição com veículos e faturado no ano; ↑ ↓ e Enter escolhem, Esc fecha; a última linha soma os códigos com o texto. Texto que só acha veículo
+  deixa a tela como está: a lista é a resposta.
+- **Faixa do item** `.vd-item` em `--b600`, a única superfície escura da tela: código em Barlow 700 30 px, descrição, veículos, classe e posição, «Abrir a ficha» e «Ver todas as vendas».
+- Com um item, os gráficos que comparam itens dão lugar aos que falam dele: preço médio por mês (linha) e vizinhos na curva `.vd-viz` (a linha dele em destaque, os outros clicáveis).
+  A troca é um esmaecer de 0,24 s; sem animação com movimento reduzido.
+- Sigla do estado no mapa sem contorno (`.psd-mapa text{stroke:none}`): herdava o traço dos ícones e ficava ilegível nos azuis fortes.
+
 ### 6.5 Retorno e estados
 - Carregando: `PSDTW.esqueleto(linhas, kpis)` no lugar do conteúdo (preferir a texto «Carregando…»); `carregando()` para blocos pequenos.
 - Vazio: `PSDTW.empty(texto)` — frase curta com o que fazer.
@@ -829,8 +843,6 @@ Um padrão só para todo «Baixar Excel» (`exporter.build`, Anomalias, Equival�
 
 ## 11. Pendências de design conhecidas
 
-- **Vendas** ainda usa barra própria (Ano/Mês, busca e classe abaixo do gráfico, «Exportar CSV»): migrar para §6.3 quando o usuário pedir
-  (maquete aprovada como referência em DECISOES_ETAPA21.md; adiada em 23/11/2026).
 - **Estoque**: 11 colunas; «Cobertura» só aparece rolando em telas < ~1600 px.
 - `style.css` ainda carrega estilos antigos (`.btn`, `.dlg`, `.cards`, `.tbl`); `marca.css` os alinha à marca. Ao mexer num deles, prefira migrar
   para o componente `psd-` equivalente.

@@ -214,6 +214,11 @@ class Fluxo(unittest.TestCase):
         self.assertEqual(C.post("/api/samples", json={"id": oid, "perfect_code": "AMD5001", "stage": "sc_aberta", "quotes": []}).status_code, 200)    # editar sem trocar o código
         qid = C.post("/api/prices/save", json={"order_id": oid, "price": 99.9, "link": "https://produto.mercadolivre.com.br/MLB5"}).json["id"]
         row = next(x for x in C.get("/api/samples?q=AMD5001").json["rows"] if x["id"] == oid); self.assertEqual((row["quotes"][0]["price"], row["quotes"][0]["chosen"]), (99.9, 1))
+        lote = lambda **k: C.post("/api/samples/lote", json=k); acha = lambda extra="": [x["id"] for x in C.get("/api/samples?q=AMD5001" + extra).json["rows"]]          # update 46: arquivar em massa pela rota
+        self.assertEqual(lote(acao="arquivar", ids=[oid]).json["n"], 1); self.assertNotIn(oid, acha()); self.assertIn(oid, acha("&arquivados=1"))
+        self.assertEqual(lote(acao="restaurar", ids=[oid]).json["n"], 1); self.assertIn(oid, acha()); self.assertEqual(lote(acao="outra", ids=[oid]).status_code, 400)
+        self.assertIn(C.delete(f"/api/samples/{oid}").status_code, (404, 405))          # não se apaga mais direto
+        k = C.get("/api/samples/cotacao").json; self.assertIn("itens", k); self.assertEqual(C.post("/api/samples/cotacao", json={"ids": []}).status_code, 400)
         self.assertEqual(C.post("/api/prices/save", json={"order_id": 99999, "price": 1, "link": "x"}).status_code, 400); A.app.config.pop("PRICE_FETCH")
 
     def test_07b_busca_a_prova_de_falhas(self):
@@ -594,6 +599,9 @@ class Fluxo(unittest.TestCase):
         r2 = C.get("/api/vendas/curva-a?year=2026&month=10&linhas=amortecedor,pesada").json
         self.assertEqual([(x["PRODUTO"], x["QTD"], x["VALOR"]) for x in r2["rows"]], [("AMD2", 1, 900), ("AMD1", 5, 510)])
         self.assertEqual([x["PRODUTO"] for x in C.get("/api/vendas/curva-a?year=2026").json["rows"]], ["AMD1", "AMD3"]); self.assertIn("2026", r["years"])
+        r = C.get("/api/vendas/curva-a?year=2026&q=amd3").json; self.assertEqual(([(x["PRODUTO"], x["n"]) for x in r["rows"]], r["busca"]["item"]["code"]), ([("AMD3", 2)], "AMD3"))          # update 46: a busca filtra a tela e mantém a posição
+        self.assertEqual([x["code"] for x in C.get("/api/vendas/busca?q=AMD").json["itens"]][:1], ["AMD1"]); self.assertIsNotNone(C.get("/api/vendas/resumo?q=AMD1").json["parte"])
+        self.assertEqual(C.get("/api/vendas/uf?year=2026&q=AMD3").status_code, 200)
 
     def test_18_garantia_e_fob(self):
         import io, pandas as pd

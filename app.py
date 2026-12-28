@@ -18,7 +18,7 @@ CATEGORIES = ['Produtos / códigos', 'Aplicações', 'Dimensões técnicas', 'Fo
 db.init_db()
 shipments.sync()   # envios coerentes com Compra de amostra e os itens em desenvolvimento
 goals.ensure()
-import envios
+import envios, amostras
 try: envios.fotografar()          # update 32: acompanhamento dos envios (1ª foto ao abrir o app; depois a cada sincronização)
 except Exception: pass
 import ipi; ipi.ensure()          # update 9: envios e respostas da aprovação de IPI
@@ -262,7 +262,7 @@ def api_sup_ex():
 
 # ---- Compras pendentes e Brands (as pendências de DES / R-D vêm só do servidor: etapa 20 · Q3) ----
 @app.get("/api/purchases/pending")
-def api_pend_buy(): return jsonify(purchases.pending(request.args.to_dict()))
+def api_pend_buy(): return jsonify({**purchases.pending(request.args.to_dict()), "acoes": amostras.resumo()})
 @app.get("/api/brands")
 def api_brands(): return jsonify(brands.summary())
 @app.get("/api/brands/<brand>/items")
@@ -451,7 +451,7 @@ def api_eq_set(i):
     if s not in ("pendente", "aprovada", "rejeitada"): abort(400)
     queries.run("UPDATE equivalence_suggestions SET status=?,updated_at=CURRENT_TIMESTAMP WHERE id=?", (s, i)); return jsonify(ok=True)
 @app.get("/api/samples")
-def api_samples(): return jsonify(queries.samples(A()))
+def api_samples(): return jsonify({**queries.samples(A()), "acoes": amostras.resumo()})
 @app.get("/api/samples/prefill")
 def api_sample_prefill():
     code = request.args.get("code", ""); d = queries.sample_prefill(code); d.update(purchases.for_code(d.get("code") or code)); return jsonify(d)
@@ -469,8 +469,6 @@ def api_sample_save():
         err = purchases.code_problem(d.get("perfect_code"))
         if err: return jsonify(error=err), 400
     oid = queries.sample_save(d); shipments.sync(); return jsonify(id=oid)   # etapa «Chegou» gera o envio «Pendente projeto»
-@app.delete("/api/samples/<int:i>")
-def api_sample_del(i): queries.run("DELETE FROM sample_orders WHERE id=?", (i,)); return jsonify(ok=True)
 @app.get("/api/backups")
 def api_bk(): return jsonify(backups=queries.backups(), db=db.DB_PATH, size=os.path.getsize(db.DB_PATH) if os.path.exists(db.DB_PATH) else 0)
 @app.post("/api/backups")
@@ -757,6 +755,17 @@ def api_eco_arquivo_app(eid, nome):
     p = eco.arquivo_app(eid, nome)
     return send_file(p, as_attachment=request.args.get("baixar") == "1", download_name=os.path.basename(p))
 
+@app.post("/api/samples/lote")          # update 46: arquivar, restaurar, excluir de vez, marcar enviada, registrar SCs (e os desfazer)
+@_val
+def api_samples_lote(): return jsonify(amostras.lote(request.get_json(force=True) or {}))
+@app.get("/api/samples/cotacao")
+def api_samples_cotacao(): return jsonify(amostras.cotacao())
+@app.post("/api/samples/cotacao")
+@_val
+def api_samples_cotacao_gerar(): b = request.get_json(force=True) or {}; return jsonify(amostras.gerar(b.get("ids"), b.get("corpo")))
+@app.post("/api/samples/cotacao/pasta")
+@_val
+def api_samples_cotacao_pasta(): amostras.abrir_pasta(); return jsonify(ok=True)
 # ---- Envio de amostra em lotes e Acompanhamento dos envios (update 32): 3 planilhas na pasta do lote, 3 rascunhos no Gmail, prazo do FOB e do desenho ----
 @app.get("/api/envios/montar")
 @_val
@@ -969,7 +978,7 @@ def api_previsao():
 
 @app.get("/api/vendas/resumo")
 def api_vendas_resumo():
-    return jsonify(curva_abc.overview(request.args.get("months") or 24, request.args.get("linhas")))
+    return jsonify(curva_abc.overview(request.args.get("months") or 24, request.args.get("linhas"), busca=request.args.get("q")))
 
 @app.get("/api/inmetro")          # update 8: aba Inmetro de Produtos e códigos
 def api_inmetro():
@@ -1112,12 +1121,15 @@ def aprovacao_ipi():
 
 @app.get("/api/vendas/uf")          # update 8: mapa da tela Vendas (peças e R$ por UF + os 10 códigos mais vendidos de cada UF)
 def api_vendas_uf():
-    try: return jsonify(curva_abc.por_uf(request.args.get("year"), request.args.get("month"), request.args.get("linhas")))
+    try: return jsonify(curva_abc.por_uf(request.args.get("year"), request.args.get("month"), request.args.get("linhas"), busca=request.args.get("q")))
     except ValueError as e: return jsonify(error=str(e)), 400
+
+@app.get("/api/vendas/busca")          # update 46: sugestões da busca que filtra a tela Vendas inteira
+def api_vendas_busca(): return jsonify(curva_abc.sugestoes(request.args.get("q"), request.args.get("linhas")))
 
 @app.get("/api/vendas/curva-a")
 def api_curva_a():
-    try: return jsonify(curva_abc.payload(request.args.get("year"), request.args.get("month"), request.args.get("limit"), request.args.get("linhas")))
+    try: return jsonify(curva_abc.payload(request.args.get("year"), request.args.get("month"), request.args.get("limit"), request.args.get("linhas"), request.args.get("q")))
     except ValueError as e: return jsonify(error=str(e)), 400
 
 @app.get("/api/estoque")

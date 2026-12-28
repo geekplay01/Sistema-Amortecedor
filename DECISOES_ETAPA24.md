@@ -1149,5 +1149,25 @@ Pedido: ver pela descrição se os itens sem eixo são dianteiros ou traseiros; 
 - [x] Q3: tabela de 374/545 para 377 modelos / 643 gerações; divergentes de 193 para 19. Três modelos reais mudaram de nome com o ano de início (Celer 2013, Veloster 2011, Grand Cherokee 2011). Aplicações com modelo real caíram porque o modelo de outra geração deixou de aparecer (ex.: Corolla 1998 a 2014 com o carro de 2019).
 - [x] Q4 e Q5, busca: `maquetes/update45/modelos3d_para_aprovar.html` com 96 modelos grátis (43 marcados, 823 MB), 15 pagos com preço e 42 gerações sem modelo. Fora: republicações com licença livre de modelos que outra pessoa publicou antes como não comerciais (Versa 2015, Saveiro 2022, Focus ST 2006, Polo GTI 2023) e outro do mesmo autor.
 - [x] Q4, download: aprovado em 28/12 («Baixar os 43»); 41 arquivos baixados e conferidos pela imagem, de lado e em 3/4. Entraram 30 arquivos em 32 gerações; fora 10 com sinal de jogo (Toro, Kicks, Montana, Civic 2015, Corolla 2008, Sentra 2007, Santa Fe 2012, Freemont, Logan 2013 e Astra), 1 sem rodas (L200 Triton 2015). Total: 194 gerações com modelo real.
-- Achado: a Journey 2009, no app desde o update 44, é o mesmo arquivo do Freemont recusado (peças `ttntraffic_*`). Segue no app até o usuário decidir.
+- Achado: a Journey 2009, no app desde o update 44, é o mesmo arquivo do Freemont recusado (peças `ttntraffic_*`). Decisão do usuário em 28/12/2026: deixar como está; a Journey fica no app.
 - Testes de 28/12: 13 de 13 módulos verdes. O aviso «banco real alterado» veio do uso do app durante a suíte (exclusões de amostras pela tela, registradas em `data/app_log.txt`), não dos testes.
+
+## Update 46 (pedido de 28/12/2026; Q1–Q10 aceitas, «sim para todos», com Vendas por item)
+
+- Q1 recuperar os 59 pedidos de amostra excluídos (57 em 28/12, mais AMD0416 e AMD0418) em «Arquivados», com cotações e com o vínculo do envio (42 envios perderam o pedido). Fontes: `backups/antes_update44_20261228_090751.db` (57) e `backups/pre_atualizacao_20261119_123926.db` (ids 89 e 90); os ids originais estão livres.
+- Q2 «Excluir» do pedido vira «Arquivar»; em «Arquivados», «Restaurar» e «Excluir de vez» (com confirmação).
+- Q3 seleção em massa por cartão e por etapa, com a doca do rodapé e «Desfazer»; restaurar em massa também.
+- Q4 arquivado sai do quadro, dos totais e do Excel; continua como amostra comprada (não volta às sugestões), aparece na ficha do item, mantém o envio e não é recriado pela planilha `Compra_de_amostra`.
+- Q5 e-mail da cotação para o Douglas com cópia ao time da ECO, texto de 23/10, rascunho no Gmail e pasta com o anexo; o app não envia nada. Planilha `Cotacao - AMD - dd.mm - REV.00.xlsx`, com a revisão subindo.
+- Q6 entram os itens em «Cotação» com preço escolhido, já marcados; sem preço ficam fora com aviso.
+- Q7 colunas copiadas da REV.01 de 23/10 (aba «Amostras», 15 colunas): Código PERFECT, Lado, Código amostra, Nº SC, Cód. envio, Aplicação, Mês, Preço escolhido, Preço 1, Link 1, Preço 2, Link 2, Preço 3, Link 3, Observações; cabeçalho #243242, filtro, linha 1 congelada e «Total:» com a soma do preço escolhido no fim.
+- Q8 depois do envio, «Enviou ao Douglas?» põe «Enviada em dd/mm» no cartão; a lista de SCs aceita colar a coluna inteira e move para «SC aberta».
+- Q9 três abas (Sugestões, Pedidos, Arquivados), etapas vazias estreitas e quatro cartões de próxima ação no lugar dos totais.
+- Q10 Strada: modelos gratuitos 2004 a 2020 (grupogreen) e 2020 em diante (Hortamat), CC BY; 1996 a 2004 fica com o carro desenhado.
+- Vendas por item: a busca vai para o alto e filtra a tela toda. Proposta na maquete: código exato = só ele; parte do código = soma dos que contêm o texto; com um item, «Top 15» vira preço médio por mês e «Participação por classe» vira os vizinhos na curva.
+- [x] Strada baixada, reduzida (80 mil faces, 2,5 e 3,6 MB) e conferida em seis vistas; veio com a frente para trás (`girar` 180) e sem pintura (entra em prata). Copiada para o app (196 modelos) e vista na ficha: AMD0121 (2004), AMD0127 (2020).
+- [x] Maquete: `maquetes/update46_maquete.html`. **Aprovada em 28/12/2026 («Aprovar e construir»).**
+- [x] Construído e conferido na cópia (claro, escuro, 390 px): `amostras.py`, tela Compra de amostras, busca de Vendas (`curva_abc.py`, `pages_exec.js`), Strada. Testes: `test_amostras`, `test_modulos` (busca por item) e rotas em `test_integration`.
+- Diferenças da maquete: «Cód. envio» da planilha sai como valor (fórmula aparece 0 no Modo Protegido do Excel); na curva ABC o código continua a etiqueta da ficha e a lupa ao lado filtra a tela; buscar por veículo não esvazia a tela.
+- [x] Recuperar os 59 pedidos no banco real junto com a reabertura do app (o código antigo mostraria os arquivados no quadro).
+- [x] Commit, recuperação e reabertura autorizados em 28/12/2026 («Pode fazer tudo»).

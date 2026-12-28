@@ -394,15 +394,15 @@ def _yes(v): return str(v or "").strip().upper() in ("SIM", "S", "1", "TRUE")
 SAMPLE_FILL = (("ship_code", "ship_code"), ("sc_number", "sc_number"), ("application", "application"), ("supplier", "supplier"), ("month", "month"), ("tracking", "tracking"), ("credit_note", "credit_note"))
 
 def L_amostras(x, rows):
-    x.replace("sample_orders"); existing, used = {}, {}
-    if x.sync:   # identidade da amostra = código PERFECT + código da amostra (o resto pode mudar ao longo do projeto)
-        for r in x.c.execute("SELECT * FROM sample_orders").fetchall():
-            existing.setdefault((r["perfect_code"] or "", r["sample_code"] or ""), []).append(r)
+    if not x.sync: x.n["replaced"] += x.c.execute("DELETE FROM sample_orders WHERE source_id=? AND archived_at IS NULL", (x.src,)).rowcount      # o arquivado fica (update 46)
+    existing, used = {}, {}      # identidade da amostra = código PERFECT + código da amostra (o resto pode mudar ao longo do projeto)
+    for r in x.c.execute("SELECT * FROM sample_orders" + ("" if x.sync else " WHERE archived_at IS NOT NULL")).fetchall():
+        existing.setdefault((r["perfect_code"] or "", r["sample_code"] or ""), []).append(r)
     for r in rows:
         pc, sc = _s(r.get("perfect_code")), _s(r.get("sample_code"))
         if not (pc or sc): continue
         k = (pc or "", sc or ""); n = used.get(k, 0); used[k] = n + 1; lst = existing.get(k, [])
-        if x.sync and n < len(lst):   # já existe: preenche só campos vazios; etapa e edições feitas no sistema são preservadas
+        if n < len(lst):   # já existe: preenche só campos vazios; etapa e edições feitas no sistema são preservadas
             cur = lst[n]; ch = {c: _s(r.get(f)) for f, c in SAMPLE_FILL if cur[c] in (None, "") and _s(r.get(f))}
             for f, c in (("net_weight", "net_weight"), ("gross_weight", "gross_weight")):
                 if cur[c] is None and _f(r.get(f)) is not None: ch[c] = _f(r.get(f))

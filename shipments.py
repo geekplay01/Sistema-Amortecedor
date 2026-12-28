@@ -49,13 +49,14 @@ def sync():
             elif pp and not lst:
                 insert(perfect_code=code, description=r["d"], application=app, side=db.side_from_text(r["d"]), supplier=sup, bought_at=r["bought"], status="pendente_projeto")
         # 2) pedidos de Compra de amostra: «Chegou» ⇒ pendente projeto; vincula o nº da SC
-        for o in c.execute("SELECT id,perfect_code,application,side,supplier,sc_number,stage,date(updated_at) up FROM sample_orders WHERE perfect_code IS NOT NULL").fetchall():
-            o = dict(zip(("id", "perfect_code", "application", "side", "supplier", "sc_number", "stage", "up"), tuple(o))); lst = ship.get(_k(o["perfect_code"]), [])
+        for o in c.execute("SELECT id,perfect_code,application,side,supplier,sc_number,stage,date(updated_at) up,archived_at FROM sample_orders WHERE perfect_code IS NOT NULL").fetchall():
+            o = dict(zip(("id", "perfect_code", "application", "side", "supplier", "sc_number", "stage", "up", "arq"), tuple(o))); lst = ship.get(_k(o["perfect_code"]), [])
             mine = next((s for s in lst if s.get("order_id") == o["id"]), None)
             if mine:
                 ch = {k: o[k] for k in ("sc_number",) if o[k] and not mine.get(k)}
                 if ch: update(mine["id"], **ch)
                 continue
+            if o["arq"]: continue          # arquivado (update 46): mantém o vínculo que tem, sem pegar nem criar envio
             free = next((s for s in lst if not s.get("order_id") and s["status"] in ("pendente_projeto", "enviada")), None)
             if free: update(free["id"], order_id=o["id"], sc_number=o["sc_number"] or free.get("sc_number")); free["order_id"] = o["id"]; continue
             if o["stage"] == "chegou":

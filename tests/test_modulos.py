@@ -339,6 +339,25 @@ class VendasUniverso(_TmpDB):
         self.sql("INSERT INTO ds_vendas(code,qty,total,sale_date,line,description) VALUES(?,?,?,?,?,?)", [("V1", 1, 7, "2026-10-01", None, "AMORTECEDOR DIANT"), ("V2", 1, 3, "2026-10-01", "", "KIT AMORTECEDOR")])
         self.assertEqual(curva_abc.payload(2026, 10)["total_valor"], 1007); self.assertEqual(curva_abc.payload(2026, 10, linhas="kit")["total_valor"], 83)      # sem LINHA: a descrição decide
 
+    def test_busca_por_item(self):
+        """Update 46: a busca de Vendas filtra resumo, curva, mapa e Excel do estado; o código exato vale só ele e mantém a posição da curva inteira."""
+        import curva_abc, datetime, data_pipeline as dp
+        self.db.init_db(); dp.Store(self.f.name); hoje = datetime.date.today(); mes = f"{hoje:%Y-%m}-01"; ant = f"{hoje.year - 1}-{hoje:%m}-01"
+        self.sql("INSERT INTO products(perfect_code,description) VALUES(?,?)", [("AMD0111", "AMORTECEDOR DIANTEIRO")]); self.sql("INSERT INTO applications(product_id,make,model) SELECT id,'FIAT','STRADA' FROM products WHERE perfect_code=?", [("AMD0111",)])
+        self.sql("INSERT INTO ds_vendas(code,qty,total,sale_date,line) VALUES(?,?,?,?,?)", [("AMD0111", 10, 1000, mes, "AMORTECEDOR"), ("AMD0111", 5, 400, ant, "AMORTECEDOR"), ("AMD01110", 1, 3000, mes, "AMORTECEDOR"), ("AMD0222", 1, 5000, mes, "AMORTECEDOR"), ("AMD0999", 1, 9000, mes, "AMORTECEDOR LINHA PESADA")])
+        self.sql("INSERT INTO ds_vendas_uf_cod(sale_date,uf,code,line,qty,total) VALUES(?,?,?,?,?,?)", [(mes, "SP", "AMD0111", "AMORTECEDOR", 8, 800), (mes, "RS", "AMD0111", "AMORTECEDOR", 2, 200), (mes, "SP", "AMD01110", "AMORTECEDOR", 1, 3000)])
+        self.assertEqual((curva_abc.codigos(""), curva_abc.codigos(" amd 0111 "), curva_abc.codigos("AMD011"), curva_abc.codigos("ZZZ")), (None, ["AMD0111"], ["AMD0111", "AMD01110"], []))
+        d = curva_abc.payload(hoje.year, busca="amd0111"); b = d["busca"]
+        self.assertEqual(([(r["PRODUTO"], r["n"]) for r in d["rows"]], d["total_valor"], d["skus"]), ([("AMD0111", 3)], 1000, 1))
+        self.assertEqual((b["de"], b["item"]["n"], b["item"]["desc"], b["item"]["veiculos"], [v["PRODUTO"] for v in b["item"]["vizinhos"]]), (3, 3, "AMORTECEDOR DIANTEIRO", "STRADA", ["AMD0222", "AMD01110", "AMD0111"]))
+        d = curva_abc.payload(hoje.year, busca="AMD011"); self.assertEqual((d["total_valor"], d["skus"], d["busca"]["item"], [r["n"] for r in d["rows"]]), (4000, 2, None, [2, 3]))
+        o = curva_abc.overview(busca="AMD0111"); self.assertEqual((o["ytd"]["valor"], o["ytd"]["valor_ant"], o["parte"]["total"], round(o["parte"]["pct"], 2)), (1000, 400, 9000, 11.11))
+        self.assertEqual([(m["mes"], m["valor"]) for m in curva_abc.overview(busca="AMD0222")["meses"]], [(ant[:7], 0), (mes[:7], 5000)]); self.assertIsNone(curva_abc.overview()["parte"])          # mês sem venda entra zerado
+        self.assertEqual({r["uf"]: r["pecas"] for r in curva_abc.por_uf(busca="AMD0111")["por_uf"]}, {"SP": 8, "RS": 2}); self.assertEqual([r["code"] for r in curva_abc.uf_codigos("SP", busca="AMD0111")], ["AMD0111"])
+        s = curva_abc.sugestoes("strada"); self.assertEqual((s["n"], [i["code"] for i in s["itens"]]), (0, ["AMD0111"]))          # acha pelo veículo
+        s = curva_abc.sugestoes("AMD0111"); self.assertEqual((s["n"], [i["code"] for i in s["itens"]]), (1, ["AMD0111", "AMD01110"])); self.assertEqual(curva_abc.sugestoes("AMD0999")["itens"], [])          # linha pesada fora do seletor
+        self.assertEqual(curva_abc.payload(hoje.year, busca="AMD0999")["busca"]["item"]["linha"], "pesada")
+
 class EstoqueCobertura(_TmpDB):
     def test_faixas_e_atalhos(self):
         """Etapa 16 · C2–C4 (fonte do estoque: etapa 20 · Q5/Q6): só itens do catálogo; venda média = 12 meses fechados; estoque = PRIVATE + FECT de
