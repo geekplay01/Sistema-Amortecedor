@@ -76,7 +76,7 @@ def _catalogo(rows):
                           FROM products p LEFT JOIN dimensions d ON d.product_id=p.id WHERE p.id IN ({ph(ch)})""", ch): det[r["id"]] = r
         for r in Q.q(f"SELECT DISTINCT product_id,code_type,upper(trim(coalesce(brand,''))) brand,trim(code) code FROM codes WHERE product_id IN ({ph(ch)}) AND trim(coalesce(code,''))<>''", ch):
             cods.setdefault(r["product_id"], []).append(r)
-        apps += Q.q(f"SELECT product_id,make,model,version,application_text,year_from,year_to,axle,side FROM applications WHERE product_id IN ({ph(ch)})", ch)
+        apps += Q.q(f"SELECT a.product_id,a.make,a.model,a.version,a.application_text,a.year_from,a.year_to,{Q.AXLE} axle,a.side FROM applications a JOIN products p ON p.id=a.product_id WHERE a.product_id IN ({ph(ch)})", ch)
     try: ipi = {(r["code"] or "").strip().upper(): r["ipi"] for r in Q.q("SELECT code,ipi FROM bi03")}
     except Exception: ipi = {}          # BI03 ainda não carregado: IPI em branco
     caixas = {b["code"]: b for b in Q.q("SELECT code,length_mm,width_mm,height_mm,raw_dims FROM packaging_boxes")}

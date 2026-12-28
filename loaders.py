@@ -211,7 +211,7 @@ _YT = "CASE WHEN year_note IS NULL THEN year_to END"          # update 29: ano f
 RD_UPD = ("status", "drawing_substatus", "validation_substatus", "supplier", "sample_bought", "sample_sent", "description", "product_id", "project_substatus", "brand", "extra")
 
 def L_desenvolvimento(x, rows):
-    import anos
+    import anos, aplicacoes
     x.replace("rd_projects"); x.replace("applications"); seen = set()
     have_apps = {tuple(r) for r in x.c.execute(f"SELECT product_id,make,model,application_text,year_from,{_YT},axle,side FROM applications")} if x.sync else set()
     existing = {}
@@ -247,10 +247,10 @@ def L_desenvolvimento(x, rows):
         if key in seen or tuple(key) in have_apps: x.n["duplicates"] += (key in seen); continue
         seen.add(key)
         x.c.execute("INSERT INTO applications(product_id,make,model,application_text,year_from,year_to,axle,side,source_id) VALUES(?,?,?,?,?,?,?,?,?)", (pid, key[1], key[2], key[3], yf, yt, ax, sd, x.src))
-    anos.preencher(x.c)
+    aplicacoes.arrumar(x.c)
 
 def L_oem(x, rows):
-    import anos
+    import anos, aplicacoes
     x.replace("codes"); x.replace("applications"); x.replace("unlinked_rows")
     if x.sync: x.reset_unlinked("oem")
     seen = set(); motor = "motorcraft" in (x.name or "").lower()
@@ -272,12 +272,12 @@ def L_oem(x, rows):
                 if x.add_code(pid, raw, "oem", seen=seen) and x.sync: x.n["new"] += 1
         yr = (_s(r.get("year_range")) or "").split("/"); yf, yt = (_i(yr[0]), _i(yr[-1])) if yr[0] else (None, None); yt = anos.valido(yf, yt)
         ak = (pid, _s(r.get("vehicle")), _s(r.get("application")), yf, yt)
-        if ak in have: x.n["present"] += 1
+        if ak in have or motor and aplicacoes.repetida(x.c, pid, ak[1], yf, yt, x.src): x.n["present"] += 1
         else:
             have.add(ak)
             x.c.execute("INSERT INTO applications(product_id,model,application_text,year_from,year_to,source_id) VALUES(?,?,?,?,?,?)", (pid, ak[1], ak[2], yf, yt, x.src)); x.n["new"] += 1
         _merge(x, pid, {"family": (_s(r.get("family")) or "").upper() or None, "package_code": _s(r.get("box_code"))})
-    anos.preencher(x.c)
+    aplicacoes.arrumar(x.c)
 
 def L_referencia_cruzada(x, rows):
     """'Números Referência': uma referência por linha, no formato 'CÓDIGO (MARCA)' — ex.: 16470 (MONROE). Vira código do produto: marca OEM -> tipo 'oem'; demais marcas -> 'concorrente'."""

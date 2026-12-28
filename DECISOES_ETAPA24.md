@@ -1137,3 +1137,17 @@ Pedido: planilhas baixadas com o logo do Perfect Shock Data e as cores do app; e
 - [x] Modelos 3D (28/12): 165 baixados, reduzidos numa pasta de trabalho e conferidos pela imagem (lado e 3/4); entraram 135 arquivos em 140 gerações, 30 ficaram fora (REGRAS §16). Só foram para `static/modelos3d` depois de conferidos, porque o app em uso lê direto dela. O Sketchfab limita os downloads (erro 429): um por vez, com espera.
 - [x] `tools/testes.py` completo (28/12) e commit «update 44».
 - Ficou para outra vez: as 170 gerações com candidato «provável» e as 109 sem candidato (Toro e Mobi entre elas) seguem com o carro desenhado.
+
+## Update 45 (pedido de 28/12/2026; Q1–Q5 aceitas, «sim para todas»)
+Pedido: ver pela descrição se os itens sem eixo são dianteiros ou traseiros; corrigir os veículos divergentes, começando pelas principais montadoras (Fiat, Toyota, GWM, BYD, Renault, Nissan), pelos itens curva A e pelos mais recentes.
+- Q1 as 21 aplicações da Motorcraft que o servidor já tem saem; os códigos OEM ficam.
+- Q2 os outros 11 sem eixo (9 de cabine, 2 de direção) mostram «Cabine» e «Direção».
+- Q3 pesquisar, com fonte, as gerações que faltavam nas 193 aplicações divergentes e conferir a carroceria.
+- Q4 procurar modelos 3D dos veículos prioritários sem modelo, com as regras do update 44; folha com fotos antes de baixar.
+- Q5 sem modelo grátis: a folha mostra os pagos com preço, só para decidir; nada é comprado.
+- [x] Q1 e Q2: `aplicacoes.py`, `queries.AXLE`, telas, Excel e testes.
+- [x] Q3: tabela de 374/545 para 377 modelos / 643 gerações; divergentes de 193 para 19. Três modelos reais mudaram de nome com o ano de início (Celer 2013, Veloster 2011, Grand Cherokee 2011). Aplicações com modelo real caíram porque o modelo de outra geração deixou de aparecer (ex.: Corolla 1998 a 2014 com o carro de 2019).
+- [x] Q4 e Q5, busca: `maquetes/update45/modelos3d_para_aprovar.html` com 96 modelos grátis (43 marcados, 823 MB), 15 pagos com preço e 42 gerações sem modelo. Fora: republicações com licença livre de modelos que outra pessoa publicou antes como não comerciais (Versa 2015, Saveiro 2022, Focus ST 2006, Polo GTI 2023) e outro do mesmo autor.
+- [x] Q4, download: aprovado em 28/12 («Baixar os 43»); 41 arquivos baixados e conferidos pela imagem, de lado e em 3/4. Entraram 30 arquivos em 32 gerações; fora 10 com sinal de jogo (Toro, Kicks, Montana, Civic 2015, Corolla 2008, Sentra 2007, Santa Fe 2012, Freemont, Logan 2013 e Astra), 1 sem rodas (L200 Triton 2015). Total: 194 gerações com modelo real.
+- Achado: a Journey 2009, no app desde o update 44, é o mesmo arquivo do Freemont recusado (peças `ttntraffic_*`). Segue no app até o usuário decidir.
+- Testes de 28/12: 13 de 13 módulos verdes. O aviso «banco real alterado» veio do uso do app durante a suíte (exclusões de amostras pela tela, registradas em `data/app_log.txt`), não dos testes.

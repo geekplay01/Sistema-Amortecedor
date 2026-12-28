@@ -677,6 +677,31 @@ class FordForaDaBase(_TmpDB):
         self.assertEqual(sorted(i["code"] for i in d["rows"] if i["fora_base"]), ["ENS1/18097/AC", "NZ6Z/18124/N"])
         self.assertEqual([i["code"] for i in brands.items("OUTROS", {})["rows"]], ["48510-79425-2P"])
 
+class AplicacoesMotorcraft(_TmpDB):
+    def test_repetida_sai_e_a_que_so_a_motorcraft_tem_fica_completa(self):
+        """Update 45 · Q1: a aplicação da Motorcraft que o servidor já traz (produto, modelo e anos que se cruzam) sai, também na abertura do app e ao reimportar;
+        a que só ela tem fica como FORD, com eixo e lado da descrição. Os códigos OEM continuam."""
+        import loaders, importer
+        self.db.init_db(); self.sql("INSERT INTO sources(id,name) VALUES(1,'Servidor SQL')")
+        self.sql("INSERT INTO products(id,perfect_code,description) VALUES(?,?,?)", [(1, "AMD1", "AMORTECEDOR DIANTEIRO LD"), (2, "AMD2", "AMORTECEDOR TRASEIRO LD/LE")])
+        self.sql("INSERT INTO applications(product_id,make,model,application_text,year_from,year_to,axle,side,source_id) VALUES(?,?,?,?,?,?,?,?,1)",
+                 [(1, "FORD", "Courier", "TODAS", 1997, 2013, "dianteiro", "direito"), (2, "FORD", "KA", None, 1997, 2007, "traseiro", "ambos")])
+        f = tempfile.NamedTemporaryFile(suffix=".xlsx", delete=False); f.close()
+        pd.DataFrame({"cod": ["AMD1", "AMD2"], "oem": ["XS6/18045/AA", "XS6/18080/AA"], "veic": ["COURIER", "KA"], "ap": ["-", "-"], "anos": ["1997/2024", "2014/2021"]}).to_excel(f.name, index=False)
+        mp = {"cod": "perfect_code", "oem": "oem_code", "veic": "vehicle", "ap": "application", "anos": "year_range"}
+        for _ in range(2): loaders.run(f.name, None, mp, None, "ItensMotorcraft.xlsx [MOTORCRAFT]", True)
+        os.remove(f.name); ap = "SELECT product_id,make,model,year_from,year_to,axle,side FROM applications ORDER BY product_id,year_from"
+        quer = [(1, "FORD", "Courier", 1997, 2013, "dianteiro", "direito"), (2, "FORD", "KA", 1997, 2007, "traseiro", "ambos"), (2, "FORD", "KA", 2014, 2021, "traseiro", "ambos")]
+        c = self.db.conn()
+        try:
+            self.assertEqual([tuple(r) for r in c.execute(ap)], quer); self.assertEqual(c.execute("SELECT COUNT(*) FROM codes WHERE code_type='oem'").fetchone()[0], 2)
+            src = c.execute("SELECT id FROM sources WHERE name LIKE '%MOTORCRAFT%'").fetchone()[0]
+            c.execute("INSERT INTO applications(product_id,model,year_from,year_to,source_id) VALUES(1,'COURIER',1997,2024,?)", (src,)); c.commit()          # como estava antes do update 45
+        finally: c.close()
+        self.db.init_db(); c = self.db.conn()
+        try: self.assertEqual([tuple(r) for r in c.execute(ap)], quer)
+        finally: c.close()
+
 class SemProjeto(_TmpDB):
     def test_so_desenvolvimento_em_andamento(self):
         """Etapa 16 · D6: «Sem projeto» (Desenhos) conta só DESENVOLVIMENTO em andamento fora do catálogo: sem ITEM RECEBIDO (em nenhuma aplicação), sem cancelado, sem R-D."""

@@ -196,7 +196,7 @@ def migrate():
         c.execute("CREATE INDEX IF NOT EXISTS ix_rd_code ON rd_projects(code)")
         c.execute("CREATE INDEX IF NOT EXISTS ix_cert_code ON certificates(upper(trim(perfect_code_raw)))")          # update 8: situação Inmetro de cada item (inmetro.py)
         import bi03, concorrentes, fraga; bi03.ensure(c); concorrentes.ensure(c); fraga.ensure(c)          # etapa 17: cadastro Protheus, concorrentes do servidor e Fraga
-        import anos; anos.preencher(c)          # update 29: ano final nunca vazio (servidor > Fraga > ano corrente)
+        import aplicacoes; aplicacoes.arrumar(c)          # update 45: repetidas da Motorcraft; update 29: ano final nunca vazio (anos.py)
         # caixa «PP025M» × «PP025»: só o sufixo da marca (M Motorcraft, B BPROAUTO) difere → não é conflito (etapa 16 · D); fecha os abertos antes da regra
         for pid_, d in c.execute("SELECT id,description FROM pendencies WHERE kind='conflito' AND field='package_code' AND status='aberta'").fetchall():
             m = _re.match(r"Valor atual «(.*?)» × importado «(.*?)»", d or "")

@@ -6,7 +6,7 @@
    Modelo real (piloto): static/modelos3d/<montadora>-<modelo>-<ano de início da geração>.glb (ex.: honda-civic-2011.glb; tools/modelo3d.py baixa e reduz)
    troca a carroceria gerada só nessa geração; <montadora>-<modelo>.glb vale para todas. O autor (creditos.json) aparece no rodapé.
    Update 31: pílula «Pintura | Raio-X» no canto de baixo (Pintura é o padrão; o motor troca em m.modo).
-   Uso: const p = PSD3D.painel(el, { mini }); p.mostrar({ make, model, anos, axle, side, code }). */
+   Uso: const p = PSD3D.painel(el, { mini }); p.mostrar({ make, model, texto, anos, axle, side, code }). */
 (function () {
   "use strict";
   const SRC = (document.currentScript && document.currentScript.src) || "/static/js/posicao3d.js";
@@ -30,7 +30,7 @@
   const modelosProprios = () => proprios || (proprios = fetch("/api/modelos3d").then(r => r.ok ? r.json() : []).catch(() => []));
   const autores = () => creditos || (creditos = fetch(DIR + "creditos.json").then(r => r.ok ? r.json() : {}).catch(() => ({})));
 
-  /* a linha da tabela: montadora|modelo exatos; senão o modelo sem a última palavra (versão); sem montadora, o modelo único com esse nome */
+  /* a linha da tabela: montadora|modelo exatos; senão sem a última palavra (versão), uma a uma: com o texto da aplicação junto, «L200» + «TRITON» acha a L200 Triton; sem montadora, o modelo único com esse nome */
   function achar(D, make, model) {
     const mk = APELIDO[up(make)] || up(make), md = up(model).split(" ");
     for (let n = md.length; n > 0; n--) {
@@ -51,7 +51,7 @@
   /* o carro para o motor: metros, «tip» marca a medida típica; entre-eixos nunca maior que 72% do comprimento */
   function carro(a, D, glbs) {
     const anos = String(a.anos || "").match(/(\d{4})\D*(\d{4})?/), ini = anos ? +anos[1] : null, fim = anos ? +(anos[2] || new Date().getFullYear()) : null;
-    const r = achar(D, a.make, a.model), g = r ? geracao(r.g, ini, fim) : null, tipo = g ? g[3] : "sedan";
+    const r = achar(D, a.make, [a.model, a.texto].filter(Boolean).join(" ")), g = r ? geracao(r.g, ini, fim) : null, tipo = g ? g[3] : "sedan";
     if (tipo === "moto") return { moto: true };
     const t = TIPICO[tipo] || TIPICO.sedan, m = g ? g[4] : [null, null, null, null], tip = m.map(v => v == null);
     let [L, W, H, WB] = m.map((v, i) => v == null ? t[i] : v);
@@ -82,11 +82,12 @@
     const esc_ = e => { if (!el.isConnected) { document.removeEventListener("keydown", esc_); return; } if (e.key === "Escape" && el.classList.contains("cheio")) cheio(false); };
     document.addEventListener("keydown", esc_);
 
-    /* a = aplicação: { make, model, anos, axle: dianteiro|traseiro, side: direito|esquerdo|ambos, code } */
+    /* a = aplicação: { make, model, anos, axle: dianteiro|traseiro|cabine|direção, side: direito|esquerdo|ambos, code } */
     async function mostrar(a) {
       const n = ++pedido, [D, glbs, cr] = await Promise.all([tabela(), modelosProprios(), autores()]); if (n !== pedido) return;
       const c = carro(a, D, glbs), lado = a.side || null;
-      const texto = a.axle ? `${cap(a.axle)} · ${lado ? LADO[lado] || lado : "lado não informado"}` : "Eixo não informado";
+      const roda = a.axle === "dianteiro" || a.axle === "traseiro";          /* cabine e direção não ficam na roda: nenhum acende */
+      const texto = a.axle && !roda ? `Amortecedor de ${a.axle}` : a.axle ? `${cap(a.axle)} · ${lado ? LADO[lado] || lado : "lado não informado"}` : "Eixo não informado";
       $("[data-nome]").textContent = [cap(a.make), cap(a.model)].filter(Boolean).join(" ") || "Veículo";
       $("[data-ger]").textContent = c.moto ? "moto" : [c.ger, c.per, NOME[c.tipo]].filter(Boolean).join(" · ");
       const tips = c.tip || [];
@@ -110,7 +111,7 @@
         if (n !== pedido) return;
       }
       aviso.hidden = true;
-      m.mostrar(c, { axle: a.axle || null, side: lado || "ambos", code: a.code || "", texto });
+      m.mostrar(c, { axle: roda ? a.axle : null, side: lado || "ambos", code: a.code || "", texto });
     }
     return { mostrar };
   }

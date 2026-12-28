@@ -21,7 +21,7 @@
     return `<span><b class="text-ink">${nf(total)}</b> ${nome}${n ? `, ${n} filtro(s) ativo(s)` : ""}</span>${xlsx ? `<a class="${primario}" href="${xlsx}">⬇ Baixar Excel</a>` : ""}`; };
 
   // ================= Aplicações =================
-  const EIXO = { dianteiro: "Dianteiro", traseiro: "Traseiro" }, LADO = { direito: "Direito", esquerdo: "Esquerdo", ambos: "Ambos" };
+  const EIXO = { dianteiro: "Dianteiro", traseiro: "Traseiro", cabine: "Cabine", "direção": "Direção" }, LADO = { direito: "Direito", esquerdo: "Esquerdo", ambos: "Ambos" };
   function aplicacoes() {
     const F = TW.filtros("aplicacoes", ["q", "make", "model", "year", "axle", "side"]); let pg = 1, d = null, L = { makes: [], models: [], years: [] }, timer;
     root.innerHTML = `<div class="flex flex-col gap-5">
@@ -34,7 +34,7 @@
     const p3 = window.PSD3D ? PSD3D.painel($("#a3d")) : null;
     const escolher3d = i => { const a = d && d.rows[i]; if (!a || !p3) return;
       $("#at").querySelectorAll("tr[data-apl]").forEach(t => { const on = +t.dataset.apl === i; t.classList.toggle("psd-sel3d", on); t.setAttribute("aria-selected", String(on)); });
-      p3.mostrar({ make: a.make, model: a.model, anos: a.year_from ? `${a.year_from}–${a.year_to || ""}` : "", axle: a.axle, side: a.side, code: a.perfect_code }); };
+      p3.mostrar({ make: a.make, model: a.model, texto: a.application_text, anos: a.year_from ? `${a.year_from}–${a.year_to || ""}` : "", axle: a.axle, side: a.side, code: a.perfect_code }); };
     $("#at").addEventListener("click", e => { if (e.target.closest("a,button,input")) return; const tr = e.target.closest("tr[data-apl]"); if (tr) escolher3d(+tr.dataset.apl); });
     $("#at").addEventListener("keydown", e => { const tr = e.target.closest("tr[data-apl]"); if (tr && (e.key === "Enter" || e.key === " ") && e.target === tr) { e.preventDefault(); escolher3d(+tr.dataset.apl); } });
     const topo = () => {
@@ -44,7 +44,7 @@
       filtrosF();
     };
     /* barra (etapa 19 · Q6): Montadora, Modelo e Ano à vista; Eixo e Lado em «Mais filtros» e nos atalhos (Direito/Esquerdo incluem «ambos os lados») */
-    const AXL = { dianteiro: "Dianteiro", traseiro: "Traseiro", sem: "Eixo não informado" }, SDL = { direito: "Direito", esquerdo: "Esquerdo", sem: "Lado não informado" };
+    const AXL = { ...EIXO, sem: "Eixo não informado" }, SDL = { direito: "Direito", esquerdo: "Esquerdo", sem: "Lado não informado" };
     let maisAberto = false;
     const filtrosF = () => { const s = F.get(), st = d ? d.stats : {}, n = (g, v) => d ? st[g + ":" + v] : null, todos = [{ v: "", l: "Todos" }];
       TW.pintarBarra($("#abar"), {

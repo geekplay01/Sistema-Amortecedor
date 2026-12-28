@@ -87,8 +87,8 @@
     if (nAp && window.PSD3D) {
       const desc = String(t.description || "").toUpperCase(), eixoD = /DIANT/.test(desc) ? "dianteiro" : /TRAS/.test(desc) ? "traseiro" : null, ladoD = /\bLD\b/.test(desc) ? "direito" : /\bLE\b/.test(desc) ? "esquerdo" : "ambos";
       const per = a => a.year_from ? `${a.year_from}–${a.year_to || ""}` : "";
-      const apls = [...ap.catalogo.map(a => ({ make: a.make, model: a.model, anos: per(a), axle: a.axle, side: a.side, code: t.code })),
-                    ...ap.desenvolvimento.map(a => ({ make: a.make, model: a.vehicle, anos: per(a), axle: eixoD, side: ladoD, code: t.code }))];
+      const apls = [...ap.catalogo.map(a => ({ make: a.make, model: a.model, texto: a.application_text, anos: per(a), axle: a.axle, side: a.side, code: t.code })),
+                    ...ap.desenvolvimento.map(a => ({ make: a.make, model: a.vehicle, texto: a.application_text, anos: per(a), axle: eixoD, side: ladoD, code: t.code }))];
       const p3 = PSD3D.painel($("#i-3d"), { mini: true }), trs = [...$("#i-apl").querySelectorAll("tbody tr")].slice(0, apls.length);
       const escolher = i => { trs.forEach((tr, k) => { tr.classList.toggle("psd-sel3d", k === i); tr.setAttribute("aria-selected", String(k === i)); }); p3.mostrar(apls[i]); };
       trs.forEach((tr, i) => { tr.dataset.apl = i; tr.tabIndex = 0; tr.addEventListener("click", () => escolher(i)); tr.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); escolher(i); } }); });

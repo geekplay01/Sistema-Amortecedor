@@ -361,6 +361,8 @@ def lista():
         ("aplicacoes", "Aplicações veiculares", ["Veículos em que cada amortecedor do catálogo é aplicado (um produto pode ter várias aplicações). Clique no código para abrir a ficha.",
             "<b>Ano final</b>: quando o servidor não traz (ou traz um ano antes do inicial), vale o ano pesquisado na internet e aprovado por você (clique no ano para abrir a fonte); sem ele, vem da Fraga pelo mesmo veículo (marca + veículo, início ±2 anos): fora de linha = fim da Fraga; ainda em linha = ano corrente («em produção»); "
             "sem casamento = ano corrente. O ano derivado aparece sublinhado; passar o mouse diz a origem. O do servidor sempre prevalece.",
+            "<b>Eixo</b>: amortecedor de cabine e de direção não fica em eixo; aparece como «Cabine» ou «Direção», pela descrição do item. "
+            "Aplicação da planilha Motorcraft que o servidor já traz não se repete aqui.",
             "<b>Posição no veículo</b>: clique numa linha para ver, em 3D, onde fica o amortecedor (eixo × lado) no carro da aplicação, desenhado com as medidas reais "
             "do modelo e da geração que cobre os anos da linha (comprimento, largura, altura, entre-eixos; a fonte aparece no rodapé). Medida que a pesquisa não achou usa a típica "
             "da carroceria e aparece com «≈»; modelo sem medida vira um sedã típico; moto não desenha carro. Laranja = este item; cinza = as outras posições. Arraste para girar, "

@@ -3,7 +3,7 @@ Seções: topo (selos e dados), aplicações e lados, concorrentes e OEM, vendas
 linha do tempo de DES/R-D e amostras, garantia, desenhos/projeto, Inmetro, FOB, Brands e pendências/anomalias. Cada seção vem pronta para a tela (vazia = sem registro).
 Não inventa nada: o que não está nas bases fica vazio. Posição no catálogo e IDs não vão para a tela (decisão Q16)."""
 import re, datetime, json
-from queries import q, q1
+from queries import q, q1, AXLE
 
 def _k(c): return re.sub(r"[^A-Z0-9]", "", re.sub(r"^\s*MP-", "", str(c or "").upper()))
 
@@ -64,7 +64,7 @@ def previa(pid):
     if not p: return None
     code = p["perfect_code"]
     d = q1("SELECT lmin_mm, lmax_mm, rod_diameter_mm FROM dimensions WHERE product_id=?", (pid,)) or {}
-    apl = q("SELECT make, model, year_from, year_to, year_note, axle FROM applications WHERE product_id=? ORDER BY make, model, year_from", (pid,))
+    apl = q(f"SELECT a.make, a.model, a.year_from, a.year_to, a.year_note, {AXLE} axle FROM applications a JOIN products p ON p.id=a.product_id WHERE a.product_id=? ORDER BY a.make, a.model, a.year_from", (pid,))
     try: cob = ((_estoque(code)["row"]) or {}).get("cobertura")
     except Exception: cob = None
     try: ipi = bi03.ipi(code)

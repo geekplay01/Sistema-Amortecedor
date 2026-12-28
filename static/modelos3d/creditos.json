@@ -13,6 +13,13 @@
   "licenca": "CC Attribution",
   "url": "https://sketchfab.com/3d-models/none-070e6a27527a433baae83f55a40df536"
  },
+ "audi-a4-1994": {
+  "nome": "1996 Audi A4 Sedan",
+  "autor": "ImperialBlue3D",
+  "autor_url": "https://sketchfab.com/ImperialBlue3D",
+  "licenca": "CC Attribution",
+  "url": "https://sketchfab.com/3d-models/none-72e1f85d3fc74a85b2c9cd2069b6eb20"
+ },
  "audi-q3-2013": {
   "nome": "2014 Audi Q3",
   "autor": "tonielpro520",
@@ -34,12 +41,33 @@
   "licenca": "CC Attribution",
   "url": "https://sketchfab.com/3d-models/none-ddd69ee58ab34a8fbbbfafc9ba6d6358"
  },
+ "bmw-x-1-2010": {
+  "nome": "BMW X1 2013",
+  "autor": "Merc_TV",
+  "autor_url": "https://sketchfab.com/szymonpasterczyk",
+  "licenca": "CC Attribution",
+  "url": "https://sketchfab.com/3d-models/none-302b32456b054dbdb5b72a08aca2bb80"
+ },
  "bmw-x-3-2018": {
   "nome": "2020 BMW X3",
   "autor": "tonielpro520",
   "autor_url": "https://sketchfab.com/tonielpro520",
   "licenca": "CC Attribution",
   "url": "https://sketchfab.com/3d-models/none-5142078aebec406688e19401985050ec"
+ },
+ "bmw-x1-2009": {
+  "nome": "BMW X1 2013",
+  "autor": "Merc_TV",
+  "autor_url": "https://sketchfab.com/szymonpasterczyk",
+  "licenca": "CC Attribution",
+  "url": "https://sketchfab.com/3d-models/none-302b32456b054dbdb5b72a08aca2bb80"
+ },
+ "bmw-x1-2015": {
+  "nome": "BMW X1",
+  "autor": "Sloftm_Carz",
+  "autor_url": "https://sketchfab.com/SLBofficial",
+  "licenca": "CC Attribution",
+  "url": "https://sketchfab.com/3d-models/none-4fe53c88cd9442b4ac0496b6926b0fe2"
  },
  "bmw-x2-2017": {
   "nome": "2020 BMW X2",
@@ -69,7 +97,14 @@
   "licenca": "CC Attribution",
   "url": "https://sketchfab.com/3d-models/none-96ec5c34852f4c3090a755d4445f5e98"
  },
- "chery-celer-2015": {
+ "byd-song-plus-2024": {
+  "nome": "2023 BYD Song Plus",
+  "autor": "Nazh Design ✔",
+  "autor_url": "https://sketchfab.com/NazhDesign",
+  "licenca": "CC Attribution",
+  "url": "https://sketchfab.com/3d-models/none-46546075cf4a40d4b75f010685168b9f"
+ },
+ "chery-celer-2013": {
   "nome": "CHERY CELER 2015",
   "autor": "GARAGISTA",
   "autor_url": "https://sketchfab.com/-garagista1753d1",
@@ -90,12 +125,26 @@
   "licenca": "CC Attribution",
   "url": "https://sketchfab.com/3d-models/none-26c7bbbf9d7d4ceaaeb2bf0254b26b65"
  },
+ "chery-tiggo-7-2019": {
+  "nome": "CHERY TIGGO 7 2016",
+  "autor": "GARAGISTA",
+  "autor_url": "https://sketchfab.com/-garagista1753d1",
+  "licenca": "CC Attribution",
+  "url": "https://sketchfab.com/3d-models/none-a5df5f7ca8f24017a2e7dea56b6347f5"
+ },
  "chery-tiggo-7-2023": {
   "nome": "CHERY TIGGO 7 PRO 2022",
   "autor": "GARAGISTA",
   "autor_url": "https://sketchfab.com/-garagista1753d1",
   "licenca": "CC Attribution",
   "url": "https://sketchfab.com/3d-models/none-128458f37a254a32aa65e98dfad56946"
+ },
+ "chery-tiggo-8-2020": {
+  "nome": "2023 Chery Tiggo 8 Pro",
+  "autor": "Nazh Design ✔",
+  "autor_url": "https://sketchfab.com/NazhDesign",
+  "licenca": "CC Attribution",
+  "url": "https://sketchfab.com/3d-models/none-b8d34fba89ca45918e851eaab3b5b679"
  },
  "chevrolet-camaro-2010": {
   "nome": "Chevrolet camaro 2010",
@@ -272,12 +321,26 @@
   "licenca": "CC Attribution",
   "url": "https://sketchfab.com/3d-models/none-8a651ad182414bb0a8b6c6d8d5bd7c01"
  },
+ "fiat-duna-1993": {
+  "nome": "Fiat Duna (low-poly)",
+  "autor": "Randonavt",
+  "autor_url": "https://sketchfab.com/Randonavt",
+  "licenca": "CC Attribution",
+  "url": "https://sketchfab.com/3d-models/none-3fb82ac478d3438e825017e21aede98a"
+ },
  "fiat-fastback-2022": {
   "nome": "Fiat Fastback 2023",
   "autor": "GARAGISTA",
   "autor_url": "https://sketchfab.com/-garagista1753d1",
   "licenca": "CC Attribution",
   "url": "https://sketchfab.com/3d-models/none-2130bda4ac5f400fac2bb55fdb96aaea"
+ },
+ "fiat-idea-2005": {
+  "nome": "Fiat idea 2005",
+  "autor": "Merc_TV",
+  "autor_url": "https://sketchfab.com/szymonpasterczyk",
+  "licenca": "CC Attribution",
+  "url": "https://sketchfab.com/3d-models/none-f93281a96ac44583822d011a31bf8884"
  },
  "fiat-linea-2008": {
   "nome": "GREEN 2008 FİAT LINEA 1.3 E4 MJET DYNAMIC PLUS",
@@ -292,6 +355,13 @@
   "autor_url": "https://sketchfab.com/Fall0X",
   "licenca": "CC Attribution",
   "url": "https://sketchfab.com/3d-models/none-8a3e71d4b4234110b59b09ef663e9448"
+ },
+ "fiat-premio-1989": {
+  "nome": "Fiat Duna (low-poly)",
+  "autor": "Randonavt",
+  "autor_url": "https://sketchfab.com/Randonavt",
+  "licenca": "CC Attribution",
+  "url": "https://sketchfab.com/3d-models/none-3fb82ac478d3438e825017e21aede98a"
  },
  "fiat-punto-2008": {
   "nome": "2011 Fiat Punto",
@@ -335,12 +405,33 @@
   "licenca": "CC Attribution",
   "url": "https://sketchfab.com/3d-models/none-31038a28cb8b4c769d7a65817a0912a0"
  },
+ "ford-escort-1983": {
+  "nome": "1986 Ford Escort XR3",
+  "autor": "tonielpro520",
+  "autor_url": "https://sketchfab.com/tonielpro520",
+  "licenca": "CC Attribution",
+  "url": "https://sketchfab.com/3d-models/none-42f1f13967dd46d0a9df8c0f6620754d"
+ },
  "ford-fiesta-2002": {
   "nome": "Ford Fiesta MK5 2002-2014",
   "autor": "Merc_TV",
   "autor_url": "https://sketchfab.com/szymonpasterczyk",
   "licenca": "CC Attribution",
   "url": "https://sketchfab.com/3d-models/none-a77a1fd3e00c4854962662b401b12101"
+ },
+ "ford-fiesta-2011": {
+  "nome": "fiesta 2012",
+  "autor": "HelpfulIron6015",
+  "autor_url": "https://sketchfab.com/pablosky_2026",
+  "licenca": "CC Attribution",
+  "url": "https://sketchfab.com/3d-models/none-647e22e8ec944e88baa6ad0666ad6734"
+ },
+ "ford-focus-1999": {
+  "nome": "Ford Focus Sedan",
+  "autor": "Luquita",
+  "autor_url": "https://sketchfab.com/speedmodel",
+  "licenca": "CC Attribution",
+  "url": "https://sketchfab.com/3d-models/none-ed2e9355b8a64e6a8700973df1a5b8f0"
  },
  "ford-fusion-2010": {
   "nome": "Ford Fusion Sport",
@@ -391,6 +482,13 @@
   "licenca": "CC Attribution",
   "url": "https://sketchfab.com/3d-models/none-e371c22f36454caca4eb076574c08f1e"
  },
+ "gwm-haval-h6-2023": {
+  "nome": "HAVAL H6 HEV 2024",
+  "autor": "GARAGISTA",
+  "autor_url": "https://sketchfab.com/-garagista1753d1",
+  "licenca": "CC Attribution",
+  "url": "https://sketchfab.com/3d-models/none-5f4841ba0ea344b0b78f1938c6f3dd37"
+ },
  "gwm-ora-03-2023": {
   "nome": "GWM Ora Good Cat 03 ES11",
   "autor": "Nieve5677",
@@ -412,6 +510,20 @@
   "licenca": "CC Attribution",
   "url": "https://sketchfab.com/3d-models/none-2f95cc95755247e78f3e58d58fd7bab2"
  },
+ "honda-city-2021": {
+  "nome": "Honda City RS",
+  "autor": "3DHA",
+  "autor_url": "https://sketchfab.com/howtodrwcars",
+  "licenca": "CC Attribution",
+  "url": "https://sketchfab.com/3d-models/none-1d5a7dc0b3674e779bf88afdd2f4fd46"
+ },
+ "honda-civic-1991": {
+  "nome": "1991 Honda Civic EG6",
+  "autor": "rifdanzz",
+  "autor_url": "https://sketchfab.com/rifdanzz",
+  "licenca": "CC Attribution",
+  "url": "https://sketchfab.com/3d-models/none-f81da34570b145deb463fa091604d251"
+ },
  "honda-civic-2000": {
   "nome": "2000 Honda Civic Si PSA Design",
   "autor": "Cobalt Design",
@@ -432,6 +544,13 @@
   "autor_url": "https://sketchfab.com/palma123.jaat",
   "licenca": "CC Attribution",
   "url": "https://sketchfab.com/3d-models/none-0dc6454d74a241e5a08fac82ce2826b2"
+ },
+ "honda-cr-v-2007": {
+  "nome": "Honda CRV",
+  "autor": "Nieve5677",
+  "autor_url": "https://sketchfab.com/niev",
+  "licenca": "CC Attribution",
+  "url": "https://sketchfab.com/3d-models/none-2f842f04909d4ef29287dfebdf3a6b64"
  },
  "honda-fit-2003": {
   "nome": "2006 Honda Fit  GD3",
@@ -573,7 +692,7 @@
   "licenca": "CC Attribution",
   "url": "https://sketchfab.com/3d-models/none-5291c15c2177413fb72b92843fa97edb"
  },
- "hyundai-veloster-2012": {
+ "hyundai-veloster-2011": {
   "nome": "2013 Hyundai Veloster Turbo",
   "autor": "tonielpro520",
   "autor_url": "https://sketchfab.com/tonielpro520",
@@ -615,7 +734,7 @@
   "licenca": "CC Attribution",
   "url": "https://sketchfab.com/3d-models/none-6bafa70ee29243ab8205cb54b109a9fe"
  },
- "jeep-grand-cherokee-2013": {
+ "jeep-grand-cherokee-2011": {
   "nome": "2013 Jeep Grand Cherokee SRT8",
   "autor": "DisneyCars",
   "autor_url": "https://sketchfab.com/supercarmodels",
@@ -699,6 +818,13 @@
   "licenca": "CC Attribution",
   "url": "https://sketchfab.com/3d-models/none-f8d011169e5140598e52a40d734c0421"
  },
+ "mercedes-benz-a-class-2013": {
+  "nome": "2013 Mercedes-Benz A45 AMG",
+  "autor": "twr422",
+  "autor_url": "https://sketchfab.com/twr422",
+  "licenca": "CC Attribution",
+  "url": "https://sketchfab.com/3d-models/none-5fd0303b8989490696a166fdbfaaeeb3"
+ },
  "mercedes-benz-c-class-2015": {
   "nome": "Mercedes-Benz C180",
   "autor": "Nieve5677",
@@ -712,6 +838,13 @@
   "autor_url": "https://sketchfab.com/tonielpro520",
   "licenca": "CC Attribution",
   "url": "https://sketchfab.com/3d-models/none-c714a68eeb764048abe5487af83670ce"
+ },
+ "mercedes-benz-gla-class-2013": {
+  "nome": "2016 Mercedes-Benz GLA 200",
+  "autor": "tonielpro520",
+  "autor_url": "https://sketchfab.com/tonielpro520",
+  "licenca": "CC Attribution",
+  "url": "https://sketchfab.com/3d-models/none-5674a3983cb3493c899dab9d919f80ce"
  },
  "mercedes-benz-gla-class-2020": {
   "nome": "GLA 45 AMG Mercedes",
@@ -804,6 +937,13 @@
   "licenca": "CC Attribution",
   "url": "https://sketchfab.com/3d-models/none-c21994c767b34212b5ad8bcb80bb7ffb"
  },
+ "nissan-frontier-2002": {
+  "nome": "nissan navara",
+  "autor": "zairiq-123",
+  "autor_url": "https://sketchfab.com/zairiq-123",
+  "licenca": "CC Attribution",
+  "url": "https://sketchfab.com/3d-models/none-5577c67be9f3471c9213df3968fb4232"
+ },
  "nissan-frontier-2016": {
   "nome": "Nissan Navara 2017",
   "autor": "David_Holiday",
@@ -824,6 +964,20 @@
   "autor_url": "https://sketchfab.com/niev",
   "licenca": "CC Attribution",
   "url": "https://sketchfab.com/3d-models/none-90a9b599d93d42cea96bddace470b392"
+ },
+ "nissan-sentra-2013": {
+  "nome": "Nissan Sentra B17",
+  "autor": "Davidson",
+  "autor_url": "https://sketchfab.com/Davidson741",
+  "licenca": "CC Attribution",
+  "url": "https://sketchfab.com/3d-models/none-4e261bd2d93a438ebdabf8cc6b41cf58"
+ },
+ "nissan-sentra-2023": {
+  "nome": "Nissan SENTRA 2021 223",
+  "autor": "davidmarton1987",
+  "autor_url": "https://sketchfab.com/davidmarton1987",
+  "licenca": "CC Attribution",
+  "url": "https://sketchfab.com/3d-models/none-b530ffdcf2144d1e824c12a43e90893f"
  },
  "nissan-tiida-2007": {
   "nome": "[FREE] Nissan Versa 1.8 SL 2010",
@@ -937,6 +1091,27 @@
   "licenca": "CC Attribution",
   "url": "https://sketchfab.com/3d-models/none-cb027bec432a48e5af8cd7d629a951fb"
  },
+ "renault-logan-2007": {
+  "nome": "Renault Logan 2004",
+  "autor": "Denis Petrushin",
+  "autor_url": "https://sketchfab.com/goooddenis",
+  "licenca": "CC Attribution",
+  "url": "https://sketchfab.com/3d-models/none-e4f9463f6e004b90bb977d12f6375b9c"
+ },
+ "renault-master-2013": {
+  "nome": "Renault Master",
+  "autor": "Nieve5677",
+  "autor_url": "https://sketchfab.com/niev",
+  "licenca": "CC Attribution",
+  "url": "https://sketchfab.com/3d-models/none-789022e0ad2b4a3e8ed75a6f3260d3a1"
+ },
+ "renault-sandero-2007": {
+  "nome": "2000 Dacia Sandero",
+  "autor": "tonielpro520",
+  "autor_url": "https://sketchfab.com/tonielpro520",
+  "licenca": "CC Attribution",
+  "url": "https://sketchfab.com/3d-models/none-313c05fa917f451eae848dd361404a85"
+ },
  "renault-scenic-1998": {
   "nome": "Renault Megane Scenic 1998",
   "autor": "Merc_TV",
@@ -979,6 +1154,13 @@
   "licenca": "CC Attribution",
   "url": "https://sketchfab.com/3d-models/none-3cf0bc6c19d14080a2cfdb80bc3efc57"
  },
+ "toyota-corolla-2002": {
+  "nome": "Toyota Corolla Egypt 2004",
+  "autor": "Abdelrahman Elbaqsawi 🇵🇸🇪🇬",
+  "autor_url": "https://sketchfab.com/abdelrahmanbesso82",
+  "licenca": "CC Attribution",
+  "url": "https://sketchfab.com/3d-models/none-ae4f35a8d7c445d190897d3d6f798838"
+ },
  "toyota-corolla-2019": {
   "nome": "Toyota Corolla 2020",
   "autor": "ItsDiyor",
@@ -993,6 +1175,13 @@
   "licenca": "CC Attribution",
   "url": "https://sketchfab.com/3d-models/none-cc503d26ea694dce85e7d0f1491b0e30"
  },
+ "toyota-etios-2012": {
+  "nome": "TOYOTA ETIOS HATCH 2020",
+  "autor": "GARAGISTA",
+  "autor_url": "https://sketchfab.com/-garagista1753d1",
+  "licenca": "CC Attribution",
+  "url": "https://sketchfab.com/3d-models/none-b1ccdcad8db44a578bf44f7c5b2f9a1b"
+ },
  "toyota-hilux-2005": {
   "nome": "Toyota Hilux 2007",
   "autor": "David_Holiday",
@@ -1006,6 +1195,13 @@
   "autor_url": "https://sketchfab.com/David_Holiday",
   "licenca": "CC Attribution",
   "url": "https://sketchfab.com/3d-models/none-ab6964baf1154eaebc97133c58c9119d"
+ },
+ "toyota-hilux-sw4-2005": {
+  "nome": "Toyota Fortuner 2014",
+  "autor": "David_Holiday",
+  "autor_url": "https://sketchfab.com/David_Holiday",
+  "licenca": "CC Attribution",
+  "url": "https://sketchfab.com/3d-models/none-7a4c1cc884a84512a876ac14c1703cfa"
  },
  "toyota-hilux-sw4-2016": {
   "nome": "Toyota Fortuner 2016",
@@ -1042,6 +1238,13 @@
   "licenca": "CC Attribution",
   "url": "https://sketchfab.com/3d-models/none-04607746711b432abaac8b742b18804c"
  },
+ "toyota-rav4-2019": {
+  "nome": "2021 Toyota RAV4 Hybrid",
+  "autor": "tonielpro520",
+  "autor_url": "https://sketchfab.com/tonielpro520",
+  "licenca": "CC Attribution",
+  "url": "https://sketchfab.com/3d-models/none-de74fe4e98004c92b1103947597d1b53"
+ },
  "toyota-yaris-2018": {
   "nome": "Toyota Yaris Hatchback",
   "autor": "Nieve5677",
@@ -1077,6 +1280,13 @@
   "licenca": "CC Attribution",
   "url": "https://sketchfab.com/3d-models/none-ad6a2f85f9ef4da0a3ac3a022177b3fe"
  },
+ "volkswagen-gol-2008": {
+  "nome": "VW+GOL+G5",
+  "autor": "GARAGISTA",
+  "autor_url": "https://sketchfab.com/-garagista1753d1",
+  "licenca": "CC Attribution",
+  "url": "https://sketchfab.com/3d-models/none-aeb6f3a944184ec78cc0dc1e1bb69107"
+ },
  "volkswagen-golf-2014": {
   "nome": "Volkswagen Golf GTI 2021",
   "autor": "ItsDiyor",
@@ -1090,6 +1300,13 @@
   "autor_url": "https://sketchfab.com/niev",
   "licenca": "CC Attribution",
   "url": "https://sketchfab.com/3d-models/none-cb281004d30e470996f098e64dad8c09"
+ },
+ "volkswagen-kombi-1957": {
+  "nome": "VW T1",
+  "autor": "joop.hermans",
+  "autor_url": "https://sketchfab.com/joop.hermans",
+  "licenca": "CC Attribution",
+  "url": "https://sketchfab.com/3d-models/none-ca63758a97804d81bdcb5e15cb369b77"
  },
  "volkswagen-tiguan-2016": {
   "nome": "Volkswagen Tiguan 2020",
@@ -1118,6 +1335,13 @@
   "autor_url": "https://sketchfab.com/tonielpro520",
   "licenca": "CC Attribution",
   "url": "https://sketchfab.com/3d-models/none-299852c2ebde4209a4007dbf2e2165e3"
+ },
+ "volvo-xc60-2008": {
+  "nome": "Volvo XC60 2014",
+  "autor": "Nieve5677",
+  "autor_url": "https://sketchfab.com/niev",
+  "licenca": "CC Attribution",
+  "url": "https://sketchfab.com/3d-models/none-27c072bfdad8413dbe81201867ae88e1"
  },
  "volvo-xc60-2017": {
   "nome": "Volvo XC60",

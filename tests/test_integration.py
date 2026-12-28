@@ -696,14 +696,20 @@ class Fluxo(unittest.TestCase):
         con = sqlite3.connect(DB)
         try:
             pid = con.execute("SELECT id FROM products ORDER BY id LIMIT 1").fetchone()[0]
-            con.execute("INSERT INTO applications(product_id,make,model,year_from,year_to,axle,side) VALUES(?,?,?,?,?,?,?)", (pid, "T23", "SEM EIXO", 2020, 2021, None, None)); con.commit()
+            con.execute("INSERT INTO applications(product_id,make,model,year_from,year_to,axle,side) VALUES(?,?,?,?,?,?,?)", (pid, "T23", "SEM EIXO", 2020, 2021, None, None))
+            for cod, desc in (("T45CAB", "AMORTECEDOR CABINE"), ("T45DIR", "AMORTECEDOR DE DIREÇÃO")):          # update 45: não são de roda; o eixo sai da descrição
+                p = con.execute("INSERT INTO products(perfect_code,description) VALUES(?,?)", (cod, desc)).lastrowid
+                con.execute("INSERT INTO applications(product_id,make,model,year_from,year_to) VALUES(?,?,?,?,?)", (p, "T45", "X", 2020, 2021))
+            con.commit()
         finally: con.close()
         for flt in ("", "make=T23", "q=strada"):
             d = C.get(f"/api/applications?{flt}").json; s = d["stats"]
             for k, n in s.items():
                 g, v = k.split(":"); self.assertEqual(C.get(f"/api/applications?{flt}&{g}={v}").json["total"], n, f"{flt} {k}")
         d = C.get("/api/applications").json; self.assertGreater(d["stats"]["axle:dianteiro"], 0); self.assertGreaterEqual(d["stats"]["axle:sem"], 1)
-        self.assertEqual(d["stats"]["axle:dianteiro"] + d["stats"]["axle:traseiro"] + d["stats"]["axle:sem"], d["total"])
+        self.assertEqual(sum(n for k, n in d["stats"].items() if k.startswith("axle:")), d["total"])
+        self.assertEqual({r["perfect_code"]: r["axle"] for r in C.get("/api/applications?make=T45").json["rows"]}, {"T45CAB": "cabine", "T45DIR": "direção"})
+        self.assertEqual([r["perfect_code"] for r in C.get("/api/products?q=T45&axle=cabine").json["rows"]], ["T45CAB"])
         self.assertEqual(d["kpis"]["makes"] >= 1 and d["kpis"]["products"] <= d["total"], True)
         r = C.get("/api/export/aplicacoes.xlsx?axle=sem"); self.assertEqual(xl.n(load_workbook(io.BytesIO(r.data)).worksheets[0]), d["stats"]["axle:sem"])
         if not C.get("/api/equivalences").json["total"]: C.post("/api/equivalences/generate")

@@ -88,6 +88,8 @@ def _materiais(g):
         sg = (m.extensions or {}).get("KHR_materials_pbrSpecularGlossiness")
         if sg:
             cor, tx, metal, rug = sg.get("diffuseFactor") or [1, 1, 1, 1], sg.get("diffuseTexture"), 0.0, 1 - float(sg.get("glossinessFactor", 1))
+            if not tx and max(cor[:3]) < .02 and sg.get("specularGlossinessTexture"):          # pintura metálica: a cor está na textura especular
+                tx, metal = sg["specularGlossinessTexture"], 1.0; cor = [*(sg.get("specularFactor") or [1, 1, 1]), cor[3]]
             tx = (tx["index"], tx.get("texCoord", 0)) if tx else None
         else:
             pb = m.pbrMetallicRoughness
@@ -230,7 +232,8 @@ def _limpar(P, F):
     nv = np.bincount(inv, minlength=k); ext = mx - mn; nf = np.bincount(inv[F[:, 0]], minlength=k)
     ok = ~((ext[:, 1] < L * .02) & (np.maximum(ext[:, 0], ext[:, 2]) > L * .5))          # piso, sombra
     ok &= ~((nf <= 8) & (ext.max(1) > L * .25))          # meia dúzia de triângulos enormes (fundo, sombra)
-    ok &= ~(((mn < lo - L * .08) | (mx > hi + L * .08)).any(1) & (nv < len(P) * .01))          # peça pequena que sai muito da caixa do carro
+    ok &= ~(((mn < lo - L * .08) | (mx > hi + L * .08)).any(1) & (nv < len(P) * .01) & (ext.max(1) < L * .25))          # peça pequena que sai muito da caixa do carro (porta com poucos vértices não é pequena: Gol)
+    ok &= ~((np.maximum(ext[:, 0], ext[:, 2]) < L * .005) & (ext[:, 1] > L * .12))          # haste fina em pé (mastro no capô da Toro)
     for eixo in (2, 0, 1, 2, 0):
         ids = np.flatnonzero(ok); ids = ids[np.argsort(mn[ids, eixo])]
         blocos, fim = [[ids[0]]], mx[ids[0], eixo]
@@ -260,6 +263,9 @@ def _limpar(P, F):
 
 def reduzir_um(entrada, saida, girar=0, eixo="y", agg=7):
     P, UV, F, M, mats, g, blob = _malha_cor(entrada)
+    usados = [mats[k] for k in np.unique(M) if k >= 0]
+    if usados and all(m["img"] is None and min(m["cor"][:3]) > .8 for m in usados):          # arquivo sem pintura (tudo branco): prata, senão some no tema claro
+        for m in usados: m.update(cor=[.42, .44, .48, 1.0], metal=.35, alpha="OPAQUE")
     if eixo == "z": P = P[:, [0, 2, 1]] * [1, 1, -1]          # modelo exportado com Z para cima
     tam = np.ptp(P, axis=0).max()
     chave = np.c_[np.round(P / (tam * 1e-5)), np.round(UV * 1e4)].astype(np.int64)          # solda: mesma posição e mesma coordenada de textura

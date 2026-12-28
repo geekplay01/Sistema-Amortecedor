@@ -13,15 +13,17 @@ def run(sql, a=()):
     try: cur = c.execute(sql, a); c.commit(); return cur.lastrowid
     finally: c.close()
 
-APP_TXT = "coalesce(a.make,'')||' '||coalesce(a.model,'')||' '||coalesce(a.version,'')||' '||coalesce(a.application_text,'')||' '||coalesce(a.axle,'')||' '||coalesce(a.side,'')"
+# eixo da aplicação; amortecedor de cabine e de direção não são de roda: sem eixo gravado, valem pela descrição do produto (update 45 · Q2). Precisa do `p`
+AXLE = "coalesce(nullif(a.axle,''),CASE WHEN upper(p.description) LIKE '%CABINE%' THEN 'cabine' WHEN upper(p.description) LIKE '%DE DIRE__O%' THEN 'direção' END)"
+APP_TXT = "coalesce(a.make,'')||' '||coalesce(a.model,'')||' '||coalesce(a.version,'')||' '||coalesce(a.application_text,'')||' '||coalesce(" + AXLE + ",'')||' '||coalesce(a.side,'')"
 def _app_conds(f, p, skip=()):
     """Filtros de aplicação. axle/side='sem' = não informado; lado direito/esquerdo inclui as aplicações de ambos os lados."""
     w = []
     if f.get("make"): w.append("upper(trim(a.make))=upper(trim(:make))"); p["make"] = f["make"]
     if f.get("model"): w.append("upper(trim(a.model))=upper(trim(:model))"); p["model"] = f["model"]
     if re.fullmatch(r"\d{4}", f.get("year") or ""): w.append("a.year_from<=:year AND coalesce(a.year_to,9999)>=:year"); p["year"] = int(f["year"])
-    if f.get("axle") == "sem" and "axle" not in skip: w.append("coalesce(a.axle,'')=''")
-    elif f.get("axle") and "axle" not in skip: w.append("a.axle=:axle"); p["axle"] = f["axle"]
+    if f.get("axle") == "sem" and "axle" not in skip: w.append(AXLE + " IS NULL")
+    elif f.get("axle") and "axle" not in skip: w.append(AXLE + "=:axle"); p["axle"] = f["axle"]
     if f.get("side") == "sem" and "side" not in skip: w.append("coalesce(a.side,'')=''")
     elif f.get("side") and "side" not in skip: w.append("(a.side=:side OR a.side='ambos')"); p["side"] = f["side"]
     return w
@@ -144,7 +146,8 @@ def ficha(pid):
     p["dimensions"] = q1("SELECT d.*,s.name source FROM dimensions d LEFT JOIN sources s ON s.id=d.source_id WHERE d.product_id=?", (pid,))
     p["codes"] = P("SELECT k.code,k.code_type,k.brand,s.name source,(s.name LIKE 'CrossCatalogo%') is_cross FROM codes k LEFT JOIN sources s ON s.id=k.source_id WHERE k.product_id=? ORDER BY k.code_type,k.code")
     p["cross"] = cross_for(pid)
-    p["applications"] = P("SELECT a.*,s.name source FROM applications a LEFT JOIN sources s ON s.id=a.source_id WHERE a.product_id=? ORDER BY a.make,a.model,a.year_from")
+    p["applications"] = P(f"SELECT a.*,s.name source,{AXLE} eixo FROM applications a JOIN products p ON p.id=a.product_id LEFT JOIN sources s ON s.id=a.source_id WHERE a.product_id=? ORDER BY a.make,a.model,a.year_from")
+    for a in p["applications"]: a["axle"] = a.pop("eixo")
     p["pair"] = P("""SELECT p2.id,p2.perfect_code,'esquerdo' lado FROM side_pairs sp JOIN products p2 ON p2.id=sp.left_product_id WHERE sp.right_product_id=?
                      UNION ALL SELECT p2.id,p2.perfect_code,'direito' FROM side_pairs sp JOIN products p2 ON p2.id=sp.right_product_id WHERE sp.left_product_id=?""", 2)
     p["fob_detail"] = fob_row(p["perfect_code"])
@@ -170,12 +173,12 @@ def applications(f):
     b, p = base(); size = 10**9 if f.get("all") else 100; off = 0 if f.get("all") else (max(int(f.get("page") or 1), 1) - 1) * size
     k = q1(f"SELECT COUNT(*) n,COUNT(DISTINCT p.id) products,COUNT(DISTINCT upper(trim(a.make))) makes,COUNT(DISTINCT upper(trim(a.make))||'|'||upper(trim(a.model))) models {b}", p)
     st = {}                                      # atalhos: cada número ignora o próprio filtro (eixo ou lado) e respeita os demais = total da lista ao clicar
-    bx, px = base(("axle",)); st.update({("axle", r["v"]): r["n"] for r in q(f"SELECT coalesce(nullif(a.axle,''),'sem') v,COUNT(*) n {bx} GROUP BY 1", px)})
+    bx, px = base(("axle",)); st.update({("axle", r["v"]): r["n"] for r in q(f"SELECT coalesce({AXLE},'sem') v,COUNT(*) n {bx} GROUP BY 1", px)})
     bs, ps = base(("side",)); sd = {r["v"]: r["n"] for r in q(f"SELECT coalesce(nullif(a.side,''),'sem') v,COUNT(*) n {bs} GROUP BY 1", ps)}
     st.update({("side", "direito"): sd.get("direito", 0) + sd.get("ambos", 0), ("side", "esquerdo"): sd.get("esquerdo", 0) + sd.get("ambos", 0), ("side", "sem"): sd.get("sem", 0)})
     return {"total": k["n"], "size": size, "kpis": {"products": k["products"], "makes": k["makes"], "models": k["models"]},
-            "stats": {f"{g}:{v}": st.get((g, v), 0) for g, vs in (("axle", ("dianteiro", "traseiro", "sem")), ("side", ("direito", "esquerdo", "sem"))) for v in vs},
-            "rows": q(f"SELECT a.id,a.make,a.model,a.version,a.application_text,a.year_from,a.year_to,a.year_note,a.axle,a.side,p.id product_id,p.perfect_code,p.description,p.catalog_position {b} ORDER BY a.make,a.model,a.year_from LIMIT {size} OFFSET {off}", p)}
+            "stats": {f"{g}:{v}": st.get((g, v), 0) for g, vs in (("axle", ("dianteiro", "traseiro", "cabine", "direção", "sem")), ("side", ("direito", "esquerdo", "sem"))) for v in vs},
+            "rows": q(f"SELECT a.id,a.make,a.model,a.version,a.application_text,a.year_from,a.year_to,a.year_note,{AXLE} axle,a.side,p.id product_id,p.perfect_code,p.description,p.catalog_position {b} ORDER BY a.make,a.model,a.year_from LIMIT {size} OFFSET {off}", p)}
 
 PEND_STATUS = ("aberta", "resolvida", "ignorada")
 def pendencies(f):

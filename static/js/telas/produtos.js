@@ -30,7 +30,7 @@
     /* barra de filtros (etapa 19 · Q6). Produtos: Linha, Família e Sistema à vista. Pesquisa: Montadora, Modelo e Ano à vista. O resto em «Mais filtros». */
     const SISL = { gas: "FORCE GAS", oleo: "FORCE OIL" }, LANL = { S: "Só lançamentos", N: "Fora de lançamento" }, HIBL = { S: "Sim", N: "Não", nd: "Não informado" };
     const ORIL = { catalogo: "Somente catálogo", des: "Somente DESENVOLVIMENTO", rd: "Somente REDESENVOLVIMENTO" }, TIPL = { oem: "OEM", fornecedor: "Fornecedor", concorrente: "Concorrente" };
-    const AXL = { dianteiro: "Dianteiro", traseiro: "Traseiro" }, SDL = { direito: "Direito", esquerdo: "Esquerdo" };
+    const AXL = { dianteiro: "Dianteiro", traseiro: "Traseiro", cabine: "Cabine", "direção": "Direção" }, SDL = { direito: "Direito", esquerdo: "Esquerdo" };
     const NOMES = { make: "Montadora", model: "Modelo", year: "Ano", linha: "Linha", family: "Família", system: "Sistema", rod: "Ø haste", launch: "Lançamento", hibrido: "Híbrido ou elétrico", caixa: "Caixa",
       origem: "Origem", code_type: "Tipo de código", code: "Código", axle: "Eixo", side: "Lado", q: "Busca" };
     let maisAberto = false;
