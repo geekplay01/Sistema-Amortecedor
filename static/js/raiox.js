@@ -136,7 +136,7 @@ export function painel(raiz) {
   const css = v => getComputedStyle(raiz).getPropertyValue(v).trim();
   const rnd = new THREE.WebGLRenderer({ canvas: cv, antialias: true, alpha: true, powerPreference: "high-performance" });   /* sem WebGL: lança erro e posicao3d.js avisa */
   rnd.setPixelRatio(Math.min(2, devicePixelRatio)); rnd.toneMapping = THREE.ACESFilmicToneMapping; rnd.toneMappingExposure = 1.05; rnd.localClippingEnabled = true;
-  rnd.setClearColor(0x000000, 0); rnd.shadowMap.enabled = true; rnd.shadowMap.type = THREE.PCFSoftShadowMap;
+  rnd.setClearColor(0x000000, 0); rnd.shadowMap.enabled = true; rnd.shadowMap.type = THREE.PCFShadowMap;
   const cena = new THREE.Scene(), cam = new THREE.PerspectiveCamera(32, 1, .05, 300);
   cena.environment = new THREE.PMREMGenerator(rnd).fromScene(new RoomEnvironment(), .04).texture;
   /* «Pintura» (padrão): estúdio claro (fundo do palco em CSS), carro pintado, sombra real no piso; «Raio-X»: o vidro azul-marinho do update 30 */

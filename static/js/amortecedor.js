@@ -7,7 +7,9 @@
    window.PSDSA.pose(segundos) congela num instante; pose(null) volta a animar (conferência). */
 (function () {
   const cv = document.querySelector(".psd-sa canvas"); if (!cv) return;
-  const ctx = cv.getContext("2d");
+  /* update 52: desenho no processador (willReadFrequently). Na placa de vídeo, esta animação derrubava o processo gráfico do Chrome (Intel UHD 620)
+     e o navegador bloqueava o 3D das outras telas. */
+  const CPU = { willReadFrequently: true }, ctx = cv.getContext("2d", CPU);
   const VB = [120, 30, 640, 580], PIV = [460, 360], ESC = .9, CICLO = 13.1, GIRO = .76, VOLTAS = 2, K = .2;   // ESC: escala da peça (a ponta fica abaixo do nome); K: achatamento das tampas
   const TOMBA = [[0, -58], [.13, -30], [.26, 42], [.38, 36], [.5, -12], [.63, -40], [.76, 0], [.92, 0], [1, -58]];
   const R = 30, CORPO = [-104, 160], ETQ = [-28, 92], OLHAL = 222;                                    // raio e trecho do corpo, trecho da etiqueta, centro do olhal
@@ -37,13 +39,13 @@
   const TAMPA = [[0, "#16191e"], [.35, "#4b525e"], [.6, "#2a2e36"], [1, "#0e1014"]];
 
   // etiqueta: a imagem é girada 90° (o texto corre ao longo do tubo, de baixo para cima) e cada coluna do corpo recebe a fatia do ângulo que ela mostra
-  let rot = null, holo = null; const img = new Image(), camada = document.createElement("canvas"), lc = camada.getContext("2d");
-  img.onload = () => { const c = document.createElement("canvas"); c.width = img.height; c.height = img.width; const g = c.getContext("2d"); g.translate(0, img.width); g.rotate(-Math.PI / 2); g.drawImage(img, 0, 0);
+  let rot = null, holo = null; const img = new Image(), camada = document.createElement("canvas"), lc = camada.getContext("2d", CPU);
+  img.onload = () => { const c = document.createElement("canvas"); c.width = img.height; c.height = img.width; const g = c.getContext("2d", CPU); g.translate(0, img.width); g.rotate(-Math.PI / 2); g.drawImage(img, 0, 0);
     rot = c; holo = document.createElement("canvas"); holo.width = c.width; holo.height = c.height; pedir(); };
   img.src = cv.dataset.etiqueta;
   // holográfico: arco-íris suave que corre pela etiqueta com o giro e o tombo; em «overlay» o preto não muda, só as letras e os frisos brilham
   function holografico(phi, ang) {
-    const h = holo.getContext("2d"), W = holo.width, H = holo.height, P = H / 2.4, off = ((phi * 120 + ang * 260) % P + P) % P, cores = ["#ff4d6d", "#ffd23f", "#3ee08f", "#3fa7ff", "#b06bff"];
+    const h = holo.getContext("2d", CPU), W = holo.width, H = holo.height, P = H / 2.4, off = ((phi * 120 + ang * 260) % P + P) % P, cores = ["#ff4d6d", "#ffd23f", "#3ee08f", "#3fa7ff", "#b06bff"];
     h.globalCompositeOperation = "source-over"; h.clearRect(0, 0, W, H); h.drawImage(rot, 0, 0);
     const g = h.createLinearGradient(0, -P + off, W, -P + off + 4 * P); for (let i = 0; i <= 20; i++) g.addColorStop(i / 20, cores[i % 5]);
     h.globalCompositeOperation = "overlay"; h.globalAlpha = .3; h.fillStyle = g; h.fillRect(0, 0, W, H); h.globalAlpha = 1;

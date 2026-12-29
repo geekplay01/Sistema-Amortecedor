@@ -1113,6 +1113,11 @@ class Fluxo(unittest.TestCase):
         self.assertFalse(C.put("/api/settings", json={"validacao_ia": "0"}).json["validacao_ia"])
         self.assertEqual(C.delete(f"/api/validacao/{vid}").status_code, 200)
 
+    def test_animacao_da_inicio_fora_da_placa_de_video(self):
+        """Update 52: na placa de vídeo, a animação derrubava o Chrome e o 3D ficava bloqueado."""
+        js = C.get("/static/js/amortecedor.js").get_data(as_text=True)
+        self.assertIn("CPU = { willReadFrequently: true }", js); self.assertEqual(js.count('getContext("2d"'), js.count('getContext("2d", CPU)'))
+
     def test_39_update29_ano_final_oem_menu_e_3d(self):
         """Update 29: ano final nunca vazio (servidor > Fraga > ano corrente); OEM do servidor dá o código PERFECT da montadora só sem relação na base;
         lista PERFECT = catálogo E DES; Compra/Envio de amostra no grupo Desenvolvimento; painel 3D em Aplicações e na ficha (Three.js e modelos no app)."""

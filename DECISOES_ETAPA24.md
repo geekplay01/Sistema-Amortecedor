@@ -1292,3 +1292,14 @@ Pedido: «Este navegador não mostra 3D (WebGL desligado). O app está travado e
 - **Dashboard:** voltou inteiro ao que era antes do update 50 (números do topo, atalhos, metas, retorno das amostras, evolução, funis, pendências por controle, vendas, mais vendidos, estoque e rosca). `hoje.py` e o CSS só dele saíram. Os atalhos levam direto às telas novas (`anomalias?tab=dup`, `anomalias?tab=pend`, `dados?aba=historico`). O resto do update 50 fica: menu (com «Dashboard» no topo), Anomalias, Validação, Dados, ECO e «Colunas».
 - **3D e lentidão, causa:** o Chrome desligou a aceleração gráfica (`--use-gl=disabled` às 15:26:24) depois de o processo de vídeo dele cair. No log, a tela aberta naquela hora era a Início; o 3D só foi aberto às 15:29, então não foi ele. O servidor respondeu a tudo. O Windows registra travas da placa Intel UHD 620 desde julho de 2026, a última antes do app abrir (29/12, 13:59). O que derrubou o vídeo às 15:26 não foi provado.
 - **Para voltar:** fechar todas as janelas do Chrome e abrir de novo; se repetir, atualizar o driver da Intel. O aviso no palco do 3D agora diz isso.
+
+## Update 52 (pedido de 29/12/2026): 3D bloqueado e varredura de bugs
+
+Pedido: «O 3D n está funcionando e verifique bugs no app novamente».
+
+- **Causa provada:** a animação da tela inicial (`static/js/amortecedor.js`, etapa 20) redesenhava o amortecedor na placa de vídeo a cada quadro e derrubava o processo gráfico do Chrome (`SharedContextState context lost via Skia`). O Chrome então nega WebGL ao app por 2 minutos («Web page caused context loss and was blocked»), e o 3D não abria. Nas duas quedas do dia (15:26:24 e 16:08:06) a Início tinha acabado de abrir. A hipótese do update 51 (só driver) estava incompleta.
+- **Medição** num Chrome separado, repetindo entrada → Início → Dashboard: como estava, 2 quedas em 4 voltas, 2 em 6 e queda na 3ª; sem a animação, 0 em 6; com a correção, 0 em 12.
+- **Correção:** os quatro `<canvas>` da animação usam `willReadFrequently: true` (desenho no processador, 6 ms por quadro). Aparência igual.
+- **3D:** se o navegador negar o WebGL, o palco avisa e tenta de novo a cada 15 s; o aviso de fechar as janelas só aparece depois de 3 minutos.
+- **Painel 3D:** o subtítulo não encosta mais na pílula Pintura | Raio-X; «Caminhao leve» virou «Caminhão leve»; sombra `PCFShadowMap` (o tipo antigo saiu da biblioteca e gerava aviso no console).
+- **Varredura:** 28 telas e suas abas em 1440 px, 375 px e tema escuro; fichas, filtros, ordenação, linhas e paginação; 72 endereços de leitura. Nenhum erro de código, de servidor nem tela mais larga que a janela.

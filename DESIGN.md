@@ -554,7 +554,8 @@ update 48 ao desenho do update 20**, a pedido do usuário, para manter o padrão
 - **Movimento** (GSAP): o carro nasce do piso subindo um plano de corte (1 s) → as cotas se estendem → a câmera voa até o canto do item (1,5 s, power3) → halo e
   anel acendem → o amortecedor faz um curso (comprime power2.in, volta elastic) e a roda acompanha → etiqueta aparece → pulso lento do brilho. Trocar de
   linha no mesmo carro: só o voo e o curso. `prefers-reduced-motion`: tudo já no lugar, sem voo, curso nem pulso. Desenha só quando algo mexe; fora da
-  tela para; ao sair da página libera a placa de vídeo. Sem WebGL (o navegador desliga a aceleração quando a placa de vídeo falha): o aviso no palco diz para fechar todas as janelas dele e abrir de novo; moto: aviso e só o rodapé.
+  tela para; ao sair da página libera a placa de vídeo. Sem WebGL (depois de uma falha da placa de vídeo o Chrome nega o 3D por 2 minutos): o palco avisa e tenta de novo sozinho a cada 15 s; passando de 3 minutos, pede para fechar todas as janelas do navegador. Moto: aviso e só o rodapé.
+- **Animação contínua em `<canvas>` 2D com imagem ou mistura de cores** (hoje, só a da tela inicial) é desenhada no processador: `getContext("2d", { willReadFrequently: true })`. Na placa de vídeo ela derrubava o processo gráfico do Chrome e o 3D das outras telas ficava bloqueado (update 52).
 - **Modelo real** (piloto, 10/12/2026): a carroceria do arquivo entra no mesmo vidro, mais fraco (base .005, força .4), porque o modelo tem várias camadas
   (interior, motor) que somariam até o branco; acima de 1,6 camada (área dos triângulos ÷ área da caixa, o Corolla de referência) o vidro enfraquece
   na mesma proporção (`uK`), para a Hilux e o Pajero não estourarem. As rodas e o chassi desenhados somem. O rodapé ganha «modelo 3D: <nome com link>, <autor> (<licença>)».

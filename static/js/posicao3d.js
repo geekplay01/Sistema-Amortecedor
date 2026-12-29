@@ -72,7 +72,7 @@
       <div class="rx-pe"><svg width="30" height="52" viewBox="0 0 30 52" aria-hidden="true" data-planta></svg><div class="rx-onde" data-onde></div>
         <div class="rx-lg"><span><i style="background:var(--rx-amort)"></i>este item</span><span><i style="background:var(--rx-amort-out)"></i>outras posições</span></div></div>`;
     const $ = s => el.querySelector(s), aviso = $("[data-aviso]"), btCheio = $("[data-cheio]");
-    let m = null, mp = null, pedido = 0;
+    let m = null, mp = null, pedido = 0, falhas = 0;
     const vistas = v => el.querySelectorAll(".rx-seg [data-v]").forEach(x => x.setAttribute("aria-pressed", String(x.dataset.v === v)));
     $(".rx-seg").addEventListener("click", e => { const b = e.target.closest("[data-v]"); if (!b || !m) return; vistas(b.dataset.v); m.irPara(b.dataset.v); });
     $(".rx-modo").addEventListener("click", e => { const b = e.target.closest("[data-m]"); if (!b || !m) return; el.querySelectorAll(".rx-modo [data-m]").forEach(x => x.setAttribute("aria-pressed", String(x === b))); m.modo(b.dataset.m); });
@@ -83,7 +83,7 @@
     document.addEventListener("keydown", esc_);
 
     /* a = aplicação: { make, model, anos, axle: dianteiro|traseiro|cabine|direção, side: direito|esquerdo|ambos, code } */
-    async function mostrar(a) {
+    async function mostrar(a, denovo) {
       const n = ++pedido, [D, glbs, cr] = await Promise.all([tabela(), modelosProprios(), autores()]); if (n !== pedido) return;
       const c = carro(a, D, glbs), lado = a.side || null;
       const roda = a.axle === "dianteiro" || a.axle === "traseiro";          /* cabine e direção não ficam na roda: nenhum acende */
@@ -105,9 +105,15 @@
       vistas("foco");
       if (c.moto) { aviso.hidden = false; aviso.textContent = "Moto: o painel desenha só carros, utilitários, caminhões e ônibus. A posição está no rodapé."; return; }
       if (!m) {
-        aviso.hidden = false; aviso.textContent = "Carregando o veículo…";
+        aviso.hidden = false; if (!denovo) { falhas = 0; aviso.textContent = "Carregando o veículo…"; }
         try { m = await (mp || (mp = carregarMotor().then(x => x.painel(el)))); }
-        catch (e) { mp = null; aviso.textContent = /WebGL/i.test(String(e && e.message)) ? "O navegador desligou o 3D (aceleração gráfica). Feche todas as janelas dele e abra o sistema de novo." : "Não deu para carregar o 3D."; return; }
+        catch (e) {          /* depois de uma falha da placa de vídeo o Chrome nega o 3D por 2 minutos: tenta de novo a cada 15 s; passando disso, a placa ficou desligada até fechar o navegador */
+          mp = null; if (n !== pedido) return;
+          const webgl = /WebGL/i.test(String(e && e.message)), espera = webgl && ++falhas < 12;
+          aviso.textContent = espera ? "O navegador pausou o 3D. Ele volta sozinho em até 2 minutos." : webgl ? "O navegador desligou o 3D (aceleração gráfica). Feche todas as janelas dele e abra o sistema de novo." : "Não deu para carregar o 3D.";
+          if (espera) setTimeout(() => { if (n === pedido && el.isConnected) mostrar(a, true); }, 15000);
+          return;
+        }
         if (n !== pedido) return;
       }
       aviso.hidden = true;
