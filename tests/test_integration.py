@@ -160,9 +160,8 @@ class Fluxo(unittest.TestCase):
 
     def test_06_compras_vendas_estoque(self):
         self.assertEqual(C.get("/api/purchase-orders").status_code, 404); self.assertEqual(C.get("/pedidos").status_code, 404)    # módulo removido
-        dash = C.get("/api/dashboard").json; v = C.get("/api/analytics/sales").json; self.assertTrue(v["available"]); self.assertEqual(len(v["months"]), 12); self.assertTrue(v["top"]); self.assertEqual(dash["mes"], v["months"][-1])
-        r = C.get("/api/estoque").json; e = r["counts"]          # tela Hoje = tela Estoque; sem o estoque do servidor, a tela Hoje não mostra os dois números
-        self.assertEqual(dash["estoque"], {"ruptura": e["situacao"]["ruptura"], "vai_faltar": e["antes_de_chegar"]} if r["estoque_ok"] else None)
+        dash = C.get("/api/dashboard").json; self.assertTrue(dash["sales"]["available"]); self.assertEqual(len(dash["sales"]["months"]), 12); self.assertTrue(dash["sales"]["top"]); self.assertTrue(dash["stock"]["available"])
+        self.assertTrue(set(dash["funnel"]) == {DES, RD}); self.assertEqual(dash["groups"]["groups"][0]["key"], "compras")
         pid = C.get("/api/products?size=1").json["rows"][0]["id"]; f = C.get(f"/api/products/{pid}").json; self.assertIn("sales", f); self.assertIn("stock", f)
         fc = C.get("/api/products/facets").json; self.assertTrue(fc["family"] and fc["rod"]); self.assertGreater(fc["system"]["gas"], 0)       # filtros da tela Produtos (etapa 16)
         rod = fc["rod"][0]; self.assertEqual(C.get(f"/api/products?rod={rod['v']}").json["total"], rod["n"])
@@ -732,8 +731,8 @@ class Fluxo(unittest.TestCase):
         r = C.get("/api/equivalences/export.xlsx?crit=" + "|".join(crit)); self.assertEqual(xl.n(load_workbook(io.BytesIO(r.data)).worksheets[0]), junto)
         ids = [str(x) for x in range(1, 7)]; self.assertLessEqual(len(C.get("/api/compare?ids=" + ",".join(ids)).json), 4)
 
-    def test_24_hoje_brands_atalhos(self):
-        """Hoje (update 50): cada etapa da faixa tem o número da tela que abre; produtos = lista de Produtos. Chips de DES/R-D = lista filtrada.
+    def test_24_dashboard_brands_atalhos(self):
+        """Dashboard: totais, barras do funil (status) e pendências por controle abrem a lista de DES/R-D com o mesmo número; produtos = lista de Produtos. Chips de DES/R-D = lista filtrada.
         Brands: cartões de marca, «onde está» e controles contam como a lista filtrada (cada grupo ignora o próprio filtro); Excel de «Sem marca» só com os sem marca."""
         import io
         from urllib.parse import quote
@@ -742,9 +741,14 @@ class Fluxo(unittest.TestCase):
         self.assertEqual(d["stats"]["products"], C.get("/api/products").json["total"])
         for r in d["system"]:
             if r["s"] != "nd": self.assertEqual(C.get(f"/api/products?system={r['s']}").json["total"], r["n"], r["s"])     # botões FORCE GAS / FORCE OIL
-        f = d["fila"]; self.assertEqual(set(f), {"compra", "lote", "cobrar", "validar", "ipi", "eco"}); m = C.get("/api/menu/counts").json
-        self.assertEqual((f["compra"]["n"], f["lote"]["n"]), (m["amostras"], m["envio"])); self.assertEqual(f["validar"]["n"], C.get("/api/validacao").json["counts"]["pendentes"])
-        self.assertEqual([p["dias"] for p in d["parados"]], sorted((p["dias"] for p in d["parados"]), reverse=True))
+        for k, slug in (("DESENVOLVIMENTO", "des"), ("REDESENVOLVIMENTO", "rd")):
+            self.assertEqual(d["totals"][k], C.get(f"/api/rd/{slug}").json["total"], k)
+            self.assertTrue(d["funnel"][k], k)
+            for r in d["funnel"][k]: self.assertEqual(C.get(f"/api/rd/{slug}?status={quote(r['status'])}").json["total"], r["n"], f"{k} {r['status']}")
+            for fl, n in d["flags"][k].items():
+                if n and fl != "nenhum": self.assertEqual(C.get(f"/api/rd/{slug}?flag={fl}").json["total"], n, f"{k} {fl}")
+        import app as A          # os atalhos abrem telas que existem, sem passar por endereço antigo
+        for _k, _l, para, _d in A.CARDS: self.assertEqual(C.get("/" + para).status_code, 200, para)
         for slug in ("des", "rd"):          # sub status em «Mais filtros» e nos chips «Falta»: o número é o de itens da lista
             fc = C.get(f"/api/rd/{slug}/facets?status=andamento").json; tem = 0
             for g in fc["subs"]:

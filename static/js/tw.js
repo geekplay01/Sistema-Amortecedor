@@ -654,7 +654,7 @@ window.PSDTW = (() => {
     document.body.classList.add("psd-com-doca"); };
   document.addEventListener("keydown", e => { if (e.key === "Escape" && !e.defaultPrevented && _doca && !_doca.classList.contains("sai") && !document.querySelector("dialog[open]") && _docaO.aoLimpar) _docaO.aoLimpar(); });
   /* Update 38 (maquete maquetes/update38b_maquete.html): retorno das amostras por fornecedor, média de dias até o FOB e até o desenho. Barra azul até a meta,
-     vermelha no que passou, número escrito ao lado. A = /api/envios/acompanhamento; o.fo(f) = rótulo do fornecedor (botão que filtra ou link). */
+     vermelha no que passou, número escrito ao lado. A = /api/envios/acompanhamento; o.fo(f) = rótulo do fornecedor (botão que filtra ou link); o.sm = Dashboard. */
   const retornoBarras = (A, o = {}) => {
     const M = A.metas, P = A.por_fornecedor, vals = P.flatMap(f => [f.fob.media || 0, f.desenho.media || 0]);
     const ESC = Math.max(90, Math.ceil(Math.max(M.fob, M.desenho, ...vals) / 30) * 30), p = v => 100 * Math.min(v, ESC) / ESC;
@@ -665,7 +665,7 @@ window.PSDTW = (() => {
     const espera = f => { const ls = A.linhas.filter(l => l.fornecedor === f && l.situacao !== "completo"), at = ls.filter(l => l.atrasado).length;
       return ls.length ? `${nf(ls.length)} aguardando${at ? `, ${nf(at)} ${at === 1 ? "passou" : "passaram"} da meta` : ""}` : "todas com retorno completo"; };
     const marcas = [0, 30, 60, 90, 120, 150, 180].filter(m => m <= ESC), metaU = M.fob === M.desenho ? M.fob : null;
-    return `<div class="psd-rb">${P.map(f => `<div class="fo">${o.fo ? o.fo(f.fornecedor) : badge(f.fornecedor)}<small>${nf(f.amostras)} ${f.amostras === 1 ? "amostra" : "amostras"}</small><small class="es">${espera(f.fornecedor)}</small></div>`
+    return `<div class="psd-rb${o.sm ? " sm" : ""}">${P.map(f => `<div class="fo">${o.fo ? o.fo(f.fornecedor) : badge(f.fornecedor)}<small>${nf(f.amostras)} ${f.amostras === 1 ? "amostra" : "amostras"}</small><small class="es">${espera(f.fornecedor)}</small></div>`
       + linha("até o FOB", f.fob, M.fob, "r1") + linha("até o desenho", f.desenho, M.desenho, "")).join("")}
       <div class="ax">${marcas.map(m => `<span class="${m === metaU ? "meta" : ""}" style="left:${p(m)}%">${m === metaU ? `meta ${nf(m)}` : nf(m)}${m === ESC ? " dias" : ""}</span>`).join("")}</div></div>`;
   };

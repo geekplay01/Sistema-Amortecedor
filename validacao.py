@@ -1538,9 +1538,8 @@ def pendentes(f):
     rows.sort(key=lambda x: (_grupo(x), x["code"]))
     return {"total": len(rows), "itens": sum(1 for r in rows if r["flags"]), "pares": sum(1 for r in rows if r["par_de"]), "rows": rows}
 
-def listagem(f, com_familias=True):
-    """Tela «Validação»: as validações com os contadores da faixa (pendentes = pedidas pelo servidor e ainda sem validação no app) e os filtros.
-    `com_familias=False` pula a leitura dos modelos F-008 (a tela Hoje só precisa das linhas e das contas)."""
+def listagem(f):
+    """Tela «Validação»: as validações com os contadores da faixa (pendentes = pedidas pelo servidor e ainda sem validação no app) e os filtros."""
     w, p = ["1=1"], []
     if f.get("kind") in KINDS: w.append("v.kind=?"); p.append(f["kind"])
     if f.get("supplier"): w.append("upper(coalesce(v.supplier,''))=upper(?)"); p.append(f["supplier"])
@@ -1570,4 +1569,4 @@ def listagem(f, com_familias=True):
         except Exception: por_tipo[kd] = 0
     pend = por_tipo.get(f["kind"]) if f.get("kind") in KINDS else sum(por_tipo.values())
     return {"total": len(out), "rows": out, "counts": {**cont, "pendentes": pend, "pendentes_rd": por_tipo["rd"], "pendentes_des": por_tipo["des"]},
-            "suppliers": sorted({v["supplier"] for v in q("SELECT DISTINCT supplier FROM validacoes WHERE supplier IS NOT NULL")}), "familias": [{"v": x["v"], "l": x["l"]} for x in familias()] if com_familias else []}
+            "suppliers": sorted({v["supplier"] for v in q("SELECT DISTINCT supplier FROM validacoes WHERE supplier IS NOT NULL")}), "familias": [{"v": x["v"], "l": x["l"]} for x in familias()]}

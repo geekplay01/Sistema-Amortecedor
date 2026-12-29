@@ -25,7 +25,7 @@ import ipi; ipi.ensure()          # update 9: envios e respostas da aprovação 
 
 # slug, rótulo, ícone (nome em static/img/icones.svg — tools/icones.py), etapa em que foi implementada
 PAGES = [
- ("dashboard", "Hoje", "layout-dashboard", 1),          # update 50: a fila do trabalho (hoje.py); o endereço continua /dashboard
+ ("dashboard", "Dashboard", "layout-dashboard", 1),
  ("pesquisa", "Pesquisa de amortecedores", "search", 3),
  ("produtos", "Produtos e códigos", "package", 3),
  ("aplicacoes", "Aplicações veiculares", "car", 3),
@@ -53,10 +53,23 @@ PAGES = [
  ("configuracoes", "Configurações e backup", "settings", 5),
 ]
 HIDDEN = [("guia-visual", "Guia visual", "sparkles", 17)]          # telas fora do menu (abertas pelo endereço): guia do design da etapa 17
+CARDS = [  # chave, rótulo, destino, dica — produtos, DES e R-D ficam só na fileira de destaque do Dashboard (etapa 21: antes apareciam duas vezes)
+ # etapa 23 · Q5: lista em duas colunas — primeiro o que pede ação, depois os cadastros; os zerados vão para o fim (app.js)
+ ("pend_compras", "Pendente compras", "amostras?tab=pendentes", "Itens aguardando compra de amostra"),
+ ("equivalences_pending", "Equivalências a validar", "anomalias?tab=sugestoes", "Sugestões aguardando decisão"),
+ ("ship_pendente", "Amostras a enviar", "envio?vista=montar", "Projeto aprovado, esperando o lote"),
+ ("duplicates", "Possíveis duplicidades", "anomalias?tab=dup", "Mesmo código em produtos diferentes"),
+ ("pendencies", "Pendências técnicas", "anomalias?tab=pend", "Dados ausentes ou inconsistentes"),
+ ("val_reprovada", "Validação reprovada", "desenvolvimento?flag=val_reprovada", "Itens com validação reprovada"),
+ ("oem_codes", "Códigos OEM relacionados", "pesquisa?code_type=oem", "Códigos OEM distintos"),
+ ("applications", "Aplicações cadastradas", "aplicacoes", "Veículo, modelo, ano e eixo"),
+ ("drawings", "Códigos com desenho", "desenhos", "Desenho vigente cadastrado"),
+ ("imports", "Bases importadas", "dados?aba=historico", "Planilhas já importadas"),
+]
 # endereços antigos → tela e aba onde o assunto está hoje (os outros parâmetros do link continuam valendo)
 ANTIGAS = {"equivalencias": ("anomalias", {"tab": "sugestoes"}), "pendencias": ("anomalias", {"tab": "pend"}), "itens-alterados": ("eco", {"aba": "itens"}), "acompanhamento-envios": ("envio", {"vista": "acomp"}),
            "atualizacao": ("dados", {}), "importacao": ("dados", {"aba": "mapear"}), "fontes": ("dados", {"aba": "historico"})}
-# Menu (update 50 · Q1): «Hoje» em cima, o que se acompanha, o fluxo do produto (desenvolve → compra → envia → desenha → valida → altera) e o catálogo; dados e configurações no pé
+# Menu (update 50 · Q1): Dashboard em cima, o que se acompanha, o fluxo do produto (desenvolve → compra → envia → desenha → valida → altera) e o catálogo; dados e configurações no pé
 MENU = [("Painel executivo", "gauge", ["metas", "pedidos-aberto", "vendas", "estoque", "garantia", "fob"]),
         ("Desenvolvimento", "lightbulb", ["desenvolvimento", "redesenvolvimento", "amostras", "envio", "desenhos", "validacao", "eco", "damping", "monitoramento-ipi"]),
         ("Catálogo", "layers", ["pesquisa", "produtos", "aplicacoes", "lados", "comparacao", "cobertura", "brands", "anomalias"])]
@@ -67,7 +80,7 @@ _NAMES = {"pesquisa": "Pesquisa de amortecedores", "aplicacoes": "Aplicações v
 def inject():
     byslug = {p[0]: p for p in PAGES}
     return {"pages": PAGES, "tw_local": os.path.exists(os.path.join(app.root_path, "static", "vendor", "tailwind.js")), "menu": [(t, g, [byslug[s] for s in ss if s in byslug]) for t, g, ss in MENU],
-            "menu_hoje": byslug["dashboard"], "menu_pe": [byslug[s] for s in MENU_PE], "status_defs": statuses.public(), "regras_slugs": regras_telas.slugs()}
+            "menu_topo": byslug["dashboard"], "menu_pe": [byslug[s] for s in MENU_PE], "status_defs": statuses.public(), "regras_slugs": regras_telas.slugs()}
 
 @app.get("/api/regras-telas")
 def api_regras_telas(): return jsonify(regras_telas.lista())          # etapa 21: os textos de regra das telas ficam em Configurações › Regras das telas
@@ -119,7 +132,7 @@ def page(slug):
         return redirect(f"/{para}" + ("?" + u if u else ""))
     p = next((x for x in PAGES + HIDDEN if x[0] == slug), None)
     if not p: abort(404)
-    return render_template("page.html", cur=p, user=auth.current_user(), tw_page=True)
+    return render_template("page.html", cur=p, cards=CARDS, user=auth.current_user(), tw_page=True)
 
 @app.get("/api/stats")
 def api_stats(): return jsonify(db.stats())
@@ -927,18 +940,20 @@ def api_val_send():
 @app.delete("/api/validations/<int:vid>")
 def api_val_undo(vid): goals.undo_validation(vid); return jsonify(ok=True)
 
-# ---- Hoje (antigo Dashboard), vendas e estoque ----
+# ---- Dashboard, vendas e estoque ----
 def _dashboard(y=""):
     def calc():
-        import estoque, hoje
-        st = db.stats(); v = analytics.sales_summary(top=1); e = estoque.listing({})
-        return dict(stats=st, goals=goals.progress(y or None), mes=v["months"][-1] if v["available"] else None,
-                    estoque={"ruptura": e["counts"]["situacao"]["ruptura"], "vai_faltar": e["counts"]["antes_de_chegar"]} if e["estoque_ok"] else None,
-                    system=queries.q("SELECT coalesce(system_type,'nd') s, COUNT(*) n FROM products GROUP BY 1"), **hoje.resumo(st))
+        funnel, fl, tot = {}, {}, {}
+        for k in (kinds.DES, kinds.RD):       # cada barra do funil = itens distintos no status = total da lista DES/R-D com ?status= (test_24)
+            fc = rd.facets(k); rank = data_pipeline.STATUS_RANK
+            funnel[k] = sorted([{"status": r["v"], "n": r["n"]} for r in fc["status"]], key=lambda r: rank.get(r["status"], -1)); fl[k] = fc["flags"]; tot[k] = fc["total"]
+        return dict(stats=db.stats(), goals=goals.progress(y or None), funnel=funnel, flags=fl, totals=tot, sales=analytics.sales_summary(), stock=analytics.stock_summary(),
+                    system=queries.q("SELECT coalesce(system_type,'nd') s, COUNT(*) n FROM products GROUP BY 1"))
     return _ate_o_banco_mudar("dashboard", calc, y or "")
 @app.get("/api/dashboard")
 def api_dashboard():
-    return jsonify(**_dashboard(request.args.get("year") or ""), pipeline=data_pipeline.status())          # a sincronização em curso é lida na hora: muda sem gravar no banco
+    # pipeline (sincronização em curso) e rastreio são lidos na hora: mudam sem gravar no banco
+    return jsonify(**_dashboard(request.args.get("year") or ""), tracking=goals.tracking_info(), pipeline=data_pipeline.status(), groups=statuses.public())
 @app.get("/api/analytics/sales")
 def api_sales(): return jsonify(analytics.sales_summary(int(request.args.get("months") or 12), int(request.args.get("top") or 10)))
 

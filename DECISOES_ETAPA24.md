@@ -1284,3 +1284,11 @@ Construção (29/12/2026), checkpoint:
 - CSS sem uso retirado: atalhos do Dashboard antigo, `.psd-ret`, `.psd-rb.sm`, `.psd-subz`.
 - Pendentes da Validação em 0,5 s (eram 6,2 s): `validacao.par(code, con)` aceita uma conexão aberta, e `aba` usa uma só para a lista inteira.
 - Conferido na cópia do banco: tema claro e escuro, 1440 px e 375 px.
+
+## Update 51 (pedido de 29/12/2026): Dashboard antigo de volta
+
+Pedido: «Este navegador não mostra 3D (WebGL desligado). O app está travado em Hoje, deixe como estava o dashboard antigo.»
+
+- **Dashboard:** voltou inteiro ao que era antes do update 50 (números do topo, atalhos, metas, retorno das amostras, evolução, funis, pendências por controle, vendas, mais vendidos, estoque e rosca). `hoje.py` e o CSS só dele saíram. Os atalhos levam direto às telas novas (`anomalias?tab=dup`, `anomalias?tab=pend`, `dados?aba=historico`). O resto do update 50 fica: menu (com «Dashboard» no topo), Anomalias, Validação, Dados, ECO e «Colunas».
+- **3D e lentidão, causa:** o Chrome desligou a aceleração gráfica (`--use-gl=disabled` às 15:26:24) depois de o processo de vídeo dele cair. No log, a tela aberta naquela hora era a Início; o 3D só foi aberto às 15:29, então não foi ele. O servidor respondeu a tudo. O Windows registra travas da placa Intel UHD 620 desde julho de 2026, a última antes do app abrir (29/12, 13:59). O que derrubou o vídeo às 15:26 não foi provado.
+- **Para voltar:** fechar todas as janelas do Chrome e abrir de novo; se repetir, atualizar o driver da Intel. O aviso no palco do 3D agora diz isso.

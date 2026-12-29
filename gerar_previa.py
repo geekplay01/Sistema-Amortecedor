@@ -31,6 +31,7 @@ function go(p){{const v=V[p];if(!v){{document.getElementById("pv").textContent="
  for(const k in V)document.getElementById(V[k][0]).hidden=V[k][0]!==v[0];document.body.className=v[1];scrollTo(0,0)}}
 document.addEventListener("click",e=>{{const a=e.target.closest("a[href^='/']");if(a){{e.preventDefault();go(a.getAttribute("href"))}}}});
 document.querySelectorAll("[data-stat]").forEach(n=>n.textContent=S[n.dataset.stat]??0);
+document.getElementById("v-dash").querySelector("#empty").hidden=S.products>0;
 const v=document.getElementById("hero-video"),still=()=>{{const i=new Image();i.src=v.dataset.fallback;i.alt="Amortecedor PERFECT";v.replaceWith(i)}};
 if(matchMedia("(prefers-reduced-motion: reduce)").matches)still();else{{v.addEventListener("error",still,true);v.play().catch(()=>{{}})}}
 const q=document.getElementById("quick"),ul=document.getElementById("quick-results");

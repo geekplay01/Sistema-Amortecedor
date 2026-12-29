@@ -97,7 +97,7 @@ Menu lateral azul-marinho · barra do topo (título do app, sincronização, tem
   uma linha fina e os contadores viram um ponto laranja. O ícone anima só ele (0,32 s): fixar = o alfinete desce e fica em pé; desfixar = sobe e fica
   inclinado 40°. Só no computador (≥ 768 px); no celular continua o ☰. **Saíram** as bolinhas e a linha vertical dos grupos 1 a 4 (a numeração já dá a
   ordem) e a faixa «vem de / alimenta» (`.relbar`) de todas as telas.
-- **Menu (update 50, maquete `maquetes/update50_maquete.html` aprovada em 29/12/2026; `app.MENU` = (título, ícone, telas), `app.MENU_PE`):** «Hoje» em cima, sem grupo
+- **Menu (update 50, maquete `maquetes/update50_maquete.html` aprovada em 29/12/2026; `app.MENU` = (título, ícone, telas), `app.MENU_PE`):** Dashboard em cima, sem grupo
   (`.psd-n1`); três grupos com o ícone à esquerda (`.gi`, 15 px, não gira) e a seta à direita (`.ch`): **Painel executivo** `gauge` (o que se acompanha, com FOB),
   **Desenvolvimento** `lightbulb` na ordem do fluxo (DES, R-D, compra, envio, desenhos, validação, ECO, damping, IPI) e **Catálogo** `layers` (com Brands e Anomalias);
   no pé, «Dados e importação» e «Configurações». 26 links, linha de 30 px, 21 à vista a 900 px de altura. O logo leva ao Início. Tela nova entra no grupo do que
@@ -124,10 +124,8 @@ Menu lateral azul-marinho · barra do topo (título do app, sincronização, tem
   ciclo) com o número em verde. No DES/R-D os estágios **são** a fileira de números (não há KPI repetindo o estágio). A linha de apoio mostra os
   códigos só quando diferem dos itens.
 - **Seletor segmentado** `.psd-linha` (escolha excludente com contagem em pílula) e `.psd-seg` (dentro da barra de filtros).
-- **Hoje (update 50, `telas/dashboard.js`):** a tela diz o que fazer, não resume o app. De cima para baixo: faixa `.psd-fila` das seis etapas (ícone, nome, número e
-  uma linha de apoio; cada uma é um link com o mesmo número da tela que abre); «Parado há mais tempo» `#hjpar` (8 primeiros, chips por etapa, barra laranja e
-  vermelha acima de 30 dias, a ação no fim da linha) ao lado das metas (`.psd-duo`); uma faixa de quatro KPIs (vendas do mês e estoque); «Cadastros» `.psd-cadst`
-  recolhido, com a rosca FORCE GAS × FORCE OIL. Gráfico de histórico fica na tela do assunto.
+- **Atalhos do Dashboard** `.cards.psd-atl` (servidor, `app.CARDS`): **lista em duas colunas** (número, nome, descrição curta), primeiro o que pede
+  ação, depois os cadastros; zerado ganha `.zero`, recua e vai para o fim (`app.js`).
 
 ### 6.3 Barra de filtros — padrão único
 `PSDTW.pintarBarra(el, {busca, principais, mais, atalhos, etiquetas, acoes, aberto})` + `PSDTW.ligarBarra(el, handlers)`.
@@ -556,7 +554,7 @@ update 48 ao desenho do update 20**, a pedido do usuário, para manter o padrão
 - **Movimento** (GSAP): o carro nasce do piso subindo um plano de corte (1 s) → as cotas se estendem → a câmera voa até o canto do item (1,5 s, power3) → halo e
   anel acendem → o amortecedor faz um curso (comprime power2.in, volta elastic) e a roda acompanha → etiqueta aparece → pulso lento do brilho. Trocar de
   linha no mesmo carro: só o voo e o curso. `prefers-reduced-motion`: tudo já no lugar, sem voo, curso nem pulso. Desenha só quando algo mexe; fora da
-  tela para; ao sair da página libera a placa de vídeo. Sem WebGL: aviso no palco; moto: aviso e só o rodapé.
+  tela para; ao sair da página libera a placa de vídeo. Sem WebGL (o navegador desliga a aceleração quando a placa de vídeo falha): o aviso no palco diz para fechar todas as janelas dele e abrir de novo; moto: aviso e só o rodapé.
 - **Modelo real** (piloto, 10/12/2026): a carroceria do arquivo entra no mesmo vidro, mais fraco (base .005, força .4), porque o modelo tem várias camadas
   (interior, motor) que somariam até o branco; acima de 1,6 camada (área dos triângulos ÷ área da caixa, o Corolla de referência) o vidro enfraquece
   na mesma proporção (`uK`), para a Hilux e o Pajero não estourarem. As rodas e o chassi desenhados somem. O rodapé ganha «modelo 3D: <nome com link>, <autor> (<licença>)».
@@ -607,7 +605,7 @@ update 48 ao desenho do update 20**, a pedido do usuário, para manter o padrão
     pista de pontos, «muito difícil de entender»): o gráfico responde «quantos dias cada fornecedor leva, em média, e se melhora»; amostra individual só na lista.
     Por fornecedor (selo que filtra, n amostras, «n aguardando, n passaram da meta» ou «todas com retorno completo»), duas barras «até o FOB» e «até o desenho»:
     `.a` azul (`--chart-1`) até a meta, `.x` vermelho (`--chart-4`) no excesso, traço `.m` da meta, número escrito ao lado («70 dias» + «40 acima da meta»).
-    Escala comum mín. 90 d, de 30 em 30. Uma função só, `PSDTW.retornoBarras(A, {fo})`.
+    Escala comum mín. 90 d, de 30 em 30. Uma função só, `PSDTW.retornoBarras(A, {fo, sm})`, para o Acompanhamento e o Dashboard (`.sm`).
   - **«Retorno por mês de envio»** `.psd-rtr` (SVG, sem Chart.js): x = mês de envio, y = média de dias; uma linha por fornecedor na cor do selo (ZS `--chart-1`,
     E-WIN `--chart-6`, XGM `--chart-5`), meta tracejada, rótulo no fim de cada linha (afastado 16 px quando se cruzam) + legenda-botão que esconde a linha,
     frase de cima com o 1º e o último lote («piorou» vermelho, «melhorou» verde), `.psd-seg.sm` «Até o desenho | Até o FOB», dica no ponto (lote, média, n).
@@ -620,6 +618,9 @@ update 48 ao desenho do update 20**, a pedido do usuário, para manter o padrão
   - **Update 39 (maquete `maquetes/update39_maquete.html`):** amostra que só está no e-mail entra na lista, no lote do e-mail, com o selo laranja `.psd-so`
     «só no e-mail» ao lado do código (motivo no título) e sem SC; a linha não abre a marcação à mão (`tr.so`, cursor normal). Código corrigido do e-mail
     aparece embaixo do código em texto pequeno: «no e-mail como AMD02445».
+- **Cartão «Retorno das amostras» no Dashboard** (`.psd-ret`, ao lado de Metas): dois números-link (Envio → FOB, Envio → desenho; vermelho acima da meta, «média ·
+  média de N amostras, n passaram de 30 dias»), as mesmas barras do Acompanhamento em tamanho menor (`.psd-rb.sm`, número escrito; sem o gráfico por mês), e no rodapé o selo «N passaram da meta» e «Abrir o acompanhamento ›».
+  Tudo abre a aba (fornecedor e atraso já filtrados).
 - Fornecedores (Configurações › Regras de negócio): um cartão por fornecedor (EX, endereço, CEP, telefone, contatos; o 1º com o selo «Dear»), campo vazio em âmbar «preencher».
 
 - **Defeitos corrigidos no update 49** (auditoria de design): número em cartão estreito encolhe pela largura do cartão (`cqi`) e nunca quebra no meio do valor; engrenagem do topo com 40 × 40 px no celular; selo do IPI em verde escuro `#0B7A55` (branco com 4,5:1 ou mais nos dois temas); link da tela de entrada em `#1F6F9E` no claro; o visor do gráfico de Pedidos abre no próximo mês com chegada; «Baixar …» sempre com o ícone `download`, nunca «⬇»; abas de Cobertura e Pendências em `.psd-seg` (as nove de Anomalias não cabem na pílula e continuam sublinhadas); botão principal que é link usa `psd-btn prim`, sem sublinhado; item do menu com contador tem folga menor (`gap` 9 px) para o nome não ser cortado; no Dashboard, o velocímetro de DES diz «itens recebidos» e o de R-D «validações», e o cartão «Retorno das amostras» conta da chegada na China no ano corrente.

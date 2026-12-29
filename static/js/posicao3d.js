@@ -107,7 +107,7 @@
       if (!m) {
         aviso.hidden = false; aviso.textContent = "Carregando o veículo…";
         try { m = await (mp || (mp = carregarMotor().then(x => x.painel(el)))); }
-        catch (e) { mp = null; aviso.textContent = /WebGL/i.test(String(e && e.message)) ? "Este navegador não mostra 3D (WebGL desligado)." : "Não deu para carregar o 3D."; return; }
+        catch (e) { mp = null; aviso.textContent = /WebGL/i.test(String(e && e.message)) ? "O navegador desligou o 3D (aceleração gráfica). Feche todas as janelas dele e abra o sistema de novo." : "Não deu para carregar o 3D."; return; }
         if (n !== pedido) return;
       }
       aviso.hidden = true;

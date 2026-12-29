@@ -84,7 +84,7 @@ button.nav-title:hover .ch{color:#DCE3F5}
 .nav-item.is-cur{background:var(--navy-3);color:#fff;font-weight:600}
 .nav-item.is-cur::before{content:"";position:absolute;left:-12px;top:6px;bottom:6px;width:8px;background:var(--pf-sky);clip-path:var(--inc)}
 .nav-item:has(>.nav-badge){gap:9px}  /* «Compra de amostras» inteiro ao lado do contador, também na tela atual (negrito) */
-.psd-n1{font-size:14px;font-weight:600;color:#fff}          /* update 50: «Hoje», acima dos grupos */
+.psd-n1{font-size:14px;font-weight:600;color:#fff}          /* update 50: Dashboard, acima dos grupos */
 .nav-badge{margin:0 -4px 0 auto;border-radius:999px;background:var(--pf-orange);padding:0 7px;font-size:11px;font-weight:700;line-height:18px;color:#1B2238}
 .nav-foot{border-top:1px solid rgb(255 255 255/.08)}
 /* update 8: alfinete do menu (fixar/desfixar). Desfixado (html.psd-mini, lembrado no navegador): faixa de 64 px só com os ícones, que abre por cima da
@@ -405,6 +405,16 @@ div:has(>.psd-kpi,>a>.psd-kpi):not(:has(>:not(.psd-kpi,a)))>:is(.psd-kpi,a){bord
 div:has(>.psd-kpi,>a>.psd-kpi):not(:has(>:not(.psd-kpi,a)))>a>.psd-kpi{border:0;border-radius:0;box-shadow:none;height:100%;background:transparent}
 div:has(>.psd-kpi,>a>.psd-kpi):not(:has(>:not(.psd-kpi,a)))>a:hover{background:var(--hover)}
 .card:hover{transform:none}
+.cards.psd-atl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0;padding:4px 0;border:1px solid var(--line);border-radius:12px;background:var(--card)}
+.cards.psd-atl .card{display:grid;grid-template-columns:4.5rem 1fr;gap:2px 14px;align-items:baseline;padding:10px 18px!important;border:0;border-radius:0;background:transparent;box-shadow:0 -1px 0 var(--line);overflow:visible}
+.cards.psd-atl .card::before{content:none}
+.cards.psd-atl .card:nth-child(-n+2){box-shadow:none}
+.cards.psd-atl .card:hover{background:var(--hover);box-shadow:0 -1px 0 var(--line)}
+.cards.psd-atl .card .num{grid-row:1/3;font:700 21px/1.1 var(--fontd)!important;text-align:right;color:var(--tx);font-variant-numeric:tabular-nums}
+.cards.psd-atl .card b{font-size:13.5px;font-weight:600;color:var(--t-blue-600)}
+.cards.psd-atl .card small{grid-column:2;font-size:12px!important;color:var(--mut)}
+.cards.psd-atl .card.zero .num,.cards.psd-atl .card.zero b{color:var(--mut);font-weight:600}
+@media (max-width:768px){.cards.psd-atl{grid-template-columns:1fr}.cards.psd-atl .card:nth-child(2){box-shadow:0 -1px 0 var(--line)}}
 
 /* etapa 23 · tela inicial: sugestões da busca rápida no tema (antes: fundo azul-marinho do menu nos dois temas, texto escuro sobre escuro no claro).
    Mesmo visual da .psd-sug; selos como no Brands: Catálogo azul, DESENVOLVIMENTO violeta, REDESENVOLVIMENTO verde */
@@ -1893,7 +1903,7 @@ a.psd-eco-arq:hover .nm{text-decoration:underline}a.psd-eco-arq > .psd-ico{margi
 .psd-env-data{display:flex;align-items:center;gap:8px;font:600 13px var(--fontd);color:var(--mut)}
 .psd-env-data input{min-height:44px;padding:0 10px;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--tx);font:14px var(--font)}
 /* Acompanhamento (update 38, maquetes update38_maquete.html e update38b_maquete.html): aba do Envio de amostra. Estágios .psd-est que filtram; barras do
-   retorno por fornecedor (.psd-rb, PSDTW.retornoBarras); gráfico «Retorno por mês de envio» (.psd-rtr); lista por lote com a faixa
+   retorno por fornecedor (.psd-rb, PSDTW.retornoBarras, também no Dashboard); gráfico «Retorno por mês de envio» (.psd-rtr); lista por lote com a faixa
    dias ÷ meta (a de Pedidos em Aberto, .psd-pvbar) e a fonte de cada data (e-mail abre no Gmail) */
 .psd-rb{display:grid;grid-template-columns:150px 104px minmax(0,1fr) 168px;column-gap:14px;row-gap:6px;align-items:center}
 .psd-rb .fo{grid-row:span 2;align-self:stretch;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;gap:3px;padding:12px 0;border-top:1px solid var(--line)}
@@ -1911,6 +1921,10 @@ a.psd-eco-arq:hover .nm{text-decoration:underline}a.psd-eco-arq > .psd-ico{margi
 .psd-rb .ax{grid-column:3;position:relative;height:20px;margin-top:2px;font:500 12px var(--fontd);color:var(--mut)}
 .psd-rb .ax span{position:absolute;transform:translateX(-50%);white-space:nowrap}.psd-rb .ax span.meta{color:var(--tx);font-weight:700}
 .psd-rb .ax span:first-child{transform:none}.psd-rb .ax span:last-child:not(:first-child){transform:translateX(-100%)}
+.psd-rb.sm{grid-template-columns:76px 88px minmax(0,1fr) 64px;column-gap:10px;row-gap:4px}
+.psd-rb.sm .tk{height:12px;border-radius:4px}.psd-rb.sm .tk .a{border-radius:4px 0 0 4px}.psd-rb.sm .tk .x{border-radius:0 4px 4px 0}.psd-rb.sm .tk .m{top:-4px;bottom:-4px}
+.psd-rb.sm .ax span:not(:first-child):not(.meta):not(:last-child){display:none}
+.psd-rb.sm .vl{font-size:14px}.psd-rb.sm .vl small,.psd-rb.sm .fo .es{display:none}.psd-rb.sm .fo{padding:8px 0}.psd-rb.sm .r1{margin-top:8px}
 .psd-leg i.q.mt{width:2px;height:14px;border-radius:0;background:var(--tx)}
 .psd-rtr-ins{margin:0 0 10px;font:600 14px/1.5 var(--fontd);color:var(--tx)}.psd-rtr-ins span{display:block}.psd-rtr-ins b{color:var(--t-red-600)}.psd-rtr-ins em{font-style:normal;color:var(--t-emerald-600)}
 .psd-rtr-lg{display:flex;gap:6px;margin-bottom:6px}
@@ -1946,6 +1960,12 @@ a.psd-src{color:var(--cobalt);text-decoration:none}a.psd-src:hover{text-decorati
 .psd-corr li{display:flex;gap:12px;align-items:baseline;padding:8px 12px;border-radius:10px;background:color-mix(in srgb,var(--pf-orange) 9%,transparent)}
 .psd-corr li>b{min-width:80px}.psd-corr li>span{flex:1}.psd-corr a{display:inline-flex;align-items:center;gap:5px;color:var(--cobalt);font-size:12.5px;text-decoration:none}
 @media (max-width:767px){.psd-rb{grid-template-columns:1fr auto;grid-auto-flow:row dense}.psd-rb .fo{grid-row:auto;grid-column:1/-1;flex-direction:row;flex-wrap:wrap;align-items:center;gap:4px 10px}.psd-rb .et{grid-column:1}.psd-rb .vl{grid-column:2;text-align:right}.psd-rb .vl small{display:block;margin:0}.psd-rb .tk,.psd-rb .ax{grid-column:1/-1}.psd-rb .r1{margin-top:0}.psd-rtr{overflow-x:auto}.psd-rtr svg{min-width:640px}}
+/* Dashboard › Retorno das amostras: as duas médias contra a meta e as barras .psd-rb (versão .sm) por fornecedor */
+.psd-ret .nums{display:grid;grid-template-columns:1fr 1fr;border:1px solid var(--line);border-radius:12px;overflow:hidden;margin-bottom:14px}
+.psd-ret .nums>a{display:block;padding:12px 14px;color:inherit;text-decoration:none}.psd-ret .nums>a+a{border-left:1px solid var(--line)}.psd-ret .nums>a:hover{background:var(--hover)}
+.psd-ret .nums small{display:block;font:600 12.5px/1.1 var(--fontd);color:var(--mut)}.psd-ret .nums b{font:500 28px/1.15 var(--fontd);font-variant-numeric:tabular-nums;color:var(--tx)}.psd-ret .nums b.fora{color:var(--t-red-600)}
+.psd-ret .nums span{display:block;font-size:12px;color:var(--mut)}
+.psd-ret .rod{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:14px;font-size:13px}.psd-ret .rod a{color:var(--t-blue-600,var(--blue));font-weight:600;text-decoration:none}
 /* ---------- update 43: ficha do projeto (Desenhos › Projeto PERFECT; DESIGN §6.4r) ---------- */
 .psd-fic{max-width:1320px;margin:0 auto;--fic-ink:#E11D2A}
 [data-theme=dark] .psd-fic{--fic-ink:#FF8F99}
@@ -2075,23 +2095,11 @@ dialog.psd-confirm.ea-larga{width:min(720px,calc(100vw - 32px))}.ea-larga textar
   .ea-dias{flex-direction:column;gap:10px;margin:14px 14px 0}.ea-dias div{min-width:0;flex:none;display:grid;grid-template-columns:auto 1fr;gap:0 10px;align-items:baseline}.ea-dias i{grid-column:1/-1;width:calc(var(--w)*1%);min-width:14px}.ea-agora{margin:8px 14px 0}.ea-ach li{grid-template-columns:minmax(0,1fr)}.ea-ach li .bt{justify-content:flex-start}.ea-esp ul{grid-template-columns:minmax(0,1fr)}}
 dialog .psd-seg button{border:0;cursor:pointer}dialog .psd-seg button:not([aria-pressed=true]){background:none}
 
-/* ===== update 50 · organização das telas (maquetes/update50_maquete.html). Hoje: .psd-fila (faixa de links), .psd-dpar (dias parado), .psd-cadst (cadastros
-   recolhidos); Anomalias: .psd-agrup (seletor em três grupos); tabelas largas: .psd-fixa (código preso) e .psd-colm (botão «Colunas»); Dados: .psd-sinc ===== */
+/* ===== update 50 · organização das telas (maquetes/update50_maquete.html). Anomalias: .psd-agrup (seletor em três grupos); tabelas largas: .psd-fixa (código preso) e .psd-colm (botão «Colunas»); Dados: .psd-sinc ===== */
 #psd-main{padding:26px 28px 60px}
 .psd-pilha{display:flex;flex-direction:column;gap:20px;min-width:0}.psd-pilha>.psd-seg{align-self:flex-start}
-.psd-duo{display:grid;grid-template-columns:minmax(0,1fr) 23.5rem;gap:20px;align-items:start}
 .psd-lk{padding:0;border:0;background:none;cursor:pointer;font-weight:600;color:var(--t-blue-600);text-decoration:none;white-space:nowrap}.psd-lk:hover{text-decoration:underline}
-.psd-fila a{position:relative;display:flex;flex-direction:column;gap:3px;min-height:104px;padding:13px 16px 12px;text-decoration:none;color:var(--tx);box-shadow:-1px 0 0 var(--line),0 -1px 0 var(--line);transition:background .15s}
-.psd-fila a:hover{background:var(--hover)}.psd-fila .t{display:flex;align-items:center;gap:7px}.psd-fila .t .psd-ico{color:var(--b500)}[data-theme=dark] .psd-fila .t .psd-ico{color:var(--cobalt)}
-.psd-fila .n{font-size:28px}.psd-fila .am .n{color:var(--t-red-600)}.psd-fila .z .n{color:var(--mut)}.psd-fila .l b{font-weight:600;color:var(--tx)}
-:is(.psd-fila a,.psd-agrup button,.psd-cadst summary,.psd-cadst a):focus-visible{outline:2px solid var(--focus);outline-offset:-3px}
-.psd-dpar{display:inline-flex;align-items:center;gap:8px;font-variant-numeric:tabular-nums}.psd-dpar i{display:block;width:40px;height:6px;border-radius:999px;background:var(--thead);overflow:hidden}.psd-dpar i b{display:block;height:100%;border-radius:999px;background:var(--pf-orange)}
-.psd-dpar.mt i b{background:var(--pf-red)}.psd-dpar.mt span{font-weight:600;color:var(--t-red-600)}.psd-etp{display:inline-flex;align-items:center;gap:7px;color:var(--mut)}
-#hjpar .psd-tbl :is(td,th){padding-left:12px;padding-right:12px}
-.psd-cadst{border:1px solid var(--line);border-radius:12px;background:var(--card)}.psd-cadst summary{display:flex;align-items:center;gap:10px;min-height:48px;padding:8px 18px;cursor:pointer;font:600 15px var(--fontd);list-style:none}.psd-cadst summary::-webkit-details-marker{display:none}
-.psd-cadst summary small{font:400 13px var(--font);color:var(--mut)}.psd-cadst summary .psd-ico{flex:none;margin-left:auto;transition:transform .2s}.psd-cadst[open] summary .psd-ico{transform:rotate(180deg)}
-.psd-cadst .in{display:grid;grid-template-columns:minmax(0,1fr) 24rem;gap:20px;padding:6px 18px 18px;border-top:1px solid var(--line)}.psd-cadst .ls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-content:start}
-.psd-cadst .ls a{display:flex;gap:12px;align-items:baseline;padding:9px 4px;border-bottom:1px solid var(--line);text-decoration:none;color:var(--tx)}.psd-cadst .ls a:hover{background:var(--hover)}.psd-cadst .ls b{min-width:3.4em;text-align:right;font:700 17px var(--fontd);font-variant-numeric:tabular-nums}
+.psd-agrup button:focus-visible{outline:2px solid var(--focus);outline-offset:-3px}
 .psd-agrup{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border:1px solid var(--line);border-radius:12px;background:var(--card);overflow:hidden}.psd-agrup>div{padding:12px 0 8px;border-left:1px solid var(--line)}.psd-agrup>div:first-child{border-left:0}
 .psd-agrup h3{margin:0 18px;font:600 15px var(--fontd)}.psd-agrup p{margin:1px 18px 7px;font-size:12.5px;color:var(--mut)}
 .psd-agrup button{position:relative;display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:34px;padding:6px 18px 6px 20px;border:0;background:none;color:inherit;cursor:pointer;text-align:left;font-size:13.5px}.psd-agrup button:hover{background:var(--hover)}
@@ -2104,6 +2112,5 @@ dialog .psd-seg button{border:0;cursor:pointer}dialog .psd-seg button:not([aria-
 .psd-sinc{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;padding:12px 18px;border:1px solid var(--line);border-radius:12px;background:var(--card)}.psd-sinc b{font:600 15px var(--fontd)}.psd-sinc .psd-btn{margin-left:auto}
 /* dois defeitos achados na maquete: o texto dentro do anel herdava o contorno e o selo cinza sumia no tema escuro */
 .psd-anel svg text,.psd-rosca svg text{stroke:none}[data-theme=dark] .text-slate-600{color:#A9B4CC}
-@media (max-width:1180px){.psd-duo,.psd-cadst .in{grid-template-columns:minmax(0,1fr)}}
-@media (max-width:767px){.psd-agrup{grid-template-columns:minmax(0,1fr)}.psd-agrup>div{border-left:0;border-top:1px solid var(--line)}.psd-agrup>div:first-child{border-top:0}.psd-agrup button{min-height:44px}.psd-cadst .ls{grid-template-columns:minmax(0,1fr)}.psd-cadst summary{flex-wrap:wrap}
-  .psd-fila{grid-template-columns:repeat(2,minmax(0,1fr))}.psd-topol :is(.psd-seg,.psd-linha){max-width:100%;overflow-x:auto;flex-wrap:nowrap}.psd-topol .psd-linha button{flex:none}.psd-sinc .psd-btn{margin-left:0}.psd-colm{left:0;right:auto}.psd-colm label{min-height:44px}}
+@media (max-width:767px){.psd-agrup{grid-template-columns:minmax(0,1fr)}.psd-agrup>div{border-left:0;border-top:1px solid var(--line)}.psd-agrup>div:first-child{border-top:0}.psd-agrup button{min-height:44px}
+  .psd-topol :is(.psd-seg,.psd-linha){max-width:100%;overflow-x:auto;flex-wrap:nowrap}.psd-topol .psd-linha button{flex:none}.psd-sinc .psd-btn{margin-left:0}.psd-colm{left:0;right:auto}.psd-colm label{min-height:44px}}

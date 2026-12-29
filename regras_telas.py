@@ -38,15 +38,12 @@ def _des_rd(c, tipo):
 
 def lista():
     """[{slug, titulo, itens: [html]}] na ordem do menu."""
-    import hoje
     c = _ctx()
     R = [
-        ("dashboard", "Hoje", [
-            "<b>Faixa do alto</b>: o que espera em cada etapa, com o mesmo número da tela que abre. <b>Comprar amostra</b> = sugestões de Compra de amostras; <b>Montar lote de envio</b> = amostras liberadas à espera de lote; "
-            "<b>Cobrar fornecedor</b> = amostras que chegaram e passaram da meta sem FOB ou sem desenho; <b>Validar desenho</b> = pendentes da tela Validação; <b>Assinar IPI</b> = itens com assinatura de aprovador faltando; <b>Terminar ECO</b> = ECOs em rascunho.",
-            f"<b>Parado há mais tempo</b>: envio atrasado, validação em andamento ou reprovada e ECO em rascunho ou sem e-mail marcado, sem andamento há <b>{hoje.PARADO} dias ou mais</b>. Conta desde a chegada da amostra, a última gravação "
-            f"da validação, a reprovação ou a última data da ECO. Acima de {hoje.LIMITE} dias fica vermelho.",
-            "<b>Cadastros</b>: quantidades do catálogo e a parte de FORCE GAS e FORCE OIL. Vendas do mês e estoque são os mesmos números das telas Vendas e Estoque."]),
+        ("dashboard", "Dashboard", [
+            "Os cartões de Desenvolvimento e Redesenvolvimento contam os itens em andamento da família Amortecedor, com a mesma regra das telas (marca PERFECT no desenvolvimento).",
+            "<b>Pendências por controle de status</b>: itens com cada pendência marcada pelo servidor (um item pode ter mais de uma). Clique numa linha para abrir a lista filtrada.",
+            "<b>Funil</b>: códigos distintos por status, do início ao recebimento. Clique num status para abrir a lista."]),
         ("metas", "Metas & Validação", [
             f"Validações: USER_VALID = <b>{c['user']}</b> · LINHA «{c['linha']}» (inclui a linha pesada) · contagem por código distinto · tipo pela SUGESTÃO do servidor (DES / R-D), no ano da data de aprovação.",
             "<b>Redesenvolvimento</b>: entram todas as validações do usuário no ano, inclusive as que estão com validação pendente da qualidade ou reprovada; o item entra na meta do ano quando chegar a ITEM RECEBIDO, mesmo que chegue depois.",

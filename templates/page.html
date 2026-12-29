@@ -10,7 +10,7 @@
   <div class="nav-busca px-4 pb-2 pt-2"><input class="nav-search" id="navsearch" type="search" placeholder="Filtrar menu…" aria-label="Filtrar menu"></div>
   <nav id="psd-nav" class="flex-1 overflow-y-auto px-3 pb-3" aria-label="Menu principal">
     {% macro item(p, cls="") %}<a href="/{{ p[0] }}" data-nav data-slug="{{ p[0] }}" class="psd-sn nav-item{{ cls }}{{ ' is-cur' if p[0]==cur[0] else '' }}"{% if p[0]==cur[0] %} aria-current="page"{% endif %}>{{ ico(p[2], "sm") }}<span class="flex-1 truncate">{{ p[1] }}</span><span class="nav-badge" data-badge="{{ p[0] }}" hidden></span></a>{% endmacro %}
-    {{ item(menu_hoje, " psd-n1") }}
+    {{ item(menu_topo, " psd-n1") }}
     {% for title, gico, items in menu %}
     <section class="gx mt-1{{ ' has-cur' if cur[0] in items|map(attribute=0)|list else '' }}" data-g="{{ title }}">
       <button class="gx-h nav-title" type="button" aria-expanded="true"><span class="gi">{{ ico(gico) }}</span><span>{{ title }}</span><span class="ch">{{ ico("chevron-down", "sm") }}</span></button>
@@ -32,6 +32,12 @@
   <main id="psd-main" class="max-w-none flex-1 overflow-y-auto p-8">
     <div class="ptitle-row"><h2 class="ptitle">{{ cur[1] }}</h2>{% if cur[0] in regras_slugs %}<a class="ptitle-regras" href="/configuracoes#telas-{{ cur[0] }}" title="Como esta tela calcula e o que entra nela">{{ ico("info", "sm") }}Regras da tela</a>{% endif %}</div>
     {% if cur[0] in ('validacao', 'eco', 'damping', 'desenhos', 'dados') %}<div class="psd-mobaviso" role="note">{{ ico("info", "sm") }}<span>No celular esta tela é só para consulta. Para trabalhar nela, use o computador.</span></div>{% endif %}{# update 11: só aparece em tela pequena #}
+    {% if cur[0]=='dashboard' %}
+    <div id="empty" class="notice" hidden>Nenhum dado cadastrado ainda. Importe uma base em <a href="/dados">Dados e importação</a> para preencher estes indicadores.</div>
+    <section class="cards psd-atl" aria-label="Atalhos">
+      {% for k,l,to,h in cards %}<a class="card" href="/{{ to }}"><span class="num" data-stat="{{ k }}">–</span><b>{{ l }}</b><small>{{ h }}</small></a>{% endfor %}
+    </section>
+    {% endif %}
     <div id="panel" data-page="{{ cur[0] }}"></div>
     <script type="importmap">{"imports": {"three": "{{ url_for('static', filename='vendor/three/three.module.js') }}", "three/addons/": "{{ url_for('static', filename='vendor/three/addons/') }}"}}</script>{# update 29: Three.js 0.187 (MIT), salvo no app; só carrega quando o painel 3D aparece #}
     <script>window.PSD_STATUS = {{ status_defs|tojson }};</script>
