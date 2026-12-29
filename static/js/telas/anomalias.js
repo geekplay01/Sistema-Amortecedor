@@ -10,9 +10,9 @@
   const { $, esc, J, post, qs, root, fail } = PSD;
   const TW = window.PSDTW, { nf, badge, notice, empty } = TW;
   const campo = "rounded-lg border border-line bg-card px-3 py-2 text-sm text-ink outline-none focus:border-blue-500";
-  const primario = "rounded-lg bg-blue-600 px-3.5 py-2 text-sm font-semibold text-white no-underline hover:bg-blue-700";
+  const primario = "psd-btn prim";
   const mini = "rounded-lg border border-line bg-card px-2.5 py-1 text-xs font-semibold text-ink hover:bg-slate-500/10";
-  const ABAS = [["familia", "Família: catálogo × Inmetro"], ["ean", "EAN divergente"], ["pesoean", "Peso e EAN × BI03"], ["protheus", "Pendente cadastro Protheus"], ["cross", "Cross × servidor"], ["repetidos", "Concorrentes repetidos"], ["corrigido", "Cross corrigido no app"], ["anos", "Ano final pesquisado"], ["sugestoes", "Sugestões de equivalência"]];
+  const ABAS = [["familia", "Família: catálogo × Inmetro"], ["ean", "EAN divergente"], ["pesoean", "Peso e EAN × Protheus"], ["protheus", "Pendente cadastro Protheus"], ["cross", "Cross × servidor"], ["repetidos", "Concorrentes repetidos"], ["corrigido", "Cross corrigido no app"], ["anos", "Ano final pesquisado"], ["sugestoes", "Sugestões de equivalência"]];
   const aba = (t, label, on, n) => `<a href="/anomalias?tab=${t}" data-aba="${t}" class="-mb-px border-b-2 px-3 py-2 text-sm font-semibold no-underline ${on ? "border-blue-500 text-blue-600" : "border-transparent text-mute hover:text-ink"}">${label}${n != null ? ` ${nf(n)}` : ""}</a>`;
   const ficha = (id, code) => `${PSD.fcod(id, code)}`;
   function anomalias() {
@@ -29,7 +29,7 @@
 
     const F = TW.filtros("anomalias", ["tab", "q", "tipo", "status"]); F.set({ tab }); let timer;
     // etapa 21: a explicação de cada aba (o que entra, qual fonte prevalece) está em Configurações › Regras das telas › Anomalias
-    const META = { familia: "produto(s) com família divergente", ean: "EAN divergente(s)", pesoean: "diferença(s) entre o CatalogoAMD e o BI03", protheus: "item(ns) pendente(s) de cadastro no Protheus",
+    const META = { familia: "produto(s) com família divergente", ean: "EAN divergente(s)", pesoean: "diferença(s) entre o CatalogoAMD e o Protheus", protheus: "item(ns) pendente(s) de cadastro no Protheus",
       cross: "divergência(s) entre o CrossCatalogo e o servidor", repetidos: "caso(s) de referência repetida", corrigido: "referência(s) corrigida(s) no app", anos: "veículo(s) com o ano final pesquisado" };
     const chip = (k, v, label, n) => { const on = F.get()[k] === v; return `<button type="button" data-tg="${k}" data-v="${esc(v)}" aria-pressed="${on}" class="psd-chip">${esc(label)}<span class="n">${nf(n)}</span></button>`; };      // etapa 19: mesmo visual da barra de filtros
     $("#ab").innerHTML = (tab === "protheus" ? '<div id="aq" class="flex flex-wrap items-center gap-2"></div>' : "")
@@ -53,8 +53,8 @@
         + Object.entries(d.atalhos.tipo).map(([v, n]) => chip("tipo", v, v, n)).join("") + Object.entries(d.atalhos.status).sort((a, b) => b[1] - a[1]).map(([v, n]) => chip("status", v, v, n)).join("");
       const ok = $("#am").dataset.ok; delete $("#am").dataset.ok;
       $("#am").innerHTML = `<b class="text-ink">${nf(d.rows.length)}</b> ${META[tab]}${q ? ", com a busca" : ""}${ok ? `, <span class="font-semibold text-emerald-600">${esc(ok)}</span>` : ""}`;
-      if (!d.rows.length) { $("#at").innerHTML = empty(q ? "Nada encontrado com esta busca." : tab === "corrigido" ? "Nenhuma correção feita na Cobertura de concorrentes." : tab === "protheus" || tab === "pesoean" ? "Nada aqui. Se o BI03 ainda não foi carregado, carregue a planilha «003(dd-mm).xls» em Atualização de dados." : "Nenhuma anomalia: tudo confere."); return; }
-      if (tab === "pesoean") { $("#at").innerHTML = TW.table([{ h: "Código PERFECT" }, { h: "Descrição" }, AP, { h: "Campo" }, { h: "No CatalogoAMD", r: true }, { h: "No BI03 (vale este)", r: true }],
+      if (!d.rows.length) { $("#at").innerHTML = empty(q ? "Nada encontrado com esta busca." : tab === "corrigido" ? "Nenhuma correção feita na Cobertura de concorrentes." : tab === "protheus" || tab === "pesoean" ? "Nada aqui. O cadastro do Protheus vem do servidor: se ele ainda não foi lido, sincronize em Atualização de dados." : "Nenhuma anomalia: tudo confere."); return; }
+      if (tab === "pesoean") { $("#at").innerHTML = TW.table([{ h: "Código PERFECT" }, { h: "Descrição" }, AP, { h: "Campo" }, { h: "No CatalogoAMD", r: true }, { h: "No Protheus (vale este)", r: true }],
         d.rows.map(r => [ficha(r.product_id, r.perfect_code), desc(r), apl(r), esc(r.campo), `<span class="tabular-nums">${valor(r.catalogo)}</span>`, `<b class="tabular-nums text-blue-600">${valor(r.bi03)}</b>`]), { h: "max-h-[65vh]" }); return; }
       const codigo = c => `${PSD.fcod(null, c)}${window.psdCode ? " " + psdCode(c, "↗") : ""}`;
       if (tab === "cross") { $("#at").innerHTML = TW.table([{ h: "Código PERFECT" }, { h: "Descrição" }, AP, { h: "Concorrente" }, { h: "No CrossCatalogo (vale este)" }, { h: "No servidor" }],

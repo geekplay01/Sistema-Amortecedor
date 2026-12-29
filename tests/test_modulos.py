@@ -187,6 +187,10 @@ class Bi03Protheus(_TmpDB):
         pr = anomalias.protheus(); self.assertEqual([(x["code"], x["status"], x["supplier"]) for x in pr], [("X1", "PEDIDO CONFIRMADO", "ZS")])      # X2 está no BI03; X3 recebido; X4 não é amortecedor
         self.assertEqual(anomalias.protheus_counts()["tipo"], {"DESENVOLVIMENTO": 1}); self.assertEqual(anomalias.protheus("", {"tipo": "REDESENVOLVIMENTO"}), [])
         self.assertEqual(bi03.ipi("X2"), 2.6)
+        # update 49: a carga do servidor substitui a planilha; peso 0 e EAN «0» = não informado; a amostra D-… dá o peso do envio
+        import data_pipeline as dp; dp.Store(); self.sql("INSERT INTO ds_cadastro(code,kind,line,ipi,net,gross,ean) VALUES(?,?,?,?,?,?,?)", [("AMD1", "PA", "AMORTECEDOR", 10.4, 2, 2.5, "999"), ("AMD3", "PA", "AMORTECEDOR", 10.4, 0, 0, "0"), ("X2", "PA", "AMORTECEDOR", 3.1, 1, 1, None), ("D-AMD9", "MP", "AMORTECEDOR", 0, 1.2, 1.7, "")])
+        self.assertEqual(bi03.do_servidor()["itens"], 3); self.assertEqual((bi03.ipi("X2"), bi03.pesos(["amd9", "AMD7"])), (3.1, {"AMD9": {"liq": 1.2, "bruto": 1.7}}))
+        c = self.db.conn(); self.assertEqual(c.execute("SELECT weight_kg, ean FROM products WHERE perfect_code='AMD3'").fetchone()[:], (1.85, "333")); c.close()
         # reimportar o CatalogoAMD não desfaz o BI03 (e atualiza o valor da planilha em cat_*)
         g = tempfile.NamedTemporaryFile(suffix=".xlsx", delete=False); g.close()
         pd.DataFrame({"Código Produto": ["AMD1", "AMD3"], "Descrição Produto": ["AMORTECEDOR"] * 2, "Cód. Barras": ["111", "333"], "Peso (Kg)": ["1,5", "1,85"]}).to_excel(g.name, index=False)

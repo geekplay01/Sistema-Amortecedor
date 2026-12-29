@@ -1214,3 +1214,52 @@ existe em 101 dos 111 pedidos e bate com um cross do item em 66; há peso líqui
 - [x] Construção, testes, documentação. Conferido na cópia do banco (claro, escuro, 375 px): marcar chegada com «Desfazer», projetar um e vários, lista «Da compra», barras de IPI, Envio, cotação e ECO.
   Na cópia, a geração do projeto foi simulada para não gravar no G:; o caminho inteiro está em `test_da_amostra_ao_projeto`
 - [x] Commit e reinício do app (28/12/2026)
+
+## Update 49 (29/12/2026): refazer o Envio de amostra (levantamento, antes das respostas)
+
+Pedido: levar o pedido em «Aprovado» para o Envio, por escolha, como em Projetos; todos os meses em abas, com rastreio e tempo; manter o acompanhamento pelos e-mails; planilhas do lote refeitas a partir do modelo, só com o logo PERFECT (sem «Shock Data»). Em paralelo, dois agentes Sonnet só de leitura: bancos do servidor e design do app.
+
+Fatos medidos (só leitura):
+- `envio_lotes` tem 0 linhas: nenhum lote foi montado pelo app; `sample_shipments.tracking` vazio nas 1.069 linhas. 12 em «Pendente projeto», todas sem fornecedor.
+- **Rastreio**: «Shipment Receipt _ UPS*.pdf» em `<mês>[\\Parte N]\\Arquivos` (G:). O texto sai só com zlib + ToUnicode, sem biblioteca nova: 1Z, nº da fatura (AMnnn-26), «Recibo da Remessa» = data real de saída, peso, valor declarado e «Contrato de preços» = frete. A etiqueta não tem o 1Z como texto. 24 pacotes em 2026; falta o recibo de ZS julho.
+- **Entrega**: e-mail de pkginfo@ups.com «Notificação de Entrega UPS, Número de Rastreamento 1Z…» (19 em 2026) e «Notificação de Exceção UPS» (alfândega). Transporte medido em 18 pacotes: média de 14 dias, de 9 a 26.
+- A data de envio do app fica em média 6,6 dias antes da saída real (11 lotes; dezembro: 10/12 no app, 28/12 no recibo).
+- Planilhas de dezembro (ZS): AMD0464 e AMD0217 com 100 e 192 em AMOSTRAS e SAMPLES, 192 e 99,88 em PACOTES, PEDIDO, invoice e recibo; peso bruto com +0,2 / +0,25 / +0,65 conforme a aba. O modelo SAMPLES lista os dois lados do par (AMD0386 e AMD0387); o do app lista só o enviado.
+- `sample_orders.tracking` (o pedido) já tem o 1Z em 47 dos 111 pedidos, 14 códigos: é a ligação item × caixa. Vazio é só o do envio.
+- Servidor (agente, contas refeitas aqui): `PEDIDOS_COMPRA_DETALHADO`, já em `ds_compras.extra.NUM_SC`, casa SC (sem zeros à esquerda) + `D-AMD…` em 60 de 82 pedidos com SC, todos sem data de compra no app, 56 com data de chegada; e em 45 de 61 envios com SC. `CADASTRO_PRODUTOS` (`D-AMD…`) dá o peso líquido de 43 dos 53 pedidos sem peso (até 100 g em 51 dos 58 que têm os dois). `TABELA_DE_PRECOS_FORNECEDOR_REDUZIDA` tem preço para 124 dos 147 produtos sem FOB (sem data nem moeda).
+- EX da ZS: no servidor, EX0002117 = DEQING XINYUAN (16 linhas, só nov/2017) e EX0002116 = ZHEJIANG ZHENGSHENG (8.575 linhas, até 03/11/2026). A decisão de 11/12/2026 foi EX0002117 (o da planilha): perguntar com esse fato novo, sem mudar nada antes.
+- Razão social nos modelos, na invoice e na UPS: PRIVATE BRASIL INDUSTRIA… (mesmo CNPJ); `envios_xlsx.PERFECT` diz PERFECT BRASIL.
+
+Auditoria de design (agente, na cópia do banco). **Conferidos aqui**: (1) Dashboard «Pendente compras» 447 (258 DES + 189 R-D) abre lista de 250; (2) Metas junta validações com o % da meta de itens: DES 106 com 48% (60/125), R-D 198 com 144% (216/150), `metas.js:41`; (3) Envio «Enviadas» 162 abre 66 (`envios.py:214` sem o filtro de amortecedor da `:447`); (4) Retorno das amostras: 39 e 58 acima de 30 dias e o selo «nenhuma passou da meta» (`dashboard.js:107` só conta quem espera); (5) `#pbc` sem o padding de `#vbc` (`marca.css:467`); (6) Validação passo 4: Aprovar/Reprovar só desligam por medida sem conferir, não pela falta do desenho do fornecedor (`validacao.js:557` contra `:535`); (7) IPI sem aplicação sai «, 2014–2019» (`telas/ipi.js:33`). **Só do agente**: dezembro diferente entre os gráficos do Dashboard e de Metas; em 375 px o valor em R$ quebra no meio; contraste do selo do IPI e de «Criar acesso»; engrenagem de 22×25 px no celular; visor de Pedidos abre em abr/27; «Compra de amostr…» cortado no menu; botões «CSV» e «⬇» fora do §10; abas sublinhadas em Anomalias, Cobertura e Pendências. **Organização**: menu de 32 links; lista de DES/R-D começa em y=777; Dashboard sem «o que fazer hoje»; quatro telas de Dados. «E-mail lido em 14/12» era da cópia: no app real, 28/12.
+
+**Respostas (29/12/2026):**
+1. O item entra no Envio só por escolha: selecionar em «Aprovado» (Compra de amostras) mostra «Levar para o envio» e pede o fornecedor. Nada entra sozinho em «Chegou».
+2. Os pendentes de hoje ficam na faixa «Aguardando aprovação», fora dos lotes, até o pedido ser aprovado.
+3. Uma aba por mês (lotes, pacotes, rastreio, dias por etapa, com caminhão até o centro logístico e avião até a China); «Montar lote» numa aba só; «Acompanhamento» continua; «Todos os envios» vira busca por código. Troca de ano em todas as abas.
+4. O app lê os recibos do G:; a tarefa dos e-mails passa a rodar nos dias úteis e lê também os avisos da UPS; cada 1Z abre o site da UPS. Ver a API da UPS. Status do lote: Pendente pedido (depois do e-mail com a planilha), Pendente faturamento (depois que a Adriana cria os pedidos; o app prepara a resposta na mesma conversa), Pendente informar fornecedor (e-mail e planilha com os itens em dólar). O real vira dólar pela cotação do dia. A cotação do frete vai para Erik e Mariana.
+5. Os 30 dias contam da entrega na China, não do envio.
+6. Importar os lotes de 2026 lendo pastas e recibos, sem alterar nada no G:.
+7. Três planilhas, uma por destinatário, em formato novo e com a mesma lógica; sem «Shock Data», menos a do fornecedor, que pode manter; a do fornecedor em inglês; todos os preços em dólar.
+8. Razão social «PRIVATE BRASIL INDUSTRIA…» (planilhas).
+9. O app não gera invoice.
+10. EX0002117 da ZS é só para o envio; no resto do app, EX0002116.
+11. Cruzamentos nesta entrega: compras do servidor (SC + D-AMD), peso do cadastro, cadastro do Protheus no lugar da BI03, quantidade em falta na análise de estoque.
+12. Sem resposta (defeitos da auditoria): proposta de corrigir agora os conferidos e deixar a organização para o próximo update; confirmar na maquete.
+
+**Apurado depois das respostas:**
+- API da UPS (especificação oficial `UPS-API/api-documentation`, `Tracking.yaml`): `GET https://onlinetools.ups.com/api/track/v1/details/{1Z}`, cabeçalhos `transId` e `transactionSrc`, OAuth client credentials. **A UPS só guarda 120 dias.** Precisa de conta e app em developer.ups.com, criados pelo usuário; as chaves vão no `.env`. Sem elas o módulo funciona com recibos e e-mails.
+- Dólar do dia: PTAX do Banco Central (Olinda, `CotacaoDolarDia`, `MM-DD-AAAA`), sem cadastro; 28/12 = 5,6691 (venda). Dia sem cotação volta lista vazia: usar o último dia útil. Hoje `price_usd` vem da planilha com 5,13 fixo.
+- A Adriana responde «Nº PEDIDO 1 * 637565»: dá para ler. O app não responde dentro de uma conversa do Gmail: copia o texto e abre a conversa.
+- AMD0217 está nas planilhas de dezembro, mas o app o mantém em «Pendente projeto» (envio 1071): a importação de dezembro resolve.
+
+- [x] Respostas às perguntas
+- [x] Maquete aprovada em 29/12/2026 (`maquetes/update49_maquete.html`; dados em `maquetes/update49/dados.js`)
+  - Rota do lote (pedido em 29/12): uma linha só com quatro paradas, sem prédios nem mar; caminhão e avião próprios em três tons (volume sem degradê) com as faixas da PERFECT, andando sobre a linha. Avião só entre o centro logístico e a alfândega.
+- [x] Construção, testes, documentação (29/12/2026)
+  - Módulos novos: `viagens.py` (etapas, pacotes, chegada, posição), `recibos_ups.py` (leitura do PDF) e `dolar.py` (PTAX). Regras em REGRAS §17, visual em DESIGN §6.4o.
+  - Sincronização conferida numa cópia, com o servidor real: datas da SC em 61 compras e 40 chegadas; cadastro do Protheus com 1.867 produtos (a planilha BI03 tinha 1.743) e 958 amostras `D-…`; «Pendente cadastro Protheus» caiu de 95 para 0, porque os 95 foram cadastrados a partir de 24/11 e a planilha era anterior; «Qtd. em falta» em 170 itens da análise de estoque.
+  - Auditoria de design, conferido na tela: «Pendente compras» do Dashboard agora é 250, igual à lista. Dezembro diferente entre Dashboard e Metas **não é erro de conta**: o velocímetro de DES conta item recebido e o gráfico de Metas conta validação; a legenda do Dashboard dizia «validações ITALOC» para DES e foi corrigida.
+  - Tarefa «PSD: datas de FOB e desenho nos e-mails dos lotes»: dias úteis às 8h, lê também avisos da UPS, números de pedido e notas.
+- [x] Commit e reinício do app, aprovados em 29/12/2026. No reinício, depois do backup: criar o lote de dezembro de 2026 da ZS (enviado, 9 amostras em 3 caixas) e gravar as 19 entregas da UPS lidas no Gmail em `data\envio_emails.json`.
+- [ ] Usuário: se quiser a posição real da UPS, criar o app em developer.ups.com e pôr `UPS_CLIENT_ID` e `UPS_CLIENT_SECRET` no `.env`.
+- [ ] Próximo update: organização das telas (auditoria de design), com maquete própria; as nove abas de Anomalias entram aí.

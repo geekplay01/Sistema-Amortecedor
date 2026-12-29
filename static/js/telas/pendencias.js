@@ -9,11 +9,11 @@
   const CAMPO = { family: "Família", package_code: "Código da caixa", ean: "EAN", peso: "Peso", sistema: "Sistema" };
   const campo = "rounded-lg border border-line bg-card px-3 py-2 text-sm text-ink outline-none focus:border-blue-500";
   const botao = "rounded-lg border border-line bg-card px-3.5 py-2 text-sm font-semibold text-ink hover:bg-slate-500/10";
-  const primario = "rounded-lg bg-blue-600 px-3.5 py-2 text-sm font-semibold text-white hover:bg-blue-700";
+  const primario = "psd-btn prim";
   const mini = "rounded-lg border border-line bg-card px-2.5 py-1 text-xs font-semibold text-ink hover:bg-slate-500/10";
   const chip = (attrs, label, on, n) => `<button type="button" ${attrs} aria-pressed="${on}" class="psd-chip">${label}${n != null ? `<span class="n">${nf(n)}</span>` : ""}</button>`;      // etapa 19: mesmo visual da barra de filtros
   const rotulo = t => `<span class="mr-1 psd-rot">${t}</span>`;
-  const aba = (href, label, on) => `<a href="${href}" data-aba class="-mb-px border-b-2 px-3 py-2 text-sm font-semibold no-underline ${on ? "border-blue-500 text-blue-600" : "border-transparent text-mute hover:text-ink"}">${label}</a>`;
+  const aba = (t, label, on) => `<button type="button" data-aba="${t}" aria-pressed="${on}">${label}</button>`;
   const pager = (pg, pages) => { const b = (p, dis, l) => `<button type="button" data-p="${p}" class="rounded-lg border border-line bg-card px-3 py-1.5 text-ink" ${dis ? "disabled" : ""}>${l}</button>`;
     return pages > 1 ? `${b(pg - 1, pg < 2, "‹")} Página ${pg} de ${pages} ${b(pg + 1, pg >= pages, "›")}` : ""; };
   const nomeCampo = f => CAMPO[f] || f;
@@ -29,12 +29,12 @@
     const s0 = F.get(), dup = s0.tab === "dup", st = () => F.get().status || "aberta";
     const api = () => { const s = F.get(); return { q: s.q || "", status: st(), kind: s.kind || "", field: s.field || "" }; };
     root.innerHTML = `<div class="flex flex-col gap-5">
-      <div class="flex flex-wrap items-end justify-between gap-3 border-b border-line"><nav class="flex gap-1">${aba("/pendencias?tab=", "Pendências e conflitos", !dup)}${aba("/pendencias?tab=dup", 'Possíveis duplicidades <span id="pdn"></span>', dup)}</nav>
-        <a id="pdl" class="${primario} mb-2" href="/api/export/pendencias.xlsx">${PSDTW.ico("download", "sm")} Baixar Excel</a></div>
+      <div class="flex flex-wrap items-center justify-between gap-3"><div class="psd-seg" id="pab" role="group" aria-label="O que mostrar">${aba("", "Pendências e conflitos", !dup)}${aba("dup", 'Possíveis duplicidades <span id="pdn"></span>', dup)}</div>
+        <a id="pdl" class="${primario}" href="/api/export/pendencias.xlsx">${PSDTW.ico("download", "sm")} Baixar Excel</a></div>
       <div id="pbody" class="flex flex-col gap-5"></div></div>`;
     // as abas trocam só a chave «tab» (os filtros da lista ficam guardados)
-    root.querySelector("nav").addEventListener("click", e => { const a = e.target.closest("[data-aba]"); if (!a) return; e.preventDefault(); F.set({ tab: a.href.includes("tab=dup") ? "dup" : "" }); pendencias(); });
-    J("/api/duplicates").then(r => { $("#pdn").textContent = "· " + nf(r.length); if (dup) duplicidades(r); }).catch(fail);
+    $("#pab").addEventListener("click", e => { const a = e.target.closest("[data-aba]"); if (!a) return; e.preventDefault(); F.set({ tab: a.dataset.aba }); pendencias(); });
+    J("/api/duplicates").then(r => { $("#pdn").textContent = nf(r.length); if (dup) duplicidades(r); }).catch(fail);
     if (dup) return;
 
     $("#pbody").innerHTML = `<div id="pq" class="flex flex-col gap-2"></div>

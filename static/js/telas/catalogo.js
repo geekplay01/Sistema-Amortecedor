@@ -8,7 +8,7 @@
   const TW = window.PSDTW, { nf, badge, kpi, notice } = TW;
   const campo = "rounded-lg border border-line bg-card px-3 py-2 text-sm text-ink outline-none focus:border-blue-500";
   const botao = "rounded-lg border border-line bg-card px-3.5 py-2 text-sm font-semibold text-ink hover:bg-slate-500/10";
-  const primario = "rounded-lg bg-blue-600 px-3.5 py-2 text-sm font-semibold text-white hover:bg-blue-700";
+  const primario = "psd-btn prim";
   const chip = (attrs, label, on, n, forte = false) => `<button type="button" ${attrs} aria-pressed="${on}" class="rounded-full border px-3 py-1.5 text-xs font-semibold ${on ? "border-blue-500 bg-blue-500 text-white" : forte ? "border-amber-500 bg-amber-500/10 text-ink hover:bg-amber-500/20" : "border-line bg-card text-ink hover:bg-slate-500/10"}">${label}${n != null ? ` ${nf(n)}` : ""}</button>`;
   const selectF = (name, rotulo, opts, cur, cls = "max-w-[13rem]") => `<select name="${name}" class="${campo} ${cls}" title="${esc(rotulo)}"><option value="">${esc(rotulo)}</option>${opts.map(([v, l]) => `<option value="${esc(v)}" ${String(v) === String(cur ?? "") ? "selected" : ""}>${esc(l)}</option>`).join("")}</select>`;
   const textoF = (name, ph, cur, cls = "") => `<input name="${name}" type="search" value="${esc(cur || "")}" placeholder="${esc(ph)}" class="${campo} ${cls}">`;
@@ -18,7 +18,7 @@
   const pager = (pg, pages) => { const b = (p, dis, l) => `<button type="button" data-p="${p}" class="rounded-lg border border-line bg-card px-3 py-1.5 text-ink" ${dis ? "disabled" : ""}>${l}</button>`;
     return pages > 1 ? `${b(pg - 1, pg < 2, "‹")} Página ${pg} de ${pages} ${b(pg + 1, pg >= pages, "›")}` : ""; };
   const metaLinha = (total, nome, F, pg, xlsx) => { const n = Object.keys(F.get()).filter(k => k !== "tab").length;
-    return `<span><b class="text-ink">${nf(total)}</b> ${nome}${n ? `, ${n} filtro(s) ativo(s)` : ""}</span>${xlsx ? `<a class="${primario}" href="${xlsx}">⬇ Baixar Excel</a>` : ""}`; };
+    return `<span><b class="text-ink">${nf(total)}</b> ${nome}${n ? `, ${n} filtro(s) ativo(s)` : ""}</span>${xlsx ? `<a class="${primario}" href="${xlsx}">${TW.ico("download", "sm")} Baixar Excel</a>` : ""}`; };
 
   // ================= Aplicações =================
   const EIXO = { dianteiro: "Dianteiro", traseiro: "Traseiro", cabine: "Cabine", "direção": "Direção" }, LADO = { direito: "Direito", esquerdo: "Esquerdo", ambos: "Ambos" };
@@ -95,7 +95,7 @@
     root.innerHTML = `<div class="flex flex-col gap-5">
       <section class="flex flex-col gap-3 rounded-2xl border border-line bg-card p-5 shadow-sm">
         <div class="flex flex-wrap items-center gap-2"><input id="cadd" list="cdl" placeholder="Adicionar produto: digite o código PERFECT e escolha" class="${campo} min-w-[16rem] flex-1" autocomplete="off"><datalist id="cdl"></datalist>
-          <button type="button" id="cdif" class="${botao}"></button><a id="cxl" class="${primario}" href="#">⬇ Baixar Excel</a></div>
+          <button type="button" id="cdif" class="${botao}"></button><a id="cxl" class="${primario}" href="#">${TW.ico("download", "sm")} Baixar Excel</a></div>
         <div id="csel" class="flex flex-wrap items-center gap-2"></div><span id="cmsg" class="hidden text-sm text-amber-700"></span>
       </section>
       <div id="cout"></div>

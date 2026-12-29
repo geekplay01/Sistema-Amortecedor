@@ -38,7 +38,7 @@
     const desenharValidacoes = () => {
       const v = d.validacoes || {}, g = d.goals, ks = tipos(), warn = [...(v.avisos || [])], u = esc(v.filtro?.USER_VALID || "ITALOC");
       if (v.sem_data) warn.push(`${v.sem_data} validação(ões) sem data de aprovação (não entram na evolução mensal)`);
-      const kp = ks.map(k => kpi(k, nf(v[k]), g[k] ? `meta ${nf(g[k].target)} · ${pct(g[k].pct)} atingido` : "", k === DES ? "green" : "slate"));
+      const kp = ks.map(k => kpi(k, nf(v[k]), "", k === DES ? "green" : "slate"));
       if (ks.length > 1) kp.unshift(kpi("Total de validações", nf(v.total), `${nf(v.linhas?.do_usuario_e_linha)} linhas de ${nf(v.linhas?.lidas)} lidas`, "blue"));
       $("#mx").innerHTML = `<section class="flex flex-col gap-4">
         <div><h3 class="m-0 text-lg font-semibold text-ink">Validações ${u} em ${d.year}</h3></div>

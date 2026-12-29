@@ -57,10 +57,10 @@ def stats():
      "oem_codes": "SELECT COUNT(DISTINCT code) FROM codes WHERE code_type='oem'",
      "applications": "SELECT COUNT(*) FROM applications",
      "drawings": "SELECT COUNT(DISTINCT code) FROM drawing_links",
-     "ship_pendente": "SELECT COUNT(*) FROM sample_shipments WHERE status='pendente_projeto'",
+     "ship_pendente": "SELECT COUNT(*) FROM sample_shipments WHERE status='pendente_projeto' AND liberado_em IS NOT NULL",
      # mesmo universo das telas DES/R-D (família amortecedor e, no DES, a marca padrão): o cartão bate com o atalho «Pendente compras» das telas
      **{k: f"SELECT COUNT(DISTINCT code||suggestion) FROM v_rd_flags WHERE {k}=1 AND code||'|'||suggestion IN (SELECT r.code||'|'||r.suggestion FROM rd_projects r WHERE {rules.desc_sql('r.description')}"
-           f" AND (r.suggestion<>'DESENVOLVIMENTO' OR {rules.marca_sql('DESENVOLVIMENTO') or '1=1'}))" for k in ("pend_compras", "val_reprovada")},
+           f" AND (r.suggestion<>'DESENVOLVIMENTO' OR {rules.marca_sql('DESENVOLVIMENTO') or '1=1'}))" for k in ("val_reprovada",)},
      "imports": "SELECT COUNT(*) FROM import_batches",
      "pendencies": "SELECT COUNT(*) FROM pendencies WHERE status='aberta'",
      "duplicates": "SELECT COUNT(*) FROM (SELECT 1 FROM codes WHERE coalesce(source_id,0) NOT IN (SELECT id FROM sources WHERE name LIKE 'CrossCatalogo%') GROUP BY coalesce(normalized_code,code), code_type HAVING COUNT(DISTINCT product_id)>1)",
@@ -70,7 +70,8 @@ def stats():
            + (f" AND {rules.marca_sql(s)}" if rules.marca_sql(s) else "") for k, s in (("des_items", "DESENVOLVIMENTO"), ("rd_items", "REDESENVOLVIMENTO"))},
      "equivalences_pending": "SELECT COUNT(*) FROM equivalence_suggestions WHERE status='pendente'",
     }
-    with session() as c: return {k: c.execute(v).fetchone()[0] for k, v in q.items()}
+    import purchases          # update 49: «Pendente compras» = o total de Compra de amostras › Sugestões (antes contava linhas DES + R-D e dava outro número)
+    with session() as c: return {**{k: c.execute(v).fetchone()[0] for k, v in q.items()}, "pend_compras": purchases.pending({})["total"]}
 
 def quick_search(term, limit=5):
     import rd
@@ -124,12 +125,13 @@ CREATE INDEX IF NOT EXISTS ix_bi_norm ON brand_items(brand, norm_code);
 # (a view v_rd_flags é montada por statuses.view_sql() — veja migrate())
 SCHEMA_V7 = """
 CREATE TABLE IF NOT EXISTS supplier_ex(supplier TEXT PRIMARY KEY, ex_code TEXT NOT NULL, full_name TEXT);
-INSERT OR IGNORE INTO supplier_ex(supplier,ex_code,full_name) VALUES('ZS','EX0002117','ZS'),('E-WIN','EX0002110','E-WIN'),('XGM','EX0008042','XGM');
+INSERT OR IGNORE INTO supplier_ex(supplier,ex_code,full_name) VALUES('ZS','EX0002116','ZS'),('E-WIN','EX0002110','E-WIN'),('XGM','EX0008042','XGM');
 CREATE TABLE IF NOT EXISTS sample_shipments(id INTEGER PRIMARY KEY, order_id INTEGER REFERENCES sample_orders(id) ON DELETE SET NULL, perfect_code TEXT, description TEXT, application TEXT, side TEXT,
   supplier TEXT, ex_code TEXT, sc_number TEXT, bought_at TEXT, received_at TEXT, shipped_at TEXT, status TEXT NOT NULL DEFAULT 'pendente_projeto', tracking TEXT, notes TEXT, origin TEXT,
   created_at TEXT DEFAULT CURRENT_TIMESTAMP, updated_at TEXT DEFAULT CURRENT_TIMESTAMP);
 CREATE INDEX IF NOT EXISTS ix_ship_code ON sample_shipments(perfect_code);
 CREATE INDEX IF NOT EXISTS ix_ship_status ON sample_shipments(status, supplier);
+CREATE INDEX IF NOT EXISTS ix_rd_codigo_up ON rd_projects(upper(code));          -- update 49: o par LD/LE (validacao.par) e os e-mails procuram o código em maiúsculas
 CREATE TABLE IF NOT EXISTS catalog_vehicles(id INTEGER PRIMARY KEY, product_id INTEGER NOT NULL REFERENCES products(id) ON DELETE CASCADE, make TEXT, model TEXT, year_from INTEGER, year_to INTEGER, raw TEXT, source_id INTEGER REFERENCES sources(id));
 CREATE INDEX IF NOT EXISTS ix_cv_prod ON catalog_vehicles(product_id);
 -- situação do código no ERP (ESTOQUE_ANALISE_REPOSICAO, via sincronização): bloqueado/inativo sai de DES/R-D (rules.desc_sql)
@@ -156,6 +158,7 @@ NEW_COLUMNS["products"] += [("catalog_position","INTEGER"),("catalog_group","TEX
 # etapa 17: Linha e Híbrido/elétrico (CatalogoAMD; híbrido 'S'/'N', NULL = não informado) e o peso/EAN como estão na planilha (cat_*) — o efetivo (weight_kg/ean) vem do BI03 quando ele tem o item
 NEW_COLUMNS["products"] += [("catalog_line","TEXT"),("hybrid","TEXT"),("cat_ean","TEXT"),("cat_weight_kg","REAL")]
 NEW_COLUMNS["sample_orders"] = [("side","TEXT"), ("best_price","REAL"), ("price_usd","REAL"), ("archived_at","TEXT"), ("quoted_at","TEXT"), ("bought_at","TEXT")]      # update 46: arquivado em / cotação enviada ao Douglas em; update 47: comprada em (amostras.py)
+NEW_COLUMNS["sample_shipments"] = [("liberado_em", "TEXT")]          # update 49: projeto aprovado e levado para o envio (amostras.levar_envio); sem data = «Aguardando aprovação»
 NEW_COLUMNS["rd_projects"] = [("make","TEXT"),("vehicle","TEXT"),("application_text","TEXT"),("year_from","INTEGER"),("year_to","INTEGER"),("description","TEXT")]
 
 NEW_COLUMNS.setdefault("rd_projects", []).extend([("brand", "TEXT"), ("project_substatus", "TEXT"), ("inmetro_substatus", "TEXT"), ("curtiu", "INTEGER"), ("nao_curtiu", "INTEGER"), ("extra", "TEXT"), ("line", "TEXT")])
@@ -163,7 +166,7 @@ NEW_COLUMNS.setdefault("rd_projects", []).extend([("brand", "TEXT"), ("project_s
 NEW_COLUMNS["rd_projects"] += [("negotiation_substatus", "TEXT"), ("sales_substatus", "TEXT"), ("cit_substatus", "TEXT")]
 NEW_COLUMNS["rd_projects"] += [("family", "TEXT")]      # etapa 21: FAMILIA do servidor (amortecedor / de moto / linha pesada), o universo das telas
 NEW_COLUMNS["rd_projects"] += [("year_note", "TEXT")]   # update 29: origem do ano final quando o servidor não tem (anos.py)
-NEW_COLUMNS["ds_situacao"] = [("stock_total", "REAL"), ("priv_pa", "REAL"), ("priv_mp", "REAL"), ("fect_pa", "REAL"), ("fect_mp", "REAL")]      # estoque da tela Estoque (etapa 20 · Q5)
+NEW_COLUMNS["ds_situacao"] = [("stock_total", "REAL"), ("priv_pa", "REAL"), ("priv_mp", "REAL"), ("fect_pa", "REAL"), ("fect_mp", "REAL"), ("qty_bo", "REAL")]      # estoque da tela Estoque (etapa 20 · Q5)
 SUB_EXTRA = {"negotiation_substatus": "SUB STATUS NEGOCIAÇÃO", "sales_substatus": "SUB STATUS VENDAS", "cit_substatus": "SUB STATUS CIT", "family": "FAMILIA"}
 NEW_COLUMNS["certificates"] = [("ean", "TEXT")]          # update 8: código de barras de cada certificado (aba Inmetro de Produtos e códigos)
 NEW_COLUMNS["drawing_files"] = [("kind", "TEXT DEFAULT 'desenho'"), ("origin", "TEXT"), ("source", "TEXT")]
@@ -194,6 +197,7 @@ def migrate():
             n = _re.sub(r"\s+", " ", t.lstrip("'")).strip(); c.execute("UPDATE rd_projects SET application_text=? WHERE id=?", (None if n in ("-", "") else n, rid))
         c.execute("CREATE INDEX IF NOT EXISTS ix_codes_norm ON codes(normalized_code)")
         c.execute("CREATE INDEX IF NOT EXISTS ix_rd_code ON rd_projects(code)")
+        c.execute("CREATE INDEX IF NOT EXISTS ix_rd_veiculo_up ON rd_projects(upper(trim(coalesce(make,''))), upper(trim(coalesce(vehicle,''))))")          # update 49: validacao.par; aqui porque as colunas entram na migração
         c.execute("CREATE INDEX IF NOT EXISTS ix_cert_code ON certificates(upper(trim(perfect_code_raw)))")          # update 8: situação Inmetro de cada item (inmetro.py)
         import bi03, concorrentes, fraga; bi03.ensure(c); concorrentes.ensure(c); fraga.ensure(c)          # etapa 17: cadastro Protheus, concorrentes do servidor e Fraga
         import aplicacoes; aplicacoes.arrumar(c)          # update 45: repetidas da Motorcraft; update 29: ano final nunca vazio (anos.py)

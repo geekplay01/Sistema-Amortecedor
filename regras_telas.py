@@ -124,46 +124,53 @@ def lista():
             "<b>Ficha do projeto</b> (update 43): a página de leitura, só no app. O amortecedor do topo está em escala com LMAX, LMIN, corpo e diâmetros do projeto (sem LMAX e LMIN, não aparece). "
             "Nas medidas, apontar um número ou uma linha lê a medida e clicar aproxima o desenho. No gráfico do damping, Pf (extensão) fica acima do zero e Py (compressão) abaixo. A faixa aceita é a regra de aprovação da "
             "família na Validação (30, 25, 15, 20 e 15% nas cinco velocidades; Cartucho tem a própria) em volta do encontrado. Com valores do fornecedor numa validação DES, os da mais nova aparecem em verde (dentro) ou vermelho (fora)."]),
-        ("envio", "Envio de amostra", ["Compra (SC) → Chegou ⇒ Pendente projeto → Enviada (com o EX do fornecedor) → Finalizada. Na importação da Compra_de_amostra só campos vazios são preenchidos.",
-                                       "<b>Montar lote</b> (update 32): só amortecedor. Lote = fornecedor + mês; o 2º lote do mesmo mês vira «Parte 2» (pasta «Parte 2», «PART II» no e-mail em inglês). "
-                                       "As amostras «sem fornecedor» aparecem no fim da lista para entrar no lote do fornecedor escolhido.",
-                                       "<b>Valor e pesos</b> vêm da Compra de amostras (valor = preço em US$; sem peso bruto, bruto = líquido + 0,5 kg) e podem ser corrigidos na tela. "
-                                       "Cada caixa soma 0,8 kg de contenção ao peso bruto; a medida sugerida é a da última caixa usada.",
-                                       "<b>Pedidos</b> de até US$ 1.000: o app começa pelo item de maior valor e põe cada um no 1º pedido em que couber (item acima de US$ 1.000 fica sozinho). "
-                                       "Mudar o pedido de um item mantém a divisão; «Dividir de novo» refaz. Caixa sem pedidos marcados recebe os que sobrarem.",
-                                       "<b>Gerar lote</b> grava 3 planilhas (ENVIO, para cotar o frete; PEDIDO, para lançar o pedido; SAMPLES, em inglês, com «&lt;FORN&gt; NO» e «FOB PRICE» em amarelo para o fornecedor) "
-                                       "em 7 - ENVIO DE AMOSTRA\\&lt;ano&gt;\\AMORTECEDOR\\&lt;fornecedor&gt;\\&lt;mês&gt;, usando a pasta do mês que já existir, e cria Arquivos e PROJETOS vazias. "
-                                       "Gerar de novo o mesmo lote grava a REV seguinte. Faltando valor, peso ou medida da caixa, o botão não grava.",
-                                       "<b>E-mails</b>: 3 rascunhos no Gmail (nada é enviado pelo app): frete (Erik; cópia Mariana e Julia), pedido (Adriana; cópia Luciene e Bruna) e fornecedor "
-                                       "(contatos do cadastro; «Dear» + o 1º contato). O «Time do envio de amostra» (Configurações › Regras de negócio) vai em cópia nos três. O anexo é arrastado da pasta.",
-                                       "<b>Marcar enviadas</b> passa as amostras do lote para «Amostra enviada» com a data e o EX do fornecedor, e elas entram na aba Acompanhamento. «Desfazer» volta para «Pendente projeto».",
-                                       "<b>Todos os envios</b>: a lista completa (também o que não entra em lote). Marque os envios (ou «Selecionar todos», que vale para a página aberta); a barra de ações sobe de baixo com o número e "
-                                       "«Marcar como enviada…», «Finalizar» e «Voltar p/ pendente projeto». Esc ou «Limpar» desmarcam.",
-                                       "<b>Acompanhamento</b> (update 34; o endereço antigo /acompanhamento-envios abre esta aba): amostras de amortecedor enviadas desde 01/01/2026. "
-                                       "<b>FOB recebido</b> = 1º dia em que a sincronização vê o FOB_FINAL no Desenvolvimento. <b>Desenho recebido</b> = a data real: a criação do 1º arquivo «DES - …»/«RED - …» "
-                                       "ou F-008 com o código e o fornecedor no nome, na pasta do item no G: (projetos da Desenvolvimento ou controle do redesenvolvimento; a pasta de fotos não conta); sem ele, "
-                                       "a DATA APROV do servidor; sem ela, o 1º dia em que o sub status do desenho deixa de ser «PENDENTE DESENHO FORNECEDOR». Data anterior ao envio não conta. O G: é lido uma vez por dia.",
-                                       "Etapas: <b>Aguardando FOB</b> → <b>Aguardando desenho</b> (já tem o FOB) → <b>Retorno completo</b>. Metas contadas do envio: 30 dias para o FOB e 30 para o desenho "
-                                       "(Configurações › Regras de negócio). <b>Passaram da meta</b> = amostra ainda aguardando além da meta da etapa (bolinha vermelha): cobrar o fornecedor.",
-                                       "<b>Datas dos e-mails</b> (update 38): o Claude lê no Gmail os e-mails «Samples to …» dos lotes (toda segunda às 8h, ou quando você pedir) e grava a data em que o "
-                                       "fornecedor mandou o <b>desenho</b> (1º anexo com o código no nome; revisão depois não muda) e o <b>FOB</b> (1º preço do código, no texto ou na planilha preenchida). "
-                                       "O app não acessa o Gmail. Ordem das fontes: à mão &gt; e-mail &gt; pasta G: &gt; servidor &gt; app. O FOB do e-mail tira o «antes do acompanhamento». "
-                                       "O e-mail só vale para o envio do mesmo código (ou do outro lado do par, LD × LE, quando só um lado foi enviado) e fornecedor, com data no dia do envio ou depois; "
-                                       "o resto aparece em <b>Para corrigir no cadastro</b> com o motivo. "
-                                       "Amortecedor que está no e-mail e não no Envio de amostra (update 39) entra no estudo com o selo «só no e-mail» e a data de envio das amostras do mesmo e-mail de lote "
-                                       "que estão no app; conta nas médias e no gráfico, sem SC e sem marcação à mão, e o cadastro não muda. Sem essa data, fica em «Para corrigir». "
-                                       "Código do e-mail que o app não conhece com um zero a mais (AMD02445) vale como o código sem o zero (AMD2445), quando esse existe; a lista mostra «no e-mail como AMD02445».",
-                                       "<b>Quanto cada fornecedor demora</b>: duas barras por fornecedor com a média simples de dias desde o envio até o FOB e até o desenho. A barra é azul até "
-                                       "a meta e vermelha no que passou dela; o número está escrito ao lado. Entram só as datas já recebidas: as amostras que aguardam aparecem na linha "
-                                       "«n aguardando» do fornecedor, e a amostra que já tinha FOB na 1ª foto fica fora da média do FOB. Clicar no fornecedor filtra a lista. As mesmas barras "
-                                       "vão para o Dashboard.",
-                                       "<b>Retorno por mês de envio</b>: uma linha por fornecedor; cada ponto é a média de dias das amostras enviadas naquele mês (o lote). Mostra se o "
-                                       "fornecedor está melhorando: a frase de cima compara o 1º e o último lote. «Até o desenho» / «Até o FOB» troca a medida; clicar no nome do fornecedor "
-                                       "esconde a linha dele; passar o mouse no ponto mostra o lote, a média e quantas amostras entraram.",
-                                       "<b>Lista</b>: agrupada por lote (lotes com amostra que passou da meta primeiro, depois os mais recentes); a seta recolhe o lote e «E-mail do lote» abre a conversa no Gmail. "
-                                       "Lote = o do app; amostra enviada fora do app vira fornecedor + mês do envio (2ª data de envio no mesmo mês = parte 2). A faixa vai até 120 dias com o traço "
-                                       "da meta: até o desenho, quando chegou; até hoje, quando espera. Cada data mostra de onde veio (e-mail, pasta G:, servidor, à mão, app). Clique na linha para marcar à mão a data do FOB "
-                                       "(e o valor) e a do desenho; vazio apaga a data. Fica registrado quem marcou, e a data à mão não é trocada por nenhuma outra fonte. FOB marcado à mão não fecha o desenho sozinho."]),
+        ("envio", "Envio de amostra", [
+            "<b>O que entra</b> (update 49): só a amostra que você leva da Compra de amostras (pedido em «Aprovado» › «Levar para o envio»). As outras em «Pendente projeto» ficam em <b>Aguardando aprovação</b>, fora dos lotes. "
+            "A amostra sem pedido na Compra tem «Levar para…» na própria faixa.",
+            "<b>Envios</b>: a trilha mostra os 12 meses do ano escolhido, e o mês mostra os lotes, com a rota, os passos, os dias em cada etapa e as caixas. O ano vale nas três abas. A busca procura código, aplicação, SC ou 1Z em todos os anos; "
+            "nela, «Editar» muda o cadastro do envio e «Incluir amostra» fica em Montar lote.",
+            "<b>Montar lote</b>: só amortecedor. Lote = fornecedor + mês; o 2º lote do mesmo mês vira «Parte 2» (pasta «Parte 2», «PART II» no e-mail em inglês).",
+            "<b>Valor</b> = preço pago em real ÷ <b>dólar do dia</b> (Banco Central, venda; em dia sem cotação vale o último dia útil). Sem preço em real, vale o preço em US$ do pedido. <b>Pesos</b> vêm da Compra; sem peso líquido, do cadastro do Protheus (código D-AMD); "
+            "sem peso bruto, bruto = líquido + 0,5 kg. Cada caixa soma 0,8 kg de contenção; a medida sugerida é a da última caixa usada. Tudo pode ser corrigido na tela.",
+            "<b>Pedidos</b> de até US$ 1.000: o app começa pelo item de maior valor e põe cada um no 1º pedido em que couber (item acima de US$ 1.000 fica sozinho). "
+            "Mudar o pedido de um item mantém a divisão; «Dividir de novo» refaz. Caixa sem pedidos marcados recebe os que sobrarem.",
+            "<b>Gerar lote</b> grava 3 planilhas, uma por destinatário, com os preços em dólar: ENVIO (Erik e Mariana, para cotar o frete), PEDIDO (Adriana, para lançar os pedidos) e SAMPLES (fornecedor, em inglês, com as colunas amarelas para ele preencher) "
+            "em 7 - ENVIO DE AMOSTRA\\&lt;ano&gt;\\AMORTECEDOR\\&lt;fornecedor&gt;\\&lt;mês&gt;, usando a pasta do mês que já existir, e cria Arquivos e PROJETOS vazias. "
+            "Refazer o lote grava a REV seguinte. Faltando valor, peso ou medida da caixa, o botão não grava.",
+            "<b>Passos antes de sair</b>: Cotar o frete → Pendente pedido → Pendente faturamento → Pendente informar fornecedor → Aguardando coleta. O app abre os rascunhos no Gmail (nada é enviado por ele) e, com os números dos pedidos, copia a resposta para a conversa da "
+            "Adriana pedindo o faturamento. Os números e as notas também entram sozinhos quando os e-mails são lidos. «Voltar um passo» desfaz o último.",
+            "<b>Saída</b>: o recibo da UPS («Shipment Receipt») salvo na pasta do lote traz o 1Z, o peso, o frete e a data, e tira o lote da preparação. O app lê as pastas deste ano e do anterior ao abrir a tela (no máximo a cada 10 minutos) ou em «Ler os recibos agora», e nunca altera nada nelas. "
+            "Sem recibo, use «Marcar a saída».",
+            "<b>Chegada na China</b>, nesta ordem: a data marcada à mão, o aviso de entrega da UPS no Gmail ou a API da UPS (se houver chave). Sem nenhum deles, a data é <b>estimada</b> (≈): saída + a média das viagens confirmadas. "
+            "A posição do caminhão e do avião também vem dessa média; com a chave da UPS, do rastreio.",
+            "<b>Dias em cada etapa</b>: preparação, viagem e resposta do fornecedor. Lote montado no app só conta como resposta o FOB e o desenho que chegaram depois da saída; os que já existiam de um envio anterior ficam de fora.",
+            "<b>Números do topo</b>: «Aguardando aprovação» = fora dos lotes; «Em preparação» = em lote que não saiu; «A caminho da China» = saíram e não chegaram; «Na China» = as do ano que já chegaram.",
+            "<b>Acompanhamento</b> (o endereço antigo /acompanhamento-envios abre esta aba): amostras de amortecedor enviadas desde 01/01/2026, no ano escolhido; no ano atual entram também as de antes que ainda esperam resposta, fora das médias. "
+            "<b>Os dias contam da chegada na China</b> (update 49), não do envio. Quem ainda viaja aparece «a caminho», sem dias e sem atraso; resposta antes da chegada conta 0.",
+            "<b>FOB recebido</b> = 1º dia em que a sincronização vê o FOB_FINAL no Desenvolvimento. <b>Desenho recebido</b> = a data real: a criação do 1º arquivo «DES - …»/«RED - …» "
+            "ou F-008 com o código e o fornecedor no nome, na pasta do item no G: (projetos da Desenvolvimento ou controle do redesenvolvimento; a pasta de fotos não conta); sem ele, "
+            "a DATA APROV do servidor; sem ela, o 1º dia em que o sub status do desenho deixa de ser «PENDENTE DESENHO FORNECEDOR». Data anterior ao envio não conta. O G: é lido uma vez por dia.",
+            "Etapas: <b>Aguardando FOB</b> → <b>Aguardando desenho</b> (já tem o FOB) → <b>Retorno completo</b>. Metas: 30 dias para o FOB e 30 para o desenho "
+            "(Configurações › Regras de negócio). <b>Passaram da meta</b> = amostra ainda aguardando além da meta da etapa (bolinha vermelha): cobrar o fornecedor.",
+            "<b>Datas dos e-mails</b>: o Claude lê no Gmail, nos dias úteis às 8h ou quando você pedir, os e-mails «Samples to …» dos lotes, os avisos de entrega e de exceção da UPS, os números dos pedidos e as notas. Do fornecedor ele grava a data do "
+            "<b>desenho</b> (1º anexo com o código no nome; revisão depois não muda) e a do <b>FOB</b> (1º preço do código, no texto ou na planilha preenchida). "
+            "O app não acessa o Gmail. Ordem das fontes: à mão &gt; e-mail &gt; pasta G: &gt; servidor &gt; app. O FOB do e-mail tira o «antes do acompanhamento». "
+            "O e-mail só vale para o envio do mesmo código (ou do outro lado do par, LD × LE, quando só um lado foi enviado) e fornecedor, com data no dia do envio ou depois; "
+            "o resto aparece em <b>Para corrigir no cadastro</b> com o motivo. "
+            "Amortecedor que está no e-mail e não no Envio de amostra (update 39) entra no estudo com o selo «só no e-mail» e a data de envio das amostras do mesmo e-mail de lote "
+            "que estão no app; conta nas médias e no gráfico, sem SC e sem marcação à mão, e o cadastro não muda. Sem essa data, fica em «Para corrigir». "
+            "Código do e-mail que o app não conhece com um zero a mais (AMD02445) vale como o código sem o zero (AMD2445), quando esse existe; a lista mostra «no e-mail como AMD02445».",
+            "<b>Quanto cada fornecedor demora</b>: duas barras por fornecedor com a média simples de dias desde a chegada até o FOB e até o desenho. A barra é azul até "
+            "a meta e vermelha no que passou dela; o número está escrito ao lado. Entram só as datas já recebidas: as amostras que aguardam aparecem na linha "
+            "«n aguardando» do fornecedor, e a amostra que já tinha FOB na 1ª foto fica fora da média do FOB. Clicar no fornecedor filtra a lista. As mesmas barras "
+            "vão para o Dashboard.",
+            "<b>Retorno por mês de envio</b>: uma linha por fornecedor; cada ponto é a média de dias das amostras do lote daquele mês. Mostra se o "
+            "fornecedor está melhorando: a frase de cima compara o 1º e o último lote. «Até o desenho» / «Até o FOB» troca a medida; clicar no nome do fornecedor "
+            "esconde a linha dele; passar o mouse no ponto mostra o lote, a média e quantas amostras entraram.",
+            "<b>Lista</b>: agrupada por lote (lotes com amostra que passou da meta primeiro, depois os mais recentes); a seta recolhe o lote e «E-mail do lote» abre a conversa no Gmail. "
+            "Lote = o do app; o que foi enviado antes dele vira fornecedor + mês da saída (2ª data de envio no mesmo mês = parte 2). A faixa vai até 120 dias com o traço "
+            "da meta: até o desenho, quando chegou; até hoje, quando espera. Cada data mostra de onde veio (e-mail, pasta G:, servidor, à mão, app). Clique na linha para marcar à mão a data do FOB "
+            "(e o valor) e a do desenho; vazio apaga a data. Fica registrado quem marcou, e a data à mão não é trocada por nenhuma outra fonte. FOB marcado à mão não fecha o desenho sozinho."]),
         ("damping", "Damping force", [
             "Faixa = DRAWING × (1 ± tolerância); se DRAWING for menor que 1.000 N, o mínimo ganha e o máximo perde 30 N. Ponto aprovado se mín ≤ FOUND ≤ máx.",
             "Regra fixa (padrão do app, Pf e Py): velocidades 0,079 / 0,157 / 0,314 / 0,52 / 0,75 m/s com tolerâncias 30 / 25 / 15 / 15 / 15 %. Ela não muda pela tela nem por planilha: só no código.",
@@ -175,6 +182,7 @@ def lista():
             f"Cobertura (meses) = (estoque + a caminho) ÷ venda média. <b>Risco</b> abaixo da meta de lead time ({c['meta_m']} meses) · <b>Excesso</b> acima de {c['excesso']} meses · "
             "<b>Ruptura</b> = vende e está sem estoque · <b>Sem giro</b> = estoque sem venda em 12 meses.",
             f"Projeção mês a mês ({c['horiz']} meses): saldo = estoque + chegadas previstas − venda média. «Falta em» = 1º mês com saldo negativo; «antes de chegar» = tem pedido a caminho, mas falta antes de ele cobrir.",
+            "<b>Qtd. em falta</b> (update 49): peças de pedidos de cliente que o estoque não atende (QTD_BO do servidor). O atalho «Pedidos em falta» mostra só esses itens, do maior para o menor.",
             "Cada número dos atalhos = linhas da lista ao clicar."]),
         ("brands", "Brands", [
             "Itens agrupados pelo código: <b>AMD…</b> = PERFECT · <b>1BP…</b> = BPROAUTO · <b>somente números</b> = MOTRIO · itens da base ItensMotorcraft (PN Ford e a mesma família de código) = MOTORCRAFT.",
@@ -274,7 +282,7 @@ def lista():
             "<b>Sugestão de IPI</b> (10,4 = leve e passeio; 2,6 = utilitário e pesado), nesta ordem: família Linha pesada; linha do catálogo (Leve; Pick-up e utilitários ou Pesada); "
             "Fraga (caminhões e ônibus); palavras da aplicação (pick-up, furgão, cargo, van, caminhão, cabine, ônibus; «exceto …» não conta); o IPI que o mesmo veículo já teve no servidor "
             "(sem o próprio código; «misto» quando teve os dois); senão 10,4 para conferir.",
-            "<b>Anomalias</b> (fora os já aprovados): IPI do servidor diferente da sugestão; IPI do Protheus (BI03) diferente do servidor; veículo com os dois IPIs; "
+            "<b>Anomalias</b> (fora os já aprovados): IPI do servidor diferente da sugestão; IPI do cadastro do Protheus diferente do servidor; veículo com os dois IPIs; "
             "Pedido confirmado ou Finalizando CIT sem IPI; IPI diferente de 10,4 e 2,6; e-mail de aprovação antigo confirmado há mais de 7 dias sem resposta.",
             "<b>Próximos cadastros</b>: os itens em andamento ainda sem negociação finalizada (Em cotação e Pedido confirmado), com a sugestão. Na tela dos aprovadores "
             "(os três veem, só para consulta) aparecem no fim, separados por IPI (pela regra), com o motivo («padrão, conferir» em laranja), o filtro Em cotação / Pedido confirmado "
@@ -340,9 +348,11 @@ def lista():
             "Redesenvolvimento não tem sugestão: para comprar amostra de um item já desenvolvido, use «Nova amostra». Cada referência abre a consulta do menor preço.",
             "<b>Sugestões</b> em linhas: código e DES/R-D, descrição e veículos com o status, a referência cruzada (cada uma abre a consulta do menor preço no Mercado Livre), «Buscar menor preço» e «Criar pedido», que já leva o preço achado e a referência cruzada para o pedido.",
             "<b>Pedidos de amostra</b> em quadro por etapa, com o total em R$ (cotação escolhida) de cada etapa. Arraste o cartão para outra etapa, ou com o cartão em foco use ← →; Enter abre o pedido. "
-            "Ao chegar em «Chegou», o item entra no Envio de amostra como «Pendente projeto». Cor do fornecedor: ZS azul, E-WIN verde, XGM violeta; os outros em cinza.",
+            "Cor do fornecedor: ZS azul, E-WIN verde, XGM violeta; os outros em cinza.",
             "Dentro de «Cotação»: <b>Pronta para enviar</b> (tem preço escolhido), <b>Falta preço</b> e <b>Aguardando SC</b> (já foi ao Douglas). «Lista» mostra os mesmos pedidos em tabela; clique no cabeçalho para ordenar.",
-            "<b>Seleção</b>: marque o cartão, o grupo ou a etapa; Shift + clique marca o intervalo. A barra que sobe traz a ação da etapa e leva só os itens dela: «Enviar cotação» (Cotação), «Marcar chegada» (SC aberta), «Projetar agora» (Chegou). Esc ou «Limpar» desmarcam.",
+            "<b>Seleção</b>: marque o cartão, o grupo ou a etapa; Shift + clique marca o intervalo. A barra que sobe traz a ação da etapa e leva só os itens dela: «Enviar cotação» (Cotação), «Marcar chegada» (SC aberta), «Projetar agora» (Chegou), «Levar para o envio» (Aprovado). Esc ou «Limpar» desmarcam.",
+            "<b>Levar para o envio</b> (update 49): só o pedido em «Aprovado» e com código PERFECT. Você escolhe o fornecedor e a amostra entra em Envio de amostra › Montar lote; nada vai sozinho. O cartão passa a mostrar «No envio» e o aviso tem «Desfazer».",
+            "<b>Datas</b> (update 49): a compra e a chegada vêm do pedido de compra do servidor (nº da SC e código D-AMD), só onde o app não tinha a data. A etapa do pedido não muda.",
             "<b>Projetar agora</b> (update 48): abre a bancada do Projeto PERFECT do código, já com a referência, a origem, o peso e o veículo do pedido onde estavam vazios. Projeto já gerado abre a ficha; com vários itens, cada um ganha o rascunho e a tela Projetos abre só com eles. "
             "Quando o projeto é gerado, o pedido em «Chegou» vai sozinho para «Projeto finalizado» (o aviso tem «Desfazer»). O cartão mostra «Projeto em rascunho» ou «Projeto REV.nn».",
             "<b>Pedido</b> (painel ao lado): Item, Pedido, Cotações, Envio e peso, Observações. O código PERFECT preenche «D-código» no código de envio e traz aplicação e lado de Desenvolvimento (ou do catálogo); "
@@ -361,7 +371,7 @@ def lista():
             "Na ordem do catálogo (planilha CatalogoAMD, que prevalece). A busca aceita código PERFECT, OEM ou de concorrente — a linha mostra qual referência casou.",
             "<b>Caixa</b>: a busca também acha o código da caixa («PP025» traz PP025, PP025M e PP025B). O filtro Caixa, em «Mais filtros», é pela caixa-base (M = versão Motorcraft, "
             "B = BPROAUTO entram junto), com a quantidade de itens. A coluna Caixa mostra o código; passar o mouse mostra as medidas (C × L × A mm).",
-            "Ficha do item: peso e código de barras do BI03 (Protheus) quando ele tem o item; IPI do servidor. «—» = não consta nas bases.",
+            "Ficha do item: peso e código de barras do cadastro do Protheus quando ele tem o item; IPI do servidor. «—» = não consta nas bases.",
             "<b>Etiqueta do código</b> (em todas as telas): o clique abre a ficha; Ctrl+clique abre em outra aba. Passar o mouse (ou chegar com Tab) mostra a prévia: "
             "silhueta com o comprimento mínimo e máximo, linha, IPI, haste, sistema, peso, estoque em meses e até 3 aplicações. No celular o toque abre a ficha direto. "
             "Código fora do catálogo: a prévia diz se está em DES/R-D. Etiqueta de <b>borda tracejada</b> = item de DES/R-D: o clique abre a janela de Desenvolvimento ou "
@@ -393,8 +403,8 @@ def lista():
             "<b>Sugestões de equivalência</b>: a pontuação (0–100%) mede a similaridade dos dados (códigos, aplicação, medidas, sistema). Não comprova intercambialidade e nenhuma sugestão é aprovada automaticamente.",
             "<b>Família</b>: o CatalogoAMD prevalece. Aparecem os produtos com algum certificado Inmetro de família diferente; confira o certificado (ou o catálogo) e corrija na origem.",
             "<b>EAN</b>: EAN do catálogo diferente do que veio na planilha. Nada é sobrescrito: escolha usar o da planilha ou manter o do catálogo.",
-            "<b>Peso e EAN</b>: o BI03 (Protheus) prevalece no peso líquido e no código de barras; aparecem os itens em que a planilha CatalogoAMD diz outra coisa.",
-            "<b>Pendente cadastro Protheus</b>: DES e R-D em andamento (sem ITEM RECEBIDO, sem cancelado) que ainda não estão no BI03 como amortecedor acabado (PA).",
+            "<b>Peso e EAN</b>: o cadastro do Protheus (do servidor, a cada sincronização) prevalece no peso líquido e no código de barras; aparecem os itens em que a planilha CatalogoAMD diz outra coisa.",
+            "<b>Pendente cadastro Protheus</b>: DES e R-D em andamento (sem ITEM RECEBIDO, sem cancelado) que ainda não estão no cadastro do Protheus como amortecedor acabado (PA).",
             "<b>Cross</b>: no catálogo vale o CrossCatalogo.xlsx; em desenvolvimento, o servidor (DESENVOLVIMENTO_CONCORRENTES). Aparecem os itens em que o mesmo concorrente tem referência diferente nas duas fontes.",
             "<b>Repetidos</b>: a mesma referência de um concorrente ligada a vários códigos PERFECT, ou o mesmo código com várias referências do mesmo concorrente.",
             "<b>Corrigido</b>: «nosso código» corrigido na Cobertura de concorrentes; leve a correção para o CrossCatalogo.xlsx.",

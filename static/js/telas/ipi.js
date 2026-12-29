@@ -30,7 +30,7 @@
   const manual = l => l.estado_em && ["aguardando", "ja", "ressalva"].includes(l.sit) ? `<span class="block text-xs text-mute">desde ${quando(l.estado_em)}${l.estado_por ? `, ${esc(l.estado_por)}` : ""}</span>` : "";
   const srv = l => String(l.status || "").toUpperCase() !== "FINALIZANDO CIT" ? `<span class="block text-xs text-amber-700">servidor: ${esc(cap(l.status))}</span>` : "";
   const cod = l => PSD.fcodrd("des", l.code);          // update 21: etiqueta de DES (abre a janela de DES/R-D)
-  const veic = l => `${esc([l.make, l.vehicle].filter(Boolean).join(" "))}<span class="block text-xs text-mute">${esc(l.application_text || "")}${l.year_from ? `, ${l.year_from}${l.year_to ? "–" + l.year_to : ""}` : ""}</span>`;
+  const veic = l => `${esc([l.make, l.vehicle].filter(Boolean).join(" "))}<span class="block text-xs text-mute">${[esc(l.application_text || ""), l.year_from ? `${l.year_from}${l.year_to ? "–" + l.year_to : ""}` : ""].filter(Boolean).join(", ")}</span>`;
   const refs = l => { const r = ["OEM", "COFAP", "MONROE", "NAKATA", "KAYABA"].filter(k => (l.refs[k] || []).length);
     return r.length ? `<div class="psd-refs">${r.map(k => `<span title="${esc(l.refs[k].join(", "))}"><b>${k}</b> ${esc(String(l.refs[k][0]).split(/[,/]/)[0].trim())}</span>`).join("")}</div>` : '<span class="text-mute">–</span>'; };
   /* ações da barra de seleção, por aba: o servidor ignora o que não cabe em cada item e devolve quantos mudaram */
@@ -96,7 +96,7 @@
       const it = (l, t) => `<li>${cod(l)} <span class="text-xs text-mute">ID ${esc(l.id)}</span> ${t}</li>`;
       const c = (t, dsc, xs, f) => `<div class="psd-anc"><h4>${t}</h4><div class="n ${xs.length ? "" : "ze"}">${nf(xs.length)}</div><div class="d">${dsc}</div>${lst(xs, f)}</div>`;
       $("#icorpo").innerHTML = `<div class="psd-ancs">${c("Servidor × sugestão", "IPI cadastrado diferente do que a aplicação indica", A.srv, l => it(l, `servidor ${ipi(l.ipi)}, sugerido ${ipi(l.sug)} (${esc(l.regra)})`))}
-        ${c("Protheus × servidor", "IPI do cadastro Protheus (BI03) diferente do servidor", A.protheus, l => it(l, `Protheus ${ipi(l.bi03)}, servidor ${ipi(l.ipi)}`))}
+        ${c("Protheus × servidor", "IPI do cadastro do Protheus diferente do servidor", A.protheus, l => it(l, `Protheus ${ipi(l.bi03)}, servidor ${ipi(l.ipi)}`))}
         ${c("Veículo com os dois IPIs", "o histórico do veículo tem 10,4 e 2,6", A.misto, l => it(l, esc([l.make, l.vehicle].join(" "))))}
         ${c("Sem IPI no servidor", "Pedido confirmado ou Finalizando CIT sem IPI", A.sem_ipi, l => it(l, esc(l.status)))}
         ${c("IPI fora de 10,4 e 2,6", "valor diferente dos dois usados", A.fora, l => it(l, `IPI ${ipi(l.ipi)}`))}

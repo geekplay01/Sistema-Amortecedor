@@ -261,10 +261,10 @@ def samples(f):
     rows = q(f"SELECT o.*,(SELECT p.description FROM products p WHERE p.id=o.product_id) description FROM sample_orders o WHERE {' AND '.join(w)} ORDER BY {'o.archived_at DESC,' if f.get('arquivados') else ''}o.id DESC", p)
     quotes = {}
     for r in q("SELECT * FROM sample_quotes ORDER BY id"): quotes.setdefault(r["order_id"], []).append(r)
-    ship = {s["order_id"]: s for s in q("SELECT order_id,status,ex_code,shipped_at FROM sample_shipments WHERE order_id IS NOT NULL")}   # vínculo com Envio de amostra
+    ship = {s["order_id"]: s for s in q("SELECT order_id,status,ex_code,shipped_at,liberado_em FROM sample_shipments WHERE order_id IS NOT NULL")}   # vínculo com Envio de amostra
     chosen = best = 0.0
     for r in rows:
-        sh = ship.get(r["id"]); r["ship_status"] = sh["status"] if sh else None; r["ship_ex"] = sh["ex_code"] if sh else None; r["ship_date"] = sh["shipped_at"] if sh else None
+        sh = ship.get(r["id"]); r["ship_status"] = sh["status"] if sh else None; r["ship_ex"] = sh["ex_code"] if sh else None; r["ship_date"] = sh["shipped_at"] if sh else None; r["liberado"] = bool(sh and (sh["liberado_em"] or sh["status"] != "pendente_projeto"))
         r["quotes"] = quotes.get(r["id"], []); pr = [x["price"] for x in r["quotes"] if x["price"] is not None]
         ch = [x["price"] for x in r["quotes"] if x["chosen"] and x["price"] is not None]
         chosen += ch[0] if ch else 0; best += min(pr) if pr else 0

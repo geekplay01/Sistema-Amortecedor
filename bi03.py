@@ -1,5 +1,6 @@
-"""BI03 = cadastro de produtos do Protheus (planilha «003(dd-mm).xls», ~95 MB; etapa 17 · Q15/Q25/Q30).
-  • Entra por Atualização de dados e SUBSTITUI a carga anterior. Guarda só os amortecedores acabados: Tipo PA com «Desc. Linha» AMORTECEDOR ou
+"""BI03 = cadastro de produtos do Protheus (etapa 17 · Q15/Q25/Q30). Update 49: vem do servidor (CADASTRO_PRODUTOS) a cada sincronização (`do_servidor`); a planilha
+«003(dd-mm).xls» (~95 MB) continua aceita na Atualização de dados, como reserva, e vale até a sincronização seguinte.
+  • Cada carga SUBSTITUI a anterior. Guarda só os amortecedores acabados: Tipo PA com «Desc. Linha» AMORTECEDOR ou
     AMORTECEDOR LINHA PESADA (os MP- são matéria-prima) e só as colunas usadas: código, linha, alíquota de IPI, peso líquido e código de barras.
   • Peso líquido e código de barras do BI03 PREVALECEM sobre os do CatalogoAMD (products.weight_kg / products.ean); o valor da planilha do catálogo
     fica em products.cat_weight_kg / cat_ean e as diferenças aparecem em Anomalias («Peso e EAN: catálogo × BI03»).
@@ -54,6 +55,24 @@ def apply(conn):
     conn.execute("""UPDATE pendencies SET status='resolvida' WHERE kind='campo_ausente' AND status='aberta' AND (
         (field='peso' AND product_id IN (SELECT id FROM products WHERE weight_kg IS NOT NULL)) OR (field='EAN' AND product_id IN (SELECT id FROM products WHERE ean IS NOT NULL)))""")
     return n_peso, n_ean
+
+def do_servidor():
+    """Update 49: troca a carga pelos acabados (PA) de CADASTRO_PRODUTOS e aplica peso e código de barras. Peso 0 e código de barras vazio ou «0» = não informado."""
+    import database as db
+    with db.session() as c:
+        ensure(c); n = c.execute("SELECT COUNT(DISTINCT code) FROM ds_cadastro WHERE kind='PA'").fetchone()[0]
+        if not n: return {"itens": 0}
+        c.execute("DELETE FROM bi03")
+        c.execute("""INSERT OR IGNORE INTO bi03(code,linha,ipi,peso,ean,source_file)
+            SELECT code,line,ipi,CASE WHEN net>0 THEN net END,CASE WHEN trim(coalesce(ean,'')) NOT IN ('','0') THEN trim(ean) END,'Servidor (CADASTRO_PRODUTOS)' FROM ds_cadastro WHERE kind='PA' AND code IS NOT NULL""")
+        peso, ean = apply(c); return {"itens": n, "pesos": peso, "eans": ean}
+
+def pesos(codes):
+    """{código AMD: {liq, bruto}} da amostra (D-AMD…) no cadastro do Protheus, para o que a Compra de amostras não informa."""
+    ks = ["D-" + c.upper() for c in codes if c]
+    try: rs = q(f"SELECT code,MAX(net) liq,MAX(gross) bruto FROM ds_cadastro WHERE code IN ({','.join('?' * len(ks))}) GROUP BY code", ks) if ks else []
+    except Exception: return {}          # banco que ainda não sincronizou
+    return {r["code"][2:]: {"liq": r["liq"] or 0, "bruto": r["bruto"] or 0} for r in rs}
 
 def values(conn):
     """{código: (peso, ean)} do BI03 já carregado — o CatalogoAMD usa para não sobrescrever o que o BI03 informa."""

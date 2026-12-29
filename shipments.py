@@ -1,6 +1,6 @@
 """Envio de amostra — vinculado à Compra de amostra.
-Fluxo:  Compra (nº da SC)  →  amostra recebida  ⇒ status «Pendente projeto»  →  amostra enviada ao fornecedor ⇒ «Amostra enviada» (com o EX do fornecedor)  →  finalizada.
-Fontes: pedidos de Compra de amostra (etapa «Chegou») e a planilha de Desenvolvimento (datas de amostra comprada/enviada e sub status «Pendente projeto»)."""
+Fluxo:  Compra (nº da SC)  →  projeto aprovado, levado pelo usuário (update 49, amostras.levar_envio)  ⇒ status «Pendente projeto»  →  amostra enviada ao fornecedor ⇒ «Amostra enviada» (com o EX do fornecedor)  →  finalizada.
+Fontes: os pedidos levados da Compra de amostra e a planilha de Desenvolvimento (datas de amostra comprada/enviada e sub status «Pendente projeto»)."""
 import re, datetime
 import database as db
 from queries import q, q1
@@ -13,6 +13,10 @@ def canon_supplier(s):
     return {"EWIN": "E-WIN", "ZS": "ZS", "XGM": "XGM"}.get(t, (s or "").strip().upper() or None)
 def ex_map(): return {r["supplier"]: r["ex_code"] for r in q("SELECT supplier,ex_code FROM supplier_ex")}
 def ex_for(sup): return ex_map().get(canon_supplier(sup))
+def _perto(a, b):
+    """A data do servidor é a do pedido e a do app, a da saída pela UPS (update 49): até 45 dias é o mesmo envio."""
+    try: return abs((datetime.date.fromisoformat(a[:10]) - datetime.date.fromisoformat(b[:10])).days) <= 45
+    except (TypeError, ValueError): return False
 def today(): return datetime.date.today().isoformat()
 
 def sync():
@@ -36,7 +40,7 @@ def sync():
             if not sent and not pp: continue
             sup = canon_supplier(r["sup"]); lst = ship.get(_k(code), []); app = " ".join(x for x in (r["mk"], r["veh"]) if x) or None
             if sent:
-                hit = next((s for s in lst if s["shipped_at"] == sent), None) or next((s for s in lst if s["status"] == "pendente_projeto"), None)
+                hit = next((s for s in lst if s["shipped_at"] == sent), None) or next((s for s in lst if s["status"] == "pendente_projeto"), None) or next((s for s in lst if _perto(s["shipped_at"], sent)), None)
                 if hit:
                     ch = {}
                     if hit["status"] == "pendente_projeto": ch.update(status="enviada", shipped_at=sent)
@@ -48,20 +52,17 @@ def sync():
                     insert(perfect_code=code, description=r["d"], application=app, side=db.side_from_text(r["d"]), supplier=sup, bought_at=r["bought"], shipped_at=sent, status="finalizada" if r["done"] else "enviada")
             elif pp and not lst:
                 insert(perfect_code=code, description=r["d"], application=app, side=db.side_from_text(r["d"]), supplier=sup, bought_at=r["bought"], status="pendente_projeto")
-        # 2) pedidos de Compra de amostra: «Chegou» ⇒ pendente projeto; vincula o nº da SC
-        for o in c.execute("SELECT id,perfect_code,application,side,supplier,sc_number,stage,date(updated_at) up,archived_at FROM sample_orders WHERE perfect_code IS NOT NULL").fetchall():
-            o = dict(zip(("id", "perfect_code", "application", "side", "supplier", "sc_number", "stage", "up", "arq"), tuple(o))); lst = ship.get(_k(o["perfect_code"]), [])
+        # 2) pedidos de Compra de amostra: só vincula o envio que já existe e o nº da SC (update 49: «Chegou» não cria mais envio)
+        for o in c.execute("SELECT id,perfect_code,sc_number,archived_at FROM sample_orders WHERE perfect_code IS NOT NULL").fetchall():
+            o = dict(zip(("id", "perfect_code", "sc_number", "arq"), tuple(o))); lst = ship.get(_k(o["perfect_code"]), [])
             mine = next((s for s in lst if s.get("order_id") == o["id"]), None)
             if mine:
                 ch = {k: o[k] for k in ("sc_number",) if o[k] and not mine.get(k)}
                 if ch: update(mine["id"], **ch)
                 continue
-            if o["arq"]: continue          # arquivado (update 46): mantém o vínculo que tem, sem pegar nem criar envio
+            if o["arq"]: continue          # arquivado (update 46): mantém o vínculo que tem, sem pegar envio
             free = next((s for s in lst if not s.get("order_id") and s["status"] in ("pendente_projeto", "enviada")), None)
-            if free: update(free["id"], order_id=o["id"], sc_number=o["sc_number"] or free.get("sc_number")); free["order_id"] = o["id"]; continue
-            if o["stage"] == "chegou":
-                desc = (c.execute("SELECT description FROM products WHERE perfect_code=?", (o["perfect_code"],)).fetchone() or [None])[0]
-                insert(order_id=o["id"], perfect_code=o["perfect_code"], description=desc, application=o["application"], side=o["side"], supplier=o["supplier"], sc_number=o["sc_number"], received_at=o["up"], status="pendente_projeto", origin="compra")
+            if free: update(free["id"], order_id=o["id"], sc_number=o["sc_number"] or free.get("sc_number")); free["order_id"] = o["id"]
         c.commit()
     finally: c.close()
     return {"new": new, "updated": upd}
@@ -100,8 +101,8 @@ def create(d):
     sup = canon_supplier(d.get("supplier")); pr = q1("SELECT description FROM products WHERE perfect_code=?", (code,))
     c = db.conn()
     try:
-        cur = c.execute("INSERT INTO sample_shipments(perfect_code,description,application,side,supplier,ex_code,sc_number,bought_at,received_at,status,tracking,notes,origin) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)",
-                        (code, (pr or {}).get("description") or d.get("description"), d.get("application"), d.get("side") or db.side_from_text(d.get("application")), sup, ex_for(sup), d.get("sc_number"), d.get("bought_at"), d.get("received_at") or today(), "pendente_projeto", d.get("tracking"), d.get("notes"), "manual"))
+        cur = c.execute("INSERT INTO sample_shipments(perfect_code,description,application,side,supplier,ex_code,sc_number,bought_at,received_at,status,tracking,notes,origin,liberado_em) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                        (code, (pr or {}).get("description") or d.get("description"), d.get("application"), d.get("side") or db.side_from_text(d.get("application")), sup, ex_for(sup), d.get("sc_number"), d.get("bought_at"), d.get("received_at") or today(), "pendente_projeto", d.get("tracking"), d.get("notes"), "manual", today()))
         c.commit(); return cur.lastrowid
     finally: c.close()
 

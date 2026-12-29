@@ -433,9 +433,14 @@ DATASETS = {
     # Etapa 20 · Q5/Q6: também o estoque da tela Estoque — total PRIVATE + FECT (PA + MP) e as quatro partes. As outras ~60 colunas da view não são guardadas.
     "situacao": {"object": "ESTOQUE_ANALISE_REPOSICAO", "table": "ds_situacao", "aliases": {
         "code": ["CODIGO", "COD_PRODUTO", "CODIGO_PRODUTO", "PRODUTO"], "active": ["ATIVO", "SITUACAO"], "blocked": ["BLOQ", "BLOQUEADO", "MSBLQL"], "line": ["LINHA"],
-        "stock_total": ["QTD_EST_T_PRIVATE_E_FECT"], "priv_pa": ["PRIVATE_TOTAL_PA"], "priv_mp": ["PRIVATE_TOTAL_MP"], "fect_pa": ["FECT_TOTAL_PA"], "fect_mp": ["FECT_TOTAL_MP"]},
-        "num": ["stock_total", "priv_pa", "priv_mp", "fect_pa", "fect_mp"], "dates": [], "no_extra": True,
+        "stock_total": ["QTD_EST_T_PRIVATE_E_FECT"], "priv_pa": ["PRIVATE_TOTAL_PA"], "priv_mp": ["PRIVATE_TOTAL_MP"], "fect_pa": ["FECT_TOTAL_PA"], "fect_mp": ["FECT_TOTAL_MP"], "qty_bo": ["QTD_BO"]},          # update 49: pedidos de cliente sem estoque
+        "num": ["stock_total", "priv_pa", "priv_mp", "fect_pa", "fect_mp", "qty_bo"], "dates": [], "no_extra": True,
         "where": [({"LINHA"}, "LINHA LIKE '%AMORTECEDOR%'")]},
+    # update 49: cadastro de produtos do Protheus — acabados (PA) no lugar da planilha BI03 (bi03.do_servidor) e amostras D-… (peso do envio, bi03.pesos)
+    "cadastro": {"object": "CADASTRO_PRODUTOS", "table": "ds_cadastro", "aliases": {
+        "code": ["CODIGO"], "kind": ["TIPO"], "line": ["DESC_LINHA"], "ipi": ["ALIQ_IPI"], "net": ["PESO_LIQUIDO"], "gross": ["PESO_BRUTO"], "ean": ["COD_BARRAS"], "created": ["DATA_INC"]},
+        "num": ["ipi", "net", "gross"], "dates": ["created"], "no_extra": True,
+        "where": [({"DESC_LINHA", "TIPO"}, "LTRIM(RTRIM(DESC_LINHA)) IN ('AMORTECEDOR', 'AMORTECEDOR LINHA PESADA') AND (TIPO = 'PA' OR CODIGO LIKE 'D-%')")]},
     # referências de concorrentes por ID de DESENVOLVIMENTO_PRODUTOS (etapa 17 · Q10/Q18): ~37 mil linhas, 4 colunas; o universo (amortecedor, não bloqueado) é aplicado
     # localmente ao ligar o ID com rd_projects (concorrentes.build). Só itens em desenvolvimento usam o servidor; no catálogo vale o CrossCatalogo.
     "concorrentes": {"object": "DESENVOLVIMENTO_CONCORRENTES", "table": "ds_concorrentes", "aliases": {
@@ -552,7 +557,9 @@ CREATE INDEX IF NOT EXISTS ix_dsg_code ON ds_garantia(code);
 CREATE TABLE IF NOT EXISTS ds_vendas_uf(sale_date TEXT, uf TEXT, qty REAL, total REAL);
 CREATE TABLE IF NOT EXISTS ds_vendas_uf_cod(sale_date TEXT, uf TEXT, code TEXT, line TEXT, qty REAL, total REAL);
 CREATE INDEX IF NOT EXISTS ix_dsvuc_date ON ds_vendas_uf_cod(sale_date, uf);
-CREATE TABLE IF NOT EXISTS ds_situacao(code TEXT, active TEXT, blocked TEXT, line TEXT, stock_total REAL, priv_pa REAL, priv_mp REAL, fect_pa REAL, fect_mp REAL, extra TEXT);
+CREATE TABLE IF NOT EXISTS ds_situacao(code TEXT, active TEXT, blocked TEXT, line TEXT, stock_total REAL, priv_pa REAL, priv_mp REAL, fect_pa REAL, fect_mp REAL, qty_bo REAL, extra TEXT);
+CREATE TABLE IF NOT EXISTS ds_cadastro(code TEXT, kind TEXT, line TEXT, ipi REAL, net REAL, gross REAL, ean TEXT, created TEXT, extra TEXT);
+CREATE INDEX IF NOT EXISTS ix_dscad_code ON ds_cadastro(code);
 CREATE INDEX IF NOT EXISTS ix_dssit_code ON ds_situacao(code);
 CREATE TABLE IF NOT EXISTS ds_concorrentes(dev_id TEXT, comp_code TEXT, competitor TEXT, reference TEXT, extra TEXT);
 CREATE INDEX IF NOT EXISTS ix_dscc_id ON ds_concorrentes(dev_id);
@@ -867,6 +874,12 @@ def _sync(cfg, store, conn_factory):
         if (dss.get("concorrentes") or {}).get("status") == "ok":  # liga as referências ao código PERFECT pelo ID (concorrentes.build)
             try: import concorrentes; dss["concorrentes"]["ligadas"] = concorrentes.build()
             except Exception as e: log.warning("concorrentes: %s", e)
+        if (dss.get("cadastro") or {}).get("status") == "ok":      # update 49: substitui a planilha BI03
+            try: import bi03; dss["cadastro"]["aplicado"] = bi03.do_servidor()
+            except Exception as e: log.warning("cadastro do Protheus: %s", e)
+        if (dss.get("compras") or {}).get("status") == "ok":      # update 49: datas da Compra de amostras pela SC
+            try: import amostras; dss["compras"]["amostras"] = amostras.do_servidor()
+            except Exception as e: log.warning("amostras × compras do servidor: %s", e)
         if (dss.get("compras") or {}).get("status") == "ok":      # guarda a data prevista de cada pedido: mostra quantas vezes o fornecedor empurrou a previsão
             try: import leadtime; dss["compras"]["previsoes_gravadas"] = leadtime.snapshot_due()
             except Exception as e: log.warning("histórico de previsões falhou: %s", e)

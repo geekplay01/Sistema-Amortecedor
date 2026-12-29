@@ -165,7 +165,7 @@ def export_xlsx(q=""):
     S("Família", ["Código PERFECT", "Descrição", "Aplicação", "Família no catálogo", "Famílias no Inmetro", "Certificados (nº · fornecedor · família)"],
                     [[r["perfect_code"], r["description"], r["application"], r["family"], " / ".join(r["inmetro_families"]), "; ".join(f"{c['number']} · {c['supplier'] or '-'} · {c['family']}" for c in r["certificates"])] for r in f])
     S("EAN", ["Código PERFECT", "Descrição", "Aplicação", "EAN no catálogo", "EAN importado", "Fonte"], [[r["perfect_code"], r["description"], r["application"], r["current"], r["imported"], r["source"]] for r in e])
-    S("Peso e EAN × BI03", ["Código PERFECT", "Descrição", "Aplicação", "Campo", "No CatalogoAMD", "No BI03 (Protheus, vale este)"], [[r["perfect_code"], r["description"], r["application"], r["campo"], r["catalogo"], r["bi03"]] for r in pe])
+    S("Peso e EAN × Protheus", ["Código PERFECT", "Descrição", "Aplicação", "Campo", "No CatalogoAMD", "No Protheus (vale este)"], [[r["perfect_code"], r["description"], r["application"], r["campo"], r["catalogo"], r["bi03"]] for r in pe])
     S("Pendente cadastro Protheus", ["Código", "Descrição", "Tipo", "Status", "Fornecedor", "Aplicação", "Situação"], [[r["code"], r["description"], r["tipo"], r["status"], r["supplier"], r["application"], "Pendente cadastro Protheus"] for r in pr])
     cx, rp = com_itens("cross", cross(q)), com_itens("repetidos", repetidos(q))
     S("Cross × servidor", ["Código PERFECT", "Descrição", "Aplicação", "Concorrente", "No CrossCatalogo", "No servidor"], [[r["perfect_code"], r["description"], r["application"], r["concorrente"], " / ".join(r["cross"]), " / ".join(r["servidor"])] for r in cx])

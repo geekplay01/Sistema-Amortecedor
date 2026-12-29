@@ -562,7 +562,15 @@ update 48 ao desenho do update 20**, a pedido do usuário, para manter o padrão
   da sequência é a do Raio-X. Trocar de modo: o palco esmaece e volta (.18 s + .35 s).
 
 ### 6.4o Envio de amostra em lotes e Acompanhamento dos envios (update 32, /ui-ux-pro-max; maquete `maquetes/update32_maquete.html` aprovada em 11/12/2026)
-- **Envio de amostra** (`telas/envio.js`, `.psd-env*` em marca.css): topo com os estágios `.psd-est` (Pendente projeto, Lote em montagem, Enviadas no ano → Acompanhamento,
+- **Update 49 (/frontend-design; maquete `maquetes/update49_maquete.html` aprovada em 29/12/2026)**, `.ea-*` em marca.css. Substitui o topo de estágios, as visões «Lotes do ano» e «Todos os envios» e a doca do lote abaixo; «Montar lote» segue o molde da ECO.
+  - Topo: quatro números que levam à aba certa. Uma linha só com `.psd-seg` (Envios, Montar lote, Acompanhamento), o ano (vale nas três) e a busca por código ou 1Z.
+  - **Trilha dos meses** `.ea-meses`: 12 botões; o mês com lote diz quantas amostras e a situação com ícone, o vazio diz «sem envio».
+  - **Assinatura do módulo: a rota** `.ea-rota` de cada lote: uma linha com quatro paradas (PERFECT, centro logístico, alfândega, fornecedor na China) e um arco no trecho aéreo. **Caminhão e avião próprios, em três tons da mesma cor** (volume sem degradê nem brilho), com as faixas da PERFECT; andam até a posição ao abrir e ficam parados com movimento reduzido. Sem prédios, mar ou mapa.
+  - Antes de sair, os passos `.ea-pas` (verde feito, laranja o atual) e **um** cartão com a ação do momento (`.ea-agora`). Depois, a barra dos dias `.ea-dias` (preparação, viagem, resposta) com o número escrito, e a tabela de caixas `.ea-pk` com o 1Z, que abre o site da UPS.
+  - Data estimada leva «≈» e a palavra «estimada»; a confirmada, não.
+  - **Aguardando aprovação** `.ea-esp`: faixa recolhida acima de «Montar lote», com a etapa de cada pedido na Compra.
+  - Acompanhamento: a barra e a régua contam da chegada; tabela «Retorno por lote» `.ea-rl`; quem viaja mostra «a caminho».
+- **Envio de amostra** (`telas/envio.js`, `.psd-env*` em marca.css; topo e visões até o update 48): topo com os estágios `.psd-est` (Pendente projeto, Lote em montagem, Enviadas no ano → Acompanhamento,
   Finalizadas) e o `.psd-seg` das 3 visões (Montar lote, Lotes do ano, Todos os envios). «Montar lote» é o **molde da ECO** (§6.4l): `.psd-eco-rap` com o trabalho
   à esquerda e a saída fixa à direita (título do lote, mês/ano/parte, pasta, as 3 planilhas como `.psd-eco-arq`, os 3 e-mails em `<details>` numerados com o texto
   editável) e o botão «Gerar lote» com o que falta embaixo. À esquerda: chips do fornecedor, a tabela de amostras (código com SC e projeto, aplicação com lado,
@@ -605,6 +613,8 @@ update 48 ao desenho do update 20**, a pedido do usuário, para manter o padrão
   média de N amostras, n passaram de 30 dias»), as mesmas barras do Acompanhamento em tamanho menor (`.psd-rb.sm`, número escrito; sem o gráfico por mês), e no rodapé o selo «N passaram da meta» e «Abrir o acompanhamento ›».
   Tudo abre a aba (fornecedor e atraso já filtrados).
 - Fornecedores (Configurações › Regras de negócio): um cartão por fornecedor (EX, endereço, CEP, telefone, contatos; o 1º com o selo «Dear»), campo vazio em âmbar «preencher».
+
+- **Defeitos corrigidos no update 49** (auditoria de design): número em cartão estreito encolhe pela largura do cartão (`cqi`) e nunca quebra no meio do valor; engrenagem do topo com 40 × 40 px no celular; selo do IPI em verde escuro `#0B7A55` (branco com 4,5:1 ou mais nos dois temas); link da tela de entrada em `#1F6F9E` no claro; o visor do gráfico de Pedidos abre no próximo mês com chegada; «Baixar …» sempre com o ícone `download`, nunca «⬇»; abas de Cobertura e Pendências em `.psd-seg` (as nove de Anomalias não cabem na pílula e continuam sublinhadas); botão principal que é link usa `psd-btn prim`, sem sublinhado; item do menu com contador tem folga menor (`gap` 9 px) para o nome não ser cortado; no Dashboard, o velocímetro de DES diz «itens recebidos» e o de R-D «validações», e o cartão «Retorno das amostras» conta da chegada na China no ano corrente.
 
 ### 6.4p Projeto PERFECT e editor do desenho (update 40, /frontend-design e /ui-ux-pro-max; maquete `maquetes/update40_maquete.html` aprovada em 17/12/2026)
 - **Lista** (`.psd-plista`, aba Projeto PERFECT de Desenhos, acima da galeria): título «Projetos montados no app», botão primário «Novo projeto» que abre a caixa `.psd-pnovo`

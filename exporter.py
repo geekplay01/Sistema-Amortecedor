@@ -364,11 +364,11 @@ def _estoque(a):
     M = d["meses"]
     P = ("pa", "mp", "private", "fect")
     return [("Vendas × estoque", ["Código", "Descrição", "Situação", "Classe", "Venda 12 meses (peças)", "Valor 12 meses", "Venda média/mês", f"Estoque contado ({d['contas'][d['conta']]})",
-                                  "Estoque PA", "Estoque MP", "PRIVATE", "FECT", "A caminho", "Cobertura (meses)",
+                                  "Estoque PA", "Estoque MP", "PRIVATE", "FECT", "Qtd. em falta", "A caminho", "Cobertura (meses)",
                                   "Falta em", "Falta antes de chegar o pedido", *[f"Chegada {m}" for m in M], *[f"Saldo fim {m}" for m in M]],
-             [[r["codigo"], r["descricao"], S[r["situacao"]], r["classe"], r["venda_12m"], r["valor_12m"], r["media_mensal"], r["estoque"], *[r["partes"][p] for p in P], r["a_caminho"], r["cobertura"],
+             [[r["codigo"], r["descricao"], S[r["situacao"]], r["classe"], r["venda_12m"], r["valor_12m"], r["media_mensal"], r["estoque"], *[r["partes"][p] for p in P], r["em_falta"], r["a_caminho"], r["cobertura"],
                r["falta_em"], "Sim" if r["antes_de_chegar"] else "", *r["chegadas"], *r["projecao"]] for r in d["rows"]],
-             [16, 38, 11, 8, 14, 14, 12, 16, 11, 11, 11, 11, 11, 12, 10, 14] + [11] * (2 * len(M)))], d["total"]
+             [16, 38, 11, 8, 14, 14, 12, 16, 11, 11, 11, 11, 12, 11, 12, 10, 14] + [11] * (2 * len(M)))], d["total"]
 BUILD["estoque"] = _estoque
 def _previsao(a):
     """Previsão de chegadas (linhas) com os filtros da tela: etapa, fornecedor, alerta (atrasar / vencida), busca. Com «vencida» serve para cobrar o fornecedor."""
@@ -439,18 +439,18 @@ FVALUE.setdefault("situacao", {}).update({"rascunho": "Rascunho", "aguardando": 
 def _acompanhamento(a):
     """Acompanhamento dos envios (update 32): uma linha por amostra enviada desde 2026, com os mesmos filtros da tela."""
     import envios
-    d = envios.acompanhamento(); SIT = {"fob": "Aguardando FOB", "desenho": "Aguardando desenho", "completo": "Retorno completo"}
+    d = envios.acompanhamento(a.get("ano")); SIT = {"fob": "Aguardando FOB", "desenho": "Aguardando desenho", "completo": "Retorno completo"}
     FONTE = {"g": "Pasta do item no G:", "servidor": "Data de aprovação (servidor)", "foto": "Sincronização", "manual": "Marcado à mão", "email": "E-mail do fornecedor"}
     ls = [l for l in d["linhas"] if (not a.get("fornecedor") or l["fornecedor"] == a["fornecedor"]) and (not a.get("situacao") or l["situacao"] == a["situacao"])
           and (not a.get("lote") or l["lote"] == a["lote"]) and (not a.get("atrasado") or l["atrasado"])
           and all(t.upper() in f"{l['code']} {l['sc']} {l['lote']} {l['aplicacao']}".upper() for t in (a.get("q") or "").split())]
     dt = lambda s: f"{s[8:10]}/{s[5:7]}/{s[:4]}" if s else ""
-    return [("Acompanhamento", ["Código", "Fornecedor", "Lote", "SC", "Enviada em", "Situação", "Dias desde o envio", "Meta (dias)", "Passou da meta", "FOB (US$)", "FOB recebido em", "Dias até o FOB",
+    return [("Acompanhamento", ["Código", "Fornecedor", "Lote", "SC", "Saiu em", "Chegou na China em", "Chegada", "Situação", "Dias desde a chegada", "Meta (dias)", "Passou da meta", "FOB (US$)", "FOB recebido em", "Dias até o FOB",
                                 "Data do FOB vem de", "Desenho recebido em", "Dias até o desenho", "Data do desenho vem de", "Marcado à mão por", "Só no e-mail (fora do Envio de amostra)"],
-             [[l["code"], l["fornecedor"], l["lote"], l["sc"], dt(l["enviada"]), SIT.get(l["situacao"], ""), l["dias"], l["meta"] or "", "Sim" if l["atrasado"] else "", l["fob_valor"],
+             [[l["code"], l["fornecedor"], l["lote"], l["sc"], dt(l["saiu"]), dt(l["chegou"]), "estimada" if l["chegou_est"] else "confirmada", SIT.get(l["situacao"], ""), l["dias"], l["meta"] or "", "Sim" if l["atrasado"] else "", l["fob_valor"],
                dt(l["fob_em"]), l["fob_dias"], FONTE.get(l.get("fob_fonte"), ""), dt(l["desenho_em"]), l["desenho_dias"], FONTE.get(l.get("desenho_fonte"), ""), (l["manual"] or {}).get("por") or "",
                "Sim" if l.get("so_email") else ""] for l in ls],
-             [14, 12, 26, 12, 12, 22, 12, 10, 12, 11, 14, 12, 22, 16, 14, 24, 16, 18])], len(ls)
+             [14, 12, 26, 12, 12, 16, 12, 22, 14, 10, 12, 11, 14, 12, 22, 16, 14, 24, 16, 18])], len(ls)
 BUILD["acompanhamento-envios"] = _acompanhamento
 LABELS["acompanhamento-envios"] = "Acompanhamento dos envios"; FLABEL.update({"situacao": FLABEL.get("situacao", "Situação"), "lote": "Lote", "atrasado": "Passaram da meta", "fornecedor": FLABEL.get("fornecedor", "Fornecedor")})
 FVALUE.setdefault("situacao", {}).update({"fob": "Aguardando FOB", "desenho": "Aguardando desenho", "completo": "Retorno completo"})

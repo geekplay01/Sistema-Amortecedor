@@ -194,7 +194,7 @@
       servidor: () => '<div id="srvpanel" class="flex flex-col"></div>',
       backups: async () => { const d = await J("/api/backups");
         return card("Backups", sub(`Banco local: <code>${esc(d.db)}</code>, ${nf(d.size / 1048576, 2)} MB. Antes de cada atualização aplicada e de cada restauração o sistema cria um backup automático.`)
-            + `<div class="flex flex-wrap items-center gap-2"><button type="button" class="${primario}" id="bk">Criar backup agora</button><a class="${botao}" href="/api/export/configuracoes.xlsx">⬇ Excel (lista)</a>${aviso("bkm")}</div>`)
+            + `<div class="flex flex-wrap items-center gap-2"><button type="button" class="${primario}" id="bk">Criar backup agora</button><a class="${botao}" href="/api/export/configuracoes.xlsx">${window.PSDTW.ico("download", "sm")} Baixar Excel</a>${aviso("bkm")}</div>`)
           + card(`Backups guardados (${nf(d.backups.length)})`, d.backups.length ? TW.table([{ h: "Arquivo" }, { h: "Data" }, { h: "Tamanho", r: true }, { h: "" }],
               d.backups.map(b => [esc(b.name), esc(b.date), nf(b.size / 1048576, 2) + " MB", `<span class="flex gap-1"><a class="${mini}" href="/api/backups/${encodeURIComponent(b.name)}">Baixar</a><button type="button" class="${mini}" data-rs="${esc(b.name)}">Restaurar</button></span>`]), { h: "max-h-[55vh]" }) : empty("Nenhum backup ainda.")); }
     };

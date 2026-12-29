@@ -30,7 +30,7 @@
     const pedida = new URLSearchParams(location.search).get("tab"), tab = ["desenvolvimento", "cofap"].includes(pedida) ? pedida : "catalogo";
     const F = TW.filtros("cobertura", ["tab", "q", "concorrente", "curva", "linha", "origem", "lancamento", "situacao", "classif"]); F.set({ tab }); let pg = 1, timer;
     root.innerHTML = `<div class="flex flex-col gap-5">
-      <nav id="cba" class="flex flex-wrap gap-1 border-b border-line">${ABAS.map(([t, l, i]) => `<a href="/cobertura?tab=${t}" data-aba="${t}" class="-mb-px inline-flex items-center gap-2 border-b-2 px-3 py-2 text-sm font-semibold no-underline ${t === tab ? "border-blue-500 text-blue-600" : "border-transparent text-mute hover:text-ink"}">${ico(i, "sm")}${l}</a>`).join("")}</nav>
+      <div id="cba"><div class="psd-seg" role="group" aria-label="Base da cobertura">${ABAS.map(([t, l]) => `<button type="button" data-aba="${t}" aria-pressed="${t === tab}">${l}</button>`).join("")}</div></div>
       <div id="cbk" class="grid grid-cols-2 gap-4 lg:grid-cols-4">${'<div class="skel h-24"></div>'.repeat(4)}</div>
       <div id="cbx"></div>
       <div id="cbq"></div>

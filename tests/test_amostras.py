@@ -54,10 +54,34 @@ class Amostras(unittest.TestCase):
         self.a.arquivar([5]); shipments.sync()
         self.assertEqual(q("SELECT COUNT(*) n FROM sample_shipments")[0]["n"], 0)          # arquivado em «Chegou» não cria envio
         self.a.restaurar([5]); shipments.sync(); self.a.arquivar([5]); shipments.sync()
-        self.assertEqual([r["order_id"] for r in q("SELECT order_id FROM sample_shipments")], [5])          # o vínculo que já existe fica
+        self.assertEqual(q("SELECT COUNT(*) n FROM sample_shipments")[0]["n"], 0)          # update 49: nem o ativo em «Chegou» cria envio sozinho
+        with self.db.session() as c: c.execute("INSERT INTO sample_shipments(order_id,perfect_code,status,origin) VALUES(5,'AMD0905','pendente_projeto','compra')")
+        shipments.sync(); self.assertEqual([r["order_id"] for r in q("SELECT order_id FROM sample_shipments")], [5])          # o vínculo que já existe fica
+
+    def test_levar_para_o_envio_e_desfazer(self):
+        """Update 49 · Q1: só «Aprovado» com código; cria o envio liberado (ou libera o que já existia) para o fornecedor escolhido, e «Desfazer» volta."""
+        import shipments
+        from queries import q
+        with self.assertRaises(ValueError): self.a.lote({"acao": "envio", "ids": [5], "fornecedor": "ZS"})          # está em «Chegou»
+        with self.db.session() as c:
+            c.execute("UPDATE sample_orders SET stage='aprovado' WHERE id IN (1,2)")
+            c.execute("INSERT INTO sample_shipments(id,order_id,perfect_code,status,origin,supplier) VALUES(90,2,'AMD0902','pendente_projeto','compra','XGM')")
+        r = self.a.lote({"acao": "envio", "ids": [1, 2], "fornecedor": "ZS"}); env = lambda: {s["order_id"]: (s["supplier"], bool(s["liberado_em"])) for s in q("SELECT * FROM sample_shipments")}
+        self.assertEqual((r["n"], env()), (2, {1: ("ZS", True), 2: ("ZS", True)}))
+        with self.assertRaises(ValueError): self.a.lote({"acao": "envio", "ids": [1], "fornecedor": "ZS"})          # já está no envio
+        self.a.lote({"acao": "desfazer_envio", "itens": r["antes"]}); self.assertEqual(env(), {2: ("XGM", False)})
+
+    def test_datas_pela_sc_do_servidor(self):
+        """Update 49: a compra e a chegada vêm do pedido do servidor (SC + D-AMD…), só onde o app não tem, sem mudar a etapa."""
+        from queries import q
+        with self.db.session() as c:
+            c.execute("INSERT INTO sample_shipments(order_id,perfect_code,status,origin) VALUES(5,'AMD0905','pendente_projeto','compra')")
+            c.execute("INSERT INTO ds_compras(code,order_date,received_date,extra) VALUES('D-AMD0905','2026-11-03','2026-11-20','{\"NUM_SC\": \"007627\"}'),('D-AMD0904','2026-11-03',NULL,'{\"NUM_SC\": \"999\"}')")
+        self.assertEqual(self.a.do_servidor(), {"compra": 1, "chegada": 1}); o = {r["id"]: r for r in q("SELECT * FROM sample_orders")}
+        self.assertEqual((o[5]["bought_at"], o[5]["stage"], o[4]["bought_at"]), ("2026-11-03", "chegou", None)); self.assertEqual(self.a.do_servidor(), {"compra": 0, "chegada": 0})
 
     def test_marcar_chegada_e_desfazer(self):
-        """Update 48: «SC aberta» → «Chegou» em lote, com o envio «Pendente projeto»; «Desfazer» apaga só o envio que a ação criou."""
+        """Update 48: «SC aberta» → «Chegou» em lote, e «Desfazer». Update 49: a chegada não cria envio."""
         import shipments
         from queries import q
         with self.db.session() as c:
@@ -66,9 +90,9 @@ class Amostras(unittest.TestCase):
         with self.assertRaises(ValueError): self.a.lote({"acao": "chegada", "ids": [1, 3]})          # o 3 está em «Cotação»: ninguém muda
         etapa = lambda: {r["id"]: r["stage"] for r in q("SELECT id,stage FROM sample_orders")}
         self.assertEqual(etapa()[1], "sc_aberta")
-        r = self.a.lote({"acao": "chegada", "ids": [1, 2]}); antes = {a["id"]: a["envio"] for a in r["antes"]}
-        self.assertEqual((etapa()[1], etapa()[2], r["n"]), ("chegou", "chegou", 2)); self.assertTrue(antes[1]); self.assertIsNone(antes[2])
-        self.assertEqual([s["status"] for s in q("SELECT status FROM sample_shipments WHERE order_id=1")], ["pendente_projeto"])
+        r = self.a.lote({"acao": "chegada", "ids": [1, 2]})
+        self.assertEqual((etapa()[1], etapa()[2], r["n"]), ("chegou", "chegou", 2))
+        self.assertEqual(q("SELECT status FROM sample_shipments WHERE order_id=1"), [])
         self.assertEqual(self.a.lote({"acao": "desfazer_chegada", "itens": r["antes"]})["n"], 2)
         self.assertEqual((etapa()[1], etapa()[2], etapa()[5]), ("sc_aberta", "sc_aberta", "chegou"))
         self.assertNotIn(1, {s["order_id"] for s in q("SELECT order_id FROM sample_shipments")}); self.assertEqual(q("SELECT id FROM sample_shipments WHERE order_id=2")[0]["id"], 90)

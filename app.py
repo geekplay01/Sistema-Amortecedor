@@ -18,7 +18,7 @@ CATEGORIES = ['Produtos / códigos', 'Aplicações', 'Dimensões técnicas', 'Fo
 db.init_db()
 shipments.sync()   # envios coerentes com Compra de amostra e os itens em desenvolvimento
 goals.ensure()
-import envios, amostras
+import envios, amostras, viagens
 try: envios.fotografar()          # update 32: acompanhamento dos envios (1ª foto ao abrir o app; depois a cada sincronização)
 except Exception: pass
 import ipi; ipi.ensure()          # update 9: envios e respostas da aprovação de IPI
@@ -61,7 +61,7 @@ CARDS = [  # chave, rótulo, destino, dica — produtos, DES e R-D ficam só na 
  # etapa 23 · Q5: lista em duas colunas — primeiro o que pede ação, depois os cadastros; os zerados vão para o fim (app.js)
  ("pend_compras", "Pendente compras", "amostras?tab=pendentes", "Itens aguardando compra de amostra"),
  ("equivalences_pending", "Equivalências a validar", "anomalias?tab=sugestoes", "Sugestões aguardando decisão"),
- ("ship_pendente", "Amostras a enviar", "envio?status=pendente_projeto", "Recebidas, aguardando o projeto"),
+ ("ship_pendente", "Amostras a enviar", "envio?vista=montar", "Projeto aprovado, esperando o lote"),
  ("duplicates", "Possíveis duplicidades", "pendencias?tab=dup", "Mesmo código em produtos diferentes"),
  ("pendencies", "Pendências técnicas", "pendencias", "Dados ausentes ou inconsistentes"),
  ("val_reprovada", "Validação reprovada", "desenvolvimento?flag=val_reprovada", "Itens com validação reprovada"),
@@ -99,7 +99,7 @@ def _ate_o_banco_mudar(nome, f, *chave):
     v = f(); _memo[(nome, *chave)] = (k, v); return v
 
 def _menu_counts():
-    return _ate_o_banco_mudar("menu", lambda: {"envio": queries.q1("SELECT COUNT(*) n FROM sample_shipments WHERE status='pendente_projeto'")["n"], "amostras": purchases.pending({})["summary"]["total"],
+    return _ate_o_banco_mudar("menu", lambda: {"envio": queries.q1("SELECT COUNT(*) n FROM sample_shipments WHERE status='pendente_projeto' AND liberado_em IS NOT NULL")["n"], "amostras": purchases.pending({})["summary"]["total"],
                                                "pendencias": queries.q1("SELECT COUNT(*) n FROM pendencies WHERE status='aberta'")["n"]})
 @app.get("/api/menu/counts")
 def api_menu_counts(): return jsonify(_menu_counts())
@@ -133,7 +133,7 @@ def page(slug):
     if slug == "acompanhamento-envios":          # update 34 · Q2: o acompanhamento é a aba «Acompanhamento» do Envio de amostra
         from flask import redirect
         from urllib.parse import urlencode
-        a = request.args.to_dict(); a.update({"aq": a.pop("q")} if a.get("q") else {})          # a busca da aba é «aq» (a de Todos os envios é «q»)
+        a = request.args.to_dict(); a.update({"aq": a.pop("q")} if a.get("q") else {})          # a busca da aba é «aq» (a de todos os envios é «q»)
         return redirect("/envio?" + urlencode({**a, "vista": "acomp"}))
     p = next((x for x in PAGES + HIDDEN if x[0] == slug), None)
     if not p: abort(404)
@@ -784,9 +784,28 @@ def api_envios_montar(): return jsonify(envios.montar())
 def api_envios_destino():
     a = request.args
     return jsonify(envios.destino(a.get("fornecedor"), a.get("ano"), a.get("mes"), a.get("parte"), int(a.get("id") or 0) or None))
-@app.get("/api/envios/lotes")
+# update 49: a viagem de cada lote (viagens.py): os lotes do ano, a busca por código, as etapas antes de sair, a chegada e os recibos da UPS
+@app.get("/api/envios")
 @_val
-def api_envios_lotes(): return jsonify(envios.lotes(request.args.get("ano")))
+def api_envios(): return jsonify(viagens.ano(request.args.get("ano")))
+@app.get("/api/envios/busca")
+@_val
+def api_envios_busca(): return jsonify(viagens.buscar(request.args.get("q")))
+@app.post("/api/envios/atualizar")
+@_val
+def api_envios_atualizar(): return jsonify(viagens.atualizar(bool((request.get_json(force=True, silent=True) or {}).get("forcar"))))
+@app.post("/api/envios/chegada")
+@_val
+def api_envios_chegada(): b = request.get_json(force=True) or {}; viagens.marcar_chegada(b.get("k"), b.get("data"), b.get("tracking")); return jsonify(ok=True)
+@app.post("/api/envios/pasta")
+@_val
+def api_envios_pasta(): viagens.abrir_pasta((request.get_json(force=True) or {}).get("k")); return jsonify(ok=True)
+@app.post("/api/envios/lotes/<int:lid>/etapa")
+@_val
+def api_envios_etapa(lid): return jsonify(viagens.marcar_etapa(lid, request.get_json(force=True) or {}))
+@app.post("/api/envios/liberar")
+@_val
+def api_envios_liberar(): b = request.get_json(force=True) or {}; envios.liberar(b.get("sid"), b.get("fornecedor")); return jsonify(ok=True)
 @app.post("/api/envios/lotes")
 @_val
 def api_envios_gerar(): return jsonify(envios.gerar(request.get_json(force=True) or {}, _quem()))
@@ -803,9 +822,6 @@ def api_envios_enviado(lid):
 @app.put("/api/envios/lotes/<int:lid>/corpos")
 @_val
 def api_envios_corpos(lid): return jsonify(envios.salvar_corpos(lid, (request.get_json(force=True) or {}).get("corpos")))
-@app.post("/api/envios/lotes/<int:lid>/pasta")
-@_val
-def api_envios_pasta(lid): envios.abrir_pasta(lid); return jsonify(ok=True)
 @app.get("/api/envios/lotes/<int:lid>/arquivo/<chave>")
 @_val
 def api_envios_arquivo(lid, chave):
@@ -820,7 +836,7 @@ def api_envios_forn(): return jsonify(envios.fornecedores())
 def api_envios_forn_salvar(sup): admin_only(); return jsonify(envios.salvar_fornecedor(sup, request.get_json(force=True) or {}))
 @app.get("/api/envios/acompanhamento")
 @_val
-def api_envios_acomp(): return jsonify(envios.acompanhamento())
+def api_envios_acomp(): return jsonify(envios.acompanhamento(request.args.get("ano")))
 @app.put("/api/envios/acompanhamento/<int:sid>")
 @_val
 def api_envios_retorno(sid): envios.marcar_retorno(sid, request.get_json(force=True) or {}, _quem()); return jsonify(ok=True)
@@ -837,7 +853,7 @@ def vendor_plotly():
 
 # ---- Servidor SQL: sincronização, status e histórico ----
 def _after_sync(result):
-    try: shipments.sync(); goals.ensure(); envios.fotografar(); _aquecer()
+    try: shipments.sync(); goals.ensure(); envios.fotografar(); _aquecer(); viagens.atualizar(True)
     except Exception: pass
 @app.get("/api/pipeline/status")
 def api_pipe_status(): return jsonify(data_pipeline.status())

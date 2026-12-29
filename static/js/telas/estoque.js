@@ -22,7 +22,7 @@
     return r.falta_em ? `<span title="${esc(tip)}">${badge(mesAno(r.falta_em + "-01"), "red")}${r.antes_de_chegar ? ' <span class="text-xs text-mute">antes de chegar</span>' : ""}</span>` : `<span class="text-mute" title="${esc(tip)}">não falta</span>`; };
 
   function estoque() {
-    const F = TW.filtros("estoque", ["situacao", "classe", "falta", "conta", "q"]); let pg = 1, d = null, timer, maisAberto = false;
+    const F = TW.filtros("estoque", ["situacao", "classe", "falta", "bo", "conta", "q"]); let pg = 1, d = null, timer, maisAberto = false;
     root.innerHTML = `<div class="flex flex-col gap-5">
       <div id="ek" class="grid grid-cols-2 gap-4 lg:grid-cols-4"></div><p id="en" class="m-0 text-sm text-mute"></p>
       <div id="eq"></div>
@@ -45,15 +45,15 @@
                      { k: "falta", rotulo: "Falta em", tipo: "lista", atual: s.falta || "", opcoes: [{ v: "", l: "Todos" }, { v: "1", l: FALTA, n: c.falta }] }],
         mais: [{ k: "conta", rotulo: "Contar no estoque", atual: s.conta || "", opcoes: [{ v: "", l: "Total (PA + MP)", t: "PRIVATE + FECT, produto acabado e matéria-prima" }, { v: "pa", l: "Só PA", t: "produto acabado" }, { v: "mp", l: "Só MP", t: "matéria-prima" }] }],
         aberto: maisAberto,
-        atalhos: [{ k: "situacao", v: "ruptura", l: "Ruptura", n: c.situacao.ruptura, on: s.situacao === "ruptura", forte: true }, { k: "falta", v: "1", l: FALTA, n: c.falta, on: s.falta === "1", forte: true }],
-        etiquetas: TW.etiquetas(s, { situacao: "Situação", classe: "Classe", falta: "Projeção", conta: "Contar", q: "Busca" }, (kk, v) => kk === "situacao" ? SIT[v][0] : kk === "classe" ? clsL(v) : kk === "falta" ? FALTA : kk === "conta" ? d.contas[v] : v),
+        atalhos: [{ k: "situacao", v: "ruptura", l: "Ruptura", n: c.situacao.ruptura, on: s.situacao === "ruptura", forte: true }, { k: "falta", v: "1", l: FALTA, n: c.falta, on: s.falta === "1", forte: true }, { k: "bo", v: "1", l: "Pedidos em falta", n: c.bo, on: s.bo === "1", forte: true }],
+        etiquetas: TW.etiquetas(s, { situacao: "Situação", classe: "Classe", falta: "Projeção", bo: "Pedidos", conta: "Contar", q: "Busca" }, (kk, v) => kk === "situacao" ? SIT[v][0] : kk === "classe" ? clsL(v) : kk === "falta" ? FALTA : kk === "bo" ? "em falta" : kk === "conta" ? d.contas[v] : v),
         acoes: TW.botao("Baixar Excel", { href: `/api/export/estoque.xlsx?${qs(s)}`, icone: "download" })
       });
-      const n = ["situacao", "classe", "falta", "conta", "q"].filter(x => s[x]).length;
+      const n = ["situacao", "classe", "falta", "bo", "conta", "q"].filter(x => s[x]).length;
       $("#em").innerHTML = `<b class="text-ink">${nf(d.total)}</b> item(ns)${n ? `, ${n} filtro(s) ativo(s)` : ""}, ${nf(c.antes_de_chegar)} com pedido a caminho que chega tarde`;
-      $("#et").innerHTML = d.rows.length ? TW.table([{ h: "Código" }, { h: "Descrição" }, { h: "Situação" }, { h: "Classe" }, { h: "Venda 12 m", r: true }, { h: "Média/mês", r: true }, { h: "Estoque", r: true }, { h: "A caminho", r: true }, { h: "Cobertura (meses)" }, { h: "Falta em" }, { h: "Valor 12 m", r: true }],
+      $("#et").innerHTML = d.rows.length ? TW.table([{ h: "Código" }, { h: "Descrição" }, { h: "Situação" }, { h: "Classe" }, { h: "Venda 12 m", r: true }, { h: "Média/mês", r: true }, { h: "Estoque", r: true }, { h: "Qtd. em falta", r: true }, { h: "A caminho", r: true }, { h: "Cobertura (meses)" }, { h: "Falta em" }, { h: "Valor 12 m", r: true }],
           d.rows.map(r => [PSD.fcod(null, r.codigo) + (window.psdCode ? " " + psdCode(r.codigo, "↗") : ""), r.descricao ? `<span class="block max-w-[18rem] truncate" title="${esc(r.descricao)}">${esc(r.descricao)}</span>` : '<span class="text-mute">–</span>',
-            badge(SIT[r.situacao][0], SIT[r.situacao][1]), esc(r.classe), nf(r.venda_12m), nf(r.media_mensal, 1), estoqueCel(r), r.a_caminho ? nf(r.a_caminho) : '<span class="text-mute">–</span>', barra(r.cobertura, L), falta(r, d.meses), brl0(r.valor_12m)]), { h: "max-h-[65vh]" })
+            badge(SIT[r.situacao][0], SIT[r.situacao][1]), esc(r.classe), nf(r.venda_12m), nf(r.media_mensal, 1), estoqueCel(r), r.em_falta ? `<b class="tabular-nums text-red-600">${nf(r.em_falta)}</b>` : '<span class="text-mute">–</span>', r.a_caminho ? nf(r.a_caminho) : '<span class="text-mute">–</span>', barra(r.cobertura, L), falta(r, d.meses), brl0(r.valor_12m)]), { h: "max-h-[65vh]" })
         : empty("Nenhum item com estes filtros.");
       $("#ep").innerHTML = pager(pg, Math.max(1, Math.ceil(d.total / d.size)));
     };

@@ -82,7 +82,7 @@
 
   // ---------- lista genérica com filtros e paginação ----------
   function listView({ form, endpoint, head, row, note = "", xlsx = "", init = null, after = null }) {
-    root.innerHTML = `${note}<form class="toolbar">${form}<button type="reset" class="btn ghost sm">Limpar filtros</button></form><div class="toolbar"><span class="summary" id="sum"></span><span style="flex:1"></span>${xlsx ? '<a class="btn" id="dl" href="#">⬇ Baixar Excel</a>' : ""}</div><div id="out"></div><div class="pager" id="pg"></div><div id="xtra"></div>`;
+    root.innerHTML = `${note}<form class="toolbar">${form}<button type="reset" class="btn ghost sm">Limpar filtros</button></form><div class="toolbar"><span class="summary" id="sum"></span><span style="flex:1"></span>${xlsx ? `<a class="btn" id="dl" href="#">${window.PSDTW.ico("download", "sm")} Baixar Excel</a>` : ""}</div><div id="out"></div><div class="pager" id="pg"></div><div id="xtra"></div>`;
     const f = $("form", root); let pg = 1, t;
     const load = async () => {
       try {

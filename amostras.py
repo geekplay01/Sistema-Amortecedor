@@ -7,7 +7,8 @@ Cotação: os pedidos em «Cotação» com preço escolhido e ainda não enviado
 23/10/2026) numa pasta do app e um rascunho no Gmail para o Douglas, com o «Time da ECO» em cópia. Nada é enviado pelo app.
 Update 47: a cotação pode levar só os selecionados (também os já enviados, como reenvio) e a aba Resumo mostra o que foi comprado, por loja, montadora,
 fornecedor e mês (`compras`).
-Update 48: «Marcar chegada» em lote e, quando o projeto do código é gerado (projetos.gerar), o pedido em «Chegou» passa para «Projeto finalizado»."""
+Update 48: «Marcar chegada» em lote e, quando o projeto do código é gerado (projetos.gerar), o pedido em «Chegou» passa para «Projeto finalizado».
+Update 49: do «Aprovado» o usuário leva o pedido para o Envio de amostra escolhendo o fornecedor (`levar_envio`); nada entra no envio sozinho."""
 import os, re, json, datetime, zipfile
 import database as db
 from queries import q, STAGES
@@ -163,22 +164,60 @@ def desfazer_scs(antes):
     return len(linhas)
 
 # ---------------- chegada e projeto (update 48) ----------------
-def _envios(c, ids): return {r["order_id"]: r["id"] for r in c.execute(f"SELECT id,order_id FROM sample_shipments WHERE order_id IN ({','.join('?' * len(ids))})", ids)}
 def marcar_chegada(ids):
-    """«SC aberta» → «Chegou», com o envio «Pendente projeto» que a etapa cria. Devolve [{id, envio}] (envio = o criado agora), para o «Desfazer»."""
-    import shipments
+    """«SC aberta» → «Chegou». Devolve [{id}], para o «Desfazer». Update 49: o envio só nasce depois de «Aprovado», em `levar_envio`."""
     ids = _ids(ids); marca = ",".join("?" * len(ids))
     with db.session() as c:
         if c.execute(f"SELECT COUNT(*) n FROM sample_orders WHERE stage='sc_aberta' AND archived_at IS NULL AND id IN ({marca})", ids).fetchone()["n"] != len(ids): raise ValueError("Algum pedido já saiu de «SC aberta». Atualize a tela.")
-        tinha = _envios(c, ids); c.execute(f"UPDATE sample_orders SET stage='chegou',updated_at=CURRENT_TIMESTAMP WHERE id IN ({marca})", ids)
-    shipments.sync()
-    with db.session() as c: tem = _envios(c, ids)
-    return [{"id": i, "envio": tem.get(i) if i not in tinha else None} for i in ids]
+        c.execute(f"UPDATE sample_orders SET stage='chegou',updated_at=CURRENT_TIMESTAMP WHERE id IN ({marca})", ids)
+    return [{"id": i} for i in ids]
 
-def desfazer_chegada(antes):
+def desfazer_chegada(antes): return _marcar([a["id"] for a in antes or []], "UPDATE sample_orders SET stage='sc_aberta',updated_at=CURRENT_TIMESTAMP WHERE stage='chegou' AND id IN (ids)")
+
+def levar_envio(ids, fornecedor):
+    """Update 49 · Q1: leva os pedidos em «Aprovado» para o próximo lote do fornecedor (usa o envio que o código já tem, ou cria). Devolve como estavam, para o «Desfazer»."""
+    import shipments, envios
+    ids = _ids(ids); envios.ensure(); sup = envios.fornecedor(fornecedor)["fornecedor"]; ex = shipments.ex_for(sup); hoje = _hoje().isoformat(); shipments.sync(); antes = []
     with db.session() as c:
-        n = sum(c.execute("UPDATE sample_orders SET stage='sc_aberta',updated_at=CURRENT_TIMESTAMP WHERE stage='chegou' AND id=?", (int(a["id"]),)).rowcount for a in antes or [])
-        c.executemany("DELETE FROM sample_shipments WHERE id=? AND order_id=? AND origin='compra' AND status='pendente_projeto'", [(a["envio"], int(a["id"])) for a in antes or [] if a.get("envio")])
+        rows = c.execute(f"SELECT * FROM sample_orders WHERE stage='aprovado' AND archived_at IS NULL AND trim(coalesce(perfect_code,''))<>'' AND id IN ({','.join('?' * len(ids))})", ids).fetchall()
+        if len(rows) != len(ids): raise ValueError("Só vai para o envio o pedido em «Aprovado» e com código PERFECT. Atualize a tela.")
+        for o in rows:
+            code = o["perfect_code"].strip().upper(); s = c.execute("SELECT * FROM sample_shipments WHERE order_id=? ORDER BY id DESC LIMIT 1", (o["id"],)).fetchone()
+            if s and s["status"] != "pendente_projeto": raise ValueError(f"{code} já foi enviado em {db_data(s['shipped_at'])}.")
+            if s and s["liberado_em"]: raise ValueError(f"{code} já está no envio, para {s['supplier']}.")
+            if s:
+                antes.append({"id": o["id"], "envio": s["id"], "novo": False, "supplier": s["supplier"], "ex": s["ex_code"]})
+                c.execute("UPDATE sample_shipments SET supplier=?,ex_code=?,liberado_em=?,updated_at=CURRENT_TIMESTAMP WHERE id=?", (sup, ex, hoje, s["id"])); continue
+            desc = (c.execute("SELECT description FROM products WHERE perfect_code=?", (code,)).fetchone() or [None])[0]
+            sid = c.execute("INSERT INTO sample_shipments(order_id,perfect_code,description,application,side,supplier,ex_code,sc_number,bought_at,status,origin,liberado_em) VALUES(?,?,?,?,?,?,?,?,?,'pendente_projeto','compra',?)",
+                            (o["id"], code, desc, o["application"], o["side"], sup, ex, o["sc_number"], o["bought_at"], hoje)).lastrowid
+            antes.append({"id": o["id"], "envio": sid, "novo": True})
+    return antes
+
+def db_data(d): return f"{d[8:10]}/{d[5:7]}/{d[:4]}" if d else "data não informada"
+
+def desfazer_envio(antes):
+    """Só enquanto a amostra não saiu: apaga o envio criado agora ou devolve o que já existia para «Aguardando aprovação»."""
+    n = 0
+    with db.session() as c:
+        for a in antes or []:
+            v = (int(a["envio"]), int(a["id"]))
+            if a.get("novo"): n += c.execute("DELETE FROM sample_shipments WHERE id=? AND order_id=? AND status='pendente_projeto'", v).rowcount
+            else: n += c.execute("UPDATE sample_shipments SET liberado_em=NULL,supplier=?,ex_code=?,updated_at=CURRENT_TIMESTAMP WHERE id=? AND order_id=? AND status='pendente_projeto'", (a.get("supplier"), a.get("ex"), *v)).rowcount
+    return n
+
+def do_servidor():
+    """Update 49: a data da compra e a da chegada vêm dos pedidos de compra do servidor (nº da SC + código D-AMD…), só onde o app não tem. Não muda a etapa do pedido."""
+    n = {"compra": 0, "chegada": 0}; srv = {}
+    for r in q("SELECT code,json_extract(extra,'$.NUM_SC') sc,order_date,received_date FROM ds_compras WHERE code LIKE 'D-%' AND json_valid(extra)"):
+        sc = str(r["sc"] or "").strip().lstrip("0")
+        if sc: x = srv.setdefault((r["code"][2:], sc), {"compra": None, "chegada": None}); x["compra"] = min(filter(None, (x["compra"], r["order_date"])), default=None); x["chegada"] = min(filter(None, (x["chegada"], r["received_date"])), default=None)
+    with db.session() as c:
+        for o in c.execute("SELECT id,upper(trim(perfect_code)) code,sc_number,bought_at,stage FROM sample_orders WHERE coalesce(sc_number,'')<>'' AND coalesce(perfect_code,'')<>''").fetchall():
+            x = next((srv[k] for k in ((o["code"], sc.lstrip("0")) for sc in re.findall(r"\d+", o["sc_number"])) if k in srv), None)
+            if not x: continue
+            if x["compra"] and not o["bought_at"] and o["stage"] != "cotacao": n["compra"] += c.execute("UPDATE sample_orders SET bought_at=? WHERE id=?", (x["compra"], o["id"])).rowcount
+            if x["chegada"]: n["chegada"] += c.execute("UPDATE sample_shipments SET received_at=? WHERE order_id=? AND received_at IS NULL", (x["chegada"], o["id"])).rowcount
     return n
 
 def projeto_gerado(code):
@@ -189,9 +228,9 @@ def projeto_gerado(code):
     return ids
 def desfazer_projeto(ids): return _marcar(ids, "UPDATE sample_orders SET stage='chegou',updated_at=CURRENT_TIMESTAMP WHERE stage='finalizado' AND archived_at IS NULL AND id IN (ids)")
 
-COM_ANTES = {"sc": lambda d: registrar_scs(d.get("itens")), "enviada": lambda d: marcar_enviada(d.get("ids")), "chegada": lambda d: marcar_chegada(d.get("ids"))}          # devolvem como estava, para o «Desfazer»
+COM_ANTES = {"sc": lambda d: registrar_scs(d.get("itens")), "enviada": lambda d: marcar_enviada(d.get("ids")), "chegada": lambda d: marcar_chegada(d.get("ids")), "envio": lambda d: levar_envio(d.get("ids"), d.get("fornecedor"))}          # devolvem como estava, para o «Desfazer»
 ACOES = {"arquivar": lambda d: arquivar(d.get("ids")), "restaurar": lambda d: restaurar(d.get("ids")), "excluir": lambda d: excluir(d.get("ids")),
-         "desfazer_enviada": lambda d: desfazer_enviada(d.get("itens")), "desfazer_sc": lambda d: desfazer_scs(d.get("itens")), "desfazer_chegada": lambda d: desfazer_chegada(d.get("itens")), "desfazer_projeto": lambda d: desfazer_projeto(d.get("ids"))}
+         "desfazer_enviada": lambda d: desfazer_enviada(d.get("itens")), "desfazer_sc": lambda d: desfazer_scs(d.get("itens")), "desfazer_chegada": lambda d: desfazer_chegada(d.get("itens")), "desfazer_projeto": lambda d: desfazer_projeto(d.get("ids")), "desfazer_envio": lambda d: desfazer_envio(d.get("itens"))}
 def lote(d):
     """Porta única das ações em massa da tela (POST /api/samples/lote)."""
     if d.get("acao") in COM_ANTES: antes = COM_ANTES[d["acao"]](d); return {"n": len(antes), "antes": antes}

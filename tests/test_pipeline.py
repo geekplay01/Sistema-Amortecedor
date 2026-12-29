@@ -78,12 +78,20 @@ class Pipeline(unittest.TestCase):
         """ESTOQUE_ANALISE_REPOSICAO: a sincronização guarda ATIVO/BLOQ por código (sem os espaços do ERP) e o estoque PRIVATE + FECT com as partes PA/MP
         (etapa 20 · Q5); as outras colunas da view não são guardadas."""
         c = sqlite3.connect(self.server)
-        c.execute('CREATE TABLE "ESTOQUE_ANALISE_REPOSICAO" ("ATIVO","BLOQ","LINHA","CODIGO","DESCRICAO","QTD_EST_T_PRIVATE_E_FECT","PRIVATE_TOTAL_PA","PRIVATE_TOTAL_MP","FECT_TOTAL_PA","FECT_TOTAL_MP","MEDIA_VENDAS_12_M")')
-        c.executemany('INSERT INTO "ESTOQUE_ANALISE_REPOSICAO" VALUES (?,?,?,?,?,?,?,?,?,?,?)', [('ATIVO', 'SIM', 'AMORTECEDOR   ', 'AMD0184        ', 'AMORTECEDOR DIANT. LD PULSE', 200.0, 150, 30, 20, 0, 9),
-            ('ATIVO', 'NAO', 'AMORTECEDOR', 'AMD0170', 'AMORTECEDOR', 5.0, 5, 0, 0, 0, 1), ('ATIVO', 'SIM', 'COXIM', 'CXM0001', 'COXIM', 1.0, 1, 0, 0, 0, 1)]); c.commit(); c.close()
+        c.execute('CREATE TABLE "ESTOQUE_ANALISE_REPOSICAO" ("ATIVO","BLOQ","LINHA","CODIGO","DESCRICAO","QTD_EST_T_PRIVATE_E_FECT","PRIVATE_TOTAL_PA","PRIVATE_TOTAL_MP","FECT_TOTAL_PA","FECT_TOTAL_MP","QTD_BO","MEDIA_VENDAS_12_M")')
+        c.executemany('INSERT INTO "ESTOQUE_ANALISE_REPOSICAO" VALUES (?,?,?,?,?,?,?,?,?,?,?,?)', [('ATIVO', 'SIM', 'AMORTECEDOR   ', 'AMD0184        ', 'AMORTECEDOR DIANT. LD PULSE', 200.0, 150, 30, 20, 0, 12, 9),
+            ('ATIVO', 'NAO', 'AMORTECEDOR', 'AMD0170', 'AMORTECEDOR', 5.0, 5, 0, 0, 0, 0, 1), ('ATIVO', 'SIM', 'COXIM', 'CXM0001', 'COXIM', 1.0, 1, 0, 0, 0, 0, 1)]); c.commit(); c.close()
         r = self.sync(); self.assertTrue(r['ok']); self.assertEqual(r['datasets']['situacao']['status'], 'ok')
-        c = self.store.conn(); got = [tuple(x) for x in c.execute('SELECT code, active, blocked, stock_total, priv_pa, priv_mp, fect_pa, fect_mp, extra FROM ds_situacao ORDER BY code')]; c.close()
-        self.assertEqual(got, [('AMD0170', 'ATIVO', 'NAO', 5.0, 5.0, 0.0, 0.0, 0.0, None), ('AMD0184', 'ATIVO', 'SIM', 200.0, 150.0, 30.0, 20.0, 0.0, None)])      # só amortecedor; sem «extra»
+        c = self.store.conn(); got = [tuple(x) for x in c.execute('SELECT code, active, blocked, stock_total, priv_pa, priv_mp, fect_pa, fect_mp, qty_bo, extra FROM ds_situacao ORDER BY code')]; c.close()
+        self.assertEqual(got, [('AMD0170', 'ATIVO', 'NAO', 5.0, 5.0, 0.0, 0.0, 0.0, 0.0, None), ('AMD0184', 'ATIVO', 'SIM', 200.0, 150.0, 30.0, 20.0, 0.0, 12.0, None)])      # só amortecedor; sem «extra»
+
+    def test_cadastro_do_protheus(self):
+        """Update 49: CADASTRO_PRODUTOS traz só os acabados de amortecedor e as amostras D-…; o resto da linha e das matérias-primas fica no servidor."""
+        c = sqlite3.connect(self.server); c.execute('CREATE TABLE "CADASTRO_PRODUTOS" ("CODIGO","TIPO","DESC_LINHA","ALIQ_IPI","PESO_LIQUIDO","PESO_BRUTO","COD_BARRAS","DATA_INC")')
+        c.executemany('INSERT INTO "CADASTRO_PRODUTOS" VALUES (?,?,?,?,?,?,?,?)', [("AMD1 ", "PA", "AMORTECEDOR  ", 10.4, 2, 2.5, "789", "2026-01-02"), ("D-AMD9", "MP", "AMORTECEDOR", 0, 1.2, 1.7, "", "2026-01-02"),
+            ("MP-AMD1", "MP", "AMORTECEDOR", 0, 1, 1, "", "2026-01-02"), ("BAN1", "PA", "BANDEJA", 0, 1, 1, "", "2026-01-02")]); c.commit(); c.close()
+        r = self.sync(); self.assertEqual(r["datasets"]["cadastro"]["status"], "ok")
+        c = self.store.conn(); got = [tuple(x) for x in c.execute("SELECT code,kind,net,gross FROM ds_cadastro ORDER BY code")]; c.close(); self.assertEqual(got, [("AMD1", "PA", 2.0, 2.5), ("D-AMD9", "MP", 1.2, 1.7)])
 
     def test_backfill_is_opt_in(self):
         self.assertEqual(self.sync()['events'], 0)
