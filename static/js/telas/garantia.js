@@ -80,6 +80,14 @@
       <div class="grid grid-cols-1 gap-5 xl:grid-cols-2"><div id="glot"></div><div id="gfor"></div></div>
       <div id="gl"></div><div id="gp" class="flex items-center justify-center gap-3 text-sm text-mute"></div></div>`;
     let maisAberto = false;
+    /* update 50: a lista cabe na tela com o código preso; as outras colunas ficam no botão «Colunas» */
+    const C = TW.colunas("garantia", [["data", "Data", 1], ["cli", "Cliente", 1], ["uf", "UF", 1], ["qtd", "Quantidade", 1], ["val", "Valor", 1], ["def", "Defeito", 1], ["st", "Status", 1], ["proc", "Procedência", 1], ["aut", "Autorização", 0], ["tipo", "Tipo", 0], ["lote", "Lote", 0], ["fab", "Fabricação", 0], ["forn", "Fornecedor", 0]], () => itens());
+    const itens = () => { $("#gl").innerHTML = card("Itens de ocorrência", C.tabela([{ h: "Código" }, { k: "data", h: "Data" }, { k: "cli", h: "Cliente" }, { k: "uf", h: "UF" }, { k: "qtd", h: "Qtd", r: true }, { k: "val", h: "Valor", r: true }, { k: "def", h: "Defeito", nw: false }, { k: "st", h: "Status" }, { k: "proc", h: "Procedência" },
+        { k: "aut", h: "Autorização" }, { k: "tipo", h: "Tipo" }, { k: "lote", h: "Lote" }, { k: "fab", h: "Fabricação" }, { k: "forn", h: "Fornecedor" }],
+      d.rows.map(r => [itemLink(r.codigo), TW.dmy(r.data_cadastro), `<span class="block max-w-[11rem] truncate" title="${esc(r.cliente || "")}">${esc(r.cliente || "–")}</span>`, esc(r.uf || "–"), nf(r.qtd), brl0(r.valor),
+        `<span class="block min-w-[9rem] text-xs">${esc((r.defeito_cod ? r.defeito_cod + ": " : "") + (r.defeito || ""))}</span>`, `<span class="block max-w-[8rem] truncate" title="${esc(`${(r.status || "–").toLowerCase()}; item: ${(r.status_item || "–").toLowerCase()}`)}">${esc((r.status || "–").toLowerCase())}</span>`,
+        r.procedencia ? badge((PROC[r.procedencia] || [r.procedencia])[0], (PROC[r.procedencia] || [0, "slate"])[1]) : meio, esc(r.autorizacao || "–"), esc((r.tipo || "–").toLowerCase()),
+        esc(r.lote || "–") + (r.lote_validade === "VENCIDO" ? " " + badge("vencido", "amber") : "") + (r.erro_lote ? " " + badge("erro lote", "amber") : ""), TW.dmy(r.data_fabricacao), esc(r.fornecedor || "–")]), { h: "max-h-[60vh]" }), C.botao()); };
 
     /* barra de filtros (etapa 19 · Q5): Ano (3 anos + Todos), Tipo e Status à vista; o resto em «Mais filtros»; etiquetas dos ativos */
     const desenharBarra = () => {
@@ -171,11 +179,7 @@
             nf(r.pecas), r.erro_lote ? badge(nf(r.erro_lote), "amber") : meio]), { h: "max-h-[24rem]" }) : empty("Nenhum lote informado nestas ocorrências."));
       $("#gfor").innerHTML = card("Fornecedores", TW.table([{ h: "Fornecedor" }, { h: "Códigos", r: true }, { h: "Peças", r: true }, { h: "Valor", r: true }, { h: "% procedente", r: true }],
           d.fornecedores.map(r => [r.fornecedor ? `<button type="button" data-k="fornecedor" data-v="${esc(r.fornecedor)}" data-tg class="font-semibold text-blue-600">${esc(r.fornecedor)}</button>` : '<span class="text-mute">não informado</span>', nf(r.codigos), nf(r.pecas), brl0(r.valor), pct(r.pct_procedente, 1)]), { h: "max-h-[24rem]" }));
-      $("#gl").innerHTML = card("Itens de ocorrência", TW.table([{ h: "Data" }, { h: "Autorização" }, { h: "Tipo" }, { h: "Status" }, { h: "UF" }, { h: "Cliente" }, { h: "Código" }, { h: "Qtd", r: true }, { h: "Valor", r: true }, { h: "Defeito", nw: false }, { h: "Lote" }, { h: "Fabricação" }, { h: "Fornecedor" }, { h: "Procedência" }],
-        d.rows.map(r => [TW.dmy(r.data_cadastro), esc(r.autorizacao || "–"), esc((r.tipo || "–").toLowerCase()), `<span title="${esc("Item: " + (r.status_item || "–").toLowerCase())}">${esc((r.status || "–").toLowerCase())}</span>`, esc(r.uf || "–"),
-          `<span class="block max-w-[14rem] truncate" title="${esc(r.cliente || "")}">${esc(r.cliente || "–")}</span>`, itemLink(r.codigo), nf(r.qtd), brl0(r.valor), `<span class="block min-w-[14rem] text-xs">${esc((r.defeito_cod ? r.defeito_cod + ": " : "") + (r.defeito || ""))}</span>`,
-          esc(r.lote || "–") + (r.lote_validade === "VENCIDO" ? " " + badge("vencido", "amber") : "") + (r.erro_lote ? " " + badge("erro lote", "amber") : ""), TW.dmy(r.data_fabricacao), esc(r.fornecedor || "–"),
-          r.procedencia ? badge((PROC[r.procedencia] || [r.procedencia])[0], (PROC[r.procedencia] || [0, "slate"])[1]) : meio]), { h: "max-h-[60vh]" }));
+      itens();
       $("#gp").innerHTML = pager(pg, Math.max(1, Math.ceil(d.total / d.size)));
     };
     const carregar = async () => { try { d = await J("/api/garantias?" + qs({ ...F.get(), page: pg })); } catch (e) { $("#gl").innerHTML = notice(esc(e.message), "red"); return; } desenhar(); };

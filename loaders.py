@@ -517,7 +517,7 @@ def run_generic(path, sheet, filename, confirm, conn=None, category="Dados avuls
         conn.execute("UPDATE import_batches SET rows_new=? WHERE id=?", (new, bid))
         if own: conn.commit() if confirm else conn.rollback()
         return {"kind": "generic", "label": category, "rows": len(df), "counts": {"new": new, "present": present, "updated": 0, "unmatched": 0, "conflicts": 0, "errors": 0},
-                "messages": [f"Estrutura não corresponde a um cadastro conhecido: {len(cols)} colunas guardadas como estão (consulte em Fontes e histórico → Ver dados)."], "confirmed": confirm, "batch_id": bid if confirm else None}
+                "messages": [f"Estrutura não corresponde a um cadastro conhecido: {len(cols)} colunas guardadas como estão (consulte em Dados e importação › Fontes)."], "confirmed": confirm, "batch_id": bid if confirm else None}
     except Exception:
         if own: conn.rollback()
         raise

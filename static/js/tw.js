@@ -436,7 +436,7 @@ window.PSDTW = (() => {
         ${mais.length ? `<button type="button" data-fmais aria-expanded="${!!o.aberto}" class="psd-pill${nm ? " ativo" : ""}">${ico("list-filter", "sm")}<b>Mais filtros</b>${nm ? `<span class="psd-badge">${nm}</span>` : ""}</button>` : ""}</span>
         ${o.acoes ? `<div class="ml-auto flex items-center gap-2">${o.acoes}</div>` : ""}</div>
       ${mais.length ? `<div class="psd-mais"${o.aberto ? "" : " hidden"}>${mais.map(f => `<div class="psd-mais-g${f.opcoes.length > 8 ? " largo" : ""}"><div class="t">${esc(f.rotulo)}</div><div class="flex flex-wrap gap-1.5">${f.opcoes.map(x => _chipMais(f, x)).join("")}</div></div>`).join("")}</div>` : ""}
-      ${(o.atalhos || []).length ? `<div class="psd-atalhos"><span class="t">Atalhos</span>${o.atalhos.map(a => `<button type="button" data-fk="${esc(a.k)}" data-fv="${esc(a.v)}" data-ftg aria-pressed="${!!a.on}" class="psd-chip${a.forte ? " forte" : ""}">${esc(a.l)}${a.n != null ? `<span class="n">${nf(a.n)}</span>` : ""}</button>`).join("")}</div>` : ""}
+      ${(o.atalhos || []).length ? `<div class="psd-atalhos">${o.atalhos[0].t ? "" : '<span class="t">Atalhos</span>'}${o.atalhos.map(a => a.t ? `<span class="t">${esc(a.t)}</span>` : `<button type="button" data-fk="${esc(a.k)}" data-fv="${esc(a.v)}" data-ftg aria-pressed="${!!a.on}" class="psd-chip${a.forte ? " forte" : ""}">${esc(a.l)}${a.n != null ? `<span class="n">${nf(a.n)}</span>` : ""}</button>`).join("")}</div>` : ""}
       ${(o.etiquetas || []).length ? `<div class="psd-tags">${o.etiquetas.map(t => `<span class="psd-tag">${esc(t.l)}<button type="button" data-fx="${esc(t.k)}" aria-label="Tirar o filtro ${esc(t.l)}">${ico("x", "sm")}</button></span>`).join("")}<button type="button" data-flimpar class="psd-link">Limpar tudo</button></div>` : ""}</div>`;
   };
   const pintarBarra = (el, o) => {        // redesenha mantendo o cursor na busca (a lista recarrega enquanto a pessoa digita)
@@ -463,6 +463,24 @@ window.PSDTW = (() => {
   /* ajudantes da barra: opções a partir de [{v, n}] ou {valor: n}, e as etiquetas dos filtros ativos ({chave: rótulo}) */
   const ops = (lst, rot = v => v) => (Array.isArray(lst) ? lst : Object.entries(lst || {}).map(([v, n]) => ({ v, n }))).map(x => ({ v: x.v, l: rot(x.v), n: x.n }));
   const etiquetas = (s, nomes, val = (k, v) => v) => Object.keys(nomes).filter(k => s[k]).map(k => ({ k, l: `${nomes[k]}: ${val(k, s[k])}` }));
+  /* update 50: botão «Colunas» das tabelas largas; o que a pessoa marca fica lembrado neste navegador. A 1ª coluna (código) nunca sai e fica presa (.psd-fixa).
+       const C = PSDTW.colunas("rd", [["curt", "Curtidas", 1], ["inm", "Inmetro", 0]], redesenhar)   [chave, rótulo, à vista de fábrica]
+       C.botao()   → html (na barra ou no título do cartão)
+       C.tabela([{ h: "Código" }, { k: "curt", h: "Curtidas" }, …], linhas, o)   → a tabela só com as colunas à vista (sem `k` = sempre) */
+  const _cols = {};
+  const colunas = (tela, defs, mudou) => {
+    let vis = {}; try { vis = JSON.parse(localStorage.getItem("psd-colunas-" + tela)) || {}; } catch (e) { }
+    const ve = k => { const d = defs.find(x => x[0] === k); return !d || (k in vis ? !!vis[k] : !!d[2]); };
+    _cols[tela] = (k, on) => { vis[k] = on ? 1 : 0; try { localStorage.setItem("psd-colunas-" + tela, JSON.stringify(vis)); } catch (e) { } mudou(); };
+    return { ve, botao: () => `<div class="psd-dd"><button type="button" class="psd-pill" data-colb aria-expanded="false">${ico("ajustar", "sm")}<b>Colunas</b></button><div class="psd-menu psd-colm" role="group" aria-label="Colunas à vista" hidden>${defs.map(([k, l]) =>
+        `<label><input type="checkbox" data-coluna="${esc(k)}" data-ct="${esc(tela)}" ${ve(k) ? "checked" : ""}>${esc(l)}</label>`).join("")}</div></div>`,
+      tabela: (cols, rows, o) => { const i = cols.map((c, n) => !c.k || ve(c.k) ? n : -1).filter(n => n >= 0); return `<div class="psd-fixa">${table(i.map(n => cols[n]), rows.map(r => i.map(n => r[n])), o)}</div>`; } };
+  };
+  const _fechaCols = (menos, foco) => document.querySelectorAll("[data-colb][aria-expanded=true]").forEach(b => { if (b === menos) return; b.setAttribute("aria-expanded", "false"); b.nextElementSibling.hidden = true; if (foco) b.focus(); });
+  document.addEventListener("click", e => { if (e.target.closest(".psd-colm")) return; const b = e.target.closest("[data-colb]"); _fechaCols(b);
+    if (b) { const ab = b.getAttribute("aria-expanded") !== "true"; b.setAttribute("aria-expanded", String(ab)); b.nextElementSibling.hidden = !ab; } });
+  document.addEventListener("keydown", e => { if (e.key === "Escape") _fechaCols(null, true); });
+  document.addEventListener("change", e => { const c = e.target.closest("[data-coluna]"); if (c && _cols[c.dataset.ct]) _cols[c.dataset.ct](c.dataset.coluna, c.checked); });
   /* botão principal (navy) e secundário (discreto) do padrão novo */
   const botao = (rotulo, o = {}) => `<${o.href ? `a href="${o.href}"` : `button type="button"`} ${o.attrs || ""} class="psd-btn ${o.secundario ? "" : "prim"}">${o.icone ? ico(o.icone, "sm") : ""}${esc(rotulo)}</${o.href ? "a" : "button"}>`;
 
@@ -636,7 +654,7 @@ window.PSDTW = (() => {
     document.body.classList.add("psd-com-doca"); };
   document.addEventListener("keydown", e => { if (e.key === "Escape" && !e.defaultPrevented && _doca && !_doca.classList.contains("sai") && !document.querySelector("dialog[open]") && _docaO.aoLimpar) _docaO.aoLimpar(); });
   /* Update 38 (maquete maquetes/update38b_maquete.html): retorno das amostras por fornecedor, média de dias até o FOB e até o desenho. Barra azul até a meta,
-     vermelha no que passou, número escrito ao lado. A = /api/envios/acompanhamento; o.fo(f) = rótulo do fornecedor (botão que filtra ou link); o.sm = Dashboard. */
+     vermelha no que passou, número escrito ao lado. A = /api/envios/acompanhamento; o.fo(f) = rótulo do fornecedor (botão que filtra ou link). */
   const retornoBarras = (A, o = {}) => {
     const M = A.metas, P = A.por_fornecedor, vals = P.flatMap(f => [f.fob.media || 0, f.desenho.media || 0]);
     const ESC = Math.max(90, Math.ceil(Math.max(M.fob, M.desenho, ...vals) / 30) * 30), p = v => 100 * Math.min(v, ESC) / ESC;
@@ -647,9 +665,9 @@ window.PSDTW = (() => {
     const espera = f => { const ls = A.linhas.filter(l => l.fornecedor === f && l.situacao !== "completo"), at = ls.filter(l => l.atrasado).length;
       return ls.length ? `${nf(ls.length)} aguardando${at ? `, ${nf(at)} ${at === 1 ? "passou" : "passaram"} da meta` : ""}` : "todas com retorno completo"; };
     const marcas = [0, 30, 60, 90, 120, 150, 180].filter(m => m <= ESC), metaU = M.fob === M.desenho ? M.fob : null;
-    return `<div class="psd-rb${o.sm ? " sm" : ""}">${P.map(f => `<div class="fo">${o.fo ? o.fo(f.fornecedor) : badge(f.fornecedor)}<small>${nf(f.amostras)} ${f.amostras === 1 ? "amostra" : "amostras"}</small><small class="es">${espera(f.fornecedor)}</small></div>`
+    return `<div class="psd-rb">${P.map(f => `<div class="fo">${o.fo ? o.fo(f.fornecedor) : badge(f.fornecedor)}<small>${nf(f.amostras)} ${f.amostras === 1 ? "amostra" : "amostras"}</small><small class="es">${espera(f.fornecedor)}</small></div>`
       + linha("até o FOB", f.fob, M.fob, "r1") + linha("até o desenho", f.desenho, M.desenho, "")).join("")}
       <div class="ax">${marcas.map(m => `<span class="${m === metaU ? "meta" : ""}" style="left:${p(m)}%">${m === metaU ? `meta ${nf(m)}` : nf(m)}${m === ESC ? " dias" : ""}</span>`).join("")}</div></div>`;
   };
-  return { retornoBarras, seltopo, meio, doca, docaHTML, esc, nf, brl, brl0, dmy, badge, kpi, card, notice, empty, table, input, select, btn, csv, nome, filtros, ico, stripes, toast, confirmar, erro, editarCodigos, fobRD, enviar, carregando, esqueleto, grafico, curvaDamping, CORES, curto, segmentos, medidor, rosca, anel, legenda, barra, pintarBarra, ligarBarra, botao, ops, etiquetas, zonaPlanilha, ligarPlanilha, UFN };
+  return { retornoBarras, seltopo, meio, doca, docaHTML, esc, nf, brl, brl0, dmy, badge, kpi, card, notice, empty, table, input, select, btn, csv, nome, filtros, ico, stripes, toast, confirmar, erro, editarCodigos, fobRD, enviar, carregando, esqueleto, grafico, curvaDamping, CORES, curto, segmentos, medidor, rosca, anel, legenda, barra, pintarBarra, ligarBarra, colunas, botao, ops, etiquetas, zonaPlanilha, ligarPlanilha, UFN };
 })();

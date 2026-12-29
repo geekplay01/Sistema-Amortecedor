@@ -154,7 +154,8 @@ def _itens_txt(r, k): return "\n".join(f"{i['code']}: {i[k] or '-'}" for i in r.
 
 def counts(q=""):
     return {"familia": len(familia(q)), "ean": len(ean(q)), "pesoean": len(pesoean(q)), "protheus": len(protheus(q)), "cross": len(cross(q)), "repetidos": len(repetidos(q)), "corrigido": len(corrigido(q)), "anos": len(ano_final(q)),
-            "sugestoes": Q.q1("SELECT COUNT(*) n FROM equivalence_suggestions WHERE status='pendente'")["n"]}
+            "sugestoes": Q.q1("SELECT COUNT(*) n FROM equivalence_suggestions WHERE status='pendente'")["n"],
+            "dup": len(Q.duplicates()), "pend": Q.q1("SELECT COUNT(*) n FROM pendencies WHERE status='aberta'")["n"]}          # update 50: vieram da tela «Pendências de dados»
 
 def export_xlsx(q=""):
     """Excel com as abas Família, EAN, Peso e EAN × BI03 e Pendente cadastro Protheus, filtradas pela busca."""

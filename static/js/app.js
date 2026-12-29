@@ -1,23 +1,15 @@
-// Dashboard, busca rápida e filtro do menu.
+// Busca rápida e filtro do menu.
 (function () {
   const $ = (s, r = document) => r.querySelector(s);
   const fetchJSON = (u) => fetch(u).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); });
   const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 
-  if ($(".cards") && $("#empty")) {
-    fetchJSON("/api/stats").then(s => {
-      document.querySelectorAll("[data-stat]").forEach(el => { const v = s[el.dataset.stat] ?? 0; el.textContent = Number(v).toLocaleString("pt-BR");
-        const c = el.closest(".card"); if (c) c.classList.toggle("zero", !Number(v)); });          // cartão zerado fica discreto: o olho vai para o que tem número
-      document.querySelectorAll(".cards.psd-atl .card.zero").forEach(c => c.parentNode.append(c));          // etapa 23 · Q5: zerados no fim da lista
-      $("#empty").hidden = s.products > 0;
-    }).catch(() => { const e = $("#empty"); e.hidden = false; e.textContent = "Não foi possível consultar o banco local. Verifique se o app.py está em execução."; });
-  }
   // ---- menu lateral (Tailwind): grupos recolhíveis (lembra o estado), filtro, contadores e abertura no celular ----
   const navEl = $("#psd-nav"), side = $("#psd-side");
   if (navEl) {
     let st = {}; try { st = JSON.parse(localStorage.getItem("psd-menu") || "{}"); } catch (e) { }
     navEl.querySelectorAll(".gx").forEach(g => {
-      const h = g.querySelector(".gx-h"); if (!h) return;                      // o grupo «Painel executivo» é fixo
+      const h = g.querySelector(".gx-h"); 
       const on = g.querySelector("a[aria-current],a.is-cur"), open = on ? true : st[g.dataset.g] !== false;
       g.classList.toggle("closed", !open); h.setAttribute("aria-expanded", open);
     });

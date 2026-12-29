@@ -1,6 +1,6 @@
 /* Envio de amostra › aba «Acompanhamento» (update 38, maquetes update38_maquete.html e update38b_maquete.html; regras em envios.acompanhamento e regras_telas.py).
    Uma pergunta por bloco: em que etapa estão (estágios que filtram a lista) → quanto cada fornecedor demora (barras da média até o FOB e até o desenho,
-   PSDTW.retornoBarras, as mesmas do Dashboard) → está melhorando (gráfico por mês de envio) → qual amostra cobrar (lista por lote, com a faixa dias ÷ meta
+   PSDTW.retornoBarras) → está melhorando (gráfico por mês de envio) → qual amostra cobrar (lista por lote, com a faixa dias ÷ meta
    igual à de Pedidos em Aberto e de onde veio cada data; e-mail abre no Gmail). Clicar na linha abre a marcação manual. Update 49: os dias contam da chegada na China e o ano é o da barra da tela. Filtros na URL (a busca é «aq»: «q» é a da tela); Excel com os mesmos filtros. Desenhada por envio.js. */
 (function () {
   const { $, esc, J, dmy } = PSD;

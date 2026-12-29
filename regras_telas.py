@@ -21,32 +21,32 @@ def _des_rd(c, tipo):
             "<b>Itens</b> = linhas do servidor (cada ID), como o sistema PERFECT conta; a lista agrupa por <b>código</b> (um código pode ter várias aplicações) e mostra os dois números.",
             marca,
             "Abre <b>em andamento</b>: o que ainda não é ITEM RECEBIDO. Os estágios trocam o recorte; «Todos» tira o filtro. Cada estágio mostra os itens e, "
-            "quando diferem, os códigos; o quadro de sub status conta dentro do estágio escolhido e clicar num sub status filtra a lista.",
-            "«Curtidos» e «Pendente compras» ficam nos atalhos da barra de filtros.",
+            "quando diferem, os códigos.",
+            "<b>Falta</b>: os chips abaixo da busca filtram pelo que está pendente no estágio escolhido; «Compra da amostra» conta códigos (no Desenvolvimento, a mesma conta de Compra de amostras); os outros contam itens. O chip só aparece quando há item. «Curtidos» fica ao lado.",
+            "<b>O que falta</b> (coluna): um selo por sub status pendente ou reprovado; os finalizados aparecem somados, com os nomes ao passar o mouse.",
+            "<b>Colunas</b>: escolha quais aparecem; a escolha fica neste navegador e vale para Desenvolvimento e Redesenvolvimento. O código fica sempre preso à esquerda. O Excel traz todas.",
+            "<b>Validar desenhos (N)</b> abre a tela Validação com os itens deste tipo pendentes de validação.",
             "Item <b>bloqueado ou inativo no ERP</b> (ESTOQUE_ANALISE_REPOSICAO) sai das listas e contadores — por isso o número pode ficar um abaixo do sistema PERFECT. As metas não mudam.",
-            "<b>Inmetro</b> (faixa do quadro, coluna e ficha): <b>em aprovação</b> = sub status PENDENTE INMETRO ou descrição Inmetro «PENDENTE INCLUSÃO NO CERTIFICADO»; "
+            "<b>Inmetro</b> («Mais filtros», coluna e ficha): <b>em aprovação</b> = sub status PENDENTE INMETRO ou descrição Inmetro «PENDENTE INCLUSÃO NO CERTIFICADO»; "
             "<b>com nº Inmetro</b> = código nas planilhas de certificado ou nº Inmetro no servidor; <b>fora do certificado</b> = nenhum dos dois. O código vale pela situação mais forte entre as aplicações.",
-            "<b>Sub status</b>: só o que o servidor manda, por coluna; um valor composto («A / B») conta em cada parte. Validação aprovada, reprovada e pendente qualidade ficam sempre no quadro. "
-            "Negociação e vendas" + (" e «Pendente controladoria» (o texto CONTROLADORIA em qualquer status)" if tipo == "des" else "") + " ficam em «Mais filtros».",
+            "<b>Sub status</b>: só o que o servidor manda, por coluna; um valor composto («A / B») conta em cada parte. Todos ficam em «Mais filtros»" + (", com «Pendente controladoria» (o texto CONTROLADORIA em qualquer status)" if tipo == "des" else "") + ".",
             "<b>Curtidos</b> aparecem primeiro; desempate pelo status mais avançado. Nada é marcado à mão.",
             "<b>FOB</b> (só em " + ("PEDIDO CONFIRMADO e FINALIZANDO CIT" if tipo == "des" else "FINALIZANDO CIT e PENDENTE PARTNUMBER FORNECEDOR") + "): em verde o FOB do "
             "fornecedor do item — o FOB_FINAL do servidor (o menor, se varia entre as aplicações); sem ele, o preço desse fornecedor na planilha FOB; «planilha» aparece quando "
             "ela difere do servidor. Em branco, para comparar, o preço na planilha FOB do fornecedor da última compra do código (vigente) ou, sem compra, dos outros fornecedores."]
 
 
-VALIDAR = [          # aba «Validar itens» do R-D e do Desenvolvimento (update 28)
-    "<b>Validar itens</b>: todos os itens em andamento (menos os cancelados), primeiro os que o servidor marca «Pendente validação», «Validação reprovada» ou «Pendente desenho do fornecedor», "
-    "nessa ordem. O atalho «Pendentes de validação» mostra esses e o outro lado (LD/LE) de cada um, com o selo «par de …», mesmo quando o servidor marcou só um lado. "
-    "«Iniciar validação» abre a bancada (a mesma da tela Validação); quem já tem rascunho mostra «Continuar»; validação concluída, «Abrir»."]
-
 def lista():
     """[{slug, titulo, itens: [html]}] na ordem do menu."""
+    import hoje
     c = _ctx()
     R = [
-        ("dashboard", "Dashboard", [
-            "Os cartões de Desenvolvimento e Redesenvolvimento contam os itens em andamento da família Amortecedor, com a mesma regra das telas (marca PERFECT no desenvolvimento).",
-            "<b>Pendências por controle de status</b>: itens com cada pendência marcada pelo servidor (um item pode ter mais de uma). Clique numa linha para abrir a lista filtrada.",
-            "<b>Funil</b>: códigos distintos por status, do início ao recebimento. Clique num status para abrir a lista."]),
+        ("dashboard", "Hoje", [
+            "<b>Faixa do alto</b>: o que espera em cada etapa, com o mesmo número da tela que abre. <b>Comprar amostra</b> = sugestões de Compra de amostras; <b>Montar lote de envio</b> = amostras liberadas à espera de lote; "
+            "<b>Cobrar fornecedor</b> = amostras que chegaram e passaram da meta sem FOB ou sem desenho; <b>Validar desenho</b> = pendentes da tela Validação; <b>Assinar IPI</b> = itens com assinatura de aprovador faltando; <b>Terminar ECO</b> = ECOs em rascunho.",
+            f"<b>Parado há mais tempo</b>: envio atrasado, validação em andamento ou reprovada e ECO em rascunho ou sem e-mail marcado, sem andamento há <b>{hoje.PARADO} dias ou mais</b>. Conta desde a chegada da amostra, a última gravação "
+            f"da validação, a reprovação ou a última data da ECO. Acima de {hoje.LIMITE} dias fica vermelho.",
+            "<b>Cadastros</b>: quantidades do catálogo e a parte de FORCE GAS e FORCE OIL. Vendas do mês e estoque são os mesmos números das telas Vendas e Estoque."]),
         ("metas", "Metas & Validação", [
             f"Validações: USER_VALID = <b>{c['user']}</b> · LINHA «{c['linha']}» (inclui a linha pesada) · contagem por código distinto · tipo pela SUGESTÃO do servidor (DES / R-D), no ano da data de aprovação.",
             "<b>Redesenvolvimento</b>: entram todas as validações do usuário no ano, inclusive as que estão com validação pendente da qualidade ou reprovada; o item entra na meta do ano quando chegar a ITEM RECEBIDO, mesmo que chegue depois.",
@@ -71,6 +71,7 @@ def lista():
             "<b>Busca</b>: filtra a tela inteira (cartões, gráficos, mapa, curva, CSV e Excel do estado). O código exato mostra só ele; parte do código soma todos os que a contêm. A lista que abre ao digitar também "
             "acha por descrição e veículo, em ordem do faturado no ano. A posição, o % e a classe do item são os da curva inteira do período, e «Parte do faturamento» é sobre as linhas escolhidas na tela.",
             "Com um item só: <b>preço médio por peça</b> = faturado com IPI ÷ peças do mês (mês sem venda não entra); «Quem está em volta na curva» mostra os 7 mais próximos em faturado; no mapa, o estado mostra as vendas do item ali.",
+            "Se a tela avisar que as vendas chegaram sem data, sincronize: a carga lê <code>DATA_FATUR</code> e <code>VALOR_TOTAL_CIPI</code> da view de vendas, já somados por mês no servidor.",
             "Conferência com o BI: o export do BI traz os filtros (ano, mês, LINHA) na linha «Filtros aplicados», e eles são aplicados também aos dados do servidor.",
             "<b>Vendas por estado</b>: o mesmo faturamento, somado no servidor por mês, estado (UF do faturamento), código e linha; segue o ano, o mês e as linhas escolhidos na tela. "
             "Os tons do mapa dividem os estados em cinco faixas iguais. Clicar num estado mostra os 10 códigos mais vendidos ali (em peças) e o Excel traz todos os códigos do estado. "
@@ -191,11 +192,15 @@ def lista():
             "(um ou mais códigos AMD… do catálogo ou de DES/R-D; vazio = sem relação); o vínculo vale sobre a base, aparece como «vinculado no app» e tem «Desfazer».",
             "Item de montadora sem relação na base recebe o código PERFECT pelo <b>OEM do servidor</b> (Concorrentes › OEM), com o selo «OEM». Ordem: vínculo no app, depois a base, depois o OEM.",
             "<b>PERFECT</b> (lista e cartão): só os itens que estão no catálogo <b>e</b> em Desenvolvimento ao mesmo tempo."]),
-        ("desenvolvimento", "Desenvolvimento", _des_rd(c, "des") + VALIDAR),
-        ("redesenvolvimento", "Redesenvolvimento", _des_rd(c, "rd") + VALIDAR),
+        ("desenvolvimento", "Desenvolvimento", _des_rd(c, "des")),
+        ("redesenvolvimento", "Redesenvolvimento", _des_rd(c, "rd")),
         ("validacao", "Validação", [
             "Validação de desenho que gera o F-008: o desenho PERFECT (referência) contra o desenho do fornecedor, para itens de Redesenvolvimento e de Desenvolvimento. "
-            "<b>Pendentes</b> soma os dois tipos (a linha de baixo mostra cada um); o filtro Tipo separa, e clicar em Pendentes abre «Validar itens» do tipo filtrado.",
+            "A faixa do alto troca a lista.",
+            "<b>Pendentes</b> (a lista que abre): itens que o servidor marca «Pendente validação», «Validação reprovada» ou «Pendente desenho do fornecedor», nessa ordem, ainda sem validação no app, mais o outro lado (LD/LE) de cada um, "
+            "com o selo «par de …». O número conta só os itens marcados no servidor; os pares aparecem ao lado. Com busca, a lista procura em <b>todos</b> os itens em andamento (menos os cancelados), para começar a validação de qualquer um. "
+            "«Validar» abre a bancada; quem já tem rascunho mostra «Continuar» e a concluída, «Abrir».",
+            "<b>Em andamento, Reprovadas, Aprovadas e Todas</b>: as validações feitas no app, uma linha por item (a revisão mais nova), com fornecedor e família em «Mais filtros».",
             "<b>1 · Desenhos</b>: os dois são enviados na hora (PDF, PNG ou JPG; o PDF vale pela 1ª página). <b>Editar imagem</b> (update 40, no PERFECT e no fornecedor) é um editor simples: seleção "
             "(«Apagar seleção» ou Delete pinta de branco, «Manter só a seleção» apaga o resto), pincel, linha (Shift = reta), retângulo, texto e borracha; preto, vermelho ou azul, três espessuras e três tamanhos de texto "
             "(a última escolha fica). Ctrl+Z / Ctrl+Y sem limite; «Voltar ao original» tira tudo. As edições ficam por cima: o arquivo original não muda, e o F-008, a leitura e o recorte usam o desenho editado.",
@@ -336,9 +341,8 @@ def lista():
             "<b>Rejeitada</b>: «Marcar como rejeitada» refaz o xlsx e o pdf com X em «Rejeitado», no mesmo lugar e com o mesmo nome; o assunto ganha «REJEITADA». "
             "Para uma nova alteração, «Nova ECO a partir desta»: mesmos itens e fornecedor, e o desenho novo de lá vira o vigente daqui.",
             "<b>ECOs de &lt;ano&gt;</b>: os F-101 das pastas do mês (o xlsx e o pdf de mesmo nome viram uma linha) e os rascunhos do app. Situação: «Rascunho» (no app), «Aguardando o Doug» "
-            "(gerada pelo app), «Enviada» (gerada e marcada como enviada ao Douglas), «Na pasta» (feita fora do app) e «Rejeitada»."]),
-        ("itens-alterados", "Itens alterados", [
-            "Histórico dos itens alterados pelas ECOs <b>feitas no app</b> (as feitas fora dele ficam só em ECO › «ECOs do ano»). Uma linha por item: o par LD/LE aparece com «par do …».",
+            "(gerada pelo app), «Enviada» (gerada e marcada como enviada ao Douglas), «Na pasta» (feita fora do app) e «Rejeitada».",
+            "<b>Itens alterados</b>: histórico dos itens alterados pelas ECOs <b>feitas no app</b> (as feitas fora dele ficam só em ECO › «ECOs do ano»). Uma linha por item: o par LD/LE aparece com «par do …».",
             "Contadores (clicar filtra): <b>Rascunho</b> (ECO não gerada), <b>Aguardando o Doug</b> (gerada, e-mail não marcado), <b>Enviadas</b> (marcada como enviada ao Douglas) e "
             "<b>Rejeitadas</b>. Os números seguem os outros filtros.",
             "Filtros: busca (código, descrição, fornecedor, medida, nº da ECO), Fornecedor, Medida (as da lista das famílias; «Fora da lista» para as livres) e Ano (da geração; do rascunho, a última "
@@ -382,7 +386,7 @@ def lista():
             "Um código pode estar em mais de um certificado do mesmo fornecedor (famílias diferentes): vale o da família do catálogo; os outros aparecem ao passar o mouse e no Excel.",
             "<b>Divergências</b>: família (algum certificado de outra família, como em Anomalias), Ø da haste (diferença maior que 0,05 mm) e código de barras do catálogo fora dos do certificado.",
             "<b>Descrição padronizada</b>: material, categoria, tratamento térmico e Ø da haste escritos de um jeito só para os dois fornecedores; o texto original aparece ao passar o mouse. "
-            "O código de barras e a marca de cada certificado entram ao reimportar as planilhas Inmetro (Atualização de dados)."]),
+            "O código de barras e a marca de cada certificado entram ao reimportar as planilhas Inmetro (Dados e importação)."]),
         ("aplicacoes", "Aplicações veiculares", ["Veículos em que cada amortecedor do catálogo é aplicado (um produto pode ter várias aplicações). Clique no código para abrir a ficha.",
             "<b>Ano final</b>: quando o servidor não traz (ou traz um ano antes do inicial), vale o ano pesquisado na internet e aprovado por você (clique no ano para abrir a fonte); sem ele, vem da Fraga pelo mesmo veículo (marca + veículo, início ±2 anos): fora de linha = fim da Fraga; ainda em linha = ano corrente («em produção»); "
             "sem casamento = ano corrente. O ano derivado aparece sublinhado; passar o mouse diz a origem. O do servidor sempre prevalece.",
@@ -401,6 +405,7 @@ def lista():
         ("lados", "Lados", ["Amortecedores do catálogo (CatalogoAMD.xlsx). O par LD × LE vem da planilha «Lados - Amortecedores.xlsx»; se ela não cobrir, dos Produtos Relacionados ou da aplicação."]),
         ("anomalias", "Anomalias", [
             "<b>Sugestões de equivalência</b>: a pontuação (0–100%) mede a similaridade dos dados (códigos, aplicação, medidas, sistema). Não comprova intercambialidade e nenhuma sugestão é aprovada automaticamente.",
+            "<b>Os três grupos</b>: «Você decide» tem as listas que esperam uma escolha sua; «Corrigir na planilha ou no servidor» mostra os dois valores e qual vale no app até a fonte ser corrigida; «Já corrigido no app» lista o que foi trocado aqui.",
             "<b>Família</b>: o CatalogoAMD prevalece. Aparecem os produtos com algum certificado Inmetro de família diferente; confira o certificado (ou o catálogo) e corrija na origem.",
             "<b>EAN</b>: EAN do catálogo diferente do que veio na planilha. Nada é sobrescrito: escolha usar o da planilha ou manter o do catálogo.",
             "<b>Peso e EAN</b>: o cadastro do Protheus (do servidor, a cada sincronização) prevalece no peso líquido e no código de barras; aparecem os itens em que a planilha CatalogoAMD diz outra coisa.",
@@ -408,11 +413,14 @@ def lista():
             "<b>Cross</b>: no catálogo vale o CrossCatalogo.xlsx; em desenvolvimento, o servidor (DESENVOLVIMENTO_CONCORRENTES). Aparecem os itens em que o mesmo concorrente tem referência diferente nas duas fontes.",
             "<b>Repetidos</b>: a mesma referência de um concorrente ligada a vários códigos PERFECT, ou o mesmo código com várias referências do mesmo concorrente.",
             "<b>Corrigido</b>: «nosso código» corrigido na Cobertura de concorrentes; leve a correção para o CrossCatalogo.xlsx.",
-            "<b>Ano final pesquisado</b>: o servidor está sem o ano final (ou traz um ano antes do inicial) e no app vale o ano pesquisado na internet e aprovado por você. «Antes» é o ano que o app mostrava. Quando o ano for corrigido no servidor, o veículo sai da lista."]),
-        ("pendencias", "Pendências de dados", [
-            "<b>Conflito</b>: o banco e a planilha trazem valores diferentes; o valor do banco foi mantido. Resolva no ERP ou na planilha de origem e marque como resolvida, ou ignore o que não precisa de ação.",
-            "<b>Duplicados</b>: mesmo código (OEM, concorrente, EAN…) ligado a mais de um produto PERFECT. Pode ser correto (aplicações em comum) ou erro de cadastro. Nada é unido ou excluído automaticamente."]),
-        ("fontes", "Fontes e histórico", ["Prioridade de 1 (maior) a 9: indica qual fonte prevalece quando você analisa um conflito em Pendências. O sistema nunca sobrescreve um valor sozinho."]),
+            "<b>Ano final pesquisado</b>: o servidor está sem o ano final (ou traz um ano antes do inicial) e no app vale o ano pesquisado na internet e aprovado por você. «Antes» é o ano que o app mostrava. Quando o ano for corrigido no servidor, o veículo sai da lista.",
+            "<b>Conflitos de importação</b>: o banco e a planilha trazem valores diferentes; o valor do banco foi mantido. «Usar o da planilha» grava no produto (caixa, família ou EAN); ou resolva na origem e marque como resolvida, ou ignore. Também entram aqui campos ausentes e inválidos.",
+            "<b>Possíveis duplicidades</b>: mesmo código (OEM, concorrente, EAN…) ligado a mais de um produto PERFECT. Pode ser correto (aplicações em comum) ou erro de cadastro. Nada é unido ou excluído automaticamente."]),
+        ("dados", "Dados e importação", [
+            "<b>Atualizar</b>: planilhas com o nome de sempre (CatalogoAMD, CrossCatalogo, Inmetro…). O app lê, compara com o banco e mostra o que falta; só «Aplicar» grava, com backup antes. Nada é apagado.",
+            "<b>Importar escolhendo colunas</b>: uma planilha qualquer, com a categoria e as colunas escolhidas por você; primeiro a simulação, depois a confirmação.",
+            "<b>Histórico</b>: as últimas 200 leituras. «Só verificação» foi lida e comparada, sem gravar nada.",
+            "<b>Fontes</b>: prioridade de 1 (maior) a 9; indica qual fonte prevalece quando você analisa um conflito em Anomalias. O sistema nunca sobrescreve um valor sozinho."]),
     ]
     return [{"slug": s, "titulo": t, "itens": i} for s, t, i in R]
 

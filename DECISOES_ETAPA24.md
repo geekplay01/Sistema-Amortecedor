@@ -1263,3 +1263,24 @@ Auditoria de design (agente, na cópia do banco). **Conferidos aqui**: (1) Dashb
 - [x] Commit e reinício do app, aprovados em 29/12/2026. No reinício, depois do backup: criar o lote de dezembro de 2026 da ZS (enviado, 9 amostras em 3 caixas) e gravar as 19 entregas da UPS lidas no Gmail em `data\envio_emails.json`.
 - [ ] Usuário: se quiser a posição real da UPS, criar o app em developer.ups.com e pôr `UPS_CLIENT_ID` e `UPS_CLIENT_SECRET` no `.env`.
 - [ ] Próximo update: organização das telas (auditoria de design), com maquete própria; as nove abas de Anomalias entram aí.
+
+## Update 50 (pedido de 29/12/2026): organização das telas
+
+Pedido: «organização das telas, pode fazer a maquete com o retorno dos agentes que havia dito para verificar». Base: auditoria de design do update 49. Maquete: `maquetes/update50_maquete.html` (fora do Git), **aprovada em 29/12/2026 com as sete recomendações** («Aprovar e construir»).
+
+Proposta (a 1440 × 900, já sem a faixa da maquete):
+- **Menu:** «Hoje» no topo; FOB entra no Painel executivo; Desenvolvimento na ordem do fluxo; Brands no Catálogo; «Dados e importação» no rodapé. 30 links viram 26; à vista, de 12 para 21.
+- **Hoje (Dashboard):** faixa das seis etapas, lista «Parado há mais tempo» (7 dias ou mais), metas, faixa de vendas e estoque, Cadastros recolhido com a rosca FORCE GAS × FORCE OIL. Altura de 2.866 para 1.166 px.
+- **DES/R-D:** o que falta em uma linha; código fixo e botão «Colunas»; a tabela passa de 2.076 (DES) e 2.437 (R-D) para 1.088 px, sem rolar de lado; a primeira linha sobe de 810 para 497 px.
+- **Anomalias:** três grupos (você decide, corrigir na fonte, já corrigido), com Pendências de dados dentro. **Validação:** pendentes listados na própria tela. **Dados:** uma tela com quatro abas. **ECO:** «Itens alterados» vira aba.
+- Defeitos do app achados na conferência, a corrigir na construção: texto no meio dos anéis com contorno de 1,8 px (`.psd-anel svg text` herda o `stroke` dos ícones) e selo cinza apagado no tema escuro (`text-slate-600` sem cor própria).
+
+Decisões: **Q1** menu novo, Início só pelo logo · **Q2** saem do Dashboard o funil, as pendências por controle, a evolução mensal, vendas de 12 meses, mais vendidos, o cartão de estoque e o retorno das amostras · **Q3** «Parado há mais tempo» com 7 dias, vermelho acima de 30 · **Q4** oito colunas em DES/R-D e o botão «Colunas» também em Garantia e Produtos · **Q5** «Validar itens» vira link para a Validação · **Q6** Pendências dentro de Anomalias · **Q7** Dados em uma tela com quatro abas.
+
+Construção (29/12/2026), checkpoint:
+- Novos: `hoje.py`, `telas/dados.js`, `PSDTW.colunas`, `validacao.pendentes`. Apagados: `telas/atualizacao.js`, `telas/fontes.js`, `telas/pendencias.js`, `import.js`, `import_panel.html`. `telas/eco_itens.js` virou `PSD.ecoItens` (aba da ECO).
+- A rota `/api/validacao/aba/<tipo>` saiu; no lugar, `/api/validacao/pendentes`. `/api/dashboard` devolve só o que a tela Hoje usa.
+- Os dois defeitos achados na maquete foram corrigidos (texto dos anéis e selo cinza no tema escuro).
+- CSS sem uso retirado: atalhos do Dashboard antigo, `.psd-ret`, `.psd-rb.sm`, `.psd-subz`.
+- Pendentes da Validação em 0,5 s (eram 6,2 s): `validacao.par(code, con)` aceita uma conexão aberta, e `aba` usa uma só para a lista inteira.
+- Conferido na cópia do banco: tema claro e escuro, 1440 px e 375 px.

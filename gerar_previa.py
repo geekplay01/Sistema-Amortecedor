@@ -12,7 +12,7 @@ def inline(h):
 def body(u):
     h = re.sub(r"<script.*?</script>", "", c.get(u).get_data(as_text=True), flags=re.S)
     return inline(re.search(r"<body[^>]*>(.*)</body>", h, re.S).group(1))
-home, dash, imp = body("/"), body("/dashboard"), body("/importacao")
+home, dash = body("/"), body("/dashboard")
 q = db.conn(); codes = {r[0]: r[1] for r in q.execute("SELECT product_id,group_concat(code,' ') FROM codes GROUP BY product_id")}
 apps = {r[0]: r[1][:140] for r in q.execute("SELECT product_id,group_concat(DISTINCT coalesce(make,'')||' '||coalesce(model,'')||' '||coalesce(application_text,'')) FROM applications GROUP BY product_id")}
 P = [[r["perfect_code"], r["description"] or "", codes.get(r["id"], ""), apps.get(r["id"], "")] for r in q.execute("SELECT id,perfect_code,description FROM products")]
@@ -22,17 +22,15 @@ css = open("static/css/style.css").read()
 html = f'''<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>PERFECT Shock Data</title><style>:root{{color-scheme:dark}}{css}
 .pv-bar{{position:fixed;right:12px;bottom:12px;z-index:9;background:#121b25;border:1px solid var(--line);border-radius:8px;padding:8px 12px;font-size:12px;color:var(--mut);max-width:270px}}</style></head>
-<body class="homebody" style="position:relative"><div id="v-home">{home}</div><div id="v-dash" hidden>{dash}</div><div id="v-imp" hidden>{imp}</div>
+<body class="homebody" style="position:relative"><div id="v-home">{home}</div><div id="v-dash" hidden>{dash}</div>
 <div class="pv-bar" id="pv">Prévia com seus dados reais (somente leitura). O sistema completo roda no PC.</div>
 <script>
 const S={json.dumps(S)},P={pj};
-const V={{"/":["v-home","homebody"],"/dashboard":["v-dash",""],"/importacao":["v-imp",""]}};
+const V={{"/":["v-home","homebody"],"/dashboard":["v-dash",""]}};
 function go(p){{const v=V[p];if(!v){{document.getElementById("pv").textContent="Página ainda não implementada.";return}}
  for(const k in V)document.getElementById(V[k][0]).hidden=V[k][0]!==v[0];document.body.className=v[1];scrollTo(0,0)}}
 document.addEventListener("click",e=>{{const a=e.target.closest("a[href^='/']");if(a){{e.preventDefault();go(a.getAttribute("href"))}}}});
 document.querySelectorAll("[data-stat]").forEach(n=>n.textContent=S[n.dataset.stat]??0);
-document.getElementById("v-dash").querySelector("#empty").hidden=S.products>0;
-document.querySelectorAll("#v-imp input,#v-imp select,#v-imp button").forEach(n=>n.disabled=true);
 const v=document.getElementById("hero-video"),still=()=>{{const i=new Image();i.src=v.dataset.fallback;i.alt="Amortecedor PERFECT";v.replaceWith(i)}};
 if(matchMedia("(prefers-reduced-motion: reduce)").matches)still();else{{v.addEventListener("error",still,true);v.play().catch(()=>{{}})}}
 const q=document.getElementById("quick"),ul=document.getElementById("quick-results");

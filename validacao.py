@@ -229,25 +229,28 @@ def _preencher_perfect(code, linhas, sem_id=None):
             if x and not str(l.get("p") or "").strip(): l.update(p=_num_txt(x), fonte_p="catálogo")
     return linhas
 
-def par(code):
+def par(code, con=None):
     """Par do outro lado (LD × LE). 1º pela planilha Lados (side_pairs, itens do catálogo); sem par ali, pela aplicação do servidor (`_par_aplicacao`).
-    Só itens com lados (LD ou LE na descrição); LD/LE num item só não tem par."""
-    p = q1("SELECT id, description FROM products WHERE upper(perfect_code)=upper(?)", (code or "",))
+    Só itens com lados (LD ou LE na descrição); LD/LE num item só não tem par. `con`: conexão já aberta, para quem pergunta por centenas de códigos (`aba`)."""
+    q1 = _um(con); p = q1("SELECT id, description FROM products WHERE upper(perfect_code)=upper(?)", (code or "",))
     if p:
         r = q1("SELECT CASE WHEN right_product_id=? THEN left_product_id ELSE right_product_id END o FROM side_pairs WHERE right_product_id=? OR left_product_id=?", (p["id"],) * 3)
         o = q1("SELECT perfect_code, description FROM products WHERE id=?", (r["o"],)) if r and r["o"] else None
         meu, dele = db.side_from_text(p["description"]), db.side_from_text(o["description"]) if o else None
         if o and meu in ("direito", "esquerdo") and dele in ("direito", "esquerdo") and meu != dele:
             return {"code": o["perfect_code"].upper(), "side": dele, "meu_lado": meu, "fonte": "planilha Lados"}
-    return _par_aplicacao(code)
+    return _par_aplicacao(code, con)
+
+def _todos(con): return (lambda s, a=(): [dict(r) for r in con.execute(s, a)]) if con else q
+def _um(con): return lambda s, a=(): next(iter(_todos(con)(s, a)), None)
 
 def _eixo(t):
     d = (t or "").upper(); return "dianteiro" if "DIANT" in d else "traseiro" if "TRAS" in d else None
 
-def _par_aplicacao(code):
+def _par_aplicacao(code, con=None):
     """Próximo update (26/11/2026): item fora do catálogo (ou sem par na planilha Lados) acha o par pela aplicação do servidor (rd_projects): mesma
     montadora, veículo, aplicação e anos, mesmo eixo e lado oposto. Só quando sobra exatamente um código; senão, sem par (nada é adivinhado)."""
-    meus = q("SELECT description, make, vehicle, application_text, year_from, year_to FROM rd_projects WHERE upper(code)=upper(?)", (code or "",))
+    q = _todos(con); meus = q("SELECT description, make, vehicle, application_text, year_from, year_to FROM rd_projects WHERE upper(code)=upper(?)", (code or "",))
     if not meus: return None
     meu = next((s for s in (db.side_from_text(r["description"]) for r in meus) if s in ("direito", "esquerdo")), None)
     eixo = next((e for e in (_eixo(r["description"]) for r in meus) if e), None)
@@ -1507,25 +1510,37 @@ def aba(kind, f):
     todos = {r["code"].upper(): {**r, "flags": pend.get(r["code"].upper(), {}).get("flags", [])} for r in R.items(KINDS[kind], filtro)["rows"]}
     tudo = todos if filtro.get("q") is None else {r["code"].upper(): r for r in R.items(KINDS[kind], {"status": "andamento", "all": 1, "sem_cancel": 1})["rows"]}
     par_de = {}
-    for k in pend:                                   # o par de quem está pendente entra junto (o servidor às vezes marca só um lado)
-        pr = par(k)
-        if pr and pr["code"] not in pend and pr["code"] in tudo: par_de.setdefault(pr["code"], k)
+    with db.session() as con:                        # uma conexão só para todos os pares (update 50): abrir uma por consulta levava 5 a 8 s
+        for k in pend:                               # o par de quem está pendente entra junto (o servidor às vezes marca só um lado)
+            pr = par(k, con)
+            if pr and pr["code"] not in pend and pr["code"] in tudo: par_de.setdefault(pr["code"], k)
     if f.get("ver") == "pendentes" and not filtro.get("q"): rows = {k: r for k, r in todos.items() if k in pend or k in par_de}
     else: rows = todos
-    ordem = {fl: i for i, fl in enumerate(PEND_FLAGS)}
     out = []
     for k, r in rows.items():
         v = loc.get(k)
         out.append({"code": r["code"], "description": r.get("description"), "vehicles": r.get("vehicles"), "suppliers": r.get("suppliers"), "flags": r.get("flags") or [],
                     "par_de": par_de.get(k), "subs": [s for s in (r.get("subs") or []) if s["k"] in ("validacao", "desenho")],
                     "validacao": {"id": v["id"], "status": v["status"], "status_label": STATUS[v["status"]], **_conta(v["dados"])} if v else None})
-    grupo = lambda x: min([ordem[fl] for fl in x["flags"]] or [5 if x["par_de"] else 9])
-    out.sort(key=lambda x: (grupo(x), x["validacao"] is not None and x["validacao"]["status"] != "andamento", x["code"]))
+    out.sort(key=lambda x: (_grupo(x), x["validacao"] is not None and x["validacao"]["status"] != "andamento", x["code"]))
     return {"total": len(out), "pendentes": len(pend), "pares": len(par_de), "em_andamento": len(tudo),
             "counts": {"pendentes": len(pend) + len(par_de), "todos": len(tudo)}, "rows": out}
 
-def listagem(f):
-    """Tela «Validação» do menu: todas as validações, com estágios (Pendentes no R-D, Em andamento, Aprovadas, Reprovadas) e filtros."""
+def _grupo(x):
+    """Ordem dos pendentes: validação, reprovada, desenho do fornecedor, o par LD/LE deles, o resto."""
+    return min([PEND_FLAGS.index(fl) for fl in x["flags"]] or [5 if x["par_de"] else 9])
+
+def pendentes(f):
+    """«Pendentes» da tela Validação (update 50): os itens de DES e de R-D que o servidor pede para validar e ainda sem validação no app, mais o par LD/LE deles.
+    Com busca, procura em TODOS os itens em andamento (dá para começar a validação de qualquer um), com ou sem validação no app."""
+    kinds = [f["kind"]] if f.get("kind") in KINDS else ["des", "rd"]; busca = (f.get("q") or "").strip()
+    rows = [{**r, "kind": k} for k in kinds for r in aba(k, {"q": busca, "ver": "pendentes"})["rows"] if busca or not r["validacao"]]
+    rows.sort(key=lambda x: (_grupo(x), x["code"]))
+    return {"total": len(rows), "itens": sum(1 for r in rows if r["flags"]), "pares": sum(1 for r in rows if r["par_de"]), "rows": rows}
+
+def listagem(f, com_familias=True):
+    """Tela «Validação»: as validações com os contadores da faixa (pendentes = pedidas pelo servidor e ainda sem validação no app) e os filtros.
+    `com_familias=False` pula a leitura dos modelos F-008 (a tela Hoje só precisa das linhas e das contas)."""
     w, p = ["1=1"], []
     if f.get("kind") in KINDS: w.append("v.kind=?"); p.append(f["kind"])
     if f.get("supplier"): w.append("upper(coalesce(v.supplier,''))=upper(?)"); p.append(f["supplier"])
@@ -1548,7 +1563,6 @@ def listagem(f):
     out = [{"id": v["id"], "kind": v["kind"], "kind_label": KINDS[v["kind"]], "code": v["code"], "description": desc.get(v["code"].upper()), "supplier": v["supplier"], "supplier_code": v["supplier_code"],
             "family": v["family"], "status": v["status"], "status_label": STATUS[v["status"]], "updated_at": v["updated_at"], "concluida_em": v["concluida_em"], "xlsx": bool(v["xlsx"]), "pdf": bool(v["pdf"]),
             "revisao": int(v.get("revisao") or 0), "n_revisoes": v["n_revisoes"], "drawing_file_id": v["drawing_file_id"], **{"conta": _conta(v["dados"])}} for v in rows]
-    pend = 0
     por_tipo = {}
     for kd in KINDS:
         try:
@@ -1556,4 +1570,4 @@ def listagem(f):
         except Exception: por_tipo[kd] = 0
     pend = por_tipo.get(f["kind"]) if f.get("kind") in KINDS else sum(por_tipo.values())
     return {"total": len(out), "rows": out, "counts": {**cont, "pendentes": pend, "pendentes_rd": por_tipo["rd"], "pendentes_des": por_tipo["des"]},
-            "suppliers": sorted({v["supplier"] for v in q("SELECT DISTINCT supplier FROM validacoes WHERE supplier IS NOT NULL")}), "familias": [{"v": x["v"], "l": x["l"]} for x in familias()]}
+            "suppliers": sorted({v["supplier"] for v in q("SELECT DISTINCT supplier FROM validacoes WHERE supplier IS NOT NULL")}), "familias": [{"v": x["v"], "l": x["l"]} for x in familias()] if com_familias else []}

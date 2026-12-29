@@ -408,6 +408,11 @@ BUILD["cobertura"] = _cobertura
 def _validacao(a):
     """Tela Validação (etapa 24): as validações com os filtros da tela e, em outra aba, todas as medidas de cada uma (com o Ap do modelo F-008)."""
     import validacao, json
+    if a.get("status") == "pendentes":          # update 50: a lista «Pendentes» da tela
+        d = validacao.pendentes(a)
+        return [("Pendentes de validação", ["Código", "Tipo", "Descrição", "Veículo", "Fornecedor", "Falta", "Par de", "Validação no app"],
+                 [[r["code"], validacao.KINDS[r["kind"]], r["description"], r["vehicles"], r["suppliers"], ", ".join(FL[x] for x in r["flags"]), r["par_de"], (r["validacao"] or {}).get("status_label")] for r in d["rows"]],
+                 [14, 20, 40, 34, 14, 36, 14, 16])], d["total"]
     d = validacao.listagem({**a}); ids = [r["id"] for r in d["rows"]]
     med = []
     for vid in ids:

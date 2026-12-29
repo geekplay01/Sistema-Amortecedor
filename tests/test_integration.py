@@ -160,8 +160,9 @@ class Fluxo(unittest.TestCase):
 
     def test_06_compras_vendas_estoque(self):
         self.assertEqual(C.get("/api/purchase-orders").status_code, 404); self.assertEqual(C.get("/pedidos").status_code, 404)    # módulo removido
-        dash = C.get("/api/dashboard").json; self.assertTrue(dash["sales"]["available"]); self.assertEqual(len(dash["sales"]["months"]), 12); self.assertTrue(dash["sales"]["top"]); self.assertTrue(dash["stock"]["available"])
-        self.assertTrue(set(dash["funnel"]) == {DES, RD}); self.assertEqual(dash["groups"]["groups"][0]["key"], "compras")
+        dash = C.get("/api/dashboard").json; v = C.get("/api/analytics/sales").json; self.assertTrue(v["available"]); self.assertEqual(len(v["months"]), 12); self.assertTrue(v["top"]); self.assertEqual(dash["mes"], v["months"][-1])
+        r = C.get("/api/estoque").json; e = r["counts"]          # tela Hoje = tela Estoque; sem o estoque do servidor, a tela Hoje não mostra os dois números
+        self.assertEqual(dash["estoque"], {"ruptura": e["situacao"]["ruptura"], "vai_faltar": e["antes_de_chegar"]} if r["estoque_ok"] else None)
         pid = C.get("/api/products?size=1").json["rows"][0]["id"]; f = C.get(f"/api/products/{pid}").json; self.assertIn("sales", f); self.assertIn("stock", f)
         fc = C.get("/api/products/facets").json; self.assertTrue(fc["family"] and fc["rod"]); self.assertGreater(fc["system"]["gas"], 0)       # filtros da tela Produtos (etapa 16)
         rod = fc["rod"][0]; self.assertEqual(C.get(f"/api/products?rod={rod['v']}").json["total"], rod["n"])
@@ -358,11 +359,11 @@ class Fluxo(unittest.TestCase):
 
     def test_11_paginas_carregam(self):
         import re
-        for slug in ("dashboard", "metas", "pedidos-aberto", "vendas", "garantia", "desenvolvimento", "redesenvolvimento", "amostras", "configuracoes", "brands", "lados", "envio", "desenhos", "pendencias", "fontes", "atualizacao", "anomalias", "garantia", "estoque"):
+        for slug in ("dashboard", "metas", "pedidos-aberto", "vendas", "garantia", "desenvolvimento", "redesenvolvimento", "amostras", "configuracoes", "brands", "lados", "envio", "desenhos", "validacao", "eco", "dados", "anomalias", "estoque"):
             r = C.get("/" + slug); self.assertEqual(r.status_code, 200, slug); html = r.get_data(as_text=True)
             self.assertIn("syncchip", html); self.assertIn("PSD_STATUS", html); self.assertIn("nav-side", html); self.assertIn("psd-nav", html)         # menu azul-marinho (marca.css, etapa 17)
             self.assertIn("marca.css", html); self.assertIn("vendor/chart.umd.js", html); self.assertIn("icones.svg", html)
-        telas = re.findall(r'/static/js/telas/([\w-]+)\.js', html); self.assertIn("pendencias", telas); self.assertNotIn("dados", telas)
+        telas = re.findall(r'/static/js/telas/([\w-]+)\.js', html); self.assertIn("dados", telas); self.assertNotIn("pendencias", telas)
         for t in telas:
             with C.get(f"/static/js/telas/{t}.js") as r: self.assertEqual(r.status_code, 200, t)                                                       # todo script de tela citado existe
         for f in ("vendor/chart.umd.js", "img/icones.svg", "fonts/barlow-latin-700-normal.woff2", "img/favicon.svg"):
@@ -731,8 +732,8 @@ class Fluxo(unittest.TestCase):
         r = C.get("/api/equivalences/export.xlsx?crit=" + "|".join(crit)); self.assertEqual(xl.n(load_workbook(io.BytesIO(r.data)).worksheets[0]), junto)
         ids = [str(x) for x in range(1, 7)]; self.assertLessEqual(len(C.get("/api/compare?ids=" + ",".join(ids)).json), 4)
 
-    def test_24_dashboard_brands_atalhos(self):
-        """Dashboard: totais, barras do funil (status) e pendências por controle abrem a lista de DES/R-D com o mesmo número; produtos = lista de Produtos.
+    def test_24_hoje_brands_atalhos(self):
+        """Hoje (update 50): cada etapa da faixa tem o número da tela que abre; produtos = lista de Produtos. Chips de DES/R-D = lista filtrada.
         Brands: cartões de marca, «onde está» e controles contam como a lista filtrada (cada grupo ignora o próprio filtro); Excel de «Sem marca» só com os sem marca."""
         import io
         from urllib.parse import quote
@@ -741,12 +742,16 @@ class Fluxo(unittest.TestCase):
         self.assertEqual(d["stats"]["products"], C.get("/api/products").json["total"])
         for r in d["system"]:
             if r["s"] != "nd": self.assertEqual(C.get(f"/api/products?system={r['s']}").json["total"], r["n"], r["s"])     # botões FORCE GAS / FORCE OIL
-        for k, slug in (("DESENVOLVIMENTO", "des"), ("REDESENVOLVIMENTO", "rd")):
-            self.assertEqual(d["totals"][k], C.get(f"/api/rd/{slug}").json["total"], k)
-            self.assertTrue(d["funnel"][k], k)
-            for r in d["funnel"][k]: self.assertEqual(C.get(f"/api/rd/{slug}?status={quote(r['status'])}").json["total"], r["n"], f"{k} {r['status']}")
-            for fl, n in d["flags"][k].items():
-                if n and fl != "nenhum": self.assertEqual(C.get(f"/api/rd/{slug}?flag={fl}").json["total"], n, f"{k} {fl}")
+        f = d["fila"]; self.assertEqual(set(f), {"compra", "lote", "cobrar", "validar", "ipi", "eco"}); m = C.get("/api/menu/counts").json
+        self.assertEqual((f["compra"]["n"], f["lote"]["n"]), (m["amostras"], m["envio"])); self.assertEqual(f["validar"]["n"], C.get("/api/validacao").json["counts"]["pendentes"])
+        self.assertEqual([p["dias"] for p in d["parados"]], sorted((p["dias"] for p in d["parados"]), reverse=True))
+        for slug in ("des", "rd"):          # sub status em «Mais filtros» e nos chips «Falta»: o número é o de itens da lista
+            fc = C.get(f"/api/rd/{slug}/facets?status=andamento").json; tem = 0
+            for g in fc["subs"]:
+                if g["key"] in ("negociacao", "vendas"): continue
+                for x in g["values"]:
+                    if x["l"]: tem += 1; self.assertEqual(C.get(f"/api/rd/{slug}?status=andamento&sub={quote(g['key'] + ':' + (x.get('f') or x['v']))}").json["linhas"], x["l"], f"{slug} {g['key']} {x['v']}")
+            self.assertTrue(tem, slug)
         s = C.get("/api/brands").json
         for flt in ("", "scope=catalog&q=a", "flag=pend_compras"):
             c = C.get(f"/api/brands/PERFECT/items?{flt}").json["counts"]
@@ -827,6 +832,8 @@ class Fluxo(unittest.TestCase):
                          [{"code": "AMDT26", "description": "T26 AMORTECEDOR", "application": "FIAT - UNO T26 - DIANT. LD/LE - 2010/2014"}, {"code": "AMDNADA", "description": None, "application": ""}])
         e = C.get("/api/anomalies?tab=ean&q=T26").json; self.assertEqual([(x["current"], x["imported"], x["source"]) for x in e["rows"]], [("789", "790", "T26.xlsx")])
         self.assertEqual((f["counts"]["familia"], f["counts"]["ean"]), (1, 1))
+        # update 50: «Conflitos de importação» e «Possíveis duplicidades» (antiga tela Pendências) contam como as listas que abrem
+        self.assertEqual((f["counts"]["pend"], f["counts"]["dup"]), (C.get("/api/pendencies?status=aberta").json["total"], len(C.get("/api/duplicates").json)))
         wb = load_workbook(io.BytesIO(C.get("/api/anomalies/export.xlsx?q=T26").data)); self.assertEqual([xl.n(ws) for ws in wb.worksheets[:2]], [1, 1])
         self.assertEqual(xl.linhas(wb.worksheets[0])[0][:3], ["AMDT26", "T26 AMORTECEDOR", "FIAT - UNO T26 - DIANT. LD/LE - 2010/2014"])
         self.assertIn("Anomalias", C.get("/anomalias").get_data(as_text=True))
@@ -1049,20 +1056,34 @@ class Fluxo(unittest.TestCase):
 
     def test_37_menu_e_dashboard_guardados_ate_o_banco_mudar(self):
         """Etapa 22: menu e Dashboard reaproveitam o cálculo enquanto o banco não muda; qualquer gravação refaz (sem esperar tempo nenhum)."""
-        m0, d0 = C.get("/api/menu/counts").json["pendencias"], C.get("/api/dashboard").json["stats"]["pendencies"]
-        self.assertEqual(C.get("/api/menu/counts").json["pendencias"], m0)
+        m0, d0 = C.get("/api/menu/counts").json["envio"], C.get("/api/dashboard").json["stats"]["pendencies"]
+        self.assertEqual(C.get("/api/menu/counts").json["envio"], m0)
         con = sqlite3.connect(DB)
-        try: con.execute("INSERT INTO pendencies(kind, description) VALUES('teste', 'T37')"); con.commit()
+        try:
+            con.execute("INSERT INTO pendencies(kind, description) VALUES('teste', 'T37')")
+            con.execute("INSERT INTO sample_shipments(perfect_code, status, liberado_em) VALUES('T37', 'pendente_projeto', '2026-12-01')"); con.commit()
         finally: con.close()
-        try: self.assertEqual((C.get("/api/menu/counts").json["pendencias"], C.get("/api/dashboard").json["stats"]["pendencies"]), (m0 + 1, d0 + 1))
+        try: self.assertEqual((C.get("/api/menu/counts").json["envio"], C.get("/api/dashboard").json["stats"]["pendencies"]), (m0 + 1, d0 + 1))
         finally:
             con = sqlite3.connect(DB)
-            try: con.execute("DELETE FROM pendencies WHERE description='T37'"); con.commit()
+            try: con.execute("DELETE FROM pendencies WHERE description='T37'"); con.execute("DELETE FROM sample_shipments WHERE perfect_code='T37'"); con.commit()
             finally: con.close()
-        self.assertEqual(C.get("/api/menu/counts").json["pendencias"], m0)
+        self.assertEqual(C.get("/api/menu/counts").json["envio"], m0)
+
+    def test_37b_update50_enderecos_antigos(self):
+        """Update 50: as telas que mudaram de lugar redirecionam, com os filtros do link; o menu só leva a telas que existem e cada uma aparece uma vez."""
+        import re
+        from urllib.parse import urlsplit, parse_qsl
+        for de, para, q in (("/atualizacao", "/dados", {}), ("/importacao", "/dados", {"aba": "mapear"}), ("/fontes?status=ok", "/dados", {"aba": "historico", "status": "ok"}), ("/itens-alterados?q=AMD", "/eco", {"aba": "itens", "q": "AMD"}),
+                            ("/pendencias", "/anomalias", {"tab": "pend"}), ("/pendencias?tab=dup", "/anomalias", {"tab": "dup"}), ("/desenvolvimento?aba=validar", "/validacao", {"kind": "des"}), ("/redesenvolvimento?aba=validar&v=3", "/validacao", {"v": "3"})):
+            r = C.get(de); self.assertEqual(r.status_code, 302, de); u = urlsplit(r.headers["Location"]); self.assertEqual((u.path, dict(parse_qsl(u.query))), (para, q), de)
+            self.assertEqual(C.get(r.headers["Location"]).status_code, 200, de)
+        slugs = [s for _t, _i, L in A.MENU for s in L] + A.MENU_PE; self.assertEqual(len(slugs), len(set(slugs)))
+        html = C.get("/dashboard").get_data(as_text=True)
+        for s in slugs: self.assertIn(f'href="/{s}"', html); self.assertEqual(C.get("/" + s).status_code, 200, s)
 
     def test_38_validacao_rotas_menu_e_aba(self):
-        """Etapa 24: tela Validação no menu (1 · Desenvolvimento), aba «Validar itens» do R-D, bancada pelas rotas (criar, salvar, imagem, Excel da lista) e erros com frase."""
+        """Etapa 24: tela Validação no menu, lista de pendentes, bancada pelas rotas (criar, salvar, imagem, Excel da lista) e erros com frase."""
         import io
         from openpyxl import load_workbook
         from PIL import Image
@@ -1077,7 +1098,9 @@ class Fluxo(unittest.TestCase):
         r = C.post(f"/api/validacao/{vid}/desenho/perfect", data={"file": (io.BytesIO(b.getvalue()), "P.png")}, content_type="multipart/form-data"); self.assertEqual(r.status_code, 200, r.json)
         self.assertEqual(C.get(f"/api/validacao/{vid}/img/perfect.png").status_code, 200); self.assertEqual(C.get(f"/api/validacao/{vid}/img/fornecedor.png").status_code, 404)
         self.assertEqual(C.post(f"/api/validacao/{vid}/concluir", json={"decisao": "aprovada"}).status_code, 400)        # sem o desenho do fornecedor
-        a = C.get("/api/validacao/aba/rd?q=" + code).json; self.assertIn(code, [x["code"] for x in a["rows"]])
+        a = C.get("/api/validacao/pendentes?q=" + code).json; self.assertIn((code, "rd"), [(x["code"], x["kind"]) for x in a["rows"]])          # com busca: qualquer item em andamento
+        a = C.get("/api/validacao/pendentes").json; self.assertEqual((a["itens"], a["total"]), (C.get("/api/validacao").json["counts"]["pendentes"], a["itens"] + a["pares"])); self.assertNotIn(code, [x["code"] for x in a["rows"] if x["kind"] == "rd"])
+        wb = load_workbook(io.BytesIO(C.get("/api/export/validacao.xlsx?status=pendentes").data)); self.assertEqual((wb.sheetnames[0], xl.n(wb.worksheets[0])), ("Pendentes de validação", a["total"]))
         lst = C.get("/api/validacao?status=andamento").json; self.assertIn(vid, [x["id"] for x in lst["rows"]])
         wb = load_workbook(io.BytesIO(C.get("/api/export/validacao.xlsx?status=andamento").data)); self.assertEqual(wb.sheetnames[:2], ["Validações", "Medidas"])
         self.assertEqual((v["ia"]["ligada"], C.get("/api/settings").json["validacao_ia"]), (False, False))           # padrão: sem API
@@ -1174,7 +1197,7 @@ class Fluxo(unittest.TestCase):
             for x in ("filtros da última visita", "catalog_position", "?limpo=1"): self.assertTrue(x not in s, f"{x} em {p}")
             self.assertIsNone(re.search(r"\b(confirm|prompt)\(", s), f"caixa do navegador em {p} (use PSDTW.confirmar)")                  # Q7: confirmação própria do app
             if not p.endswith("app.js"): self.assertIsNone(re.search(r"\balert\(", s), f"alert em {p} (use PSDTW.toast / PSDTW.erro)")
-        self.assertNotIn("localStorage.setItem", js[os.path.join(ROOT, "static", "js", "tw.js")])
+        self.assertEqual(re.findall(r"localStorage\.setItem\(([^,]+),", js[os.path.join(ROOT, "static", "js", "tw.js")]), ['"psd-colunas-" + tela'])          # filtros nunca ficam guardados; só a escolha das colunas (update 50)
 
 
 if __name__ == "__main__":

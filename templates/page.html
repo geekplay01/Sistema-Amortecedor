@@ -9,24 +9,17 @@
     <button type="button" id="psd-pin" class="psd-pin" aria-pressed="true" aria-label="Desfixar o menu" title="Desfixar o menu">{{ ico("pin") }}</button></div>
   <div class="nav-busca px-4 pb-2 pt-2"><input class="nav-search" id="navsearch" type="search" placeholder="Filtrar menu…" aria-label="Filtrar menu"></div>
   <nav id="psd-nav" class="flex-1 overflow-y-auto px-3 pb-3" aria-label="Menu principal">
-    <section class="gx mt-1" data-g="Painel executivo">
-      <div class="nav-title"><span class="gi">{{ ico("gauge") }}</span><span>Painel executivo</span></div>
-      <div class="flex flex-col gap-1">{% for s,l,i,e in primary %}
-        <a href="/{{ s }}" data-nav data-slug="{{ s }}" class="psd-pn nav-item big{{ ' is-cur' if s==cur[0] else '' }}"{% if s==cur[0] %} aria-current="page"{% endif %}>
-          <span class="nav-ibox">{{ ico(i) }}</span><span class="flex-1 truncate">{{ l }}</span><span class="nav-badge" data-badge="{{ s }}" hidden></span></a>{% endfor %}
-      </div>
-    </section>
-    <div class="nav-sep"></div>
-    <a href="/" data-nav class="psd-sn nav-item">{{ ico("house", "sm") }}<span>Início</span></a>
+    {% macro item(p, cls="") %}<a href="/{{ p[0] }}" data-nav data-slug="{{ p[0] }}" class="psd-sn nav-item{{ cls }}{{ ' is-cur' if p[0]==cur[0] else '' }}"{% if p[0]==cur[0] %} aria-current="page"{% endif %}>{{ ico(p[2], "sm") }}<span class="flex-1 truncate">{{ p[1] }}</span><span class="nav-badge" data-badge="{{ p[0] }}" hidden></span></a>{% endmacro %}
+    {{ item(menu_hoje, " psd-n1") }}
     {% for title, gico, items in menu %}
     <section class="gx mt-1{{ ' has-cur' if cur[0] in items|map(attribute=0)|list else '' }}" data-g="{{ title }}">
       <button class="gx-h nav-title" type="button" aria-expanded="true"><span class="gi">{{ ico(gico) }}</span><span>{{ title }}</span><span class="ch">{{ ico("chevron-down", "sm") }}</span></button>
-      <div class="gx-w"><div class="gx-b flex flex-col gap-px">{% for s,l,i,e in items %}
-        <a href="/{{ s }}" data-nav data-slug="{{ s }}" class="psd-sn nav-item{{ ' is-cur' if s==cur[0] else '' }}"{% if s==cur[0] %} aria-current="page"{% endif %}>{{ ico(i, "sm") }}<span class="flex-1 truncate">{{ l }}</span><span class="nav-badge" data-badge="{{ s }}" hidden></span></a>{% endfor %}
+      <div class="gx-w"><div class="gx-b flex flex-col gap-px">{% for p in items %}
+        {{ item(p) }}{% endfor %}
       </div></div>
     </section>{% endfor %}
   </nav>
-  {% if cfg_page %}<div class="nav-foot px-3 py-2"><a href="/{{ cfg_page[0] }}" data-nav class="psd-sn nav-item{{ ' is-cur' if cfg_page[0]==cur[0] else '' }}">{{ ico(cfg_page[2], "sm") }}<span>{{ cfg_page[1] }}</span></a></div>{% endif %}
+  <div class="nav-foot px-3 py-2">{% for p in menu_pe %}{{ item(p) }}{% endfor %}</div>
 </aside>
 <div class="flex min-w-0 flex-1 flex-col">
   <header class="top"><button type="button" id="psd-burger" class="psd-burger md:hidden" aria-label="Abrir menu" aria-controls="psd-side">{{ ico("menu") }}</button><h1>Central de Dados de Amortecedores</h1>
@@ -38,18 +31,8 @@
     <a class="gear" href="/configuracoes" aria-label="Configurações">{{ ico("settings") }}</a></header>
   <main id="psd-main" class="max-w-none flex-1 overflow-y-auto p-8">
     <div class="ptitle-row"><h2 class="ptitle">{{ cur[1] }}</h2>{% if cur[0] in regras_slugs %}<a class="ptitle-regras" href="/configuracoes#telas-{{ cur[0] }}" title="Como esta tela calcula e o que entra nela">{{ ico("info", "sm") }}Regras da tela</a>{% endif %}</div>
-    {% if cur[0] in ('validacao', 'eco', 'damping', 'desenhos', 'atualizacao') %}<div class="psd-mobaviso" role="note">{{ ico("info", "sm") }}<span>No celular esta tela é só para consulta. Para trabalhar nela, use o computador.</span></div>{% endif %}{# update 11: só aparece em tela pequena #}
-    {% if cur[0]=='dashboard' %}
-    <div id="empty" class="notice" hidden>Nenhum dado cadastrado ainda. Importe uma base na página <a href="/importacao">Importação de Excel</a> para preencher estes indicadores.</div>
-    <section class="cards compactc psd-atl" aria-label="Atalhos">
-      {% for k,l,to,h in cards %}<a class="card" href="/{{ to }}"><span class="num" data-stat="{{ k }}">–</span><b>{{ l }}</b><small>{{ h }}</small></a>{% endfor %}
-    </section>
-    <div id="panel" data-page="dashboard"></div>
-    {% elif cur[0]=='importacao' %}{% include 'import_panel.html' %}
-    {% else %}
+    {% if cur[0] in ('validacao', 'eco', 'damping', 'desenhos', 'dados') %}<div class="psd-mobaviso" role="note">{{ ico("info", "sm") }}<span>No celular esta tela é só para consulta. Para trabalhar nela, use o computador.</span></div>{% endif %}{# update 11: só aparece em tela pequena #}
     <div id="panel" data-page="{{ cur[0] }}"></div>
-    {% endif %}
-    {% if cur[0]!='importacao' %}
     <script type="importmap">{"imports": {"three": "{{ url_for('static', filename='vendor/three/three.module.js') }}", "three/addons/": "{{ url_for('static', filename='vendor/three/addons/') }}"}}</script>{# update 29: Three.js 0.187 (MIT), salvo no app; só carrega quando o painel 3D aparece #}
     <script>window.PSD_STATUS = {{ status_defs|tojson }};</script>
     <script src="{{ url_for('static', filename='vendor/chart.umd.js') }}"></script>{# Chart.js 4.4.4 (MIT), salvo no app: funciona sem internet #}
@@ -64,11 +47,10 @@
     <script src="{{ url_for('static', filename='js/posicao3d.js') }}"></script>{% endif %}
     {% if cur[0] in ('garantia', 'vendas') %}<script src="{{ url_for('static', filename='js/brasil_uf.js') }}"></script>{# contorno dos estados (IBGE) para os mapas da Garantia e de Vendas #}{% endif %}
     {# uma tela por arquivo (static/js/telas); cada uma se registra com PSD.tela(slug, desenhar) #}
-    {% for t in ['dashboard', 'catalogo','produtos', 'desenvolvimento', 'metas', 'desenhos', 'damping', 'amostras', 'envio', 'acompanhamento', 'lados', 'brands', 'anomalias', 'garantia', 'estoque', 'pendencias', 'fontes', 'configuracoes', 'atualizacao', 'guia', 'item', 'cobertura', 'validacao', 'projetos', 'ficha', 'ipi', 'eco', 'eco_itens'] %}
+    {% for t in ['dashboard', 'catalogo','produtos', 'desenvolvimento', 'metas', 'desenhos', 'damping', 'amostras', 'envio', 'acompanhamento', 'lados', 'brands', 'anomalias', 'garantia', 'estoque', 'configuracoes', 'dados', 'guia', 'item', 'cobertura', 'validacao', 'projetos', 'ficha', 'ipi', 'eco', 'eco_itens'] %}
     <script src="{{ url_for('static', filename='js/telas/' ~ t ~ '.js') }}"></script>
     {% endfor %}
     <script>PSD.iniciar();</script>
-    {% endif %}
   </main>
 </div>
 </div>

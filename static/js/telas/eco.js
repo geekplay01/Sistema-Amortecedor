@@ -47,10 +47,11 @@
 
   /* ======================= abas ======================= */
   const pintarAbas = () => { const ano = new Date().getFullYear(), el = $("#ecoabas"); if (!el) return;
-    el.innerHTML = `<div class="psd-seg" role="group" aria-label="Abas da ECO">${[["f101", "F-101"], ["rapida", "ECO rápida"], ["lista", `ECOs de ${ano}`]].map(([k, l]) =>
-      `<button type="button" data-aba="${k}" aria-pressed="${aba === k}">${l}${k === "lista" && nLista != null ? ` <span class="psd-vn">${nf(nLista)}</span>` : ""}</button>`).join("")}</div>`; };
-  const url = () => { const p = new URLSearchParams(); if (aba !== "rapida") p.set("aba", aba); if (E && aba !== "lista") p.set("e", E.id); const s = p.toString(); return "/eco" + (s ? "?" + s : ""); };
-  let popLigado = false;
+    el.innerHTML = `<div class="psd-seg" role="group" aria-label="Abas da ECO">${[["f101", "F-101"], ["rapida", "ECO rápida"], ["lista", `ECOs de ${ano}`, nLista], ["itens", "Itens alterados", nItens]].map(([k, l, n]) =>
+      `<button type="button" data-aba="${k}" aria-pressed="${aba === k}">${l}${n != null ? ` <span class="psd-vn">${nf(n)}</span>` : ""}</button>`).join("")}</div>`; };
+  const url = () => { const p = new URLSearchParams(); if (aba !== "rapida") p.set("aba", aba); if (E && !LISTAS.includes(aba)) p.set("e", E.id); const s = p.toString(); return "/eco" + (s ? "?" + s : ""); };
+  let popLigado = false, nItens = null;
+  const LISTAS = ["lista", "itens"];          /* abas que não mostram a ECO aberta (update 50: «Itens alterados» saiu do menu e veio para cá) */
   function ligarAbas() {
     $("#ecoabas").addEventListener("click", e => { const b = e.target.closest("[data-aba]"); if (!b || b.dataset.aba === aba) return;
       aba = b.dataset.aba; history.pushState(null, "", url()); pintarAbas(); mostrar(); });
@@ -60,7 +61,7 @@
   /* ======================= tela ======================= */
   async function tela() {
     const u = new URLSearchParams(location.search);
-    aba = ["f101", "rapida", "lista"].includes(u.get("aba")) ? u.get("aba") : "rapida";
+    aba = ["f101", "rapida", ...LISTAS].includes(u.get("aba")) ? u.get("aba") : "rapida";
     const eid = +u.get("e") || null;
     fecharDoca(); marcando = null; selReg = null; cheio = null; soltarCheio();
     root.innerHTML = `<div class="psd-eco flex flex-col gap-5"><div id="ecoabas"></div><div id="ecoc">${TW.carregando()}</div></div>`;
@@ -72,8 +73,9 @@
       mostrar();
     } catch (e) { fail(e); }
     if (nLista == null) J("/api/eco").then(d => { nLista = d.linhas.filter(l => l.status !== "rascunho").length; pintarAbas(); }).catch(() => { });
+    J("/api/eco/itens").then(d => { nItens = d.total; pintarAbas(); }).catch(() => { });
   }
-  const mostrar = () => { if (aba === "lista") return lista(); if (!E) return inicio(); bancada(); };
+  const mostrar = () => { if (aba === "lista") return lista(); if (aba === "itens") return PSD.ecoItens($("#ecoc")); if (!E) return inicio(); bancada(); };
 
   /* ---------- sem rascunho aberto: soltar o desenho novo (ou começar em branco) ---------- */
   async function inicio() {

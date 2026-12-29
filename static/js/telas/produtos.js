@@ -14,6 +14,17 @@
 
   function lista(slug, pesquisa, host = root) {
     const F = TW.filtros(slug, pesquisa ? PESQ : BASE); let pg = 1, fc = null, L = { makes: [], models: [], years: [] }, timer;
+    /* update 50: colunas à vista escolhidas pela pessoa (as mesmas em Produtos e na Pesquisa) */
+    const C = TW.colunas("produtos", [["lin", "Linha", 0], ["fam", "Família", 1], ["cx", "Caixa", 0], ["sis", "Sistema", 1], ["has", "Ø haste", 1], ["lmin", "Lmin", 1], ["lmax", "Lmax", 1], ["fob", "FOB (US$)", 1], ["apl", "Aplicações", 0], ["cods", "Códigos", 0], ["pen", "Pendências", 0], ["dw", "Desenho", 1]], () => tabela());
+    let D = null;
+    const tabela = () => { if (!D) return;
+      $("#pt").innerHTML = C.tabela([{ h: "Código PERFECT" }, { h: "Descrição", nw: false }, { k: "lin", h: "Linha" }, { k: "fam", h: "Família" }, { k: "cx", h: "Caixa" }, { k: "sis", h: "Sistema" }, { k: "has", h: "Ø haste", r: true }, { k: "lmin", h: "Lmin", r: true }, { k: "lmax", h: "Lmax", r: true },
+        { k: "fob", h: "FOB (US$)", r: true }, { k: "apl", h: "Aplic.", r: true }, { k: "cods", h: "Códigos", r: true }, { k: "pen", h: "Pend.", r: true }, { k: "dw", h: "Desenho" }], D.rows.map(r => [PSD.fcod(r.id, r.perfect_code),
+        `<div class="min-w-[13rem] max-w-[26rem]">${esc(r.description || "")}${r.is_launch === "S" ? " " + badge("lançamento", "green") : ""}${r.hybrid === "S" ? " " + badge("híbrido/elétrico", "violet") : ""}${via(r)}</div>`, esc(linha(r.catalog_line)) || '<span class="text-mute">–</span>', esc(familia(r.family)) || '<span class="text-mute">–</span>',
+        r.package_code ? `<span${r.box ? ` title="${esc(r.box.map(v => nf(v, v % 1 ? 1 : 0)).join(" × "))} mm"` : ""}>${esc(r.package_code)}</span>` : '<span class="text-mute">–</span>', sistema(r.system_type), mm(r.rod_diameter_mm), mm(r.lmin_mm), mm(r.lmax_mm),
+        r.fob != null ? `${nf(r.fob, 2)}${r.fob_supplier ? ` <span class="text-xs text-mute">${esc(r.fob_supplier)}</span>` : ""}` : '<span class="text-mute">–</span>', nf(r.apps), nf(r.ncodes), r.pend ? badge(r.pend, "amber") : "",
+        `<span data-dw="${esc(r.perfect_code)}"></span>`]), { h: "max-h-[65vh]" });
+      dwFill($("#pt")); };
     host.innerHTML = `<div class="flex flex-col gap-5">
       ${pesquisa ? "" : '<div id="pk" class="grid grid-cols-2 gap-4 lg:grid-cols-4"></div>'}
       <div id="pbar"></div>
@@ -54,30 +65,24 @@
                               fLinha, fFam, fSis, ...resto] : resto;
       const val = (k, v) => ({ linha: linha(v), family: familia(v), system: SISL[v], launch: LANL[v], hibrido: HIBL[v], origem: ORIL[v], code_type: TIPL[v], axle: AXL[v], side: SDL[v], rod: v + " mm" })[k] || v;
       TW.pintarBarra($("#pbar"), {
-        busca: { valor: s.q, ph: pesquisa ? "Código PERFECT, OEM, concorrente, veículo, ano…" : "Código PERFECT, OEM, concorrente, descrição…" },
+        busca: { valor: s.q, ph: pesquisa ? "Código PERFECT, OEM, concorrente, veículo, ano…" : "Código, OEM, descrição…" },
         principais, mais, aberto: maisAberto,
         atalhos: [{ k: "launch", v: "S", l: "Lançamentos", n: fc.launch, on: s.launch === "S", forte: true }, { k: "system", v: "gas", l: "FORCE GAS", n: fc.system.gas || 0, on: s.system === "gas" },
                   { k: "system", v: "oleo", l: "FORCE OIL", n: fc.system.oleo || 0, on: s.system === "oleo" }, { k: "hibrido", v: "S", l: "Híbrido ou elétrico", n: fc.hibrido.S || 0, on: s.hibrido === "S", forte: true }],
         etiquetas: TW.etiquetas(s, NOMES, val),
-        acoes: TW.botao("Baixar Excel", { href: `/api/export/${slug}.xlsx?${new URLSearchParams(s)}`, icone: "download" })
+        acoes: C.botao() + TW.botao("Baixar Excel", { href: `/api/export/${slug}.xlsx?${new URLSearchParams(s)}`, icone: "download" })
       });
     };
 
     const via = r => (r.via || []).length ? `<div class="mt-1 flex flex-wrap gap-1">${r.via.map(v => `<span class="rounded-lg border border-line px-1.5 py-0.5 text-xs text-mute" title="Código ${esc(v.type)} que casou com a busca"><b class="text-ink">${esc(v.brand || v.type)}</b> ${esc(v.code)}</span>`).join("")}</div>` : "";
     const carregar = async () => {
-      const s = F.get(), soRd = pesquisa && (s.origem === "des" || s.origem === "rd");
+      const s = F.get(), soRd = pesquisa && (s.origem === "des" || s.origem === "rd"); D = null;
       $("#pt").innerHTML = soRd ? "" : PSDTW.carregando("Carregando produtos…"); $("#pp").innerHTML = ""; $("#pmeta").innerHTML = "";
       try {
         if (!soRd) {
-          const d = await J("/api/products?" + qs({ ...s, page: pg })), pages = Math.max(1, Math.ceil(d.total / d.size)), ativos = Object.keys(s).length;
+          const d = D = await J("/api/products?" + qs({ ...s, page: pg })), pages = Math.max(1, Math.ceil(d.total / d.size)), ativos = Object.keys(s).length;
           $("#pmeta").innerHTML = `<b class="text-ink">${nf(d.total)}</b> produto(s)${ativos ? `, ${ativos} filtro(s) ativo(s)` : ""}`;
-          $("#pt").innerHTML = TW.table([{ h: "Código PERFECT" }, { h: "Descrição", nw: false }, { h: "Linha" }, { h: "Família" }, { h: "Caixa" }, { h: "Sistema" }, { h: "Ø haste", r: true }, { h: "Lmin", r: true }, { h: "Lmax", r: true },
-            { h: "FOB (US$)", r: true }, { h: "Aplic.", r: true }, { h: "Códigos", r: true }, { h: "Pend.", r: true }, { h: "Desenho" }], d.rows.map(r => [`${PSD.fcod(r.id, r.perfect_code)}${r.is_launch === "S" ? " " + badge("lançamento", "green") : ""}${r.hybrid === "S" ? " " + badge("híbrido/elétrico", "violet") : ""}`,
-            `<div class="min-w-[16rem] max-w-[26rem]">${esc(r.description || "")}${via(r)}</div>`, esc(linha(r.catalog_line)) || '<span class="text-mute">–</span>', esc(familia(r.family)) || '<span class="text-mute">–</span>',
-            r.package_code ? `<span${r.box ? ` title="${esc(r.box.map(v => nf(v, v % 1 ? 1 : 0)).join(" × "))} mm"` : ""}>${esc(r.package_code)}</span>` : '<span class="text-mute">–</span>', sistema(r.system_type), mm(r.rod_diameter_mm), mm(r.lmin_mm), mm(r.lmax_mm),
-            r.fob != null ? `${nf(r.fob, 2)}${r.fob_supplier ? ` <span class="text-xs text-mute">${esc(r.fob_supplier)}</span>` : ""}` : '<span class="text-mute">–</span>', nf(r.apps), nf(r.ncodes), r.pend ? badge(r.pend, "amber") : "",
-            `<span data-dw="${esc(r.perfect_code)}"></span>`]), { h: "max-h-[65vh]" });
-          dwFill($("#pt"));
+          tabela();
           $("#pp").innerHTML = pages > 1 ? `<button type="button" data-p="${pg - 1}" class="rounded-lg border border-line bg-card px-3 py-1.5 text-ink" ${pg < 2 ? "disabled" : ""}>‹</button> Página ${pg} de ${pages} <button type="button" data-p="${pg + 1}" class="rounded-lg border border-line bg-card px-3 py-1.5 text-ink" ${pg >= pages ? "disabled" : ""}>›</button>` : "";
         }
         if (pesquisa) await emDesenvolvimento(s);

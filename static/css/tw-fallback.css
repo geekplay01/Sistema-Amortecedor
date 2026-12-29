@@ -1,5 +1,4 @@
 /* GERADO por tools/tw_fallback.py — classes TailwindCSS usadas nas telas (funciona sem internet). Não edite à mão. */
-.-mb-px{margin-bottom:-1px}
 .absolute{position:absolute}
 .align-top{vertical-align:top}
 .bg-accent{background-color:var(--accent)}
@@ -30,7 +29,6 @@
 .border-amber-500{border-color:#F6A019}
 .border-amber-500\/40{border-color:rgba(246,160,25,0.4)}
 .border-b{border-bottom-width:1px}
-.border-b-2{border-bottom-width:2px}
 .border-blue-500{border-color:var(--b500,#2F4A8C)}
 .border-blue-500\/30{border-color:color-mix(in srgb,var(--b500,#2F4A8C) 30%,transparent)}
 .border-collapse{border-collapse:collapse}
@@ -39,7 +37,6 @@
 .border-line{border-color:var(--line)}
 .border-red-500\/40{border-color:rgba(231,43,59,0.4)}
 .border-t{border-top-width:1px}
-.border-transparent{border-color:transparent}
 .break-words{overflow-wrap:break-word}
 .cursor-pointer{cursor:pointer}
 .divide-line > :not([hidden]) ~ :not([hidden]){border-color:var(--line)}
@@ -54,7 +51,6 @@
 .font-medium{font-weight:500}
 .font-normal{font-weight:400}
 .font-semibold{font-weight:600}
-.gap-0\.5{gap:.125rem}
 .gap-1{gap:.25rem}
 .gap-1\.5{gap:.375rem}
 .gap-2{gap:.5rem}
@@ -78,7 +74,6 @@
 .h-12{height:3rem}
 .h-16{height:4rem}
 .h-2{height:.5rem}
-.h-2\.5{height:.625rem}
 .h-24{height:6rem}
 .h-4{height:1rem}
 .h-8{height:2rem}
@@ -101,7 +96,6 @@
 .left-0{left:0}
 .list-disc{list-style-type:disc}
 .m-0{margin:0}
-.max-h-\[22rem\]{max-height:22rem}
 .max-h-\[24rem\]{max-height:24rem}
 .max-h-\[26rem\]{max-height:26rem}
 .max-h-\[30rem\]{max-height:30rem}
@@ -111,9 +105,9 @@
 .max-h-\[50vh\]{max-height:50vh}
 .max-h-\[55vh\]{max-height:55vh}
 .max-h-\[60vh\]{max-height:60vh}
+.max-h-\[62vh\]{max-height:62vh}
 .max-h-\[65vh\]{max-height:65vh}
 .max-h-\[68vh\]{max-height:68vh}
-.max-w-\[10rem\]{max-width:10rem}
 .max-w-\[11rem\]{max-width:11rem}
 .max-w-\[12rem\]{max-width:12rem}
 .max-w-\[13rem\]{max-width:13rem}
@@ -127,6 +121,7 @@
 .max-w-\[26rem\]{max-width:26rem}
 .max-w-\[30rem\]{max-width:30rem}
 .max-w-\[34rem\]{max-width:34rem}
+.max-w-\[44rem\]{max-width:44rem}
 .max-w-\[7rem\]{max-width:7rem}
 .max-w-\[8rem\]{max-width:8rem}
 .max-w-\[9rem\]{max-width:9rem}
@@ -145,6 +140,7 @@
 .min-w-\[16rem\]{min-width:16rem}
 .min-w-\[18rem\]{min-width:18rem}
 .min-w-\[220px\]{min-width:220px}
+.min-w-\[9rem\]{min-width:9rem}
 .ml-1{margin-left:.25rem}
 .ml-2{margin-left:.5rem}
 .ml-auto{margin-left:auto}
@@ -174,6 +170,7 @@
 .pb-1{padding-bottom:.25rem}
 .pb-2{padding-bottom:.5rem}
 .pb-3{padding-bottom:.75rem}
+.pb-4{padding-bottom:1rem}
 .pb-5{padding-bottom:1.25rem}
 .pl-4{padding-left:1rem}
 .pl-5{padding-left:1.25rem}
@@ -242,12 +239,10 @@
 .transition{transition-property:color,background-color,border-color,text-decoration-color,fill,stroke,opacity,box-shadow,transform,filter;transition-timing-function:cubic-bezier(.4,0,.2,1);transition-duration:150ms}
 .truncate{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .w-12{width:3rem}
-.w-14{width:3.5rem}
 .w-16{width:4rem}
 .w-20{width:5rem}
 .w-24{width:6rem}
 .w-28{width:7rem}
-.w-32{width:8rem}
 .w-4{width:1rem}
 .w-64{width:16rem}
 .w-8{width:2rem}
@@ -263,12 +258,10 @@
 .hover\:bg-blue-700:hover{background-color:var(--b700,#162042)}
 .hover\:bg-slate-500\/10:hover{background-color:rgba(100,116,139,0.1)}
 .hover\:border-blue-500:hover{border-color:var(--b500,#2F4A8C)}
-.hover\:text-ink:hover{color:var(--tx)}
 .hover\:text-red-600:hover{color:var(--t-red-600,#C81E2E)}
 @media(min-width:640px){.sm\:col-span-2{grid-column:span 2/span 2}}
 @media(min-width:640px){.sm\:grid-cols-2{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(min-width:640px){.sm\:grid-cols-6{grid-template-columns:repeat(6,minmax(0,1fr))}}
-@media(min-width:640px){.sm\:w-48{width:12rem}}
 @media(min-width:768px){.md\:flex-row{flex-direction:row}}
 @media(min-width:768px){.md\:grid-cols-2{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(min-width:768px){.md\:grid-cols-3{grid-template-columns:repeat(3,minmax(0,1fr))}}

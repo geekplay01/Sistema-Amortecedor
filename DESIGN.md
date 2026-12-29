@@ -97,10 +97,13 @@ Menu lateral azul-marinho · barra do topo (título do app, sincronização, tem
   uma linha fina e os contadores viram um ponto laranja. O ícone anima só ele (0,32 s): fixar = o alfinete desce e fica em pé; desfixar = sobe e fica
   inclinado 40°. Só no computador (≥ 768 px); no celular continua o ☰. **Saíram** as bolinhas e a linha vertical dos grupos 1 a 4 (a numeração já dá a
   ordem) e a faixa «vem de / alimenta» (`.relbar`) de todas as telas.
-- **Ícones nos títulos dos grupos (update 23, maquete aprovada):** a numeração «1 · …» saiu; cada título leva o ícone do grupo (`.gi`, 15 px, à
-  esquerda) e a seta de abrir à direita (`.ch`). Painel executivo `gauge` · Visão geral `eye` · Desenvolvimento `lightbulb` · Amostras
-  `caixa-amortecedor` · Catálogo `layers` · Compras `ship` · Dados `database`. O ícone do grupo **não gira** com o grupo fechado (só a seta). `app.MENU`
-  guarda (título, ícone, telas). O menu recolhido (`psd-mini`) não mudou: os títulos continuam a linha fina.
+- **Menu (update 50, maquete `maquetes/update50_maquete.html` aprovada em 29/12/2026; `app.MENU` = (título, ícone, telas), `app.MENU_PE`):** «Hoje» em cima, sem grupo
+  (`.psd-n1`); três grupos com o ícone à esquerda (`.gi`, 15 px, não gira) e a seta à direita (`.ch`): **Painel executivo** `gauge` (o que se acompanha, com FOB),
+  **Desenvolvimento** `lightbulb` na ordem do fluxo (DES, R-D, compra, envio, desenhos, validação, ECO, damping, IPI) e **Catálogo** `layers` (com Brands e Anomalias);
+  no pé, «Dados e importação» e «Configurações». 26 links, linha de 30 px, 21 à vista a 900 px de altura. O logo leva ao Início. Tela nova entra no grupo do que
+  se faz nela; variação de uma tela vira aba. Endereço que sai do menu redireciona, com os filtros (`app.ANTIGAS`).
+- **Uma tela, uma pergunta (update 50):** o que a tela precisa dizer aparece sem rolar a 1440 × 900. Conteúdo de tela em `.psd-pilha` (14 px entre blocos);
+  `.psd-topol` põe o seletor de linha à esquerda e o link da tela vizinha (`.psd-lk`) à direita.
 - **Revisão visual (04/12/2026):** o alfinete tem fonte própria (`static/icons/lucide/pin.svg`); a reconstrução do sprite do update 23 o tinha perdido, e o
   teste `test_12a` agora acusa qualquer ícone usado que falte no sprite. No menu recolhido o topo (`.nav-top`) fica nos 64 px da faixa, com o alfinete
   dentro dela. O gorro do menu é medido de novo quando o logo carrega, o menu abre/fecha ou a janela muda (antes ficava solto ao abrir com o menu
@@ -121,8 +124,10 @@ Menu lateral azul-marinho · barra do topo (título do app, sincronização, tem
   ciclo) com o número em verde. No DES/R-D os estágios **são** a fileira de números (não há KPI repetindo o estágio). A linha de apoio mostra os
   códigos só quando diferem dos itens.
 - **Seletor segmentado** `.psd-linha` (escolha excludente com contagem em pílula) e `.psd-seg` (dentro da barra de filtros).
-- **Atalhos do Dashboard** `.cards.psd-atl` (servidor, `app.CARDS`): **lista em duas colunas** (número, nome, descrição curta), primeiro o que pede
-  ação, depois os cadastros; zerado ganha `.zero`, recua e vai para o fim (`app.js`).
+- **Hoje (update 50, `telas/dashboard.js`):** a tela diz o que fazer, não resume o app. De cima para baixo: faixa `.psd-fila` das seis etapas (ícone, nome, número e
+  uma linha de apoio; cada uma é um link com o mesmo número da tela que abre); «Parado há mais tempo» `#hjpar` (8 primeiros, chips por etapa, barra laranja e
+  vermelha acima de 30 dias, a ação no fim da linha) ao lado das metas (`.psd-duo`); uma faixa de quatro KPIs (vendas do mês e estoque); «Cadastros» `.psd-cadst`
+  recolhido, com a rosca FORCE GAS × FORCE OIL. Gráfico de histórico fica na tela do assunto.
 
 ### 6.3 Barra de filtros — padrão único
 `PSDTW.pintarBarra(el, {busca, principais, mais, atalhos, etiquetas, acoes, aberto})` + `PSDTW.ligarBarra(el, handlers)`.
@@ -131,15 +136,15 @@ Menu lateral azul-marinho · barra do topo (título do app, sincronização, tem
 - **Atalhos** (chips com número) logo abaixo; `forte: true` (laranja) só para o atalho que pede ação (Ruptura, Pendente compras, Vencida).
 - **Etiquetas** dos filtros ativos com × e «Limpar tudo».
 - Estado em `PSDTW.filtros(tela, chaves)` (URL + lembrado). Contagem de cada opção = linhas da lista ao escolher (ignora o próprio filtro).
-- **Sub status do servidor (DES/R-D, update 5):** um bloco `.psd-subfs` com **uma faixa por grupo** (`.psd-subf`: nome do grupo à esquerda, em Barlow
-  cinza) e chips `.psd-subc` (bolinha da cor do sub status, valor, número de itens em pílula; os códigos vão na dica). O escolhido fica cheio em
-  `--b600`. Zerados recolhidos em «+n sem itens» (`.psd-subz`, por grupo); escolhido zerado continua à mostra. Abaixo de 640 px o nome vai para cima.
-  **Faixa «Inmetro» (update 8):** em vez do texto do servidor, sempre as três situações do item, em caixa normal (rótulos do app): «Em aprovação» (bolinha
-  laranja), «Com nº Inmetro» (verde), «Fora do certificado» (cinza, `.psd-sd.mu`); filtro `sub=inmetro:@APROVACAO|@COM_NUM|@FORA`.
+- **Atalhos com título (update 50):** `atalhos` aceita `{t: "Falta"}` como rótulo de um grupo de chips (sem ele, «Atalhos»). No DES/R-D: «Falta» (compra da amostra, em
+  laranja, desenho do fornecedor, projeto, vendas, negociação, nº Inmetro; só os que têm item) e «Atalho» (▲ Curtidos). O quadro de sub status saiu da tela: cada
+  coluna do servidor é um grupo de chips em «Mais filtros» (`sub=coluna:valor`; o Inmetro com as três situações `@APROVACAO|@COM_NUM|@FORA`).
+- **Faixas por grupo** `.psd-subfs` › `.psd-subf` (nome do grupo à esquerda, em Barlow cinza) com chips `.psd-subc` (bolinha, valor, número em pílula): só na aba Inmetro
+  de Produtos. Abaixo de 640 px o nome vai para cima.
 - **Selo Inmetro** `.psd-inm` (update 8): pílula pequena — cinza = nº do certificado («Inmetro 002533/2018»), âmbar `.am` = «Inmetro em aprovação, nº»,
   verde `.ok` = «Com nº Inmetro» (ficha). Na lista do DES/R-D é uma coluna própria («Inmetro»); fora do certificado mostra «–». Divergência numa célula:
   linha de apoio âmbar `.psd-dv` («certificado: Semi-estrutural», «catálogo: Ø 12,4 mm»).
-- **Abas dentro de uma tela** (Redesenvolvimento: Itens | Validar itens; Produtos e códigos: Catálogo | Inmetro, update 8; Monitoramento de IPI: Itens | Anomalias | Próximos cadastros, update 9): seletor `.psd-seg` com
+- **Abas dentro de uma tela** (ECO: F-101 | ECO rápida | ECOs do ano | Itens alterados; Dados e importação: Atualizar | Importar escolhendo colunas | Histórico | Fontes; Produtos e códigos: Catálogo | Inmetro, update 8; Monitoramento de IPI: Itens | Anomalias | Próximos cadastros, update 9): seletor `.psd-seg` com
   `role="tablist"` acima do conteúdo; a aba fica na URL (`?aba=`), a troca não recarrega a página.
 - **Cartões de família (aba Inmetro, update 8)** `.psd-ifam`: botão que filtra a lista (nome, «447 de 448 com certificado», barrinha nos dois / num só /
   sem — `--chart-1`, `--chart-3`, laranja — e os números do certificado de cada fornecedor); escolhido com borda `--b600`.
@@ -150,6 +155,13 @@ Menu lateral azul-marinho · barra do topo (título do app, sincronização, tem
 `PSDTW.table(colunas, linhas, {h})`: cabeçalho fixo em Barlow 13 px, caixa normal, zebra, hover, altura máxima com rolagem interna (`max-h-[65vh]`).
 Código do item é link (ficha ou detalhe). Texto longo: `truncate` com `title`. Paginação centralizada (‹ Página n de N ›). Linha de resumo acima da
 tabela: `<b>N</b> item(ns), k filtro(s) ativo(s)`.
+- **Tabela larga (update 50, `PSDTW.colunas(tela, colunas, redesenhar)`):** a tabela cabe na tela com as colunas que respondem à pergunta; o resto fica no botão
+  «Colunas» (`.psd-pill` com `.psd-colm`, caixas de marcar; a escolha fica em `localStorage`, `psd-colunas-<tela>`). O código é a 1ª coluna, nunca sai e fica preso
+  ao rolar de lado (`.psd-fixa`, com o fundo da linha). Vale em DES/R-D (uma escolha só para os dois), Produtos/Pesquisa e Garantia. O Excel traz todas.
+- **O que falta (DES/R-D):** um selo por sub status pendente ou reprovado, em caixa normal e sem a palavra «Pendente»; os finalizados somados («+2 finalizados»), com os
+  nomes na dica. FOB: só o preço do fornecedor do item, com os outros na dica.
+- **Muitas listas numa tela (update 50, Anomalias):** `.psd-agrup`, três colunas pelo que a pessoa faz com a lista («Você decide», «Corrigir na planilha ou no servidor»,
+  «Já corrigido no app»), cada uma com uma linha de explicação e os botões com a contagem; zerado recua (`.z`); a escolhida leva a faixa inclinada (§3).
 - **Ano final pesquisado (update 44, Anomalias):** a linha é o veículo, que já é a aplicação; os códigos ficam em etiquetas lado a lado, com a descrição na dica e no Excel. O ano que vale em azul, o de antes apagado, a fonte como link com o nome do site.
 - **Item identificado (etapa 24 · Q7, Anomalias):** onde a linha traz um código PERFECT, vêm junto a descrição e a aplicação (coluna «Aplicação» em
   texto pequeno, `min-w-[12rem] max-w-[24rem]`, quebra linha). Linha com vários códigos (Concorrentes repetidos, Cross corrigido) lista cada código com a
@@ -215,8 +227,8 @@ Um cartão (`.psd-banc`): cabeçalho com o código, a descrição e os dados do 
 - **Excluir cota (update 5):** ✕ (`.psd-vx`) em toda linha da tabela de medidas, inclusive as da família; o aviso traz «Desfazer» (8 s). No desenho, clicar
   num número o seleciona (`.psd-mk.sel`: cheio em vermelho com anel de foco) e Delete o tira; o botão direito abre um menu pequeno (`.psd-vctx`, mesmo
   visual do `.psd-menu`) com «Tirar o número n deste desenho». Arrastar continua movendo o número; Esc desfaz a seleção; Ctrl+Z devolve.
-- **Lista «Validar itens» (update 5):** atalhos «Todos em andamento» / «Pendentes de validação» (forte); o outro lado de um pendente leva o selo azul
-  «par de AMD…». Validação concluída cujo par ainda não tem validação mostra o aviso `.psd-vaviso` com «Preparar o par (AMD… LE)».
+- **Lista da tela Validação (update 50):** a faixa de estágios troca a lista: Pendentes (abre nela; DES e R-D juntos, tipo em selo e no seletor), Em andamento, Reprovadas,
+  Aprovadas e Todas. Uma linha por item, a ação («Validar», «Continuar», «Abrir») em `.psd-lk` no fim; o outro lado de um pendente leva o selo azul «par de AMD…». Validação concluída cujo par ainda não tem validação mostra o aviso `.psd-vaviso` com «Preparar o par (AMD… LE)».
   Em tela cheia o bloco vai para o `<body>` (fora do recorte do cartão) e Esc volta (Esc fecha antes o campo aberto).
 - **Revisão**: tabela de damping, faixa de três números (A, R em vermelho quando houver, conferidas em laranja enquanto faltar), duas ações (Aprovar = principal;
   Reprovar = contorno vermelho, não preenchido) e os arquivos do F-008. Concluída, a bancada fica só leitura.
@@ -258,7 +270,7 @@ Um cartão (`.psd-banc`): cabeçalho com o código, a descrição e os dados do 
   `display:contents` e o botão não aparece); pílulas, chips e botões com 40 px.
 - Tabelas: primeira coluna fixa e o resto rola de lado. Nas telas de consulta (Pedidos em Aberto, Vendas, página do item, Monitoramento de IPI e Metas)
   cada linha vira um **cartão** (primeira coluna como título; rótulo da coluna, `data-l`, em cima de cada valor).
-- Validação, Damping, Desenhos e Atualização de dados: aviso `.psd-mobaviso` «só para consulta» e sem edição.
+- Validação, Damping, Desenhos e Dados e importação: aviso `.psd-mobaviso` «só para consulta» e sem edição.
 - Nada rola de lado na página (revisão de 04/12/2026): a página inicial vira uma coluna `minmax(0,1fr)` com os números em 2 colunas iguais; abas
   `.psd-seg` que não cabem rolam de lado dentro da pílula, sem cortar o texto; no topo da tela dos aprovadores o «Ver como» desce para a linha de baixo e a
   última etapa sozinha ocupa a linha inteira. Tudo em `@media (max-width:900px)`: o computador não muda.
@@ -503,7 +515,6 @@ update 48 ao desenho do update 20**, a pedido do usuário, para manter o padrão
     fora da região (o mesmo quadradinho do update 27, Barlow 700 11 px). Borda e etiqueta não engrossam com o zoom (`--z`). Selecionada = contorno
     tracejado; Delete a tira. A tabela de medidas tem as colunas «No vigente» e «No novo» («Marcar» · «✓ marcada Tirar» · «Marcando… Cancelar»).
     Tela cheia = `.psd-eco-dz.cheio` (fixo a 12 px da borda, raio 16, sombra da Validação). Os PNGs dos anexos seguem o mesmo desenho.
-  - **Desenvolvimento:** abas «Itens» · «Validar itens» iguais às do R-D. Tela Validação: o 1º contador vira «Pendentes» com «R-D n · Desenv. n» embaixo.
   - **Produtos:** coluna «Caixa» (código em texto normal, medidas no `title`) e o filtro «Caixa» em «Mais filtros».
 
 ### 6.4m Update 29 (maquete `maquetes/update29_maquete.html` aprovada em 09/12/2026)
@@ -596,7 +607,7 @@ update 48 ao desenho do update 20**, a pedido do usuário, para manter o padrão
     pista de pontos, «muito difícil de entender»): o gráfico responde «quantos dias cada fornecedor leva, em média, e se melhora»; amostra individual só na lista.
     Por fornecedor (selo que filtra, n amostras, «n aguardando, n passaram da meta» ou «todas com retorno completo»), duas barras «até o FOB» e «até o desenho»:
     `.a` azul (`--chart-1`) até a meta, `.x` vermelho (`--chart-4`) no excesso, traço `.m` da meta, número escrito ao lado («70 dias» + «40 acima da meta»).
-    Escala comum mín. 90 d, de 30 em 30. Uma função só, `PSDTW.retornoBarras(A, {fo, sm})`, para o Acompanhamento e o Dashboard (`.sm`).
+    Escala comum mín. 90 d, de 30 em 30. Uma função só, `PSDTW.retornoBarras(A, {fo})`.
   - **«Retorno por mês de envio»** `.psd-rtr` (SVG, sem Chart.js): x = mês de envio, y = média de dias; uma linha por fornecedor na cor do selo (ZS `--chart-1`,
     E-WIN `--chart-6`, XGM `--chart-5`), meta tracejada, rótulo no fim de cada linha (afastado 16 px quando se cruzam) + legenda-botão que esconde a linha,
     frase de cima com o 1º e o último lote («piorou» vermelho, «melhorou» verde), `.psd-seg.sm` «Até o desenho | Até o FOB», dica no ponto (lote, média, n).
@@ -609,9 +620,6 @@ update 48 ao desenho do update 20**, a pedido do usuário, para manter o padrão
   - **Update 39 (maquete `maquetes/update39_maquete.html`):** amostra que só está no e-mail entra na lista, no lote do e-mail, com o selo laranja `.psd-so`
     «só no e-mail» ao lado do código (motivo no título) e sem SC; a linha não abre a marcação à mão (`tr.so`, cursor normal). Código corrigido do e-mail
     aparece embaixo do código em texto pequeno: «no e-mail como AMD02445».
-- **Cartão «Retorno das amostras» no Dashboard** (`.psd-ret`, ao lado de Metas): dois números-link (Envio → FOB, Envio → desenho; vermelho acima da meta, «média ·
-  média de N amostras, n passaram de 30 dias»), as mesmas barras do Acompanhamento em tamanho menor (`.psd-rb.sm`, número escrito; sem o gráfico por mês), e no rodapé o selo «N passaram da meta» e «Abrir o acompanhamento ›».
-  Tudo abre a aba (fornecedor e atraso já filtrados).
 - Fornecedores (Configurações › Regras de negócio): um cartão por fornecedor (EX, endereço, CEP, telefone, contatos; o 1º com o selo «Dear»), campo vazio em âmbar «preencher».
 
 - **Defeitos corrigidos no update 49** (auditoria de design): número em cartão estreito encolhe pela largura do cartão (`cqi`) e nunca quebra no meio do valor; engrenagem do topo com 40 × 40 px no celular; selo do IPI em verde escuro `#0B7A55` (branco com 4,5:1 ou mais nos dois temas); link da tela de entrada em `#1F6F9E` no claro; o visor do gráfico de Pedidos abre no próximo mês com chegada; «Baixar …» sempre com o ícone `download`, nunca «⬇»; abas de Cobertura e Pendências em `.psd-seg` (as nove de Anomalias não cabem na pílula e continuam sublinhadas); botão principal que é link usa `psd-btn prim`, sem sublinhado; item do menu com contador tem folga menor (`gap` 9 px) para o nome não ser cortado; no Dashboard, o velocímetro de DES diz «itens recebidos» e o de R-D «validações», e o cartão «Retorno das amostras» conta da chegada na China no ano corrente.
@@ -685,7 +693,7 @@ barra de cima, as cores da marca, a Barlow e os dois temas. Abre em `/desenhos?k
 - **Envio de planilha (etapa 24 · Q8):** todo módulo que recebe planilha usa a área tracejada de Desenhos em versão compacta —
   `PSDTW.zonaPlanilha({id, titulo, dica, multiplo, aceita})` (`.psd-drop.psd-drop-p`, ícone `file-spreadsheet` em cobalto) + `PSDTW.ligarPlanilha(alvo,
   {aceita, multiplo, receber})`: clique, Enter/Espaço, arrastar e soltar (`.sobre` enquanto passa por cima) e **Ctrl+V** de arquivo copiado no Explorer
-  (vale enquanto a área está na tela). Extensão fora de `aceita` → aviso «Arquivo não aceito». Em Atualização de dados, FOB, Vendas (BI), Damping e
+  (vale enquanto a área está na tela). Extensão fora de `aceita` → aviso «Arquivo não aceito». Em Dados e importação, FOB, Vendas (BI), Damping e
   Importação de Excel. Não desenhe `<input type=file>` solto.
 
 ### 6.6 Gráficos (etapa 24 · Q9, skill `dataviz`; maquete aprovada em 26/11/2026)
@@ -829,7 +837,7 @@ Um padrão só para todo «Baixar Excel» (`exporter.build`, Anomalias, Equival�
 - Ação demorada (ler os desenhos com o Claude, gerar o F-008): o botão troca o texto e mostra o ícone girando (`.psd-gira`) até terminar.
 - **Chaves de escolha (etapa 24)**: em toda `.psd-seg` e `.psd-linha` o destaque **desliza** até a opção escolhida em 0,2 s (`.psd-ind`, posto pelo
   `tw.js`; a posição anterior fica guardada pelo `id`/`aria-label` da chave, então desliza também quando a tela redesenha a chave). Vale para todos os
-  módulos, sem código na tela. Troca de aba dentro da mesma tela (Itens | Validar itens) não recarrega a página. Chave liga/desliga (`.psd-switch`):
+  módulos, sem código na tela. Troca de aba dentro da mesma tela não recarrega a página. Chave liga/desliga (`.psd-switch`):
   a bolinha corre em 0,2 s.
 - Nada de animação em número ou tabela. A única animação longa é a da tela inicial (13 s em ciclo, pausa fora da tela).
 - `prefers-reduced-motion: reduce` desliga tudo (`marca.css`, fim do arquivo); a animação inicial fica parada, em pé.

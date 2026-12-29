@@ -347,7 +347,7 @@ class Bancada(unittest.TestCase):
         self.assertEqual(sorted(V.pendentes_rd("rd")), ["AMD0100", "AMD0200"])
 
     def test_update28_aba_des_e_cancelados_fora(self):
-        """Update 28: a aba «Validar itens» vale para DES; status CANCEL* sai da lista e dos pendentes (R-D e DES); criar validação DES funciona."""
+        """Update 28: os pendentes valem para DES; status CANCEL* sai da lista e dos pendentes (R-D e DES); criar validação DES funciona."""
         import validacao as V
         ins = "INSERT INTO rd_projects(code,suggestion,description,family,brand,status,validation_substatus,supplier,make,vehicle,year_from,year_to) VALUES(?,?,?,'AMORTECEDOR','PERFECT',?,?,'ZS','FIAT','TORO',2020,2024)"
         with self.db.session() as c:
@@ -358,7 +358,11 @@ class Bancada(unittest.TestCase):
         d = V.aba("des", {}); self.assertEqual([r["code"] for r in d["rows"]], ["AMD0500"]); self.assertEqual(d["rows"][0]["flags"], ["pend_validacao"])
         self.assertEqual(sorted(V.pendentes_rd("des")), ["AMD0500"])
         self.assertNotIn("AMD0502", [r["code"] for r in V.aba("rd", {})["rows"]]); self.assertNotIn("AMD0502", V.pendentes_rd("rd"))
+        # update 50: a tela lista os pendentes dos dois tipos, com o tipo em cada linha; validação começada sai da lista e volta na busca
+        p = V.pendentes({}); self.assertEqual([(r["code"], r["kind"]) for r in p["rows"]], [("AMD0100", "rd"), ("AMD0500", "des")]); self.assertEqual((p["itens"], p["pares"], p["total"]), (2, 0, 2))
+        self.assertEqual([r["code"] for r in V.pendentes({"kind": "des"})["rows"]], ["AMD0500"])
         vid = V.criar("des", "AMD0500"); self.assertEqual(V.obter(vid)["kind"], "des")
+        self.assertEqual([r["code"] for r in V.pendentes({})["rows"]], ["AMD0100"]); self.assertEqual(V.pendentes({"q": "AMD0500"})["rows"][0]["validacao"]["id"], vid)
         c = V.listagem({})["counts"]; self.assertEqual((c["pendentes_des"], c["pendentes_rd"], c["pendentes"]), (0, 1, 1))
         self.assertEqual(V.listagem({"kind": "rd"})["counts"]["pendentes"], 1)
 

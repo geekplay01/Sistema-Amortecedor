@@ -71,7 +71,7 @@
       const s = F.get(), k = d.kpis, A = d.counts.curva.A || 0;
       $("#cbk").innerHTML = kpi("DES em andamento", nf(k.itens), "com os filtros", "blue", "amortecedor") + kpi("Com frota", nf(k.com_frota), "Fraga ou servidor", "green", "car")
         + kpi(`Frota ${k.ano}`, nf(k.frota / 1e6, 1) + " mi", "veículos das aplicações somados", "sky", "gauge") + kpi("Curva A", nf(A), "até 80% da frota acumulada", "amber", "target");
-      $("#cbx").innerHTML = (k.fraga ? "" : notice("A planilha <b>LANÇAMENTOS</b> da Fraga ainda não foi carregada: a curva usa só a FROTA do servidor. Carregue «LANÇAMENTOS aaaa.xlsx» (e «COFAP_AMORTECEDORES_x_FROTA.xlsx») em Atualização de dados.", "amber"))
+      $("#cbx").innerHTML = (k.fraga ? "" : notice("A planilha <b>LANÇAMENTOS</b> da Fraga ainda não foi carregada: a curva usa só a FROTA do servidor. Carregue «LANÇAMENTOS aaaa.xlsx» (e «COFAP_AMORTECEDORES_x_FROTA.xlsx») em Dados e importação.", "amber"))
         + (d.rows.length ? TW.card("Maiores frotas", '<div id="cbg"></div><div class="mt-2">' + legCurva + "</div>") : "");
       barra(d, [{ k: "curva", rotulo: "Curva", tipo: "lista", atual: s.curva || "", opcoes: curvaOps(d.counts.curva, "Sem frota") },
                 { k: "origem", rotulo: "Origem da frota", tipo: "lista", atual: s.origem || "", opcoes: [{ v: "", l: "Todas" }, ...Object.entries(d.counts.origem).map(([v, n]) => ({ v, l: v, n }))] },
@@ -91,14 +91,14 @@
 
     const cofap = d => {
       const s = F.get(), k = d.kpis;
-      if (!d.disponivel) { $("#cbk").innerHTML = ""; $("#cbx").innerHTML = notice("A planilha <b>COFAP_AMORTECEDORES_x_FROTA.xlsx</b> ainda não foi carregada. Copie-a para a pasta bases_exemplo e aplique em <a href=\"/atualizacao\">Atualização de dados</a>.", "amber"); $("#cbq").innerHTML = $("#cbm").innerHTML = ""; $("#cbt").innerHTML = ""; return; }
+      if (!d.disponivel) { $("#cbk").innerHTML = ""; $("#cbx").innerHTML = notice("A planilha <b>COFAP_AMORTECEDORES_x_FROTA.xlsx</b> ainda não foi carregada. Copie-a para a pasta bases_exemplo e aplique em <a href=\"/dados\">Dados e importação</a>.", "amber"); $("#cbq").innerHTML = $("#cbm").innerHTML = ""; $("#cbt").innerHTML = ""; return; }
       const temos = k.catalogo + k.des;
       $("#cbk").innerHTML = kpi("Códigos COFAP", nf(k.codigos), `sem motos · frota ${mi(k.frota)}`, "blue", "swords")
         + kpi("Temos", nf(temos), `${nf(k.codigos ? 100 * temos / k.codigos : 0, 1)}% dos códigos · ${nf(k.catalogo)} no catálogo + ${nf(k.des)} em desenvolvimento`, "green", "package")
         + kpi("Não temos", nf(k.nao), `frota ${mi(k.frota_nao)}`, "red", "triangle-alert")
         + kpi("Cobertura pela frota", nf(k.frota ? 100 * k.frota_temos / k.frota : 0, 1) + "%", "frota dos códigos que temos ÷ frota total", "slate", "gauge");
       const tot = k.codigos || 1;
-      $("#cbx").innerHTML = (d.sem_classificacao ? notice("Esta carga da planilha COFAP não tem a classificação: as <b>motos ainda estão na conta</b>. Reaplique a planilha em Atualização de dados.", "amber") : "")
+      $("#cbx").innerHTML = (d.sem_classificacao ? notice("Esta carga da planilha COFAP não tem a classificação: as <b>motos ainda estão na conta</b>. Reaplique a planilha em Dados e importação.", "amber") : "")
         + TW.card("Temos × não temos", `<div class="flex h-4 overflow-hidden rounded-full bg-thead">${["catalogo", "des", "nao"].map(x => `<span title="${SITC[x][0]}: ${nf(k[x])}" style="width:${100 * k[x] / tot}%;background:var(${SITCOR[x]})"></span>`).join("")}</div>
           <div class="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-xs text-mute">${["catalogo", "des", "nao"].map(x => `<span class="inline-flex items-center gap-1.5"><i class="psd-sw" style="background:var(${SITCOR[x]})"></i>${SITC[x][0]} <b class="text-ink">${nf(k[x])}</b></span>`).join("")}</div>
           ${s.situacao !== "catalogo" && s.situacao !== "des" ? '<div class="mt-4 text-sm font-semibold text-ink">Não temos: maiores frotas</div><div id="cbg" class="mt-2"></div><div class="mt-2">' + legCurva + "</div>" : ""}`, '<span class="text-xs text-mute">pelo nosso cross: CrossCatalogo e servidor; montadora não conta</span>');
