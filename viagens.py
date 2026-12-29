@@ -9,6 +9,7 @@ import database as db, envios, recibos_ups
 from queries import q, q1
 
 MEDIA_PADRAO = 14               # dias de viagem enquanto não houver entrega confirmada
+SEM_AVISO = 45                  # dias da saída sem aviso, exceção nem resposta: a viagem se encerra na data estimada (recibos de 2025 não têm aviso no Gmail)
 PREPARO = ("frete", "pedido", "fat", "forn", "coleta")
 ETAPA = {"frete": "Cotar o frete", "pedido": "Pendente pedido", "fat": "Pendente faturamento", "forn": "Pendente informar fornecedor", "coleta": "Aguardando coleta",
          "caminho": "A caminho", "alf": "Na alfândega", "fim": "Entregue"}
@@ -81,6 +82,7 @@ def todos():
                 if r: ret[i["sid"]] = {"antes": 0, "fob_em": r["fob_em"] if (r["fob_em"] or "") > (l["saiu"] or "") else None,
                                        "desenho_em": r["desenho_em"] if (r["desenho_em"] or "") > (l["saiu"] or "") and not (r["desenho_fonte"] == "foto" and r["desenho_em"][:10] == r["primeira_leitura"][:10]) else None}
             volta = any((ret.get(i["sid"]) or {}).get(k) for i in l["itens"] for k in ("fob_em", "desenho_em"))
+        volta = volta or bool(l["saiu"] and envios._dias(l["saiu"], hoje) >= SEM_AVISO and not any(p["excecao"] or p["eventos"] for p in pk if not p["entregue_em"]))
         if not l["id"] and sai: l["ano"], l["mes"] = int(l["saiu"][:4]), int(l["saiu"][5:7])          # sem lote do app: o mês é o da saída pela UPS
         for p in pk: p["pos"] = _pos(p, volta, md, hoje) if l["enviado"] else 0
         l["pos"] = max([p["pos"] for p in pk] or [0 if not l["enviado"] else 3 if volta or envios._dias(l["saiu"], hoje) >= md else _pos({"entregue_em": None, "eventos": [], "excecao": None, "coleta_em": l["saiu"], "saiu_em": None}, False, md, hoje)])

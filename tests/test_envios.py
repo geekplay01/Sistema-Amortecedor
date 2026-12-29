@@ -242,7 +242,9 @@ class Fluxo(unittest.TestCase):
             self.hoje = datetime.date(2026, 12, 14); self.assertEqual((self.v.ler_recibos(), self.v.ler_recibos()), (1, 0))          # o mesmo recibo não entra duas vezes
         x = self._lote_da_tela(); self.assertEqual((x["etapa"], x["saiu"], x["chegou"], x["est"]), ("caminho", "2026-12-14", "2026-12-28", True))
         self.hoje = datetime.date(2026, 12, 20); a = self.e.acompanhamento(2026); self.assertEqual([y["dias"] for y in a["linhas"]], [None] * 3); self.assertFalse(any(y["atrasado"] for y in a["linhas"]))          # ainda viaja
-        # exceção e entrega pelos e-mails da UPS
+        for dia, et in (((2027, 1, 27), "caminho"), ((2027, 1, 28), "fim")):          # 45 dias sem aviso nem resposta: encerra na data estimada
+            self.hoje = datetime.date(*dia); x = self._lote_da_tela(); self.assertEqual((x["etapa"], x["chegou"], x["est"]), (et, "2026-12-28", True))
+        # exceção e entrega pelos e-mails da UPS (a exceção segura a viagem depois dos 45 dias)
         grava = lambda d: json.dump(d, open(self.e.EMAILS, "w", encoding="utf-8"))
         grava({"excecoes": [{"tracking": t, "em": "2026-12-19", "texto": "Retido na alfândega", "link": None}]}); self.v.ler_emails(); self.assertEqual(self._lote_da_tela()["etapa"], "alf")
         grava({"entregas": [{"tracking": t, "entregue_em": "2026-12-20"}]}); self.v.ler_emails(); x = self._lote_da_tela()

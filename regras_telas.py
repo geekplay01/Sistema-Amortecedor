@@ -141,7 +141,7 @@ def lista():
             "Adriana pedindo o faturamento. Os números e as notas também entram sozinhos quando os e-mails são lidos. «Voltar um passo» desfaz o último.",
             "<b>Saída</b>: o recibo da UPS («Shipment Receipt») salvo na pasta do lote traz o 1Z, o peso, o frete e a data, e tira o lote da preparação. O app lê as pastas deste ano e do anterior ao abrir a tela (no máximo a cada 10 minutos) ou em «Ler os recibos agora», e nunca altera nada nelas. "
             "Sem recibo, use «Marcar a saída».",
-            "<b>Chegada na China</b>, nesta ordem: a data marcada à mão, o aviso de entrega da UPS no Gmail ou a API da UPS (se houver chave). Sem nenhum deles, a data é <b>estimada</b> (≈): saída + a média das viagens confirmadas. "
+            "<b>Chegada na China</b>, nesta ordem: a data marcada à mão, o aviso de entrega da UPS no Gmail ou a API da UPS (se houver chave). Sem nenhum deles, a data é <b>estimada</b> (≈): saída + a média das viagens confirmadas. Depois de 45 dias sem aviso nem exceção da UPS, a viagem é encerrada nessa data. "
             "A posição do caminhão e do avião também vem dessa média; com a chave da UPS, do rastreio.",
             "<b>Dias em cada etapa</b>: preparação, viagem e resposta do fornecedor. Lote montado no app só conta como resposta o FOB e o desenho que chegaram depois da saída; os que já existiam de um envio anterior ficam de fora.",
             "<b>Números do topo</b>: «Aguardando aprovação» = fora dos lotes; «Em preparação» = em lote que não saiu; «A caminho da China» = saíram e não chegaram; «Na China» = as do ano que já chegaram.",
