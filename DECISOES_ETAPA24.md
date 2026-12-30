@@ -1322,3 +1322,4 @@ Pedido: «O 3D n está funcionando e verifique bugs no app novamente».
 - **Fatos dos e-mails:** o Erik responde na conversa «Envio de amostra (Amortecedores)» e manda o recibo em PDF, sem o 1Z no texto; a tarefa lê o anexo. Avisos bons dizem CN; o da caixa 2 diz BR. «Unable to notify your customer» é cópia do mesmo aviso.
 - **Feito:** `viagens._entrega`, `_pacotes`, `_recibo_novo` e `responder`; painel e ramal em `telas/envio.js`; «caixa à parte» no Acompanhamento, na busca e no Excel; testes `test_update54_*`.
 - **Sem desfazer:** a troca de rastreio pede confirmação; as outras respostas têm «Desfazer» ou podem ser mudadas.
+- **Notas na conversa do frete (30/12):** pedido sem nota faz a leitura das 8h procurar também em «Envio de amostra (Amortecedores)», pelo nome dos PDFs («000267849.pdf»; as «-cce» ficam de fora). Quantidade diferente da de pedidos ou nota cancelada: fica vazio e vai para o resumo.

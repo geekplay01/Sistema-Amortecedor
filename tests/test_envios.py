@@ -263,6 +263,11 @@ class Fluxo(unittest.TestCase):
         self.v.marcar_chegada(x["k"], "2026-12-18"); y = self._lote_da_tela(); self.assertEqual((y["etapa"], y["chegou"], y["est"]), ("fim", "2026-12-18", False))
         self.v.marcar_chegada(x["k"], None); self.assertEqual((self._lote_da_tela()["etapa"], len(self._lote_da_tela()["pacotes"])), ("caminho", 0))
 
+    def test_update54_nota_do_email_nao_muda_a_data_do_faturamento(self):
+        l = self._gerado(); assunto = self.e.lote(l["id"])["emails"][1]["assunto"]; self.v.marcar_etapa(l["id"], {"frete": True, "pedido": True, "numeros": "1 2", "fat": True})
+        with open(self.e.EMAILS, "w", encoding="utf-8") as f: json.dump({"pedidos": [{"assunto": assunto, "nfs": ["267847", "267849"], "nfs_em": "2026-12-28"}]}, f)
+        antes = self._lote_da_tela()["etapas"]["fat"]; self.v.ler_emails(); e = self._lote_da_tela()["etapas"]; self.assertEqual((e["nfs"], e["fat"]), (["267847", "267849"], antes)); self.assertNotEqual(antes, "2026-12-28")
+
     def test_update53_horario_das_paradas_e_data_da_coleta(self):
         """Data e hora das 4 paradas; mudar a coleta muda a saída do lote, das caixas e das amostras."""
         import recibos_ups

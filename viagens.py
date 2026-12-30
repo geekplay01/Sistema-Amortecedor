@@ -380,7 +380,7 @@ def ler_emails():
         if not p: continue
         if p.get("link"): e["link"] = p["link"]
         if not e.get("numeros") and len(p.get("numeros") or []) == l["resumo"]["pedidos"]: e.update(numeros=[str(n) for n in p["numeros"]], criados=envios._data_br(p.get("em")), pedido=e.get("pedido") or envios._data_br(p.get("em")))
-        if not e.get("nfs") and p.get("nfs"): e.update(nfs=[str(n) for n in p["nfs"]], fat=envios._data_br(p.get("nfs_em")))
+        if not e.get("nfs") and p.get("nfs"): e.update(nfs=[str(n) for n in p["nfs"]], fat=e.get("fat") or envios._data_br(p.get("nfs_em")))          # a data do pedido de faturamento, se já anotada, fica
         if e != l["etapas"]: _gravar_etapas(l["id"], e); mudou += 1
     return mudou
 
