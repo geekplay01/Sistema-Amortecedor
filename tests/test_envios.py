@@ -291,6 +291,46 @@ class Fluxo(unittest.TestCase):
         with self.assertRaises(ValueError): mp(k, 0, "2026-12-27", "")          # coleta depois da entrega
         self.e.marcar_enviado(l["id"], desfazer=True); self.assertEqual(self.v.q("SELECT count(*) n FROM envio_horas")[0]["n"], 0)
 
+    def test_update54_caixa_a_parte(self):
+        """Entrega avisada menos de 5 dias depois da coleta, ou fora da China: a caixa espera a resposta e o lote segue sem ela."""
+        l = self._gerado(); T = ["1Z01X06A6700000001", "1Z01X06A6700000002"]; novo = "1Z01X06A6700000009"; self.e.marcar_enviado(l["id"], "2026-12-14"); self.hoje = datetime.date(2026, 12, 16)
+        with self.db.session() as c:
+            for n, t in enumerate(T):
+                c.execute("INSERT INTO envio_pacotes(tracking,fornecedor,lote_id,saiu_em,coleta_em,kg,fatura) VALUES(?,?,?,?,?,?,?)", (t, "ZS", l["id"], "2026-12-14", "2026-12-14", 5 + n, f"AM05{n}-26"))
+            c.execute("UPDATE envio_lotes SET dados=json_set(dados,'$.caixas',json(?)) WHERE id=?", (json.dumps([{"c": 60, "l": 40, "a": 20, "pedidos": [1]}, {"c": 60, "l": 40, "a": 20, "pedidos": [2]}]), l["id"]))
+        grava = lambda **d: (json.dump(d, open(self.e.EMAILS, "w", encoding="utf-8")), self.v.ler_emails())[1]; caixa = lambda t: next(p for p in self._lote_da_tela()["pacotes"] if p["tracking"] == t)
+        ruim = {"tracking": T[0], "entregue_em": "2026-12-14", "hora": "15:26", "link": "https://mail.google.com/a"}
+        self.assertEqual((grava(entregas=[ruim]), grava(entregas=[ruim])), (1, 0)); x = self._lote_da_tela(); p = x["pacotes"][0]
+        self.assertEqual((p["fora"], p["aparte"]["estado"], p["entregue_em"], x["etapa"], x["fim"]), (True, "ver", None, "caminho", False)); n = sum(i["pk"] == 0 for i in x["itens"]); r = self.v.ano(2026)["resumo"]
+        self.assertTrue(n); self.assertEqual((r["caminho"], r["caixas"], r["verificar"], r["brasil"], r["caminho_em"]), (3 - n, 1, n, 0, [2026, 12]))
+        # as amostras dela não chegam com o lote: sem data, sem contagem e sem atraso, mesmo com o lote encerrado
+        self.hoje = datetime.date(2027, 2, 20); grava(entregas=[ruim, {"tracking": T[1], "entregue_em": "2026-12-26", "pais": "CN"}]); x = self._lote_da_tela(); self.assertEqual((x["etapa"], x["chegou"], x["est"]), ("fim", "2026-12-26", False))
+        ls = [y for y in self.e.acompanhamento(2026)["linhas"] if y["aparte"]]; self.assertEqual((len(ls), {y["chegou"] for y in ls}, {y["dias"] for y in ls}, any(y["atrasado"] for y in ls)), (n, {None}, {None}, False))
+        self.v.marcar_chegada(x["k"], "2026-12-27"); self.assertIsNone(caixa(T[0])["entregue_em"])          # marcar a chegada do lote não vale para ela
+        # o país completado depois não muda a resposta já anotada; «ver» desfaz
+        self.v.responder(T[0], "brasil", obs="protocolo 123"); grava(entregas=[{**ruim, "pais": "BR", "local": "RECEPTION"}]); a = caixa(T[0])["aparte"]
+        self.assertEqual((a["estado"], a["obs"], a["pais"], self.v.ano(2026)["resumo"]["brasil"]), ("brasil", "protocolo 123", "BR", n)); self.v.responder(T[0], "china"); self.assertFalse(caixa(T[0])["fora"]); self.v.responder(T[0], "ver"); self.assertTrue(caixa(T[0])["fora"])
+        for t, resp in ((T[0], "x"), (T[0], "chegou"), (T[0], "novo")):          # resposta inválida, chegada sem data, nenhum rastreio novo
+            with self.assertRaises(ValueError): self.v.responder(t, resp)
+        with self.assertRaises(LookupError): self.v.responder(T[1], "china")
+        # resposta do Erik com o rastreio novo: aparece na caixa e só vale depois de confirmada
+        rs = [{"tracking": T[0], "em": "2026-12-20", "de": "Erik", "novo_tracking": novo, "texto": "saiu de novo", "link": "https://mail.google.com/b"}]
+        self.assertEqual((grava(respostas=rs), grava(respostas=rs)), (1, 0)); self.assertEqual(caixa(T[0])["aparte"]["resp"]["novo"], novo); self.v.responder(T[0], "novo"); x = self._lote_da_tela(); p = x["pacotes"][0]
+        self.assertEqual(([y["tracking"] for y in x["pacotes"]], p["antes"], p["fora"], p["kg"], p["saiu_em"], sum(i["pk"] == 0 for i in x["itens"])), ([novo, T[1]], T[0], False, 5, "2026-12-20", n)); self.assertEqual(self.v.buscar(T[0])["total"], n)
+        self.assertEqual(grava(entregas=[ruim]), 0); grava(entregas=[{"tracking": novo, "entregue_em": "2027-01-05", "pais": "CN"}]); self.assertEqual(self._lote_da_tela()["chegou"], "2027-01-05")
+
+    def test_update54_aviso_certo_e_recibo_novo(self):
+        l = self._gerado(); T = ["1Z01X06A6700000001", "1Z01X06A6700000002"]; novo = "1Z01X06A6700000003"; self.e.marcar_enviado(l["id"], "2026-12-14"); self.hoje = datetime.date(2026, 12, 30); cx = len(l["dados"]["caixas"])
+        with self.db.session() as c:
+            for n, t in enumerate(T[:cx]): c.execute("INSERT INTO envio_pacotes(tracking,fornecedor,lote_id,saiu_em,coleta_em,fatura) VALUES(?,?,?,?,?,?)", (t, "ZS", l["id"], "2026-12-14", "2026-12-14", f"AM05{n}-26"))
+        grava = lambda **d: (json.dump(d, open(self.e.EMAILS, "w", encoding="utf-8")), self.v.ler_emails())[1]
+        fora = {"tracking": T[0], "entregue_em": "2026-12-24", "pais": "BR"}; grava(entregas=[fora]); self.assertTrue(self._lote_da_tela()["pacotes"][0]["fora"])          # 10 dias depois, mas no Brasil
+        # recibo novo na pasta: vira a resposta da caixa à parte, e não uma caixa a mais
+        with self.db.session() as c: c.execute("INSERT INTO envio_pacotes(tracking,fornecedor,lote_id,saiu_em,coleta_em,fatura,arquivo) VALUES(?,?,?,?,?,?,?)", (novo, "ZS", l["id"], "2026-12-28", "2026-12-28", "AM001-27", "x.pdf"))
+        x = self._lote_da_tela(); self.assertEqual((len(x["pacotes"]), x["pacotes"][0]["aparte"]["resp"]["novo"]), (cx, novo))
+        # o aviso certo, da China, traz a caixa de volta sozinho
+        grava(entregas=[fora, {"tracking": T[0], "entregue_em": "2026-12-29", "hora": "10:00", "pais": "CN"}]); p = next(p for p in self._lote_da_tela()["pacotes"] if p["tracking"] == T[0]); self.assertEqual((p["fora"], p["aparte"], p["entregue_em"]), (False, None, "2026-12-29"))
+
     def test_update49_fob_de_antes_da_saida_nao_e_resposta(self):
         """O item que já tinha FOB e desenho de um envio anterior não faz o lote novo nascer «Entregue»."""
         with self.db.session() as c: c.execute("UPDATE rd_projects SET extra=? WHERE code='AMD0901'", (json.dumps({"FOB_FINAL": 20}),))

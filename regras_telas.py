@@ -142,9 +142,12 @@ def lista():
             "<b>Chegada na China</b>, nesta ordem: a data marcada à mão, o aviso de entrega da UPS no Gmail ou a API da UPS (se houver chave). Sem nenhum deles, a data é <b>estimada</b> (≈): saída + a média das viagens confirmadas. Depois de 45 dias sem aviso nem exceção da UPS, a viagem é encerrada nessa data. "
             "A posição do caminhão e do avião também vem dessa média; com a chave da UPS, do rastreio.",
             "<b>Horários da rota</b>: clique numa parada (PERFECT, centro logístico, alfândega, fornecedor) para anotar a data e a hora. Mudar a data da coleta muda a saída de todas as caixas e amostras do lote. «Agendada» = a janela de coleta que está no recibo da UPS, não a hora em que ela passou. "
-            "Aviso de entrega no próprio dia da coleta não conta como chegada na China. Arraste o caminhão ou o avião para rever a viagem.",
+            "Arraste o caminhão ou o avião por toda a rota; ao soltar, ele volta para onde o lote está.",
+            "<b>Caixa à parte</b>: quando a UPS avisa a entrega menos de 5 dias depois da coleta, ou num endereço fora da China, a caixa sai do lote e fica «a verificar». O lote segue e se encerra com as outras; os 30 dias das amostras dela só contam quando ela chegar. "
+            "Às 8h dos dias úteis a leitura dos e-mails procura a resposta do Erik ou da UPS. Rastreio novo (no e-mail ou num recibo salvo na pasta do lote) aparece na caixa e vale depois de «Usar o novo rastreio»; um aviso de entrega na China traz a caixa de volta sozinho. "
+            "«Registrar a resposta» anota à mão: segue para a China, ficou no Brasil ou chegou.",
             "<b>Dias em cada etapa</b>: preparação, viagem e resposta do fornecedor. Lote montado no app só conta como resposta o FOB e o desenho que chegaram depois da saída; os que já existiam de um envio anterior ficam de fora.",
-            "<b>Números do topo</b>: «Aguardando aprovação» = fora dos lotes; «Em preparação» = em lote que não saiu; «A caminho da China» = saíram e não chegaram; «Na China» = as do ano que já chegaram.",
+            "<b>Números do topo</b>: «Aguardando aprovação» = fora dos lotes; «Em preparação» = em lote que não saiu; «A caminho da China» = saíram e não chegaram (as de caixa à parte são contadas ao lado); «Na China» = as do ano que já chegaram.",
             "<b>Acompanhamento</b> (o endereço antigo /acompanhamento-envios abre esta aba): amostras de amortecedor enviadas desde 01/01/2026, no ano escolhido; no ano atual entram também as de antes que ainda esperam resposta, fora das médias. "
             "<b>Os dias contam da chegada na China</b> (update 49), não do envio. Quem ainda viaja aparece «a caminho», sem dias e sem atraso; resposta antes da chegada conta 0.",
             "<b>FOB recebido</b> = 1º dia em que a sincronização vê o FOB_FINAL no Desenvolvimento. <b>Desenho recebido</b> = a data real: a criação do 1º arquivo «DES - …»/«RED - …» "
@@ -152,7 +155,7 @@ def lista():
             "a DATA APROV do servidor; sem ela, o 1º dia em que o sub status do desenho deixa de ser «PENDENTE DESENHO FORNECEDOR». Data anterior ao envio não conta. O G: é lido uma vez por dia.",
             "Etapas: <b>Aguardando FOB</b> → <b>Aguardando desenho</b> (já tem o FOB) → <b>Retorno completo</b>. Metas: 30 dias para o FOB e 30 para o desenho "
             "(Configurações › Regras de negócio). <b>Passaram da meta</b> = amostra ainda aguardando além da meta da etapa (bolinha vermelha): cobrar o fornecedor.",
-            "<b>Datas dos e-mails</b>: o Claude lê no Gmail, nos dias úteis às 8h ou quando você pedir, os e-mails «Samples to …» dos lotes, os avisos de entrega e de exceção da UPS, os números dos pedidos e as notas. Do fornecedor ele grava a data do "
+            "<b>Datas dos e-mails</b>: o Claude lê no Gmail, nos dias úteis às 8h ou quando você pedir, os e-mails «Samples to …» dos lotes, os avisos de entrega e de exceção da UPS, as respostas sobre caixa à parte, os números dos pedidos e as notas. Do fornecedor ele grava a data do "
             "<b>desenho</b> (1º anexo com o código no nome; revisão depois não muda) e a do <b>FOB</b> (1º preço do código, no texto ou na planilha preenchida). "
             "O app não acessa o Gmail. Ordem das fontes: à mão &gt; e-mail &gt; pasta G: &gt; servidor &gt; app. O FOB do e-mail tira o «antes do acompanhamento». "
             "O e-mail só vale para o envio do mesmo código (ou do outro lado do par, LD × LE, quando só um lado foi enviado) e fornecedor, com data no dia do envio ou depois; "

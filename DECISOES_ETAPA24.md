@@ -1309,5 +1309,16 @@ Pedido: «O 3D n está funcionando e verifique bugs no app novamente».
 - **Pedido:** voltar a animação com o mouse; horários da coleta na PERFECT, do centro logístico, da alfândega e do fornecedor; data da coleta para 29.
 - **Feito:** `arrastar` em `telas/envio.js`; `viagens.marcar_parada` + `POST /api/envios/parada`; tabela `envio_horas` e colunas `coleta_hora` e `entregue_hora`; teste `test_update53_horario_das_paradas_e_data_da_coleta`.
 - **Banco real (30/12):** coleta do lote ZS de dezembro de 28 para 29/12 (lote, 3 caixas e 9 amostras), com backup `backups/antes_update53_20261230_092853.db`; janela agendada lida de 5 recibos.
-- **Não há hora guardada** para o centro logístico nem para a alfândega sem a chave da UPS: entram à mão. A tarefa `psd-envio-emails` ainda não grava a `hora` dos avisos (o app já lê o campo).
+- **Não há hora guardada** para o centro logístico nem para a alfândega sem a chave da UPS: entram à mão. A tarefa `psd-envio-emails` grava a `hora` dos avisos desde 30/12 e completa os antigos na execução seguinte.
 - **1Z01X06A6738752925:** a UPS avisou entrega em 29/12 às 15:26 na «RECEPTION», destino BR, mas o recibo é para a ZS. O app ignora esse aviso como chegada.
+- **Ajuste (30/12):** o arraste vale na rota inteira. Com a coleta em 29/12, o lote está no centro logístico no dia 30, e o limite «até onde o lote está» escondia o avião.
+- **API da UPS deixada de lado (30/12):** ligar a conta ao login exige uma fatura de cobrança da UPS dos últimos 45 dias. Seguem os avisos por e-mail.
+
+## Update 54 · Caixa à parte no Envio de amostra (30/12/2026)
+
+- **Pedido:** separar a caixa cujo aviso de entrega não bate com a viagem, com exclamação e «verificar» (1Z01X06A6738752925).
+- **Q1 e Q3 aceitas:** menos de 5 dias da coleta ou fora da China; o lote não espera por ela, e os 30 dias dela contam da chegada real.
+- **Q2 mudada:** o app busca a resposta do Erik ou da UPS com o novo rastreio ou alteração. A tarefa `psd-envio-emails` ganhou `pais`, `local` e `respostas`; o registro à mão continua como reserva.
+- **Fatos dos e-mails:** o Erik responde na conversa «Envio de amostra (Amortecedores)» e manda o recibo em PDF, sem o 1Z no texto; a tarefa lê o anexo. Avisos bons dizem CN; o da caixa 2 diz BR. «Unable to notify your customer» é cópia do mesmo aviso.
+- **Feito:** `viagens._entrega`, `_pacotes`, `_recibo_novo` e `responder`; painel e ramal em `telas/envio.js`; «caixa à parte» no Acompanhamento, na busca e no Excel; testes `test_update54_*`.
+- **Sem desfazer:** a troca de rastreio pede confirmação; as outras respostas têm «Desfazer» ou podem ser mudadas.

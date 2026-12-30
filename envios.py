@@ -63,7 +63,7 @@ def ensure():
         c.execute("""CREATE TABLE IF NOT EXISTS envio_pacotes(tracking TEXT PRIMARY KEY, fornecedor TEXT, lote_id INTEGER, saiu_em TEXT, coleta_em TEXT, entregue_em TEXT, entregue_fonte TEXT,
                      kg REAL, frete REAL, conjunto INTEGER, fatura TEXT, servico TEXT, arquivo TEXT, eventos TEXT, excecao TEXT, api_em TEXT, updated_at TEXT)""")          # update 49: uma caixa por 1Z
         tem = {r[1] for r in c.execute("PRAGMA table_info(envio_pacotes)")}
-        for col in ("coleta_hora", "entregue_hora"):          # update 53: a janela da coleta no recibo e a hora da entrega no aviso da UPS
+        for col in ("coleta_hora", "entregue_hora", "aparte"):          # update 53: a janela da coleta no recibo e a hora da entrega no aviso da UPS; update 54: o aviso que não bate com a viagem e a resposta (JSON)
             if col not in tem: c.execute(f"ALTER TABLE envio_pacotes ADD COLUMN {col} TEXT")
         c.execute("CREATE TABLE IF NOT EXISTS envio_horas(k TEXT, parada INTEGER, em TEXT NOT NULL, hora TEXT, PRIMARY KEY(k,parada))")          # update 53: o que foi anotado à mão em cada parada da rota
         # uma linha por amostra enviada: o que as sincronizações viram do FOB e do desenho (datas) e o que foi marcado à mão
@@ -698,7 +698,7 @@ def acompanhamento(ano=None, foto=True):
         if fob_ok and des_ok: sit, meta = "completo", None          # update 34: «antes» deixou de ser etapa
         elif fob_ok: sit, meta = "desenho", M["desenho"]
         else: sit, meta = "fob", M["fob"]
-        linhas.append({"id": e["id"], "code": e["code"], "fornecedor": sup, "lote": lot, "lote_id": lid, "sc": e["sc_number"] or "", "order_id": e["order_id"],
+        linhas.append({"id": e["id"], "code": e["code"], "fornecedor": sup, "lote": lot, "lote_id": lid, "aparte": v["aparte"], "sc": e["sc_number"] or "", "order_id": e["order_id"],
                        "aplicacao": e["application"] or "", "enviada": e["shipped_at"][:10], "saiu": v["saiu"], "chegou": v["chegou"], "chegou_est": v["est"], "dias": dias, "situacao": sit, "meta": meta,
                        "atrasado": bool(meta and dias is not None and dias > meta), "antes": antes, "fob_valor": r.get("fob_valor"), "fob_em": r.get("fob_em"),
                        "fob_dias": None if antes else viagens.dias_retorno(v["chegou"], r.get("fob_em")), "desenho_em": r.get("desenho_em"),

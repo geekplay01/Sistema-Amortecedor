@@ -31,6 +31,10 @@
     <path class="v2" d="M-37 -7l-9 -20h10l17 18.500z"/><path class="f1" d="M-46 -27h3.300l9 19 -3.300 1z"/><path class="f2" d="M-42.700 -27h3.300l11.400 18.500h-4.500z"/><path class="f3" d="M-39.400 -27h3.400l14 18.500h-4.500z"/>
     <path class="vid" d="M31 -6.500l7 3.200 -3 1.500h-6z"/>${[-14, -7, 0, 7, 14, 21].map(x => `<circle class="vid" cx="${x}" cy="-2.200" r="1.300"/>`).join("")}
     <path class="v3" d="M2 11h11c3 0 3 6 0 6H2c-3 0 -3 -6 0 -6z"/><path class="v1" d="M-3 3H17L-13 27h-8z"/><path class="v3" d="M-21 27h8l30 -24v2l-30 24h-8z"/><path class="v1" d="M-31 -1h12l-14 9h-6z"/></g>`;
+  /* update 54 (maquetes/update54_maquete.html): a caixa à parte, no mesmo volume do caminhão, com a exclamação */
+  const CAIXA = `<path class="v3" d="M9 -13l9 -6v20l-9 6z"/><path class="v2" d="M-17 -13H9V7H-17z"/><path class="v1" d="M-17 -13l9 -6H18l-9 6z"/><path class="f1" d="M-11 3l4.500 -12h3.600l-4.500 12z"/><path class="f2" d="M-5 3l4.500 -12h3.600L-1.400 3z"/><path class="f3" d="M1 3l4.500 -12h3.600L4.600 3z"/>`;
+  const MARCA = `<g class="mk" transform="translate(17 -17)"><path d="M0 -10.500L11 8.500H-11z"/><path class="ex" d="M0 -4V2.200M0 5.400v.1"/></g>`;
+  const aParte = l => l.pacotes.map((p, i) => ({ ...p, n: i + 1 })).filter(p => p.fora), aVer = ps => ps.some(p => p.aparte.estado === "ver");
   function cena(l) {
     const M = estreita.matches, W = M ? 460 : 1100, F = M ? [.11, .37, .69, .9] : [.075, .3, .79, .935], X = F.map(f => f * W), G = 112, d = X[2] - X[1], T = G - (M ? 40 : 58), m = X[1] + d / 2;
     const ds = [`M${X[0]} ${G}H${X[1]}`, `M${X[1]} ${G}C${X[1] + d * .2} ${G},${m - d * .24} ${T},${m} ${T}S${X[2] - d * .2} ${G},${X[2]} ${G}`, `M${X[2]} ${G}H${X[3]}`];
@@ -39,28 +43,32 @@
     const paradas = [["PERFECT", !l.enviado || l.pos === 0 ? (l.caixas ? pl(l.caixas, "caixa esperando", "caixas esperando") : "") : l.saiu ? `coleta em ${q(H[0])}${!H[0].hora && H[0].janela ? `<br>agendada, ${esc(H[0].janela)}` : ""}` : ""], ["Centro logístico", H[1] ? `chegou em ${q(H[1])}` : vazio],
       ["Alfândega", H[2] ? `<span class="${alf ? "am" : ""}">${H[2].fonte === "aviso" ? "aviso da UPS em" : "chegou em"} ${q(H[2])}</span>` : alf ? `<span class="am">retido</span>` : vazio],
       [`${esc(l.fornecedor || "Fornecedor")}, China`, l.fim ? `<span class="ok">${l.est ? "chegou, sem aviso" : `chegou em ${q(H[3])}`}</span>` : l.enviado && l.chegou ? `por volta de ${dm(l.chegou)}` : ""]];
-    return `<svg class="cena" viewBox="0 0 ${W} 128" role="img" aria-label="Trajeto das caixas até a China"><path class="falta" d="${ds.join("")}"/>${ds.map((p, i) => `<path class="feito" data-p="${i}" d="${p}" pathLength="1"/>`).join("")}
-      ${X.map((x, i) => `<circle class="pt" data-n="${i}" cx="${x}" cy="${G}" r="5.500"/>`).join("")}<g data-anda="${l.pos}"${alf ? " data-retido" : ""}>${CAMINHAO}${AVIAO}</g></svg>
+    const fora = aParte(l), ver = aVer(fora), [bx, by, x0] = M ? [104, 26, 60] : [214, 34, 122];          /* o ramal sai da linha logo depois da PERFECT */
+    const ramal = fora.length ? `<g class="ramal"><path d="M${x0} ${G}C${x0 + 22} ${G} ${bx - 44} ${by + 4} ${bx - 22} ${by + 4}" pathLength="1"/><g class="cxf" transform="translate(${bx} ${by + 4}) scale(${M ? .85 : 1.1})">${CAIXA}${ver ? MARCA : ""}</g></g>` : "";
+    const rot = fora.length ? `<button type="button" class="ea-fora" data-aparte style="left:${100 * (bx + (M ? 28 : 34)) / W}%;top:${100 * (by + 2) / 128}%" title="Ver a caixa à parte"><b>${fora.length > 1 ? "Caixas" : "Caixa"} ${lista(fora.map(p => String(p.n)))}</b>${ver ? "verificar" : "no Brasil"}</button>` : "";
+    return `<div class="ea-cen"><svg class="cena" viewBox="0 0 ${W} 128" role="img" aria-label="Trajeto das caixas até a China">${ramal}<path class="falta" d="${ds.join("")}"/>${ds.map((p, i) => `<path class="feito" data-p="${i}" d="${p}" pathLength="1"/>`).join("")}
+      ${X.map((x, i) => `<circle class="pt" data-n="${i}" cx="${x}" cy="${G}" r="5.500"/>`).join("")}<g data-anda="${l.pos}"${alf ? " data-retido" : ""}>${CAMINHAO}${AVIAO}</g></svg>${rot}</div>
       <div class="ea-nos">${paradas.map(([a, b], i) => `<${l.enviado ? `button type="button" data-parada="${i}" title="Anotar ou mudar a data e a hora"` : "div"} style="left:${F[i] * 100}%"><b>${a}</b>${b}</${l.enviado ? "button" : "div"}>`).join("")}</div>`; }
-  /* anda uma vez, da PERFECT até onde o lote está: caminhão, avião e caminhão de novo; clicar na rota repete. `de` = de onde parte (arrastar e soltar continua dali) */
+  /* anda uma vez, da PERFECT até onde o lote está: caminhão, avião e caminhão de novo; clicar na rota repete. `de` = de onde parte (ao soltar o arraste, vai dali até o lote, para a frente ou para trás) */
   function andar(el, de = 0) {
     const g = $("[data-anda]", el), ps = $$("[data-p]", el), fim = +g.dataset.anda, E = estreita.matches ? .82 : 1.25;
     const por = v => { const i = Math.min(2, Math.floor(v)), p = ps[i], T = p.getTotalLength(), k = v - i, voa = v > 1 && v < 2, q = p.getPointAtLength(T * k), a = p.getPointAtLength(Math.max(0, T * k - 3)), b = p.getPointAtLength(Math.min(T, T * k + 3));
       g.setAttribute("transform", `translate(${q.x} ${q.y - (voa ? 4 : 5)}) rotate(${voa ? Math.atan2(b.y - a.y, b.x - a.x) * 180 / Math.PI : 0}) scale(${E})`); $(".cam", g).style.display = voa ? "none" : ""; $(".avi", g).style.display = voa ? "" : "none";
-      ps.forEach((s, j) => { const c = Math.max(0, Math.min(1, v - j)); s.style.strokeDasharray = `${c} 2`; s.style.opacity = c ? 1 : 0; });
-      $$("[data-n]", el).forEach((n, j) => n.setAttribute("class", "pt" + (v < j ? "" : j === 3 ? " ok" : j === 2 && "retido" in g.dataset ? " am" : " on"))); };
+      const f = Math.min(v, fim);          /* a linha azul só vai até onde o lote está, mesmo com o veículo mais à frente */
+      ps.forEach((s, j) => { const c = Math.max(0, Math.min(1, f - j)); s.style.strokeDasharray = `${c} 2`; s.style.opacity = c ? 1 : 0; });
+      $$("[data-n]", el).forEach((n, j) => n.setAttribute("class", "pt" + (f < j ? "" : j === 3 ? " ok" : j === 2 && "retido" in g.dataset ? " am" : " on"))); };
     el._por = por; const id = g._id = {}, falta = fim - de;
-    if (calmo.matches || document.hidden || falta <= 0) return por(fim);
-    const t0 = performance.now(), D = 900 * Math.min(1, falta) + falta * 450; por(de);
+    if (calmo.matches || document.hidden || !falta) return por(fim);
+    const t0 = performance.now(), D = 900 * Math.min(1, Math.abs(falta)) + Math.abs(falta) * 450; por(de);
     const q = t => { if (g._id !== id || !g.isConnected) return; const k = Math.max(0, Math.min(1, (t - t0) / D)); por(k === 1 ? fim : de + falta * (k < .5 ? 2 * k * k : 1 - Math.pow(2 - 2 * k, 2) / 2)); if (k < 1) requestAnimationFrame(q); };
     requestAnimationFrame(q); setTimeout(() => g.isConnected && g._id === id && por(fim), D + 80); }
 
-  /* arrastar na rota: o veículo acompanha o mouse (ou o dedo), para trás e para a frente, até onde o lote está; ao soltar, segue viagem dali */
+  /* arrastar na rota: o veículo acompanha o mouse (ou o dedo), por toda a rota; ao soltar, volta para onde o lote está */
   function arrastar(el, e) {
-    const g = $("[data-anda]", el), fim = +g.dataset.anda, x0 = e.clientX, X = $$("[data-n]", el).map(c => { const r = c.getBoundingClientRect(); return r.x + r.width / 2; }); let v = null;
-    el._solto = false; if (!fim) return;
+    const g = $("[data-anda]", el), x0 = e.clientX, X = $$("[data-n]", el).map(c => { const r = c.getBoundingClientRect(); return r.x + r.width / 2; }); let v = null;
+    el._solto = false;
     const move = m => { const x = m.clientX; if (v == null) { if (Math.abs(x - x0) < 5) return; el.setPointerCapture(e.pointerId); el.classList.add("arr"); }
-      const i = x < X[1] ? 0 : x < X[2] ? 1 : 2; g._id = {}; v = Math.max(0, Math.min(fim, i + (x - X[i]) / (X[i + 1] - X[i]))); el._por(v); };
+      const i = x < X[1] ? 0 : x < X[2] ? 1 : 2; g._id = {}; v = Math.max(0, Math.min(3, i + (x - X[i]) / (X[i + 1] - X[i]))); el._por(v); };
     const solta = () => { ["pointermove", "pointerup", "pointercancel"].forEach(t => el.removeEventListener(t, t === "pointermove" ? move : solta)); el.classList.remove("arr"); if (v != null) { el._solto = true; andar(el, v); } };
     el.addEventListener("pointermove", move); el.addEventListener("pointerup", solta); el.addEventListener("pointercancel", solta); }
 
@@ -92,7 +100,7 @@
     const topo = () => { const r = Y.resumo, v = vista(), c = (k, t, n, l, cls = "") => `<button type="button" class="${cls}" data-ir="${k}"><span class="t">${t}</span><span class="n">${nf(n)}</span><span class="l">${l}</span></button>`;
       $("#vest").innerHTML = c("aguarda", "Aguardando aprovação", r.aguarda, r.aguarda === 1 ? "amostra fora do lote" : "amostras fora do lote", r.aguarda ? "amb" : "")
         + c("preparo", "Em preparação", r.preparo, r.preparo ? `${r.preparo === 1 ? "amostra" : "amostras"}, lote de ${MESL[r.preparo_em[1] - 1]}` : "nenhum lote aberto", r.preparo ? "amb" : "")
-        + c("caminho", "A caminho da China", r.caminho, r.caminho ? `${r.caminho === 1 ? "amostra" : "amostras"}${r.caixas ? ` em ${pl(r.caixas, "caixa", "caixas")}` : ""}` : "nenhuma caixa")
+        + c("caminho", "A caminho da China", r.caminho, (r.caminho ? `${r.caminho === 1 ? "amostra" : "amostras"}${r.caixas ? ` em ${pl(r.caixas, "caixa", "caixas")}` : ""}` : "nenhuma caixa") + (r.verificar ? `, <b class="ea-av">${nf(r.verificar)} a verificar</b>` : r.brasil ? `, ${nf(r.brasil)} no Brasil` : ""))
         + c("china", `Na China em ${Y.ano}`, r.china, `${Y.resumo.china === 1 ? "amostra" : "amostras"}${Y.ano >= 2026 ? ", no Acompanhamento" : ""}`, "fim");
       $("#vseg").innerHTML = [["", "Envios"], ["montar", "Montar lote"], ["acomp", "Acompanhamento"]].map(([k, l]) => `<button type="button" data-v="${k}" aria-pressed="${v === k}">${l}</button>`).join("");
       const as = anosTela(), i = as.indexOf(anoTela()), seta = (a, t, cls) => `<button type="button" data-ano="${a || ""}" aria-label="${t}" ${a ? "" : "disabled"}><span class="${cls}">${ico("chevron-right", "sm")}</span></button>`;
@@ -123,9 +131,10 @@
     /* ===================== Envios: meses e lotes ===================== */
     const lotesDo = m => Y.lotes.filter(l => l.mes === m), media = v => v.length ? Math.round(v.reduce((a, b) => a + b, 0) / v.length) : null;
     const antigo = l => !l.id && !l.pacotes.length && l.fim;          /* de antes dos recibos na pasta: só os códigos */
-    const meses = at => `<div class="ea-meses" role="group" aria-label="Mês">${MESES.map((m, i) => { const ls = lotesDo(i + 1), n = ls.reduce((a, l) => a + l.itens.length, 0), ok = ls.every(l => l.fim);
-      return `<button type="button" data-mes="${i + 1}" aria-pressed="${at === i + 1}" aria-label="${m}" class="${n ? "" : "vz"}">${m.slice(0, 3)}<small class="${!n ? "" : ok ? "ok" : "vai"}">${!n ? "sem envio" : `${ico(ok ? "check" : ls.some(l => !l.enviado) ? "package" : "truck", "sm")}${nf(n)}<span>${n === 1 ? "amostra" : "amostras"}</span>`}</small></button>`; }).join("")}</div>`;
-    const selo = l => { if (!l.fim) return badge(Y.etapas[l.etapa], l.etapa === "caminho" ? "blue" : "amber"); const n = l.itens.filter(i => i.des != null).length; return badge(n === l.itens.length ? "Retorno completo" : l.est && !n ? "Chegada estimada" : "Entregue", l.est && !n ? "slate" : "green"); };
+    const meses = at => `<div class="ea-meses" role="group" aria-label="Mês">${MESES.map((m, i) => { const ls = lotesDo(i + 1), n = ls.reduce((a, l) => a + l.itens.length, 0), ver = ls.some(l => aVer(aParte(l))), ok = !ver && ls.every(l => l.fim);
+      return `<button type="button" data-mes="${i + 1}" aria-pressed="${at === i + 1}" aria-label="${m}" class="${n ? "" : "vz"}">${m.slice(0, 3)}<small class="${!n ? "" : ok ? "ok" : "vai"}">${!n ? "sem envio" : `${ver ? `<span class="ea-av" title="Caixa à parte, a verificar">${ico("triangle-alert", "sm")}</span>` : ico(ok ? "check" : ls.some(l => !l.enviado) ? "package" : "truck", "sm")}${nf(n)}<span>${n === 1 ? "amostra" : "amostras"}</span>`}</small></button>`; }).join("")}</div>`;
+    const todasFora = l => l.pacotes.length > 0 && l.pacotes.every(p => p.fora);
+    const selo = l => { if (!l.fim && todasFora(l)) return badge(aVer(l.pacotes) ? "A verificar" : "No Brasil", "amber"); if (!l.fim) return badge(Y.etapas[l.etapa], l.etapa === "caminho" ? "blue" : "amber"); const n = l.itens.filter(i => i.des != null).length; return badge(n === l.itens.length ? "Retorno completo" : l.est && !n ? "Chegada estimada" : "Entregue", l.est && !n ? "slate" : "green"); };
     const passos = l => { const e = l.etapas, n = l.enviado ? (l.etapa === "coleta" ? 4 : 5) : PREPARO.indexOf(l.etapa), nums = e.numeros || [], notas = e.nfs || [];
       const feito = [e.frete ? `${dm(e.frete)}, Erik e Mariana` : "", e.criados ? `criados em ${dm(e.criados)} pela Adriana` : "", [e.fat ? `pedido em ${dm(e.fat)}` : "", notas.length ? pl(notas.length, "nota", "notas") : ""].filter(Boolean).join(", "), e.forn ? dm(e.forn) : "", l.saiu ? dm(l.saiu) : ""];
       const nome = ["Cotar o frete", "Pedido", "Faturamento", "Informar fornecedor", "Coleta da UPS"];
@@ -142,7 +151,7 @@
           `<button type="button" class="psd-btn" data-pasta>${ico("folder-open", "sm")}Abrir a pasta</button><button type="button" class="psd-btn" data-saiu>Marcar a saída</button><button type="button" class="psd-btn prim" data-recibos>Ler os recibos agora</button>`] }[l.etapa];
       return `<ol class="ea-pas">${PREPARO.map((k, i) => `<li class="${i < n ? "ft" : i === n ? "at" : "fr"}"${i === n ? ' aria-current="step"' : ""}><b>${i === n ? Y.etapas[k] : nome[i]}</b>${i < n ? feito[i] : i === n ? "agora" : ""}</li>`).join("")}</ol>
         ${vez ? `<div class="ea-vez"><div><h4>${vez[0]}</h4><p>${vez[1]}</p>${vez[3] || ""}</div><div class="bt">${vez[2]}${n > 0 && !l.enviado ? `<button type="button" class="psd-link" data-volta>Voltar um passo</button>` : ""}</div></div>` : ""}`; };
-    const agora = l => { if (!l.enviado || l.etapa === "coleta") return ""; const ev = l.pacotes.map(p => (p.eventos || [])[0]).find(Boolean), ex = l.pacotes.map(p => p.excecao).find(Boolean), n = dif(l.saiu, Y.hoje);
+    const agora = l => { if (!l.enviado || l.etapa === "coleta" || todasFora(l)) return ""; const vai = l.pacotes.filter(p => !p.fora), ev = vai.map(p => (p.eventos || [])[0]).find(Boolean), ex = vai.map(p => p.excecao).find(Boolean), n = dif(l.saiu, Y.hoje);
       if (l.fim) return l.itens.some(i => i.fob != null || i.des != null) ? "" : `<div class="ea-agora"><b>${l.est ? "Deve ter chegado" : "Entregue"} em ${dm(l.chegou)}</b><span>os 30 dias do FOB e do desenho contam daqui${l.est ? "; marque a chegada quando a UPS avisar" : ""}</span></div>`;
       const alfMao = l.etapa === "alf" && !ev && !ex, onde = alfMao ? "Na alfândega" : l.etapa === "alf" ? "Parado na alfândega" : l.pos < 1 ? "A caminho do centro logístico" : l.pos === 1 ? "No centro logístico" : "No ar";
       const det = ev ? `UPS, ${dm(ev.em)}${ev.hora ? ` às ${ev.hora}` : ""}: ${esc(ev.texto)}${ev.local ? `, ${esc(ev.local)}` : ""}` : alfMao ? `desde ${dm(l.paradas[2].em)}, anotado à mão` : l.etapa === "alf" ? `${esc((ex && ex.texto) || "a UPS avisou por e-mail")}${ex && ex.link ? ` <a href="${esc(ex.link)}" target="_blank" rel="noopener">Abrir o e-mail</a>` : ""}`
@@ -159,13 +168,23 @@
       const tot = seg.reduce((a, s) => a + s[1], 0) || 1;
       return seg.length ? `<div class="ea-dias" role="group" aria-label="Dias em cada etapa">${seg.map(([t, n, c, s, e]) => `<div class="${e ? "ind" : ""}" style="--n:${Math.max(n, 1)};--c:${c};--w:${Math.round(100 * n / tot)}"><i></i><b>${e ? "≈ " : ""}${nf(n)} d</b><small>${t}, ${s}</small></div>`).join("")}</div>` : ""; };
     const cods = its => `<div class="cods">${its.map(i => `<span class="${foco && (i.code.includes(foco)) ? "ac" : ""}" title="${esc(i.apl)}">${PSD.fcod(null, i.code)}</span>`).join("")}</div>`;
-    const pacotes = l => { const semPk = l.pacotes.length ? l.itens.filter(i => i.pk == null || i.pk >= l.pacotes.length) : [], linhas = l.pacotes.length ? l.pacotes : Array.from({ length: l.caixas || 1 }, () => null);
+    const z1 = t => `<a class="ea-1z" href="https://www.ups.com/track?loc=pt_BR&tracknum=${esc(t)}" target="_blank" rel="noopener" title="Abrir no site da UPS">${esc(t)}${ico("external-link", "sm")}</a>`;
+    /* a caixa à parte: o aviso que não bate com a viagem, o que Erik ou a UPS responderam nos e-mails e a resposta anotada */
+    const parte = l => aParte(l).map(p => { const a = p.aparte, ver = a.estado === "ver", n = dif(p.coleta_em || p.saiu_em || l.saiu, a.em), r = a.resp || (p.excecao && p.excecao.em >= a.em ? { ...p.excecao, de: "UPS" } : null);
+      const onde = !a.pais || a.pais === "CN" ? "" : a.pais !== "BR" ? ` e fora da China (${esc(a.pais)})` : /RECEP/i.test(a.local || "") ? " e numa recepção no Brasil" : " e no Brasil";
+      const texto = ver ? `A UPS avisou a entrega em ${dm(a.em)}${a.hora ? ` às ${esc(a.hora)}` : ""}, ${n <= 0 ? "no mesmo dia da coleta" : `${pl(n, "dia", "dias")} depois da coleta`}${onde}.${Y.menor ? ` A viagem mais rápida até a China levou ${pl(Y.menor, "dia", "dias")}.` : ""}`
+        : `Anotado em ${dm(a.anotado_em)}${a.obs ? `: ${esc(a.obs)}` : ""}. Quando ela sair de novo, mude a resposta e ela volta para o lote.`;
+      const achou = r ? `<p class="rs"><b>${r.de === "recibo" ? `Recibo novo da UPS na pasta, de ${dm(r.em)}` : `${esc(r.de || "E-mail")}, ${dm(r.em)}`}</b>${r.texto ? `: ${esc(r.texto.replace(/[.\s]+$/, ""))}` : ""}.${r.link ? ` <a href="${esc(r.link)}" target="_blank" rel="noopener">Abrir o e-mail</a>` : ""}${r.novo ? `<br>Rastreio novo: ${z1(r.novo)}` : ""}</p>` : ver ? `<p class="rs">Ainda sem resposta do Erik ou da UPS nos e-mails.</p>` : "";
+      return `<div class="ea-parte${ver ? "" : " br"}" tabindex="-1"><svg class="cxg" viewBox="-19 -29 49 43" aria-hidden="true">${CAIXA}${ver ? MARCA : ""}</svg><div><h4>${ver ? `Verifique a caixa ${p.n} com a UPS` : `A caixa ${p.n} ficou no Brasil`}</h4><p>${texto}</p>${achou}
+        <div class="fi">${z1(p.tracking)}${cods(l.itens.filter(i => i.pk === p.n - 1))}${p.kg ? `<span>${nf(p.kg, p.kg % 1 ? 1 : 0)} kg</span>` : ""}</div></div>
+        <div class="bt">${a.link && ver && !(r && r.novo) ? `<a class="psd-btn" href="${esc(a.link)}" target="_blank" rel="noopener">${ico("mail", "sm")}Abrir o aviso</a>` : ""}<button type="button" class="psd-btn${ver && !(r && r.novo) ? " prim" : ""}" data-responder="${esc(p.tracking)}">${ver ? "Registrar a resposta" : "Mudar a resposta"}</button>${r && r.novo ? `<button type="button" class="psd-btn prim" data-novo="${esc(p.tracking)}">Usar o novo rastreio</button>` : ""}</div></div>`; }).join("");
+    const pacotes = l => { if (todasFora(l)) return ""; const semPk = l.pacotes.length ? l.itens.filter(i => i.pk == null || i.pk >= l.pacotes.length) : [], linhas = l.pacotes.length ? l.pacotes : Array.from({ length: l.caixas || 1 }, () => null);
       const quem = { email: "Aviso da UPS por e-mail", ups: "Rastreio da UPS", manual: "Marcada à mão" };
-      return `<div class="ea-pk"><table><thead><tr><th>Caixa</th><th>Rastreio na UPS</th><th>Amostras</th><th class="r">Peso</th><th class="r">Frete</th><th>Saiu</th><th>Chegou</th><th class="r">Viagem</th></tr></thead><tbody>${linhas.map((p, i) => {
+      return `<div class="ea-pk"><table><thead><tr><th>Caixa</th><th>Rastreio na UPS</th><th>Amostras</th><th class="r">Peso</th><th class="r">Frete</th><th>Saiu</th><th>Chegou</th><th class="r">Viagem</th></tr></thead><tbody>${linhas.map((p, i) => { if (p && p.fora) return "";
         const its = l.itens.filter(x => x.pk === i || (!p && l.caixas < 2)), s = p && (p.coleta_em || p.saiu_em) || (l.enviado ? l.saiu : null), z = p && /^1Z/.test(p.tracking), soma = p && p.conjunto > 1 && linhas.length > 1;
         const ch = !l.enviado ? "–" : p && p.entregue_em ? (p.entregue_fonte === "manual" ? `<button type="button" class="psd-link" data-cheg="${esc(p.tracking)}" title="Marcada à mão. Clique para mudar">${dmy(p.entregue_em)}</button>` : `<span title="${quem[p.entregue_fonte] || ""}">${dmy(p.entregue_em)}</span>`)
           : `<button type="button" class="psd-link" data-cheg="${esc(p ? p.tracking : "")}">Marcar chegada</button>`;
-        return `<tr><td><b>${i + 1}</b></td><td>${z ? `<a class="ea-1z" href="https://www.ups.com/track?loc=pt_BR&tracknum=${esc(p.tracking)}" target="_blank" rel="noopener" title="Abrir no site da UPS">${esc(p.tracking)}${ico("external-link", "sm")}</a>` : `<span class="text-mute">${l.enviado ? "sem recibo na pasta" : "entra com o recibo"}</span>`}</td>
+        return `<tr><td><b>${i + 1}</b></td><td>${z ? z1(p.tracking) + (p.antes ? `<small class="ea-nota">antes ${esc(p.antes)}</small>` : "") + (p.aparte && p.aparte.anotado_em ? `<small class="ea-nota">resposta da UPS em ${dm(p.aparte.anotado_em)}${p.aparte.obs ? `: ${esc(p.aparte.obs)}` : ""}</small>` : "") : `<span class="text-mute">${l.enviado ? "sem recibo na pasta" : "entra com o recibo"}</span>`}</td>
           <td>${its.length ? cods(its) : `<span class="text-mute">${l.id ? "–" : "sem ligação na planilha"}</span>`}</td><td class="r">${p && p.kg ? `${nf(p.kg, p.kg % 1 ? 1 : 0)} kg${soma ? " no total" : ""}` : "–"}</td><td class="r">${p && p.frete ? `${nf(p.frete, 2)}${soma ? " no total" : ""}` : "–"}</td><td>${s ? dmy(s) : "–"}</td><td>${ch}</td>
           <td class="r">${p && p.entregue_em && s ? pl(dif(s, p.entregue_em), "dia", "dias") : l.enviado && !l.fim && s ? `dia ${nf(Math.max(0, dif(s, Y.hoje)))}` : "–"}</td></tr>`; }).join("")}
         ${semPk.length ? `<tr><td></td><td class="text-mute">Caixa não identificada</td><td colspan="6">${cods(semPk)}</td></tr>` : ""}</tbody></table></div>`; };
@@ -173,7 +192,7 @@
       if (antigo(l)) return `<section class="ea-antigo" data-k="${esc(l.k)}"><h3>${l.fornecedor ? badge(l.fornecedor, COR[l.fornecedor] || "slate") : ""}Enviado em ${dmy(l.saiu)}<small>${pl(l.itens.length, "amostra", "amostras")}, sem recibo da UPS na pasta</small></h3>${cods(l.itens)}</section>`;
       return `<section class="ea-lote" data-k="${esc(l.k)}"><div class="ea-cab">${l.fornecedor ? badge(l.fornecedor, COR[l.fornecedor] || "slate") : badge("Sem fornecedor", "slate")}<h3>${titulo}</h3>${selo(l)}<span class="res">${pl(l.itens.length, "amostra", "amostras")}${cx ? ` em ${pl(cx, "caixa", "caixas")}` : ""}${l.valor ? `, ${usd(l.valor)}` : ""}${fr ? `, frete ${usd(fr)}` : ""}</span>
         <span class="ac">${l.tem_pasta ? `<button type="button" class="psd-btn sm" data-pasta>${ico("folder-open", "sm")}Pasta</button>` : ""}${l.id ? `<button type="button" class="psd-btn sm" data-plan>${ico("file-spreadsheet", "sm")}Planilhas</button><button type="button" class="psd-btn sm" data-mails>${ico("mail", "sm")}E-mails</button>` : ""}</span></div>
-        ${l.id && (!l.enviado || l.etapa === "coleta" || (l.etapa === "caminho" && l.pos < 1)) ? passos(l) : ""}<div class="ea-rota" data-cena title="Arraste para voltar ou avançar a viagem; clique para ver de novo">${cena(l)}</div>${agora(l)}${dias(l)}${pacotes(l)}</section>`; };
+        ${l.id && (!l.enviado || l.etapa === "coleta" || (l.etapa === "caminho" && l.pos < 1)) ? passos(l) : ""}<div class="ea-rota" data-cena title="Arraste o caminhão ou o avião por toda a rota; clique para ver a viagem de novo">${cena(l)}</div>${agora(l)}${dias(l)}${parte(l)}${pacotes(l)}</section>`; };
     const enviosView = () => { const at = mesAtual(), ls = lotesDo(at);
       box.innerHTML = meses(at) + (ls.length ? ls.map(cartao).join("") : TW.empty(`Nenhum envio em ${MESL[at - 1]} de ${Y.ano}.`));
       $$("[data-cena]", box).forEach(andar);
@@ -184,6 +203,9 @@
         const sec = x("[data-k]"); if (!sec) return; const l = Y.lotes.find(y => y.k === sec.dataset.k);
         if ((b = x("[data-cena]")) && b._solto) return void (b._solto = false);
         if (b = x("[data-parada]")) return parada(l, +b.dataset.parada);
+        if (x("[data-aparte]")) { const p = $(".ea-parte", sec); p.scrollIntoView({ block: "center", behavior: calmo.matches ? "auto" : "smooth" }); return p.focus({ preventScroll: true }); }
+        if (b = x("[data-responder]")) return responder(l, aParte(l).find(p => p.tracking === b.dataset.responder));
+        if (b = x("[data-novo]")) return trocar(l, aParte(l).find(p => p.tracking === b.dataset.novo));
         if (b = x("[data-cena]")) return andar(b);
         try {
           if (x("[data-pasta]")) return await post("/api/envios/pasta", { k: l.k });
@@ -199,6 +221,15 @@
           if (b = x("[data-cheg]")) { const p = l.pacotes.find(y => y.tracking === b.dataset.cheg), grava = async d => { await post("/api/envios/chegada", { k: l.k, data: d, tracking: b.dataset.cheg || null }); await carregar(); await pintar(); TW.toast(d ? `Chegada em ${dm(d)} salva.` : "Chegada tirada: volta a valer a estimativa."); };
             return pedirData("Quando chegou na China?", `${p ? esc(p.tracking) : esc(l.rotulo)}. Os 30 dias do FOB e do desenho contam desta data.`, (p && p.entregue_em) || Y.hoje, l.saiu, Y.hoje, grava, p && p.entregue_em ? ["Tirar a data", () => grava("")] : null); }
         } catch (er) { TW.erro(er); } }; };
+    /* caixa à parte: a resposta da UPS à mão, ou o rastreio novo que apareceu nos e-mails ou na pasta */
+    const respondeu = async (d, texto, desfaz) => { await post("/api/envios/aparte", d); await carregar(); await pintar();
+      const t = TW.toast(esc(texto) + (desfaz ? ' <button type="button" data-undo class="psd-link">Desfazer</button>' : ""), { html: true, ms: desfaz ? 9000 : undefined }); if (desfaz) $("[data-undo]", t).onclick = () => { t.remove(); respondeu({ tracking: d.tracking, resposta: "ver" }, `Caixa à parte de novo.`).catch(TW.erro); }; };
+    const responder = (l, p) => { const outras = l.pacotes.filter(x => !x.fora).length, op = (v, t, s, mais = "") => `<label><input type="radio" name="r" value="${v}" required><span><b>${t}</b>${s}</span>${mais}</label>`;
+      const d = janela({ titulo: "O que a UPS respondeu?", icone: "package", botao: "Salvar", corpo: `<div class="ea-op" role="radiogroup" aria-label="Resposta da UPS">${op("china", "Segue para a China", "O aviso estava errado. A caixa volta para o lote.")}${op("brasil", "Ficou no Brasil", `Continua à parte.${outras ? ` O lote segue com ${outras === 1 ? "a outra" : `as outras ${nf(outras)}`}.` : ""}`)}
+          ${op("chegou", `Chegou na ${esc(l.fornecedor || "China")}`, "Os 30 dias do FOB e do desenho contam da data.", `<input type="date" name="data" value="${Y.hoje}" min="${l.saiu}" max="${Y.hoje}" aria-label="Data da chegada" hidden>`)}</div><label class="ea-campo">Protocolo ou observação<input name="obs" maxlength="200" placeholder="opcional" value="${esc(p.aparte.obs || "")}"></label>`,
+        ok: f => { const r = f.r.value; return respondeu({ tracking: p.tracking, resposta: r, data: f.data.value, obs: f.obs.value }, { china: `A caixa ${p.n} voltou para o lote.`, brasil: `A caixa ${p.n} ficou no Brasil.`, chegou: `Chegada da caixa ${p.n} em ${dm(f.data.value)} salva.` }[r], r !== "chegou"); } });
+      d.addEventListener("change", e => { if (e.target.name === "r") $("[name=data]", d).hidden = e.target.value !== "chegou"; }); };
+    const trocar = async (l, p) => { const n = p.aparte.resp.novo; if (await TW.confirmar({ titulo: `Usar o novo rastreio na caixa ${p.n}?`, texto: `${n} entra no lugar de ${p.tracking}, e a caixa volta para o lote.`, botao: "Usar o novo", icone: "package" })) await respondeu({ tracking: p.tracking, resposta: "novo" }, `A caixa ${p.n} voltou para o lote com o rastreio novo.`); };
     /* data e hora de uma parada da rota; a da coleta muda a saída do lote, a do fornecedor é a chegada */
     const parada = (l, n) => { const p = l.paradas[n], ups = n === 3 && p && l.pacotes.some(x => ["email", "ups"].includes(x.entregue_fonte)), T = [["Quando a UPS coletou na PERFECT?", "A data vale como saída de todas as caixas do lote."], ["Quando chegou ao centro logístico?", "Está no rastreio da UPS."],
         ["Quando chegou à alfândega?", "Está no rastreio da UPS, no horário da China."], [`Quando chegou à ${esc(l.fornecedor || "China")}?`, ups ? "A UPS confirmou a data; só a hora pode mudar." : "Os 30 dias do FOB e do desenho contam desta data."]][n];
@@ -235,7 +266,7 @@
       const d = await J("/api/envios/busca?" + qs({ q: t })); if (meu !== seq) return;
       box.innerHTML = `<section class="psd-eco-card ea-ach p-5"><div class="ea-acht"><h3>${pl(d.total, "envio", "envios")} para «${esc(t)}» <span class="psd-eco-desc text-sm">em todos os anos</span></h3>${d.total ? TW.botao("Baixar Excel", { href: "/api/export/envio.xlsx?" + new URLSearchParams({ q: t, status: "todos" }), icone: "download", secundario: true }) : ""}</div>
         ${d.rows.length ? `<ul>${d.rows.map(r => { const l = r.lote, s = ST[r.status] || [r.status, "slate"]; return `<li><span>${r.product_id ? PSD.fcod(r.product_id, r.perfect_code) : r.rd ? PSD.fcodrd(r.rd, r.perfect_code) : PSD.fcod(null, r.perfect_code)}</span><span>${esc(r.application || r.description || "–")}${r.sc_number ? `<small>SC ${esc(r.sc_number)}</small>` : ""}</span>
-          <span>${l ? `${esc(l.rotulo)}<small>${!l.chegou ? "em preparação" : l.fim ? (l.est ? "chegada estimada em " : "chegou em ") + dmy(l.chegou) : "a caminho, chega por volta de " + dm(l.chegou)}</small>` : `${esc(r.supplier || "Sem fornecedor")}<small>${esc(s[0])}${r.shipped_at ? ` em ${dmy(r.shipped_at)}` : ""}</small>`}</span>
+          <span>${l ? `${esc(l.rotulo)}<small>${l.aparte ? "caixa à parte" : !l.chegou ? "em preparação" : l.fim ? (l.est ? "chegada estimada em " : "chegou em ") + dmy(l.chegou) : "a caminho, chega por volta de " + dm(l.chegou)}</small>` : `${esc(r.supplier || "Sem fornecedor")}<small>${esc(s[0])}${r.shipped_at ? ` em ${dmy(r.shipped_at)}` : ""}</small>`}</span>
           <span class="bt"><button type="button" class="psd-btn sm" data-ee="${r.id}">Editar</button>${l ? `<button type="button" class="psd-btn sm" data-vai="${l.ano},${l.mes}" data-c="${esc(r.perfect_code)}">Abrir o lote</button>` : ""}</span></li>`; }).join("")}</ul>${d.total > d.rows.length ? `<p class="m-0 mt-3 text-sm text-mute">Mostrando ${nf(d.rows.length)} de ${nf(d.total)}. Escreva mais do código para achar o seu.</p>` : ""}` : TW.empty("Nenhum envio com este código. Confira o código ou o 1Z.")}</section>`;
       box.onclick = e => { let b = e.target.closest("[data-vai]"); if (b) { foco = b.dataset.c.toUpperCase(); const [a, m] = b.dataset.vai.split(","); return irPara(a, m); } b = e.target.closest("[data-ee]"); if (b) editar(d.rows.find(x => x.id === +b.dataset.ee)); }; }
     const val = n => ($("#" + n) || {}).value;
