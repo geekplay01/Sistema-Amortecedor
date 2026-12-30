@@ -141,6 +141,8 @@ def lista():
             "Sem recibo, use «Marcar a saída».",
             "<b>Chegada na China</b>, nesta ordem: a data marcada à mão, o aviso de entrega da UPS no Gmail ou a API da UPS (se houver chave). Sem nenhum deles, a data é <b>estimada</b> (≈): saída + a média das viagens confirmadas. Depois de 45 dias sem aviso nem exceção da UPS, a viagem é encerrada nessa data. "
             "A posição do caminhão e do avião também vem dessa média; com a chave da UPS, do rastreio.",
+            "<b>Horários da rota</b>: clique numa parada (PERFECT, centro logístico, alfândega, fornecedor) para anotar a data e a hora. Mudar a data da coleta muda a saída de todas as caixas e amostras do lote. «Agendada» = a janela de coleta que está no recibo da UPS, não a hora em que ela passou. "
+            "Aviso de entrega no próprio dia da coleta não conta como chegada na China. Arraste o caminhão ou o avião para rever a viagem.",
             "<b>Dias em cada etapa</b>: preparação, viagem e resposta do fornecedor. Lote montado no app só conta como resposta o FOB e o desenho que chegaram depois da saída; os que já existiam de um envio anterior ficam de fora.",
             "<b>Números do topo</b>: «Aguardando aprovação» = fora dos lotes; «Em preparação» = em lote que não saiu; «A caminho da China» = saíram e não chegaram; «Na China» = as do ano que já chegaram.",
             "<b>Acompanhamento</b> (o endereço antigo /acompanhamento-envios abre esta aba): amostras de amortecedor enviadas desde 01/01/2026, no ano escolhido; no ano atual entram também as de antes que ainda esperam resposta, fora das médias. "

@@ -62,6 +62,10 @@ def ensure():
         if "etapas" not in {r[1] for r in c.execute("PRAGMA table_info(envio_lotes)")}: c.execute("ALTER TABLE envio_lotes ADD COLUMN etapas TEXT")          # update 49: viagens.marcar_etapa
         c.execute("""CREATE TABLE IF NOT EXISTS envio_pacotes(tracking TEXT PRIMARY KEY, fornecedor TEXT, lote_id INTEGER, saiu_em TEXT, coleta_em TEXT, entregue_em TEXT, entregue_fonte TEXT,
                      kg REAL, frete REAL, conjunto INTEGER, fatura TEXT, servico TEXT, arquivo TEXT, eventos TEXT, excecao TEXT, api_em TEXT, updated_at TEXT)""")          # update 49: uma caixa por 1Z
+        tem = {r[1] for r in c.execute("PRAGMA table_info(envio_pacotes)")}
+        for col in ("coleta_hora", "entregue_hora"):          # update 53: a janela da coleta no recibo e a hora da entrega no aviso da UPS
+            if col not in tem: c.execute(f"ALTER TABLE envio_pacotes ADD COLUMN {col} TEXT")
+        c.execute("CREATE TABLE IF NOT EXISTS envio_horas(k TEXT, parada INTEGER, em TEXT NOT NULL, hora TEXT, PRIMARY KEY(k,parada))")          # update 53: o que foi anotado à mão em cada parada da rota
         # uma linha por amostra enviada: o que as sincronizações viram do FOB e do desenho (datas) e o que foi marcado à mão
         c.execute("""CREATE TABLE IF NOT EXISTS envio_retornos(shipment_id INTEGER PRIMARY KEY, code TEXT, primeira_leitura TEXT, antes INTEGER DEFAULT 0,
                      fob_em TEXT, fob_valor REAL, desenho_em TEXT, manual TEXT, updated_at TEXT)""")
@@ -382,6 +386,7 @@ def marcar_enviado(lid, data=None, desfazer=False):
         shipments.set_status(ids, "pendente_projeto")
         with db.session() as c:
             c.execute("UPDATE envio_lotes SET status='gerado',enviado_em=NULL,updated_at=? WHERE id=?", (_agora().isoformat(timespec="seconds"), lid))
+            c.execute("DELETE FROM envio_horas WHERE k=?", (str(lid),))
             c.execute(f"DELETE FROM envio_retornos WHERE shipment_id IN ({','.join('?' * len(ids))}) AND fob_em IS NULL AND desenho_em IS NULL", ids)
         return lote(lid)
     if l["status"] == "enviado": raise ValueError("O lote já está marcado como enviado.")

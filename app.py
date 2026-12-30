@@ -792,6 +792,9 @@ def api_envios_atualizar(): return jsonify(viagens.atualizar(bool((request.get_j
 @app.post("/api/envios/chegada")
 @_val
 def api_envios_chegada(): b = request.get_json(force=True) or {}; viagens.marcar_chegada(b.get("k"), b.get("data"), b.get("tracking")); return jsonify(ok=True)
+@app.post("/api/envios/parada")
+@_val
+def api_envios_parada(): b = request.get_json(force=True) or {}; viagens.marcar_parada(b.get("k"), b.get("n"), b.get("data"), b.get("hora")); return jsonify(ok=True)
 @app.post("/api/envios/pasta")
 @_val
 def api_envios_pasta(): viagens.abrir_pasta((request.get_json(force=True) or {}).get("k")); return jsonify(ok=True)

@@ -263,6 +263,34 @@ class Fluxo(unittest.TestCase):
         self.v.marcar_chegada(x["k"], "2026-12-18"); y = self._lote_da_tela(); self.assertEqual((y["etapa"], y["chegou"], y["est"]), ("fim", "2026-12-18", False))
         self.v.marcar_chegada(x["k"], None); self.assertEqual((self._lote_da_tela()["etapa"], len(self._lote_da_tela()["pacotes"])), ("caminho", 0))
 
+    def test_update53_horario_das_paradas_e_data_da_coleta(self):
+        """Data e hora das 4 paradas; mudar a coleta muda a saída do lote, das caixas e das amostras."""
+        import recibos_ups
+        r = recibos_ups.interpretar("Recibo da Remessa 28 de dezembro de 2026 1Z01X06A6700000001 Solicitado para 29/12/2026 , 11:00 - 16:00 , em Armazém")
+        self.assertEqual((r["coleta_em"], r["coleta_hora"]), ("2026-12-29", "11:00 às 16:00"))
+        l = self._gerado(); k = str(l["id"]); t = ["1Z01X06A6700000001", "1Z01X06A6700000002"]; mp = self.v.marcar_parada
+        with self.assertRaises(ValueError): mp(k, 0, "2026-12-14", "09:00")          # ainda não saiu
+        self.e.marcar_enviado(l["id"], "2026-12-14"); self.hoje = datetime.date(2026, 12, 16)
+        with self.db.session() as c:
+            c.execute("INSERT INTO envio_pacotes(tracking,fornecedor,lote_id,saiu_em,coleta_hora) VALUES(?,?,?,?,?)", (t[0], "ZS", l["id"], "2026-12-14", "11:00 às 16:00"))
+            c.execute("INSERT INTO envio_pacotes(tracking,fornecedor,lote_id,saiu_em,coleta_em) VALUES(?,?,?,?,?)", (t[1], "ZS", l["id"], "2026-12-14", "2026-12-15"))
+        p = self._lote_da_tela()["paradas"]; self.assertEqual((p[0], p[1:]), ({"em": "2026-12-14", "hora": "", "janela": "11:00 às 16:00"}, [None] * 3))
+        mp(k, 0, "2026-12-15", "14:20"); x = self._lote_da_tela(); self.assertEqual((x["saiu"], x["paradas"][0]["hora"], x["data"], {y["coleta_em"] for y in x["pacotes"]}), ("2026-12-15", "14:20", "2026-12-15", {"2026-12-15"}))
+        self.assertEqual({y["enviada"] for y in self.e.acompanhamento(2026)["linhas"]}, {"2026-12-15"})
+        for n, d, h in ((1, "2026-12-15", "13:00"), (1, "2026-12-17", ""), (1, "2026-12-16", "25:00"), (0, None, None), (7, "2026-12-16", "")):          # antes da coleta, no futuro, hora errada, coleta sem data, parada que não existe
+            with self.assertRaises(ValueError): mp(k, n, d, h)
+        mp(k, 1, "2026-12-15", "19:40"); mp(k, 2, "2026-12-16", "08:05"); x = self._lote_da_tela(); self.assertEqual((x["etapa"], x["pos"], x["paradas"][1]["hora"], x["paradas"][2]["em"]), ("alf", 2, "19:40", "2026-12-16"))
+        mp(k, 2); x = self._lote_da_tela(); self.assertEqual((x["etapa"], x["paradas"][2]), ("caminho", None))
+        # avisos da UPS: a entrega no dia da coleta (caixa de volta) não é chegada na China; a de verdade traz a hora e trava a data
+        grava = lambda d: (json.dump(d, open(self.e.EMAILS, "w", encoding="utf-8")), self.v.ler_emails())
+        grava({"entregas": [{"tracking": t[0], "entregue_em": "2026-12-15", "hora": "15:26"}]}); self.assertIsNone(self._lote_da_tela()["pacotes"][0]["entregue_em"])
+        self.hoje = datetime.date(2026, 12, 28); grava({"excecoes": [{"tracking": t[0], "em": "2026-12-24", "hora": "10:06", "texto": "Aguardando liberação"}], "entregas": [{"tracking": z, "entregue_em": "2026-12-26", "hora": "09:15"} for z in t]})
+        x = self._lote_da_tela(); self.assertEqual((x["etapa"], x["paradas"][2]["hora"], x["paradas"][2]["fonte"], x["paradas"][3]), ("fim", "10:06", "aviso", {"em": "2026-12-26", "hora": "09:15"}))
+        with self.assertRaises(ValueError): mp(k, 3, "2026-12-27", "10:00")
+        mp(k, 3, "2026-12-26", "10:00"); self.assertEqual(self._lote_da_tela()["paradas"][3]["hora"], "10:00")
+        with self.assertRaises(ValueError): mp(k, 0, "2026-12-27", "")          # coleta depois da entrega
+        self.e.marcar_enviado(l["id"], desfazer=True); self.assertEqual(self.v.q("SELECT count(*) n FROM envio_horas")[0]["n"], 0)
+
     def test_update49_fob_de_antes_da_saida_nao_e_resposta(self):
         """O item que já tinha FOB e desenho de um envio anterior não faz o lote novo nascer «Entregue»."""
         with self.db.session() as c: c.execute("UPDATE rd_projects SET extra=? WHERE code='AMD0901'", (json.dumps({"FOB_FINAL": 20}),))

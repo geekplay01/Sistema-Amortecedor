@@ -1303,3 +1303,11 @@ Pedido: «O 3D n está funcionando e verifique bugs no app novamente».
 - **3D:** se o navegador negar o WebGL, o palco avisa e tenta de novo a cada 15 s; o aviso de fechar as janelas só aparece depois de 3 minutos.
 - **Painel 3D:** o subtítulo não encosta mais na pílula Pintura | Raio-X; «Caminhao leve» virou «Caminhão leve»; sombra `PCFShadowMap` (o tipo antigo saiu da biblioteca e gerava aviso no console).
 - **Varredura:** 28 telas e suas abas em 1440 px, 375 px e tema escuro; fichas, filtros, ordenação, linhas e paginação; 72 endereços de leitura. Nenhum erro de código, de servidor nem tela mais larga que a janela.
+
+## Update 53 · Rota do envio: voltar com o mouse e horários (30/12/2026)
+
+- **Pedido:** voltar a animação com o mouse; horários da coleta na PERFECT, do centro logístico, da alfândega e do fornecedor; data da coleta para 29.
+- **Feito:** `arrastar` em `telas/envio.js`; `viagens.marcar_parada` + `POST /api/envios/parada`; tabela `envio_horas` e colunas `coleta_hora` e `entregue_hora`; teste `test_update53_horario_das_paradas_e_data_da_coleta`.
+- **Banco real (30/12):** coleta do lote ZS de dezembro de 28 para 29/12 (lote, 3 caixas e 9 amostras), com backup `backups/antes_update53_20261230_092853.db`; janela agendada lida de 5 recibos.
+- **Não há hora guardada** para o centro logístico nem para a alfândega sem a chave da UPS: entram à mão. A tarefa `psd-envio-emails` ainda não grava a `hora` dos avisos (o app já lê o campo).
+- **1Z01X06A6738752925:** a UPS avisou entrega em 29/12 às 15:26 na «RECEPTION», destino BR, mas o recibo é para a ZS. O app ignora esse aviso como chegada.

@@ -1,6 +1,6 @@
 """Update 49: o recibo da UPS («Shipment Receipt _ UPS*.pdf») lido só com a biblioteca padrão, e a API de rastreio da UPS (opcional).
 
-ler(pdf) → {trackings, saiu_em, coleta_em, kg, frete, fatura, servico}. O PDF vem do Chrome: os fluxos são descompactados e os códigos viram texto pelo ToUnicode.
+ler(pdf) → {trackings, saiu_em, coleta_em, coleta_hora, kg, frete, fatura, servico}. O PDF vem do Chrome: os fluxos são descompactados e os códigos viram texto pelo ToUnicode.
 A API só é usada com UPS_CLIENT_ID e UPS_CLIENT_SECRET no .env; sem as chaves tudo funciona pelos recibos e pelos e-mails."""
 import os, re, json, zlib, time, base64, uuid, urllib.parse, urllib.request
 
@@ -61,9 +61,9 @@ def interpretar(t):
     num = lambda s: round(float(s.replace(".", "").replace(",", ".") if "," in s else s), 2) if s else None
     ini = re.search(r"(?i)Recibo da Remessa|Shipment Receipt", um); d = re.search(r"(\d{1,2}) de (\w+) de (\d{4})", um[ini.end():] if ini else um)
     if d and "stimada" in um[max(0, (ini.end() if ini else 0) + d.start() - 25):(ini.end() if ini else 0) + d.start()]: d = None
-    c = acha(r"Solicitado para (\d\d/\d\d/\d{4})")
+    c = acha(r"Solicitado para (\d\d/\d\d/\d{4})"); jan = re.search(r"Solicitado para \d\d/\d\d/\d{4} ?, ?(\d\d:\d\d) ?- ?(\d\d:\d\d)", um)
     return {"trackings": sorted(set(re.findall(r"1Z[0-9A-Z]{16}", re.sub(r"\s", "", t)))), "saiu_em": f"{d[3]}-{MES[d[2].lower()]:02d}-{int(d[1]):02d}" if d and d[2].lower() in MES else None,
-            "coleta_em": f"{c[6:]}-{c[3:5]}-{c[:2]}" if c else None, "kg": num(acha(r"Peso Total da Remessa: ([\d,.]*\d)") or acha(r"Peso ([\d,.]*\d) kg")),          # há dois modelos de recibo
+            "coleta_em": f"{c[6:]}-{c[3:5]}-{c[:2]}" if c else None, "coleta_hora": f"{jan[1]} às {jan[2]}" if jan else None, "kg": num(acha(r"Peso Total da Remessa: ([\d,.]*\d)") or acha(r"Peso ([\d,.]*\d) kg")),          # há dois modelos de recibo
             "frete": num(acha(r"Contrato de preços ([\d.,]*\d) USD") or acha(r"\(Com desconto\) USD ([\d.,]*\d)")),
             "fatura": acha(r"(AM\d{3}-\d\d)"), "servico": acha(r"(UPS Worldwide \w+)")}
 

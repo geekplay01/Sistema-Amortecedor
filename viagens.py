@@ -29,13 +29,28 @@ def etapa_preparo(l):
     e = l["etapas"]
     return "frete" if not e.get("pedido") else "pedido" if not e.get("numeros") else "fat" if not (e.get("fat") or e.get("nfs")) else "forn" if not e.get("forn") else "coleta"
 
+def _alfandega(ev): return ev["tipo"] == "X" or bool(re.search(r"(?i)alf[âa]ndega|customs", ev["texto"])) or ev["pais"] == "CN"
+
+def _paradas(l, h):
+    """Data e hora das 4 paradas da rota (coleta, centro logístico, alfândega, fornecedor): o que foi anotado à mão vale; sem isso, o rastreio, o recibo e os avisos da UPS."""
+    pk = l["pacotes"]; evs = sorted((e for p in pk for e in p["eventos"] if e["em"]), key=lambda e: (e["em"], e["hora"]))
+    ev = lambda f: next(({"em": e["em"], "hora": e["hora"], "fonte": "ups"} for e in evs if f(e)), None)
+    mao = lambda n: {**h[n], "fonte": "manual"} if n in h else None
+    ex = min((p["excecao"] for p in pk if p["excecao"] and p["excecao"].get("em")), key=lambda x: (x["em"], x.get("hora") or ""), default=None)
+    col, ent = mao(0) or ev(lambda e: e["tipo"] == "P") or {}, mao(3) or {}
+    ult = max((p["entregue_hora"] or "" for p in pk if p["entregue_em"] == l["chegou"]), default="") or (ev(lambda e: e["tipo"] == "D") or {}).get("hora")
+    return [{"em": l["saiu"], "hora": col.get("hora") if col.get("em") == l["saiu"] else "", "janela": next((p["coleta_hora"] for p in pk if p["coleta_hora"]), "")},
+            mao(1) or ev(lambda e: e["tipo"] == "I" and e["pais"] == "BR"),
+            mao(2) or ev(_alfandega) or (ex and {"em": ex["em"], "hora": ex.get("hora") or "", "fonte": "aviso"}),
+            {"em": l["chegou"], "hora": ent["hora"] if ent.get("em") == l["chegou"] else ult or ""} if l["fim"] and not l["est"] else None]
+
 def _pos(p, volta, md, hoje):
     """Onde está o pacote: 0 parado, até 1 estrada, 1 centro logístico, 1 a 2 no ar, 2 alfândega, 3 entregue. Sem a API, a posição é a média das viagens."""
     if p["entregue_em"] or volta: return 3
     ev = (p["eventos"] or [None])[0]
     if ev:
         if ev["tipo"] == "D": return 3
-        if ev["tipo"] == "X" or re.search(r"(?i)alf[âa]ndega|customs", ev["texto"]) or ev["pais"] == "CN": return 2
+        if _alfandega(ev): return 2
         if ev["tipo"] in ("P", "M"): return .52
         return 1 if ev["pais"] == "BR" and not re.search(r"(?i)saiu|partiu|depart", ev["texto"]) else 1.5
     if p["excecao"]: return 2
@@ -64,6 +79,8 @@ def todos():
         g.setdefault((s["supplier"] or "", s["shipped_at"][:10]), []).append({"sid": s["id"], "code": s["code"], "apl": re.sub(r"\s+", " ", s["apl"]).strip(), "cx": None, "track": s["tracking"] or s["o_track"]})
     for (f, d), its in g.items():
         ls.append({"k": f"{f}|{d}", "id": None, "fornecedor": f, "ano": int(d[:4]), "mes": int(d[5:7]), "parte": 0, "data": d, "gerado_em": d, "enviado": True, "etapas": {}, "pasta": None, "caixas": 0, "valor": 0, "itens": its, "pacotes": []})
+    hs = {}
+    for r in q("SELECT * FROM envio_horas"): hs.setdefault(r["k"], {})[r["parada"]] = {"em": r["em"], "hora": r["hora"] or ""}
     pks = q("SELECT * FROM envio_pacotes ORDER BY fatura,tracking"); md = media(pks); por_id = {l["id"]: l for l in ls if l["id"]}
     for p in pks:
         p["eventos"] = json.loads(p["eventos"] or "[]"); p["excecao"] = json.loads(p["excecao"] or "null")
@@ -73,9 +90,9 @@ def todos():
             l = max(cand, key=lambda x: x["data"]) if cand else None
         if l: l["pacotes"].append(p)
     for l in ls:
-        pk = l["pacotes"]; idx = {p["tracking"]: n for n, p in enumerate(pk)}; sai = [_saiu(p) for p in pk if _saiu(p)]
+        h = hs.get(l["k"], {}); pk = l["pacotes"]; idx = {p["tracking"]: n for n, p in enumerate(pk)}; sai = [_saiu(p) for p in pk if _saiu(p)]
         volta = any((ret.get(i["sid"]) or {}).get(k) for i in l["itens"] for k in ("fob_em", "desenho_em", "antes")); ent = [p["entregue_em"] for p in pk if p["entregue_em"]]
-        l["saiu"] = (min(sai) if sai else l["data"]) if l["enviado"] else None
+        l["saiu"] = (min(sai) if sai else (h.get(0) or {}).get("em") or l["data"]) if l["enviado"] else None
         if l["id"]:          # lote do app: FOB ou desenho que já existia quando a amostra saiu (de um envio anterior) não é resposta deste envio
             for i in l["itens"]:
                 r = ret.get(i["sid"])
@@ -93,7 +110,11 @@ def todos():
         if espera:
             for p in pk: p["pos"] = 0
             l["pos"] = 0
-        l["etapa"] = "fim" if l["fim"] else etapa_preparo(l) if not l["enviado"] else "coleta" if espera else "alf" if any(p["pos"] == 2 for p in pk) else "caminho"
+        elif l["enviado"] and not l["fim"]:          # parada anotada à mão: a caixa já passou por ali
+            piso = 2 if 2 in h else 1 if 1 in h else 0; l["pos"] = max(l["pos"], piso)
+            for p in pk: p["pos"] = max(p["pos"], piso)
+        l["paradas"] = _paradas(l, h) if l["enviado"] else []
+        l["etapa"] = "fim" if l["fim"] else etapa_preparo(l) if not l["enviado"] else "coleta" if espera else "alf" if any(p["pos"] == 2 for p in pk) or l["pos"] == 2 else "caminho"
         for i in l["itens"]:
             n = idx.get((i.pop("track") or "").strip()); cx = i.pop("cx")
             i["pk"] = n if n is not None else cx if cx is not None and l["id"] and len(pk) in (0, l["caixas"]) else 0 if len(pk) == 1 else None
@@ -193,6 +214,38 @@ def marcar_chegada(k, data=None, tracking=None):
             if data: c.execute("UPDATE envio_pacotes SET entregue_em=?,entregue_fonte='manual' WHERE tracking=? AND coalesce(entregue_fonte,'manual')='manual'", (data, t))
             else: c.execute("UPDATE envio_pacotes SET entregue_em=NULL,entregue_fonte=NULL WHERE tracking=? AND entregue_fonte='manual'", (t,)); c.execute("DELETE FROM envio_pacotes WHERE tracking=? AND tracking LIKE 'sem-1Z:%' AND entregue_em IS NULL", (t,))
 
+def marcar_parada(k, n, data=None, hora=None):
+    """Anota data e hora de uma parada da rota. Mudar a data da coleta muda a saída do lote inteiro; a do fornecedor é a chegada; sem data, tira a anotação."""
+    l = _achar(k); nome = ("coleta", "chegada ao centro logístico", "chegada à alfândega", "entrega no fornecedor")
+    if n not in (0, 1, 2, 3): raise ValueError("Parada inválida.")
+    if not l["enviado"]: raise ValueError("O lote ainda não saiu.")
+    if not data:
+        if n == 0: raise ValueError("Informe a data da coleta.")
+        if n == 3: marcar_chegada(k)
+        with db.session() as c: c.execute("DELETE FROM envio_horas WHERE k=? AND parada=?", (l["k"], n))
+        return
+    try: data = _d(data).isoformat()
+    except ValueError: raise ValueError("Data inválida.")
+    hora = (hora or "").strip()
+    if hora and not re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", hora): raise ValueError("Hora inválida. Use o formato 14:30.")
+    if n and data > envios._hoje().isoformat(): raise ValueError("A data não pode ser depois de hoje.")
+    for i, p in enumerate(l["paradas"]):          # na ordem da rota; o aviso da UPS sozinho não limita (pode ser o da liberação)
+        if i == n or not p or p.get("fonte") == "aviso": continue
+        a, b = (p, {"em": data, "hora": hora}) if i < n else ({"em": data, "hora": hora}, p)
+        if a["em"] > b["em"] or (a["em"] == b["em"] and a["hora"] and b["hora"] and a["hora"] > b["hora"]): raise ValueError(f"A {nome[n]} fica {'depois' if i < n else 'antes'} da {nome[i]} ({data_br(p)}).")
+    if n == 3 and not l["est"] and any(p["entregue_fonte"] not in (None, "manual") for p in l["pacotes"]):
+        if data != l["chegou"]: raise ValueError(f"A UPS confirmou a entrega em {data_br({'em': l['chegou'], 'hora': ''})}: só a hora pode mudar.")
+    elif n == 3: marcar_chegada(k, data)
+    with db.session() as c:
+        if n == 0 and data != l["saiu"]:
+            c.executemany("UPDATE envio_pacotes SET coleta_em=? WHERE tracking=?", [(data, p["tracking"]) for p in l["pacotes"]])
+            if l["id"]:
+                c.execute("UPDATE envio_lotes SET enviado_em=?,updated_at=? WHERE id=?", (data, _agora(), l["id"]))
+                c.executemany("UPDATE sample_shipments SET shipped_at=? WHERE id=? AND status<>'pendente_projeto'", [(data, i["sid"]) for i in l["itens"]])
+        c.execute("INSERT OR REPLACE INTO envio_horas(k,parada,em,hora) VALUES(?,?,?,?)", (l["k"], n, data, hora))
+
+def data_br(p): return f"{p['em'][8:10]}/{p['em'][5:7]}" + (f" às {p['hora']}" if p["hora"] else "")
+
 def _pasta(l):
     """A pasta do lote: a do app, ou a do mês onde o recibo está."""
     if l["pasta"]: return l["pasta"]
@@ -229,9 +282,9 @@ def ler_recibos():
                 with db.session() as c:
                     for i, t in enumerate(r["trackings"]):
                         if ja.get(t): continue          # o mesmo recibo copiado em outra pasta
-                        c.execute("""INSERT INTO envio_pacotes(tracking,fornecedor,lote_id,saiu_em,coleta_em,kg,frete,conjunto,fatura,servico,arquivo,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)
-                            ON CONFLICT(tracking) DO UPDATE SET lote_id=excluded.lote_id,saiu_em=excluded.saiu_em,coleta_em=excluded.coleta_em,kg=excluded.kg,frete=excluded.frete,conjunto=excluded.conjunto,fatura=excluded.fatura,servico=excluded.servico,arquivo=excluded.arquivo,updated_at=excluded.updated_at""",
-                            (t, f, lid, r["saiu_em"], r["coleta_em"], None if i else r["kg"], None if i else r["frete"], len(r["trackings"]), r["fatura"] or (re.search(r"AM\d{3}-\d\d", n) or [None])[0], r["servico"], p, _agora()))
+                        c.execute("""INSERT INTO envio_pacotes(tracking,fornecedor,lote_id,saiu_em,coleta_em,coleta_hora,kg,frete,conjunto,fatura,servico,arquivo,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)
+                            ON CONFLICT(tracking) DO UPDATE SET lote_id=excluded.lote_id,saiu_em=excluded.saiu_em,coleta_em=excluded.coleta_em,coleta_hora=excluded.coleta_hora,kg=excluded.kg,frete=excluded.frete,conjunto=excluded.conjunto,fatura=excluded.fatura,servico=excluded.servico,arquivo=excluded.arquivo,updated_at=excluded.updated_at""",
+                            (t, f, lid, r["saiu_em"], r["coleta_em"], r.get("coleta_hora"), None if i else r["kg"], None if i else r["frete"], len(r["trackings"]), r["fatura"] or (re.search(r"AM\d{3}-\d\d", n) or [None])[0], r["servico"], p, _agora()))
                         ja[t] = p; novos += 1
                         if lid: saiu[lid] = min(saiu.get(lid) or "9", r["coleta_em"] or r["saiu_em"] or envios._hoje().isoformat())
     for x in lotes:
@@ -249,10 +302,11 @@ def ler_emails():
             t = envios._k(e.get("tracking")); em = envios._data_br(e.get("entregue_em"))
             if not re.fullmatch(r"1Z[0-9A-Z]{16}", t) or not em: continue
             c.execute("INSERT OR IGNORE INTO envio_pacotes(tracking,fornecedor) VALUES(?,?)", (t, e.get("fornecedor") or ""))
-            mudou += c.execute("UPDATE envio_pacotes SET entregue_em=?,entregue_fonte='email',excecao=NULL WHERE tracking=? AND coalesce(entregue_fonte,'')<>'manual' AND coalesce(entregue_em,'')<>?", (em, t, em)).rowcount
+            hora = str(e.get("hora") or "")          # entregue no próprio dia da coleta não chegou à China: não conta como chegada
+            mudou += c.execute("UPDATE envio_pacotes SET entregue_em=?,entregue_hora=?,entregue_fonte='email' WHERE tracking=? AND coalesce(entregue_fonte,'')<>'manual' AND coalesce(entregue_em,'')||coalesce(entregue_hora,'')<>? AND coalesce(coleta_em,saiu_em,'')<?", (em, hora, t, em + hora, em)).rowcount
         for e in d.get("excecoes") or []:
-            x = json.dumps({k: e.get(k) for k in ("em", "texto", "link")}, ensure_ascii=False)
-            mudou += c.execute("UPDATE envio_pacotes SET excecao=? WHERE tracking=? AND entregue_em IS NULL AND coalesce(excecao,'')<>?", (x, envios._k(e.get("tracking")), x)).rowcount
+            x = json.dumps({k: e.get(k) for k in ("em", "hora", "texto", "link") if k != "hora" or e.get(k)}, ensure_ascii=False)
+            mudou += c.execute("UPDATE envio_pacotes SET excecao=? WHERE tracking=? AND coalesce(excecao,'')<>?", (x, envios._k(e.get("tracking")), x)).rowcount
     ass = lambda s: re.sub(r"(?i)^\s*((re|res|fwd|enc):\s*)+", "", s or "").strip().lower(); ped = {ass(p.get("assunto")): p for p in d.get("pedidos") or []}
     for r in q("SELECT id FROM envio_lotes WHERE status='gerado'") if ped else ():
         l = envios.lote(r["id"]); p = ped.get(ass(l["emails"][1]["assunto"])); e = dict(l["etapas"])

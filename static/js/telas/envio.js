@@ -34,24 +34,35 @@
   function cena(l) {
     const M = estreita.matches, W = M ? 460 : 1100, F = M ? [.11, .37, .69, .9] : [.075, .3, .79, .935], X = F.map(f => f * W), G = 112, d = X[2] - X[1], T = G - (M ? 40 : 58), m = X[1] + d / 2;
     const ds = [`M${X[0]} ${G}H${X[1]}`, `M${X[1]} ${G}C${X[1] + d * .2} ${G},${m - d * .24} ${T},${m} ${T}S${X[2] - d * .2} ${G},${X[2]} ${G}`, `M${X[2]} ${G}H${X[3]}`];
-    const ex = l.pacotes.map(p => p.excecao).find(Boolean), alf = l.etapa === "alf";
-    const paradas = [["PERFECT", !l.enviado || l.pos === 0 ? (l.caixas ? pl(l.caixas, "caixa esperando", "caixas esperando") : "") : l.saiu ? `saiu em ${dm(l.saiu)}` : ""], ["Centro logístico", ""],
-      ["Alfândega", alf ? `<span class="am">${ex && ex.em ? `aviso da UPS em ${dm(ex.em)}` : "retido"}</span>` : ""],
-      [`${esc(l.fornecedor || "Fornecedor")}, China`, l.fim ? `<span class="ok">${l.est ? "chegou, sem aviso" : `chegou em ${dm(l.chegou)}`}</span>` : l.enviado && l.chegou ? `por volta de ${dm(l.chegou)}` : ""]];
+    const alf = l.etapa === "alf";
+    const H = l.paradas || [], q = p => `${dm(p.em)}${p.hora ? ` às ${esc(p.hora)}` : ""}`, vazio = l.enviado ? `<i>anotar horário</i>` : "";
+    const paradas = [["PERFECT", !l.enviado || l.pos === 0 ? (l.caixas ? pl(l.caixas, "caixa esperando", "caixas esperando") : "") : l.saiu ? `coleta em ${q(H[0])}${!H[0].hora && H[0].janela ? `<br>agendada, ${esc(H[0].janela)}` : ""}` : ""], ["Centro logístico", H[1] ? `chegou em ${q(H[1])}` : vazio],
+      ["Alfândega", H[2] ? `<span class="${alf ? "am" : ""}">${H[2].fonte === "aviso" ? "aviso da UPS em" : "chegou em"} ${q(H[2])}</span>` : alf ? `<span class="am">retido</span>` : vazio],
+      [`${esc(l.fornecedor || "Fornecedor")}, China`, l.fim ? `<span class="ok">${l.est ? "chegou, sem aviso" : `chegou em ${q(H[3])}`}</span>` : l.enviado && l.chegou ? `por volta de ${dm(l.chegou)}` : ""]];
     return `<svg class="cena" viewBox="0 0 ${W} 128" role="img" aria-label="Trajeto das caixas até a China"><path class="falta" d="${ds.join("")}"/>${ds.map((p, i) => `<path class="feito" data-p="${i}" d="${p}" pathLength="1"/>`).join("")}
       ${X.map((x, i) => `<circle class="pt" data-n="${i}" cx="${x}" cy="${G}" r="5.500"/>`).join("")}<g data-anda="${l.pos}"${alf ? " data-retido" : ""}>${CAMINHAO}${AVIAO}</g></svg>
-      <div class="ea-nos">${paradas.map(([a, b], i) => `<div style="left:${F[i] * 100}%"><b>${a}</b>${b}</div>`).join("")}</div>`; }
-  /* anda uma vez, da PERFECT até onde o lote está: caminhão, avião e caminhão de novo; clicar na rota repete */
-  function andar(el) {
+      <div class="ea-nos">${paradas.map(([a, b], i) => `<${l.enviado ? `button type="button" data-parada="${i}" title="Anotar ou mudar a data e a hora"` : "div"} style="left:${F[i] * 100}%"><b>${a}</b>${b}</${l.enviado ? "button" : "div"}>`).join("")}</div>`; }
+  /* anda uma vez, da PERFECT até onde o lote está: caminhão, avião e caminhão de novo; clicar na rota repete. `de` = de onde parte (arrastar e soltar continua dali) */
+  function andar(el, de = 0) {
     const g = $("[data-anda]", el), ps = $$("[data-p]", el), fim = +g.dataset.anda, E = estreita.matches ? .82 : 1.25;
     const por = v => { const i = Math.min(2, Math.floor(v)), p = ps[i], T = p.getTotalLength(), k = v - i, voa = v > 1 && v < 2, q = p.getPointAtLength(T * k), a = p.getPointAtLength(Math.max(0, T * k - 3)), b = p.getPointAtLength(Math.min(T, T * k + 3));
       g.setAttribute("transform", `translate(${q.x} ${q.y - (voa ? 4 : 5)}) rotate(${voa ? Math.atan2(b.y - a.y, b.x - a.x) * 180 / Math.PI : 0}) scale(${E})`); $(".cam", g).style.display = voa ? "none" : ""; $(".avi", g).style.display = voa ? "" : "none";
       ps.forEach((s, j) => { const c = Math.max(0, Math.min(1, v - j)); s.style.strokeDasharray = `${c} 2`; s.style.opacity = c ? 1 : 0; });
       $$("[data-n]", el).forEach((n, j) => n.setAttribute("class", "pt" + (v < j ? "" : j === 3 ? " ok" : j === 2 && "retido" in g.dataset ? " am" : " on"))); };
-    if (calmo.matches || document.hidden || !fim) return por(fim);
-    const t0 = performance.now(), D = 900 + fim * 450, id = g._id = {}; por(0);
-    const q = t => { if (g._id !== id || !g.isConnected) return; const k = Math.max(0, Math.min(1, (t - t0) / D)); por(k === 1 ? fim : fim * (k < .5 ? 2 * k * k : 1 - Math.pow(2 - 2 * k, 2) / 2)); if (k < 1) requestAnimationFrame(q); };
+    el._por = por; const id = g._id = {}, falta = fim - de;
+    if (calmo.matches || document.hidden || falta <= 0) return por(fim);
+    const t0 = performance.now(), D = 900 * Math.min(1, falta) + falta * 450; por(de);
+    const q = t => { if (g._id !== id || !g.isConnected) return; const k = Math.max(0, Math.min(1, (t - t0) / D)); por(k === 1 ? fim : de + falta * (k < .5 ? 2 * k * k : 1 - Math.pow(2 - 2 * k, 2) / 2)); if (k < 1) requestAnimationFrame(q); };
     requestAnimationFrame(q); setTimeout(() => g.isConnected && g._id === id && por(fim), D + 80); }
+
+  /* arrastar na rota: o veículo acompanha o mouse (ou o dedo), para trás e para a frente, até onde o lote está; ao soltar, segue viagem dali */
+  function arrastar(el, e) {
+    const g = $("[data-anda]", el), fim = +g.dataset.anda, x0 = e.clientX, X = $$("[data-n]", el).map(c => { const r = c.getBoundingClientRect(); return r.x + r.width / 2; }); let v = null;
+    el._solto = false; if (!fim) return;
+    const move = m => { const x = m.clientX; if (v == null) { if (Math.abs(x - x0) < 5) return; el.setPointerCapture(e.pointerId); el.classList.add("arr"); }
+      const i = x < X[1] ? 0 : x < X[2] ? 1 : 2; g._id = {}; v = Math.max(0, Math.min(fim, i + (x - X[i]) / (X[i + 1] - X[i]))); el._por(v); };
+    const solta = () => { ["pointermove", "pointerup", "pointercancel"].forEach(t => el.removeEventListener(t, t === "pointermove" ? move : solta)); el.classList.remove("arr"); if (v != null) { el._solto = true; andar(el, v); } };
+    el.addEventListener("pointermove", move); el.addEventListener("pointerup", solta); el.addEventListener("pointercancel", solta); }
 
   /* janela pequena no molde da confirmação; `ok(form)` grava e fecha (erro fica no canto, janela aberta) */
   function janela(o) {
@@ -63,8 +74,8 @@
     d.addEventListener("cancel", e => { e.preventDefault(); fim(); });
     $("form", d).addEventListener("submit", async e => { e.preventDefault(); try { await o.ok(e.target); fim(); } catch (er) { TW.erro(er); } });
     document.body.appendChild(d); d.showModal(); const f = $("input,textarea", d); if (f) f.focus(); return d; }
-  const pedirData = (titulo, texto, valor, min, max, ok, extra) => janela({ titulo, icone: "calendar", botao: "Salvar", extra: extra ? `<button type="button" class="psd-btn" data-jan="tirar">${extra[0]}</button>` : "", acao: async (_k, _b, fim) => { try { await extra[1](); fim(); } catch (e) { TW.erro(e); } },
-    corpo: `<p>${texto}</p><label class="ea-campo">Data<input type="date" name="data" required value="${valor}" ${min ? `min="${min}"` : ""} ${max ? `max="${max}"` : ""}></label>`, ok: f => ok(f.data.value) });
+  const pedirData = (titulo, texto, valor, min, max, ok, extra, hora) => janela({ titulo, icone: "calendar", botao: "Salvar", extra: extra ? `<button type="button" class="psd-btn" data-jan="tirar">${extra[0]}</button>` : "", acao: async (_k, _b, fim) => { try { await extra[1](); fim(); } catch (e) { TW.erro(e); } },
+    corpo: `<p>${texto}</p><label class="ea-campo">Data<input type="date" name="data" required value="${valor}" ${min ? `min="${min}"` : ""} ${max ? `max="${max}"` : ""}></label>${hora != null ? `<label class="ea-campo">Hora<input type="time" name="hora" value="${hora}"></label>` : ""}`, ok: f => ok(f.data.value, f.hora && f.hora.value) });
 
   async function envioPage() {
     const F = TW.filtros("envio", ["q", "vista", "ano", "mes", "aq", "fornecedor", "situacao", "lote", "atrasado"]), SEM_ACOMP = { aq: "", fornecedor: "", situacao: "", lote: "", atrasado: "" };
@@ -90,7 +101,7 @@
     const montarDados = async () => { M = await J("/api/envios/montar"); };
     const recarregar = async () => { await carregar(); if (M) { await montarDados(); } };
     /* redesenha a aba (ou a busca) com o que já está carregado; o Acompanhamento e a busca pedem os dados deles */
-    const pintar = async () => { const meu = ++seq, v = vista(); topo(); box.onclick = box.oninput = box.onchange = null;
+    const pintar = async () => { const meu = ++seq, v = vista(); topo(); box.onclick = box.oninput = box.onchange = box.onpointerdown = null;
       try {
         if (achando()) return await buscaView(meu);
         if (v === "montar") { if (!M) { box.innerHTML = TW.carregando("Carregando…"); await montarDados(); if (meu !== seq) return; } montarView(box); return topo(); }
@@ -133,8 +144,8 @@
         ${vez ? `<div class="ea-vez"><div><h4>${vez[0]}</h4><p>${vez[1]}</p>${vez[3] || ""}</div><div class="bt">${vez[2]}${n > 0 && !l.enviado ? `<button type="button" class="psd-link" data-volta>Voltar um passo</button>` : ""}</div></div>` : ""}`; };
     const agora = l => { if (!l.enviado || l.etapa === "coleta") return ""; const ev = l.pacotes.map(p => (p.eventos || [])[0]).find(Boolean), ex = l.pacotes.map(p => p.excecao).find(Boolean), n = dif(l.saiu, Y.hoje);
       if (l.fim) return l.itens.some(i => i.fob != null || i.des != null) ? "" : `<div class="ea-agora"><b>${l.est ? "Deve ter chegado" : "Entregue"} em ${dm(l.chegou)}</b><span>os 30 dias do FOB e do desenho contam daqui${l.est ? "; marque a chegada quando a UPS avisar" : ""}</span></div>`;
-      const onde = l.etapa === "alf" ? "Parado na alfândega" : l.pos < 1 ? "A caminho do centro logístico" : l.pos === 1 ? "No centro logístico" : "No ar";
-      const det = ev ? `UPS, ${dm(ev.em)}${ev.hora ? ` às ${ev.hora}` : ""}: ${esc(ev.texto)}${ev.local ? `, ${esc(ev.local)}` : ""}` : l.etapa === "alf" ? `${esc((ex && ex.texto) || "a UPS avisou por e-mail")}${ex && ex.link ? ` <a href="${esc(ex.link)}" target="_blank" rel="noopener">Abrir o e-mail</a>` : ""}`
+      const alfMao = l.etapa === "alf" && !ev && !ex, onde = alfMao ? "Na alfândega" : l.etapa === "alf" ? "Parado na alfândega" : l.pos < 1 ? "A caminho do centro logístico" : l.pos === 1 ? "No centro logístico" : "No ar";
+      const det = ev ? `UPS, ${dm(ev.em)}${ev.hora ? ` às ${ev.hora}` : ""}: ${esc(ev.texto)}${ev.local ? `, ${esc(ev.local)}` : ""}` : alfMao ? `desde ${dm(l.paradas[2].em)}, anotado à mão` : l.etapa === "alf" ? `${esc((ex && ex.texto) || "a UPS avisou por e-mail")}${ex && ex.link ? ` <a href="${esc(ex.link)}" target="_blank" rel="noopener">Abrir o e-mail</a>` : ""}`
         : n <= 0 ? "coletado hoje" : `dia ${nf(n)} de ${nf(Y.media)}, em média; posição estimada`;
       return `<div class="ea-agora"><b>${onde}</b><span>${det}</span></div>`; };
     /* dias em cada etapa; tracejado = estimado pela média das viagens */
@@ -162,14 +173,17 @@
       if (antigo(l)) return `<section class="ea-antigo" data-k="${esc(l.k)}"><h3>${l.fornecedor ? badge(l.fornecedor, COR[l.fornecedor] || "slate") : ""}Enviado em ${dmy(l.saiu)}<small>${pl(l.itens.length, "amostra", "amostras")}, sem recibo da UPS na pasta</small></h3>${cods(l.itens)}</section>`;
       return `<section class="ea-lote" data-k="${esc(l.k)}"><div class="ea-cab">${l.fornecedor ? badge(l.fornecedor, COR[l.fornecedor] || "slate") : badge("Sem fornecedor", "slate")}<h3>${titulo}</h3>${selo(l)}<span class="res">${pl(l.itens.length, "amostra", "amostras")}${cx ? ` em ${pl(cx, "caixa", "caixas")}` : ""}${l.valor ? `, ${usd(l.valor)}` : ""}${fr ? `, frete ${usd(fr)}` : ""}</span>
         <span class="ac">${l.tem_pasta ? `<button type="button" class="psd-btn sm" data-pasta>${ico("folder-open", "sm")}Pasta</button>` : ""}${l.id ? `<button type="button" class="psd-btn sm" data-plan>${ico("file-spreadsheet", "sm")}Planilhas</button><button type="button" class="psd-btn sm" data-mails>${ico("mail", "sm")}E-mails</button>` : ""}</span></div>
-        ${l.id && (!l.enviado || l.etapa === "coleta" || (l.etapa === "caminho" && l.pos < 1)) ? passos(l) : ""}<div class="ea-rota" data-cena title="Clique para ver a viagem de novo">${cena(l)}</div>${agora(l)}${dias(l)}${pacotes(l)}</section>`; };
+        ${l.id && (!l.enviado || l.etapa === "coleta" || (l.etapa === "caminho" && l.pos < 1)) ? passos(l) : ""}<div class="ea-rota" data-cena title="Arraste para voltar ou avançar a viagem; clique para ver de novo">${cena(l)}</div>${agora(l)}${dias(l)}${pacotes(l)}</section>`; };
     const enviosView = () => { const at = mesAtual(), ls = lotesDo(at);
       box.innerHTML = meses(at) + (ls.length ? ls.map(cartao).join("") : TW.empty(`Nenhum envio em ${MESL[at - 1]} de ${Y.ano}.`));
       $$("[data-cena]", box).forEach(andar);
       const ms = $(".ea-meses", box), b = $("[aria-pressed=true]", ms); if (b) ms.scrollLeft = b.offsetLeft - ms.clientWidth / 2 + 52;
+      box.onpointerdown = e => { const c = e.target.closest("[data-cena]"); if (c && !e.button) arrastar(c, e); };
       box.onclick = async e => { const x = s => e.target.closest(s); let b;
         if (b = x("[data-mes]")) { foco = ""; F.set({ mes: b.dataset.mes }); return enviosView(); }
         const sec = x("[data-k]"); if (!sec) return; const l = Y.lotes.find(y => y.k === sec.dataset.k);
+        if ((b = x("[data-cena]")) && b._solto) return void (b._solto = false);
+        if (b = x("[data-parada]")) return parada(l, +b.dataset.parada);
         if (b = x("[data-cena]")) return andar(b);
         try {
           if (x("[data-pasta]")) return await post("/api/envios/pasta", { k: l.k });
@@ -185,6 +199,11 @@
           if (b = x("[data-cheg]")) { const p = l.pacotes.find(y => y.tracking === b.dataset.cheg), grava = async d => { await post("/api/envios/chegada", { k: l.k, data: d, tracking: b.dataset.cheg || null }); await carregar(); await pintar(); TW.toast(d ? `Chegada em ${dm(d)} salva.` : "Chegada tirada: volta a valer a estimativa."); };
             return pedirData("Quando chegou na China?", `${p ? esc(p.tracking) : esc(l.rotulo)}. Os 30 dias do FOB e do desenho contam desta data.`, (p && p.entregue_em) || Y.hoje, l.saiu, Y.hoje, grava, p && p.entregue_em ? ["Tirar a data", () => grava("")] : null); }
         } catch (er) { TW.erro(er); } }; };
+    /* data e hora de uma parada da rota; a da coleta muda a saída do lote, a do fornecedor é a chegada */
+    const parada = (l, n) => { const p = l.paradas[n], ups = n === 3 && p && l.pacotes.some(x => ["email", "ups"].includes(x.entregue_fonte)), T = [["Quando a UPS coletou na PERFECT?", "A data vale como saída de todas as caixas do lote."], ["Quando chegou ao centro logístico?", "Está no rastreio da UPS."],
+        ["Quando chegou à alfândega?", "Está no rastreio da UPS, no horário da China."], [`Quando chegou à ${esc(l.fornecedor || "China")}?`, ups ? "A UPS confirmou a data; só a hora pode mudar." : "Os 30 dias do FOB e do desenho contam desta data."]][n];
+      const grava = async (d, h) => { await post("/api/envios/parada", { k: l.k, n, data: d, hora: h }); await carregar(); await pintar(); TW.toast(d ? "Data e hora salvas." : "Anotação tirada."); };
+      return pedirData(T[0], T[1], p ? p.em : Y.hoje, ups ? p.em : n ? l.saiu : "", ups ? p.em : n ? Y.hoje : "", grava, n && p && !ups && (n === 3 || p.fonte === "manual") ? ["Tirar", () => grava("")] : null, (p && p.hora) || ""); };
     const etapa = async (l, d, texto) => { await post(`/api/envios/lotes/${l.id}/etapa`, d); await carregar(); await pintar(); if (texto) TW.toast(texto); };
     /* abre o rascunho no Gmail (e a pasta, para anexar); só marca o passo depois da confirmação de que foi enviado */
     const escrever = async (l, chave) => { const m = l.emails.find(x => x.chave === chave), quem = { frete: "Erik e Mariana", pedido: "a Adriana", fornecedor: `a ${l.fornecedor}` }[chave];

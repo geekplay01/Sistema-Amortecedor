@@ -576,6 +576,7 @@ update 48 ao desenho do update 20**, a pedido do usuário, para manter o padrão
   - Topo: quatro números que levam à aba certa. Uma linha só com `.psd-seg` (Envios, Montar lote, Acompanhamento), o ano (vale nas três) e a busca por código ou 1Z.
   - **Trilha dos meses** `.ea-meses`: 12 botões; o mês com lote diz quantas amostras e a situação com ícone, o vazio diz «sem envio».
   - **Assinatura do módulo: a rota** `.ea-rota` de cada lote: uma linha com quatro paradas (PERFECT, centro logístico, alfândega, fornecedor na China) e um arco no trecho aéreo. **Caminhão e avião próprios, em três tons da mesma cor** (volume sem degradê nem brilho), com as faixas da PERFECT; andam até a posição ao abrir e ficam parados com movimento reduzido. Sem prédios, mar ou mapa.
+    Update 53: **arrastar na rota** (cursor de mão) leva o veículo para trás e para a frente, até onde o lote está; ao soltar, ele segue dali; o clique repete a viagem. Cada parada de um lote que saiu é um **botão** com a data e a hora embaixo do nome; sem dado, «anotar horário» sublinhado, e o clique abre a janela de data e hora.
   - Antes de sair, os passos `.ea-pas` (verde feito, laranja o atual) e **um** cartão com a ação do momento (`.ea-agora`). Depois, a barra dos dias `.ea-dias` (preparação, viagem, resposta) com o número escrito, e a tabela de caixas `.ea-pk` com o 1Z, que abre o site da UPS.
   - Data estimada leva «≈» e a palavra «estimada»; a confirmada, não.
   - **Aguardando aprovação** `.ea-esp`: faixa recolhida acima de «Montar lote», com a etapa de cada pedido na Compra.
